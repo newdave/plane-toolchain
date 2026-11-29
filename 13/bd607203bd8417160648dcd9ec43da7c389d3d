@@ -1,0 +1,104 @@
+scripts/install_project.py
+  s_60cefad1b994bf::t_4d272c18ed036d 676
+tests/test_pages_deploy_apply.py
+  s_60cefad1b994bf::t_4d272c18ed036d 683-705
+docs/github-actions.md
+  s_60cefad1b994bf::t_4d272c18ed036d 88,123,138
+mise.toml
+  s_60cefad1b994bf::t_4d272c18ed036d 9-12
+src/plane_toolchain/relation_plan.py
+  s_60cefad1b994bf::t_4d272c18ed036d 103-110,127-129
+src/plane_toolchain/mcp_deploy.py
+  s_60cefad1b994bf::t_4d272c18ed036d 58-63,176-204,267-268,447,453-457
+tests/test_github_evidence_cli.py
+  s_60cefad1b994bf::t_4d272c18ed036d 383-418
+tools/mcp-remote/package.json
+  s_60cefad1b994bf::t_4d272c18ed036d 6
+docs/workspace-rename.md
+  s_60cefad1b994bf::t_4d272c18ed036d 150,186,188
+tests/fake_docker.py
+  s_60cefad1b994bf::t_4d272c18ed036d 65-66,75-76,97-104,127,156-162,206-211,266-269,275
+src/plane_toolchain/workspace_rename_docker.py
+  s_60cefad1b994bf::t_4d272c18ed036d 20,24-25,40-45,108-111,174,185-186,199-226,233,239-242,245-246,282-292,337,344,406,437
+tests/test_workspace_rename_receipt.py
+  s_60cefad1b994bf::t_4d272c18ed036d 99-171
+CONTRIBUTING.md
+  s_60cefad1b994bf::t_4d272c18ed036d 5-6,38
+pyproject.toml
+  s_60cefad1b994bf::t_4d272c18ed036d 20,29,32-35
+tests/support_workspace_rename_backend.py
+  s_60cefad1b994bf::t_4d272c18ed036d 9,18-25,171,181
+tests/test_mcp_remote_pin.py
+  s_60cefad1b994bf::t_4d272c18ed036d 15
+src/plane_toolchain/pages_deploy.py
+  s_60cefad1b994bf::t_4d272c18ed036d 135-143,375-376,823-825,947
+tests/test_mcp_deploy.py
+  s_60cefad1b994bf::t_4d272c18ed036d 27,147,150-152,156-180
+  s_60cefad1b994bf::t_46f5f3132f9cb5 181-182
+tests/test_workspace_rename_backend_branches.py
+  s_60cefad1b994bf::t_4d272c18ed036d 1-186
+src/plane_toolchain/workspace_rename_match.py
+  s_60cefad1b994bf::t_4d272c18ed036d 44-45,59
+.github/actions/plane-evidence/action.yml
+  s_60cefad1b994bf::t_4d272c18ed036d 14
+tests/test_project_install.py
+  s_60cefad1b994bf::t_4d272c18ed036d 497-513
+src/plane_toolchain/workspace_rename_snippet.py
+  s_60cefad1b994bf::t_4d272c18ed036d 235-237,343-344,458-459,475
+src/plane_toolchain/workspace_rename.py
+  s_60cefad1b994bf::t_4d272c18ed036d 40,46,49,193-195
+tests/test_connection_transport.py
+  s_60cefad1b994bf::t_4d272c18ed036d 1-154
+src/plane_toolchain/workspace_rename_receipt.py
+  s_60cefad1b994bf::t_4d272c18ed036d 173-181,183-190
+docs/extensions.md
+  s_60cefad1b994bf::t_4d272c18ed036d 78-91
+tests/test_session_paths.py
+  s_60cefad1b994bf::t_4d272c18ed036d 1-121
+scripts/plane-mcp.sh
+  s_60cefad1b994bf::t_4d272c18ed036d 54-56
+tests/test_github_actions.py
+  s_60cefad1b994bf::t_4d272c18ed036d 99-125
+tests/test_pages_deploy_remote.py
+  s_60cefad1b994bf::t_4d272c18ed036d 73-88
+.github/actions/plane-pr-gate/action.yml
+  s_60cefad1b994bf::t_4d272c18ed036d 5,14
+tests/test_relation_plan.py
+  s_60cefad1b994bf::t_4d272c18ed036d 298-335
+tests/test_workspace_rename_deploy_resume_edges.py
+  s_60cefad1b994bf::t_4d272c18ed036d 210
+CHANGELOG.md
+  s_60cefad1b994bf::t_4d272c18ed036d 9-13,16-19,22,28-35,37
+tests/test_sdk_contract.py
+  s_60cefad1b994bf::t_4d272c18ed036d 1-73
+tests/test_workspace_rename_deploy_services.py
+  s_60cefad1b994bf::t_4d272c18ed036d 135-136,254,286-334
+tests/test_workspace_rename_hardening_lock_backup.py
+  s_60cefad1b994bf::t_4d272c18ed036d 98-99
+tests/test_workspace_rename_backend_rows.py
+  s_60cefad1b994bf::t_4d272c18ed036d 472-509
+tests/test_workspace_rename_match.py
+  s_60cefad1b994bf::t_4d272c18ed036d 49-57
+src/plane_toolchain/workspace_rename_backend.py
+  s_60cefad1b994bf::t_4d272c18ed036d 276-277,288,347-353,409-413,415,421-425,505-507,591,858
+tests/test_workspace_rename_backend_check.py
+  s_60cefad1b994bf::t_4d272c18ed036d 303-318
+tests/test_workspace_rename_hardening_gates.py
+  s_60cefad1b994bf::t_4d272c18ed036d 41-50,487-492,675-688
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "13bd607203bd8417160648dcd9ec43da7c389d3d",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
