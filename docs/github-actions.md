@@ -85,7 +85,7 @@ Pin each action to a full 40-character commit SHA: copy the `Pin:` line from the
 | `plane-api-key` | none | both | Dedicated bot key. Required for the gate. May be empty for evidence, which then skips. |
 | `mcp-url` | none | both | Plane MCP endpoint. Required. |
 | `workspace` | none | both | Workspace slug. Required. |
-| `project` | none | both | Project UUID the references resolve in, not the short identifier such as `PTC`. Required. |
+| `project` | none | both | Project UUID the references resolve in, not the short identifier such as `PTC`. Resolve it with the authenticated MCP project tool (see [configuration](configuration.md)). Required. |
 | `task-source` | none | both | Work item `external_source` that task IDs match. Required. |
 | `comment-source` | none | both | `external_source` recorded on comments. Required. |
 | `github-token` | `github.token` | both | Token for GitHub API reads and the gate's status write. |

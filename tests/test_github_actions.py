@@ -118,4 +118,8 @@ def test_documented_project_example_is_accepted_by_settings():
 
 @pytest.mark.parametrize("name", ACTIONS)
 def test_project_input_says_uuid(name):
-    assert "UUID" in load(name)[1]["inputs"]["project"]["description"]
+    description = load(name)[1]["inputs"]["project"]["description"]
+    assert "UUID" in description
+    assert "not the short identifier" in description
+    assert "identifier or ID" not in description
+    assert "MCP project tool" in description
