@@ -1,0 +1,37 @@
+tests/test_workspace_rename_deploy_apply.py
+  s_60cefad1b994bf::t_c3cf99eba3e5b7 349
+tests/test_workspace_rename_deploy_revert.py
+  s_60cefad1b994bf::t_c3cf99eba3e5b7 43-49
+src/plane_toolchain/workspace_rename_revert.py
+  s_60cefad1b994bf::t_f094d01bb082a1 55,230
+src/plane_toolchain/workspace_rename_backend_django.py
+  s_60cefad1b994bf::t_be0dd962706231 218-221
+  s_60cefad1b994bf::t_f094d01bb082a1 49,51-54,58,60,63-66
+src/plane_toolchain/workspace_rename_backend_restore.py
+  s_60cefad1b994bf::t_4befca316959a2 3-4,140-146
+tests/test_workspace_rename_journal_stream.py
+  s_60cefad1b994bf::t_c5e7ee8068a29c 5-6,27-28,30-36,81-92,94-99,101-102,129,132-137,143-145,147-169,173,181,185-187,189,193-195
+  s_60cefad1b994bf::t_282c9074589af4 170
+  s_60cefad1b994bf::t_be0dd962706231 37-39,138-142
+  s_60cefad1b994bf::t_8504b655f64b71 100,171-172,174-175,191-192
+  s_60cefad1b994bf::t_d0c61e7fdc8c8e 176-180,188
+src/plane_toolchain/workspace_rename_snippet.py
+  s_60cefad1b994bf::t_f094d01bb082a1 201-211,222,235,344-347
+  s_60cefad1b994bf::t_a584e3e61c3ba4 223-224
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "fe31259a745c8589fe5e6ef3aebe3841724609c1",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
