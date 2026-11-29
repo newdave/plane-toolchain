@@ -1,0 +1,24 @@
+CHANGELOG.md
+  h_0ffae09af89a2b 21,26
+scripts/plane-mcp.sh
+  h_0ffae09af89a2b 54-56
+src/plane_toolchain/pages_deploy.py
+  h_0ffae09af89a2b 135-143,375-376,823-825,947
+tests/fake_docker.py
+  h_0ffae09af89a2b 95-102,125
+tests/test_pages_deploy_apply.py
+  h_0ffae09af89a2b 683-705
+tests/test_pages_deploy_remote.py
+  h_0ffae09af89a2b 73-88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "c489e85f21188d347a0b8f117beaab1d7c3ee331",
+  "prompts": {},
+  "humans": {
+    "h_0ffae09af89a2b": {
+      "author": "David Hill <me@newdave.com>"
+    }
+  }
+}
