@@ -339,7 +339,8 @@ def read_snippet(process, source, api, op, token, directory, popen, uid, idle):
             raise RuntimeError(STUCK + " (" + op + ")")
         if expired:
             raise RuntimeError(
-                f"{op} timed out after {idle:g} s without output; the snippet "
+                f"{op} timed out after {idle:g} s without output (raise "
+                "PLANE_RENAME_SNIPPET_IDLE_SECONDS if the step is slow); the snippet "
                 "process was stopped in the API container"
             )
         summary = None
