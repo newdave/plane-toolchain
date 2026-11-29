@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format follows
 - Docs: `docs/extensions.md` records a source review of Plane CE v1.5.1, plane-mcp-server v0.3.7 and plane-sdk 0.3.3. Nothing the adapters use was removed or renamed, so `ce_tools.py` and `pages_backend.py` are unchanged and need no redeploy. The note lists the upstream behaviour changes (intake 403 for callers who are neither the creator nor an admin, `snoozed_till` stored as the day start, filtered relation lists) and the checks to run before redeploying on those versions.
 - Pre-commit (PTC-137): now matches `mise run check` minus pytest. Shellcheck also covers `templates/project/*.sh`, and new hooks run `zizmor --offline` and `zsh -n scripts/plane-prompt.zsh`.
 - CI (PTC-136): the `check` job keeps the mise tool cache (`cache: false` removed) and caches the uv download cache keyed on `uv.lock` and the npm cache keyed on `tools/mcp-remote/package-lock.json`, with SHA-pinned `actions/cache` v6.1.0. `release.yml` does not use these caches.
+- Bridge (PTC-163): `scripts/plane-mcp.sh` picks the secrets file in one `if` on `PLANE_CONFIG_ROOT` instead of assigning it twice. The file chosen in each case is unchanged (main checkout fallback, installed project, its linked worktree, deprecated `.plane/plane.enc.env` with its warning, symlink refusal).
 
 ### Fixed
 
