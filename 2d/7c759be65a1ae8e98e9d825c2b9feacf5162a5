@@ -1,0 +1,26 @@
+src/plane_toolchain/workspace_rename_docker.py
+  s_60cefad1b994bf::t_b6293220bd8d47 14
+src/plane_toolchain/workspace_rename.py
+  s_60cefad1b994bf::t_0c9fe6cd46f208 5-6
+  s_60cefad1b994bf::t_b6293220bd8d47 35,70,179
+src/plane_toolchain/workspace_rename_stderr.py
+  s_60cefad1b994bf::t_b6293220bd8d47 1-30
+src/plane_toolchain/workspace_rename_snippet.py
+  s_60cefad1b994bf::t_b6293220bd8d47 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "2d7c759be65a1ae8e98e9d825c2b9feacf5162a5",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
