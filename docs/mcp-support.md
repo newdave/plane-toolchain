@@ -75,7 +75,7 @@ The status holds only when the call reaches that path. Details a route does not 
 
 - **PQL does not work on CE.** `GET .../work-items/?pql=...` returns 400 with `PQL and structured filters are not supported on this Plane edition` (CE `views/issue.py`, `IssueListCreateAPIEndpoint.get`; `filters` is refused too). `workitem count` has no route at all. This confirms the note in [CLI](cli.md). Filter client-side after listing.
 - **Where the matrix could be wrong.** It was derived from route tables and call sites. Check with a probe before relying on a row: 405 versus 404 on `change_workspace_role`, method handling on archived-cycle and archived-module routes, and anything where CE returns 403 for permission reasons (intake updates need the creator or an admin in v1.5.1), and the SDK v1 relations path (`work-item-relations/`) against the CE `relations/` route.
-- **Review again** when CE, plane-mcp-server or plane-sdk changes. v1.5.1 already routes more than v1.4.3 (relations, `work-items/` paths). Run the read-only probes in PTC-166 on a scratch CE instance, never the live host, and record the tag tested.
+- **Review again** when CE, plane-mcp-server or plane-sdk changes. The key-auth route files `urls/work_item.py` (blob `1a1704f2…`) and `urls/intake.py` (blob `6a548045…`) are identical at v1.4.3 and v1.5.1, so `relations/` and the `work-items/` paths were already routed at v1.4.3. Run the read-only probes in PTC-166 on a scratch CE instance, never the live host, and record the tag tested.
 
 ## Epics and sub-issues (PTC-170)
 
