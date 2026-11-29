@@ -16,7 +16,7 @@ from plane_toolchain.cli_commands import ReadbackError, UsageError
 from plane_toolchain.connection import ToolError, connection
 from plane_toolchain.ids import RELATION_TYPES
 from plane_toolchain.session import ROOT
-from plane_toolchain.settings import Settings
+from plane_toolchain.settings import Settings, web_origin
 
 __all__ = ["ReadbackError", "UsageError", "environment", "execute", "main", "parser"]
 
@@ -27,6 +27,7 @@ WRITES = {
     ("task", "update"),
     ("comment", "add"),
     ("page", "create"),
+    ("page", "link"),
     ("relation", "add"),
     ("relation", "plan"),
 }
@@ -101,6 +102,11 @@ def parser() -> argparse.ArgumentParser:
         "--public", action="store_true", help="public in project (default private)"
     )
     body(page_new)
+    page_link = page.add_parser(
+        "link", parents=[common], help="link a Page to a task by its web URL"
+    )
+    page_link.add_argument("page_id", help="Page UUID")
+    page_link.add_argument("--task", required=True, help="task UUID or identifier such as PTC-12")
 
     relation = groups.add_parser("relation", help="task relations").add_subparsers(
         dest="action", required=True
@@ -226,6 +232,12 @@ def run_cli(
             settings = Settings.from_env(merged)
         except ValueError as error:
             return fail(3, str(error))
+        if (namespace.group, namespace.action) == ("page", "link"):
+            try:
+                namespace.web_origin = web_origin(merged, settings.url)
+            except ValueError as error:
+                return fail(3, str(error))
+        namespace.workspace = settings.workspace
         data = asyncio.run(run(namespace, merged, settings.project, connect))
     except SystemExit:
         raise
