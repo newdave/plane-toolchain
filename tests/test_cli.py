@@ -693,7 +693,8 @@ def link_calls(*actions):
             arguments = {"action": "create", **ids, "url": PAGE_URL, "title": "Plan"}
             calls.append(("workitem_link", arguments))
         else:
-            calls.append(("workitem_link", {"action": "list", **ids}))
+            listing = {"action": "list", **ids, "cursor": "", "per_page": 100}
+            calls.append(("workitem_link", listing))
     return calls
 
 
@@ -713,6 +714,36 @@ def test_page_link_is_idempotent(tmp_path):
     assert code == 0
     assert fake.calls == link_calls("list", "list")
     assert json.loads(out)["created"] is False
+
+
+def test_page_link_finds_an_existing_link_on_a_later_page(tmp_path):
+    first = {"results": [{"id": "l0"}], "next_page_results": True, "next_cursor": "n1"}
+    second = {"results": [{"id": "l1", "url": PAGE_URL}], "next_page_results": False}
+    fake = Fake([PLAN_PAGE, first, second, first, second])
+    code, out, _ = run(LINK_ARGV, fake, tmp_path)
+    assert code == 0
+    assert [name for name, _ in fake.calls].count("workitem_link") == 4
+    assert fake.calls[2][1]["cursor"] == "n1"
+    assert json.loads(out)["created"] is False
+
+
+def test_page_link_uses_the_web_url_override(tmp_path):
+    env = {**ENV, "PLANE_WEB_URL": "https://app.example.net/"}
+    row = {"id": "l1", "url": PAGE_URL.replace("plane.example.com", "app.example.net")}
+    fake = Fake([PLAN_PAGE, [], row, [row]])
+    code, out, _ = run(LINK_ARGV, fake, tmp_path, env=env)
+    assert code == 0
+    assert json.loads(out)["url"] == row["url"]
+
+
+@pytest.mark.parametrize(
+    "bad", ["http://app.example.net", "https://u:p@app.example.net", "https://app.example.net/x"]
+)
+def test_page_link_refuses_a_bad_web_url_without_echoing_it(tmp_path, bad):
+    fake = Fake()
+    code, _, err = run(LINK_ARGV, fake, tmp_path, env={**ENV, "PLANE_WEB_URL": bad})
+    assert code == 3
+    assert "PLANE_WEB_URL" in err and bad not in err and fake.entered == 0
 
 
 def test_page_link_missing_on_reread_exits_5(tmp_path):

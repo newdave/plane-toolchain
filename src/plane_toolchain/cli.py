@@ -16,7 +16,7 @@ from plane_toolchain.cli_commands import ReadbackError, UsageError
 from plane_toolchain.connection import ToolError, connection
 from plane_toolchain.ids import RELATION_TYPES
 from plane_toolchain.session import ROOT
-from plane_toolchain.settings import Settings
+from plane_toolchain.settings import Settings, web_origin
 
 __all__ = ["ReadbackError", "UsageError", "environment", "execute", "main", "parser"]
 
@@ -227,7 +227,12 @@ def run_cli(
             settings = Settings.from_env(merged)
         except ValueError as error:
             return fail(3, str(error))
-        namespace.mcp_url, namespace.workspace = settings.url, settings.workspace
+        if (namespace.group, namespace.action) == ("page", "link"):
+            try:
+                namespace.web_origin = web_origin(merged, settings.url)
+            except ValueError as error:
+                return fail(3, str(error))
+        namespace.workspace = settings.workspace
         data = asyncio.run(run(namespace, merged, settings.project, connect))
     except SystemExit:
         raise

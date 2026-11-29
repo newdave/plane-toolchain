@@ -6,8 +6,8 @@ import sys
 from html.parser import HTMLParser
 from collections.abc import Awaitable, Callable
 from typing import Any
-from urllib.parse import urlsplit
 
+from plane_toolchain.connection import paginated
 from plane_toolchain.ids import IDENTIFIER, canonical, is_uuid
 
 Call = Callable[[str, dict], Awaitable[Any]]
@@ -271,17 +271,13 @@ async def page_create(call: Call, project: str, namespace: argparse.Namespace) -
 
 
 def page_url(namespace: argparse.Namespace, project: str, page_id: str) -> str:
-    """Return the Page's web URL: the MCP URL's origin plus the workspace, project and Page."""
-    parts = urlsplit(namespace.mcp_url)
-    return (
-        f"{parts.scheme}://{parts.netloc}/{namespace.workspace}/projects/{project}/pages/{page_id}"
-    )
+    """Return the Page's web URL: the web origin plus the workspace, project and Page."""
+    return f"{namespace.web_origin}/{namespace.workspace}/projects/{project}/pages/{page_id}"
 
 
 async def link_rows(call: Call, ids: dict) -> list:
-    listing = await call("workitem_link", {"action": "list", **ids})
-    rows = listing.get("results", []) if isinstance(listing, dict) else listing
-    return [row for row in rows or [] if isinstance(row, dict)]
+    rows = await paginated(call, "workitem_link", {"action": "list", **ids})
+    return [row for row in rows if isinstance(row, dict)]
 
 
 async def page_link(call: Call, project: str, namespace: argparse.Namespace) -> Any:

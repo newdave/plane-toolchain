@@ -55,6 +55,31 @@ class Settings:
         return cls(url, workspace, project, key)
 
 
+def web_origin(env, mcp_url: str) -> str:
+    """Return the web app origin: optional PLANE_WEB_URL, else the MCP URL's origin."""
+    web = env.get("PLANE_WEB_URL")
+    if not web:
+        parts = urlsplit(mcp_url)
+        return f"{parts.scheme}://{parts.netloc}"
+    try:
+        parsed = urlsplit(web)
+        parsed.port
+    except ValueError:
+        raise ValueError("Invalid PLANE_WEB_URL") from None
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+        or parsed.path not in {"", "/"}
+        or any(c.isspace() or c == "\\" for c in web)
+    ):
+        raise ValueError("PLANE_WEB_URL must be an HTTPS origin without credentials or path")
+    return f"https://{parsed.netloc}"
+
+
 if __name__ == "__main__":
     import os
     import sys
