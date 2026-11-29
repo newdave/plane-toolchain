@@ -76,10 +76,10 @@ def fake_proc(root, pid, environ):
 
 
 def probe(orm):
-    from plane_toolchain import workspace_rename_backend_django as backend
+    from plane_toolchain import workspace_rename_backend_check as backend
 
     events = []
-    ok = backend.run("probe", {}, orm, events.append, None)
+    ok = backend.probe_models(orm, events.append)
     return ok, events
 
 

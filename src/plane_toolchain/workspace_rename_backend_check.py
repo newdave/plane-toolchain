@@ -167,7 +167,7 @@ def _expected_schema():
     return schema
 
 
-def probe_models(args, orm, emit, convert=None):
+def probe_models(orm, emit):
     """Read-only: check each assumed model, table, manager and field against Plane's `_meta`.
 
     Reports every mismatch by model and field name (`mismatch` events with the reason, and the
@@ -208,14 +208,14 @@ def _probe_quietly(orm, emit):
     """Run probe_models for check: mismatch events pass through, the probe's own summary does
     not (check ends with its own). True when every assumption holds."""
     events = []
-    ok = probe_models({}, orm, events.append)
+    ok = probe_models(orm, events.append)
     for event in events:
         if event["event"] != "summary":
             emit(event)
     return ok
 
 
-def check(args, orm, emit, convert=None):
+def check(args, orm, emit):
     """Read-only: validate the rename and report planned rewrites. True if apply may run."""
     old, new = args["old"], args["new"]
     if not _probe_quietly(orm, emit):
@@ -242,7 +242,7 @@ def check(args, orm, emit, convert=None):
     return True
 
 
-def slugs(args, orm, emit, convert=None):
+def slugs(args, orm, emit):
     """Read-only and cheap: validate OLD and NEW as `check` does, with no row scan."""
     ok = _workspace_id(orm, args["old"], args["new"], emit) is not None
     emit({"event": "summary", "ok": ok, "step": "slugs"})

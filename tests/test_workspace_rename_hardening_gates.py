@@ -189,12 +189,12 @@ def test_mismatch_report_shows_expected_and_found(host, capsys):
     assert "Model mismatch: notification.data (db_type, expected jsonb, found json)" in out
 
 
-def test_probe_through_the_assembled_snippet_uses_the_django_meta_api(host):
+def test_check_through_the_assembled_snippet_probes_with_the_django_meta_api(host):
     summary, events = wr.run_snippet(
         "plane-api",
         wr.snippet_source(),
-        "probe",
-        {},
+        "check",
+        {"old": "old-slug", "new": "new-slug"},
         wr.secure_receipt_dir(host.directory),
         host.fake.popen,
     )
@@ -203,8 +203,8 @@ def test_probe_through_the_assembled_snippet_uses_the_django_meta_api(host):
     summary, events = wr.run_snippet(
         "plane-api",
         wr.snippet_source(),
-        "probe",
-        {},
+        "check",
+        {"old": "old-slug", "new": "new-slug"},
         host.directory,
         host.fake.popen,
     )

@@ -1,6 +1,7 @@
 """The workspace_rename parts: one namespace, one shipped program."""
 
 import ast
+import inspect
 import types
 
 import pytest
@@ -81,3 +82,25 @@ def test_adopted_functions_keep_their_source_for_shipping():
     assert inspect.getsource(wr.advance) == inspect.getsource(receipt.advance)
     assert isinstance(wr.advance, types.FunctionType)
     assert wr.advance.__module__ == receipt.__name__
+
+
+def test_apply_ops_are_snippet_operations_that_the_host_names_once():
+    from plane_toolchain import workspace_rename_backend_apply as backend_apply
+    from plane_toolchain import workspace_rename_backend_django as backend_django
+
+    assert wr.APPLY_OPS is backend_apply.APPLY_OPS
+    assert set(wr.APPLY_OPS) <= set(backend_django.OPERATIONS)
+    assert "probe" not in backend_django.OPERATIONS
+
+
+def test_snippet_parts_ship_in_one_order_and_import_standalone():
+    names = [part.__name__.rsplit("workspace_rename_", 1)[-1] for part in wr.SNIPPET_PARTS]
+    assert names == [
+        "match",
+        "backend_scope",
+        "backend_check",
+        "backend_apply",
+        "backend_restore",
+        "backend_django",
+    ]
+    assert wr.snippet_source() == "\n".join(inspect.getsource(part) for part in wr.SNIPPET_PARTS)

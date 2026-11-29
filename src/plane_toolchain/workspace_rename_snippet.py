@@ -11,6 +11,7 @@ import tempfile
 import threading
 
 from plane_toolchain.remote import say
+from plane_toolchain.workspace_rename_backend_apply import APPLY_OPS  # the ops that journal
 from plane_toolchain.workspace_rename_receipt import append_journal
 from plane_toolchain.workspace_rename_stderr import stderr_tail
 
@@ -138,9 +139,6 @@ SHELL = ("python", "manage.py", "shell")
 BOOTSTRAP = (
     "import sys; exec(sys.stdin.buffer.read(int(sys.stdin.buffer.readline())).decode('utf-8'))"
 )
-
-
-APPLY_OPS = ("step_slug", "step_rows")  # the only operations that emit journal events
 
 
 def is_stuck(reason):

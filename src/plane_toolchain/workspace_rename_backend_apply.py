@@ -119,7 +119,7 @@ def _renamed_refusal(orm, old, new, workspace_id):
     return None
 
 
-def step_slug(args, orm, emit, convert=None):
+def step_slug(args, orm, emit):
     """One transaction: the workspace slug, then comments, their Description mirrors and
     notification data. Each original is journalled before its row is written, and each write
     is guarded on those originals; any error rolls everything back. Never calls Live.

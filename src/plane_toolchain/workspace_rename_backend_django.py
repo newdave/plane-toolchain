@@ -18,7 +18,6 @@ import sys
 if "validate_slug" not in globals():  # absent only when imported outside the shipped snippet
     from plane_toolchain.workspace_rename_backend_check import (  # noqa: F401
         check,
-        probe_models,
         slugs,
     )
     from plane_toolchain.workspace_rename_backend_apply import (  # noqa: F401
@@ -49,7 +48,6 @@ def _read_ack():
 OPERATIONS = {
     "check": check,
     "slugs": slugs,
-    "probe": probe_models,
     "step_slug": step_slug,
     "step_rows": step_rows,
     "restore": restore,
@@ -60,13 +58,15 @@ OPERATIONS = {
 
 def run(op, args, orm, emit, convert, probe=None):
     """Run one operation and return its success. `convert(html, variant)` serves step_rows;
-    `probe()` (the API status) serves health. No other operation receives the probe."""
+    `probe()` (the API status) serves health. No other operation receives either."""
     if op not in OPERATIONS:
         emit({"event": "error", "reason": "unknown_op"})
         return False
     if op == "health":
         return health(args, orm, emit, probe=probe)
-    return OPERATIONS[op](args, orm, emit, convert)
+    if op == "step_rows":
+        return step_rows(args, orm, emit, convert)
+    return OPERATIONS[op](args, orm, emit)
 
 
 API_URL = "http://127.0.0.1:8000"  # ASSUMPTION: the API serves on port 8000 in its container

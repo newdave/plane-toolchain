@@ -130,7 +130,7 @@ def _restore_row(orm, table, row_id, originals, workspace_id, old, new, hosts):
     return "restored"
 
 
-def restore(args, orm, emit, convert=None):
+def restore(args, orm, emit):
     """Write each journalled original back with queryset `.update()`, in one transaction.
 
     The journal arrives in the request (`args["journal"]`, the T5 records), because stdin
@@ -189,7 +189,7 @@ def restore(args, orm, emit, convert=None):
     return not skips
 
 
-def health(args, orm, emit, convert=None, probe=None):
+def health(args, orm, emit, probe=None):
     """Read-only: the API answers 200, NEW is held by exactly `workspace_id` and OLD by none.
 
     `workspace_id` (the journalled id) is required: without it, a NEW held by a workspace this
@@ -227,7 +227,7 @@ SESSION_ENGINES = {
 }
 
 
-def flush_cache(args, orm, emit, convert=None):
+def flush_cache(args, orm, emit):
     """Clear the whole Django cache (`cache.clear()`), not pattern deletes, during the outage.
 
     `sessions_in_cache` tells the operator whether sign-ins are lost with it, from the known
