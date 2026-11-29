@@ -656,3 +656,17 @@ def test_snippet_idle_uses_a_valid_payload_value_else_the_default():
     for bad in (-5, 0, True, "9", 86401, None):
         assert wr.snippet_idle({"snippet_idle_seconds": bad}) == wr.SNIPPET_IDLE_SECONDS
     assert wr.snippet_idle({}) == wr.SNIPPET_IDLE_SECONDS
+
+
+def test_slug_state_without_an_id_uses_the_slug_only_op(monkeypatch):
+    from plane_toolchain import workspace_rename_snippet as snippet
+
+    ops = []
+
+    def fake(api, source, op, args, directory, popen, uid=None, hide=(), idle=None):
+        ops.append(op)
+        return {"ok": True}, []
+
+    monkeypatch.setattr(snippet, "run_snippet", fake)
+    assert snippet.slug_state("api", "src", "a", "b", None, "dir", None) == "original"
+    assert ops == ["slugs"]

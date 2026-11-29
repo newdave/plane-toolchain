@@ -453,8 +453,8 @@ def slug_state(api, snippet, old, new, workspace_id, directory, popen, uid=None,
 
     With the journalled `workspace_id`, health reports whether NEW is held by exactly that
     workspace and OLD by none ("renamed"), and, with the slugs swapped, whether OLD is held by
-    it and NEW by none ("original"). Without an id, a passing `check` (OLD live, NEW free) is
-    "original". Health's API check is ignored here; only the slug checks count."""
+    it and NEW by none ("original"). Without an id, a passing `slugs` (OLD live, NEW free; no
+    row scan) is "original". Health's API check is ignored here; only the slug checks count."""
 
     def held(first, second):
         args = {"old": first, "new": second, "workspace_id": workspace_id}
@@ -470,7 +470,7 @@ def slug_state(api, snippet, old, new, workspace_id, directory, popen, uid=None,
                 return "renamed"
             return "original" if held(new, old) else "unknown"
         summary, _ = run_snippet(
-            api, snippet, "check", {"old": old, "new": new}, directory, popen, idle=idle
+            api, snippet, "slugs", {"old": old, "new": new}, directory, popen, idle=idle
         )
         return "original" if summary is not None and summary.get("ok") is True else "unknown"
     except Exception:  # noqa: BLE001 - a failed probe is an unknown state, never a guess

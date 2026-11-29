@@ -343,6 +343,13 @@ def check(args, orm, emit, convert=None):
     return True
 
 
+def slugs(args, orm, emit, convert=None):
+    """Read-only and cheap: validate OLD and NEW as `check` does, with no row scan."""
+    ok = _workspace_id(orm, args["old"], args["new"], emit) is not None
+    emit({"event": "summary", "ok": ok, "step": "slugs"})
+    return ok
+
+
 class _Abort(Exception):
     """Stop a step with a content-free reason; rolls back an enclosing transaction."""
 
@@ -398,15 +405,23 @@ def _emit_row(emit, table, row_id, originals):
     emit({"event": "journal", "record": record})
 
 
-def _pages(manager, lookup, columns):
-    """Yield rows in pk order, PAGE_SIZE per query (keyset paging); never load a whole table."""
+def _pages(manager, lookup, columns, emit):
+    """Yield rows in pk order, PAGE_SIZE per query (keyset paging); never load a whole table.
+
+    Emits a `progress` event every PROGRESS_EVERY rows, so a long scan over unchanged rows keeps
+    re-arming the host's deadline."""
     last = None
+    scanned = 0
     while True:
         query = manager.filter(**lookup)
         if last is not None:
             query = query.filter(pk__gt=last)
         page = list(query.order_by("pk").values("pk", *columns)[:PAGE_SIZE])
-        yield from page
+        for row in page:
+            scanned += 1
+            if scanned % PROGRESS_EVERY == 0:
+                emit({"event": "progress"})
+            yield row
         if len(page) < PAGE_SIZE:
             return
         last = page[-1]["pk"]
@@ -486,7 +501,9 @@ def step_slug(args, orm, emit, convert=None):
                 names = [c for c, _ in columns]
                 owner = () if key in UNOWNED else ("workspace_id",)
                 extra = (STALE_BINARY[2],) if table == STALE_BINARY[0] else ()
-                for row in _pages(manager, _scope(key, workspace_id), (*owner, *names, *extra)):
+                for row in _pages(
+                    manager, _scope(key, workspace_id), (*owner, *names, *extra), emit
+                ):
                     if not _owned(key, row, workspace_id, old):
                         continue
                     changes = {}
@@ -570,7 +587,7 @@ def step_rows(args, orm, emit, convert=None):
     try:
         for table, key, variant in ROW_STEP:
             manager = orm.models[key].all_objects
-            for row in _pages(manager, {"workspace_id": workspace_id}, ROW_FIELDS):
+            for row in _pages(manager, {"workspace_id": workspace_id}, ROW_FIELDS, emit):
                 where = {}
                 html = row["description_html"]
                 if not isinstance(html, str):
@@ -837,6 +854,7 @@ def flush_cache(args, orm, emit, convert=None):
 
 OPERATIONS = {
     "check": check,
+    "slugs": slugs,
     "probe": probe_models,
     "step_slug": step_slug,
     "step_rows": step_rows,
