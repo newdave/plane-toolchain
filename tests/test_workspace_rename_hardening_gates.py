@@ -38,6 +38,16 @@ def test_probe_names_a_missing_field():
     assert events[-1] == {"event": "summary", "ok": False, "step": "probe"}
 
 
+def test_probe_reports_a_model_the_orm_does_not_carry():
+    from support_workspace_rename_backend import make_orm
+
+    orm = make_orm()
+    del orm.models["comment"]
+    ok, events = probe(orm)
+    assert not ok
+    assert list(mismatches(events)) == [("comment", "", "missing")]
+
+
 def test_probe_reports_every_mismatch_at_once():
     from support_workspace_rename_backend import make_orm
 
@@ -472,6 +482,12 @@ def test_sweep_refuses_and_kills_nothing_when_another_directory_has_a_live_run(h
         host.deploy()
     assert host.fake.procs == ["0123456789ab:live-run-elsewhere"]
     assert not mutating(host.fake)
+
+
+def test_slugs_marker_is_not_a_directory_marker(host):
+    snippet_call(host, op="slugs")
+    argv = next(c for c in host.fake.calls if "manage.py" in c)
+    assert argv[3].split("=", 1)[1].startswith("check:")
 
 
 def test_check_marker_is_not_a_directory_marker(host):

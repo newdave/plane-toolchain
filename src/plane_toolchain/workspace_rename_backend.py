@@ -273,8 +273,8 @@ def probe_models(args, orm, emit, convert=None):
     """Read-only: check each assumed model, table, manager and field against Plane's `_meta`.
 
     Reports every mismatch by model and field name (`mismatch` events with the reason, and the
-    expected and found kind where they differ), never row content, then a summary. Models the
-    ORM does not carry are skipped: the real ORM fails to import without them."""
+    expected and found kind where they differ), never row content, then a summary. A model the
+    ORM does not carry is a `missing` mismatch with no field."""
     wanted_db = {"json": "jsonb", "binary": "bytea"}
     bad = False
 
@@ -285,6 +285,7 @@ def probe_models(args, orm, emit, convert=None):
 
     for key, (table, fields) in sorted(_expected_schema().items()):
         if key not in orm.models:
+            mismatch(key, "", "missing")
             continue
         found_table = orm.table_name(key)
         if found_table != table:

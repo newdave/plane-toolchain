@@ -232,8 +232,9 @@ def run_snippet(api, snippet, op, args, directory, popen, uid=None, hide=(), idl
     """
     request = json.dumps({"op": op, "args": args}, sort_keys=True)
     source = "RENAME_REQUEST = __import__('json').loads(" + repr(request) + ")\n" + snippet
-    # A check only reads and takes no lock, so its marker is not a directory's: a sweep ignores it.
-    token = ("check" if op == "check" else run_id(directory)) + ":" + os.urandom(8).hex()
+    # `check` and `slugs` only read and take no lock, so their marker is not a directory's: a
+    # sweep ignores it.
+    token = ("check" if op in ("check", "slugs") else run_id(directory)) + ":" + os.urandom(8).hex()
     with tempfile.TemporaryFile() as errors:
         process = popen(
             [
