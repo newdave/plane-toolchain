@@ -1,0 +1,36 @@
+src/plane_toolchain/workspace_rename_backend_check.py
+  s_60cefad1b994bf::t_b36b0f473ea395 170,211,218,245
+src/plane_toolchain/workspace_rename_backend_restore.py
+  s_60cefad1b994bf::t_b36b0f473ea395 133,192,230
+tests/support_workspace_rename_hardening.py
+  s_60cefad1b994bf::t_bd74613b333c43 79,82
+CHANGELOG.md
+  s_60cefad1b994bf::t_b037d6354bef27 24
+src/plane_toolchain/workspace_rename_backend_django.py
+  s_60cefad1b994bf::t_a5945e671f7fe5 61
+  s_60cefad1b994bf::t_b36b0f473ea395 67-69
+src/plane_toolchain/workspace_rename_backend_apply.py
+  s_60cefad1b994bf::t_b36b0f473ea395 122
+tests/test_workspace_rename_hardening_gates.py
+  s_60cefad1b994bf::t_8369142db3a960 192,196-197,206-207
+src/plane_toolchain/workspace_rename_snippet.py
+  s_60cefad1b994bf::t_bd74613b333c43 14
+tests/test_workspace_rename_parts.py
+  s_60cefad1b994bf::t_b037d6354bef27 4,85-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "4fc6bfaf6e026535d6e7f5ecb6f1422138d8b2db",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
