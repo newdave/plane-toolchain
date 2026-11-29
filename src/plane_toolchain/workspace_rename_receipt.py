@@ -169,23 +169,25 @@ def append_journal(directory, record, uid=None):
     line = json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n"
     descriptor = os.open(path, os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     try:
-        if not created:
-            repair_journal_tail(descriptor)
-        data = memoryview(line.encode())
-        while data:  # os.write may be short; ack only a whole line
-            written = os.write(descriptor, data)
-            if written <= 0:
-                raise OSError("journal write made no progress")
-            data = data[written:]
-        os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
-    if created:
-        parent = os.open(directory, os.O_RDONLY)
         try:
-            os.fsync(parent)
+            if not created:
+                repair_journal_tail(descriptor)
+            data = memoryview(line.encode())
+            while data:  # os.write may be short; ack only a whole line
+                written = os.write(descriptor, data)
+                if written <= 0:
+                    raise OSError("journal write made no progress")
+                data = data[written:]
+            os.fsync(descriptor)
         finally:
-            os.close(parent)
+            os.close(descriptor)
+    finally:
+        if created:  # the entry exists even if the write failed; a retry sees created=False
+            parent = os.open(directory, os.O_RDONLY)
+            try:
+                os.fsync(parent)
+            finally:
+                os.close(parent)
 
 
 def load_journal(directory, uid=None):
