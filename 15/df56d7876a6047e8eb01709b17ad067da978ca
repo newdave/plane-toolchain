@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_846b5cbeeef106::t_f6ea9c550a9011 9-13
+tests/test_mcp_remote_pin.py
+  s_846b5cbeeef106::t_0977a58d315174 15
+tools/mcp-remote/package-lock.json
+  s_846b5cbeeef106::t_72c461388f11c6 9,559-561
+tools/mcp-remote/package.json
+  s_846b5cbeeef106::t_4cdbe5d2ee56c5 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "15df56d7876a6047e8eb01709b17ad067da978ca",
+  "prompts": {},
+  "sessions": {
+    "s_846b5cbeeef106": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "089e7e3f-2615-40eb-8fe7-bcbb266a1c2a",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
