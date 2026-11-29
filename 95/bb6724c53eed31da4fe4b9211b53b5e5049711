@@ -1,0 +1,37 @@
+.github/workflows/ci.yml
+  s_846b5cbeeef106::t_ddcc70de1b56dd 46-55
+.pre-commit-config.yaml
+  s_846b5cbeeef106::t_f3fc70652223bc 32-42
+CHANGELOG.md
+  s_846b5cbeeef106::t_600cd8825ba247 13-14,18-20
+docs/workspace-rename.md
+  s_846b5cbeeef106::t_c36be9f68f57c8 201
+src/plane_toolchain/github_evidence_cli.py
+  s_846b5cbeeef106::t_007878dae688b0 237-238,258-262,264-266,284-286,304-311,348-349,383-384,386-401
+src/plane_toolchain/mcp_deploy.py
+  s_846b5cbeeef106::t_9026aacbbef4ec 248-257,264,335
+src/plane_toolchain/workspace_rename_revert.py
+  s_846b5cbeeef106::t_c86b3ef2d4671f 82-83,86,168-171
+tests/test_github_evidence_cli.py
+  s_846b5cbeeef106::t_a9772839aef380 5-6,261-382,853-895
+tests/test_mcp_deploy.py
+  s_846b5cbeeef106::t_cd9d49569febf3 569-570,1263-1323
+tests/test_workspace_rename_deploy_revert.py
+  s_846b5cbeeef106::t_31c27a1fc8d667 60,67-69,142-163,250,255-256,267,272-274
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "95bb6724c53eed31da4fe4b9211b53b5e5049711",
+  "prompts": {},
+  "sessions": {
+    "s_846b5cbeeef106": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "089e7e3f-2615-40eb-8fe7-bcbb266a1c2a",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
