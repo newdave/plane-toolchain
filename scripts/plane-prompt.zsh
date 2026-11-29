@@ -1,6 +1,9 @@
 #!/usr/bin/env zsh
 # Sourced by the project mise hook; no user-level shell files are changed.
 _plane_toolchain_root=${1:?project root required}
+# The status script's checkout; a project that installed .plane/plane.sh passes the toolchain
+# here and keeps its own root above, so the cache key follows the project's config files.
+_plane_toolchain_home=${2:-$_plane_toolchain_root}
 
 # The status is cached: python3 runs again only when a config file or PLANE_ENABLED changed,
 # or after 30 seconds (the main checkout's files in a worktree are not in the key). Without
@@ -15,7 +18,7 @@ _plane_toolchain_key() {
   local file
   local -a mtime size
   _plane_toolchain_stamp="${PLANE_ENABLED-unset}"
-  for file in config/defaults.env .env config/local.env .deploy/env .plane/local.env; do
+  for file in config/defaults.env .env config/local.env config/plane.enc.env .deploy/env .plane/local.env; do
     mtime=(absent) size=()
     if [[ -e $_plane_toolchain_root/$file ]]; then
       zstat -A mtime +mtime -- "$_plane_toolchain_root/$file" 2>/dev/null || mtime=(unreadable)
@@ -39,7 +42,7 @@ _plane_toolchain_prompt() {
     fi
   fi
   if [[ -z $plane_state ]]; then
-    plane_state=$(python3 "$_plane_toolchain_root/src/plane_toolchain/session.py" status 2>/dev/null) || plane_state=invalid
+    plane_state=$(PLANE_CONFIG_ROOT=$_plane_toolchain_root python3 "$_plane_toolchain_home/src/plane_toolchain/session.py" status 2>/dev/null) || plane_state=invalid
     if ((_plane_toolchain_cached)); then
       _plane_toolchain_seen=$_plane_toolchain_stamp
       _plane_toolchain_state=$plane_state
@@ -55,7 +58,7 @@ _plane_toolchain_prompt_remove() {
     PS1=${PS1#"$_plane_toolchain_prefix"}
   fi
   precmd_functions=(${precmd_functions:#_plane_toolchain_prompt})
-  unset _plane_toolchain_root _plane_toolchain_prefix _plane_toolchain_cached \
+  unset _plane_toolchain_root _plane_toolchain_home _plane_toolchain_prefix _plane_toolchain_cached \
     _plane_toolchain_stamp _plane_toolchain_seen _plane_toolchain_state _plane_toolchain_at
   unfunction _plane_toolchain_prompt _plane_toolchain_prompt_remove _plane_toolchain_key
 }
