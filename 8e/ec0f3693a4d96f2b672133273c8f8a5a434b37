@@ -1,0 +1,40 @@
+src/plane_toolchain/workspace_rename.py
+  s_60cefad1b994bf::t_f71e197e956ead 27-31,80-89,177-178
+src/plane_toolchain/workspace_rename_backend_scope.py
+  s_60cefad1b994bf::t_176c161e9109ed 1-159
+src/plane_toolchain/workspace_rename_backend_check.py
+  s_60cefad1b994bf::t_176c161e9109ed 1-249
+tests/test_workspace_rename_hardening_gates.py
+  s_60cefad1b994bf::t_983fccb64d7e04 571
+  s_60cefad1b994bf::t_2bde4b7aca7585 9,568
+tests/test_workspace_rename_backend_check.py
+  s_60cefad1b994bf::t_79cae4f8047492 6-9,82-83,85-86,238,304,311
+src/plane_toolchain/workspace_rename_backend_django.py
+  s_60cefad1b994bf::t_176c161e9109ed 1-216
+tests/support_workspace_rename_backend.py
+  s_60cefad1b994bf::t_79cae4f8047492 7-8,20,164
+tests/test_workspace_rename_backend_rows.py
+  s_60cefad1b994bf::t_79cae4f8047492 12-13,50,400,402-403
+tests/support_workspace_rename_hardening.py
+  s_60cefad1b994bf::t_983fccb64d7e04 79
+src/plane_toolchain/workspace_rename_backend_apply.py
+  s_60cefad1b994bf::t_176c161e9109ed 1-289
+src/plane_toolchain/workspace_rename_backend_restore.py
+  s_60cefad1b994bf::t_176c161e9109ed 1-253
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "8eec0f3693a4d96f2b672133273c8f8a5a434b37",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
