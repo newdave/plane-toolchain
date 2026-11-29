@@ -5,8 +5,10 @@ Existing documents are edited only as a whole-body replacement with an updated_a
 precondition, after force-closing open editors through Live's Redis admin channel.
 """
 
+import ast
 import hashlib
 import json
+import textwrap
 from datetime import datetime, timedelta, timezone
 
 # Dependencies below exist in the Plane backend image, not this toolchain's environment.
@@ -54,6 +56,61 @@ FORCE_CLOSE_WAIT_SECONDS = 1.0
 LATE_STORE_WINDOW_SECONDS = 12
 # Plane's track_page_version keeps at most this many versions per page.
 VERSION_LIMIT = 20
+# URL kwargs ProjectPagePermission.has_permission reads at CE v1.4.3 and v1.5.1; the
+# detail route passes exactly these. Startup fails if the class reads any other kwarg.
+PERMISSION_KWARGS = ("page_id", "project_id", "slug")
+# CE ROLE.ADMIN and ROLE.MEMBER: the roles ProjectPagePermission lets PATCH.
+WRITE_ROLES = (20, 15)
+# Startup failure text; it never carries source text or values.
+PERMISSION_KWARGS_CHANGED = (
+    "Plane ProjectPagePermission URL kwargs differ from the verified set (or its source is "
+    "unreadable); review plane/app/permissions/page.py against the ce-pages routes and "
+    "update PERMISSION_KWARGS."
+)
+
+
+def permission_kwargs(source):
+    """Sorted names the source reads from view.kwargs; None if any use is not a literal read.
+
+    Parsed with ast, so docstrings, comments, log text and **kwargs parameters do not count.
+    Each view.kwargs must be .get("name") or ["name"]; any other .kwargs attribute fails,
+    and so does a "kwargs" string (getattr(view, "kwargs"), parser_context["kwargs"]).
+    """
+    try:
+        tree = ast.parse(textwrap.dedent(source))
+    except (SyntaxError, ValueError):
+        return None
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and node.value == "kwargs":
+            return None
+        if not (isinstance(node, ast.Attribute) and node.attr == "kwargs"):
+            continue
+        if not (isinstance(node.value, ast.Name) and node.value.id == "view"):
+            return None
+        name = _literal_read(node, parents)
+        if name is None:
+            return None
+        names.add(name)
+    return tuple(sorted(names))
+
+
+def _literal_read(node, parents):
+    """The str key of view.kwargs.get("key") or view.kwargs["key"], else None."""
+    parent = parents.get(node)
+    if isinstance(parent, ast.Subscript) and parent.value is node:
+        key = parent.slice
+    elif isinstance(parent, ast.Attribute) and parent.attr == "get":
+        call = parents.get(parent)
+        if not (isinstance(call, ast.Call) and call.func is parent and call.args):
+            return None
+        key = call.args[0]
+    else:
+        return None
+    if isinstance(key, ast.Constant) and isinstance(key.value, str):
+        return key.value
+    return None
 
 
 class PageInputError(ValueError):
@@ -230,6 +287,7 @@ def publish_force_close(client, doc_id):
 
 def routes():
     """Use Plane's authentication, throttling, serializers and project permissions."""
+    import inspect
     import logging
     import os
     import time
@@ -252,7 +310,7 @@ def routes():
     from plane.bgtasks.page_transaction_task import page_transaction
     from plane.db.models import Page, PageVersion, Project, ProjectMember
     from plane.settings.redis import redis_instance
-    from rest_framework.exceptions import APIException, ValidationError
+    from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
     from rest_framework.permissions import IsAuthenticated
     from rest_framework.response import Response
 
@@ -319,6 +377,21 @@ def routes():
                 rows = rows.filter(owned_by=self.request.user)
             return rows.distinct().order_by("id")
 
+        def require_writer(self):
+            """403 unless an active admin or member; does not rely on the permission class."""
+            role = (
+                ProjectMember.objects.filter(
+                    workspace__slug=self.kwargs["slug"],
+                    project_id=self.kwargs["project_id"],
+                    member=self.request.user,
+                    is_active=True,
+                )
+                .values_list("role", flat=True)
+                .first()
+            )
+            if role not in WRITE_ROLES:
+                raise PermissionDenied()
+
         def get(self, request, slug, project_id, page_id=None):
             rows = self.visible()
             if page_id:
@@ -360,6 +433,9 @@ def routes():
             return Response(PageDetailSerializer(page).data, status=201)
 
         def patch(self, request, slug, project_id, page_id):
+            # Stricter than CE, which also lets a guest edit a page they own.
+            self.require_writer()
+
             @contextmanager
             def locked():
                 # FOR UPDATE cannot share a query with DISTINCT; recheck visibility by subquery.
@@ -431,8 +507,17 @@ def routes():
     # Import confirms this image uses the reviewed CE layout; fail startup on drift.
     if PageViewSet.permission_classes != [ProjectPagePermission]:
         raise RuntimeError("Plane Pages permission contract changed")
+    # The class reads URL kwargs with .get(); one the route does not pass would be None
+    # and could skip its page checks. Pin the reads to the names the routes below pass.
+    try:
+        reads = permission_kwargs(inspect.getsource(ProjectPagePermission))
+    except (OSError, TypeError):
+        reads = None
+    if reads != PERMISSION_KWARGS:
+        raise RuntimeError(PERMISSION_KWARGS_CHANGED)
     base = "workspaces/<str:slug>/projects/<uuid:project_id>/ce-pages/"
+    detail = base + "<uuid:page_id>/"
     return [
         path(base, Pages.as_view(http_method_names=["get", "post"])),
-        path(base + "<uuid:page_id>/", Pages.as_view(http_method_names=["get", "patch"])),
+        path(detail, Pages.as_view(http_method_names=["get", "patch"])),
     ]
