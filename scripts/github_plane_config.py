@@ -23,10 +23,12 @@ from plane_toolchain.settings import Settings
 
 RECEIPT = Path(".agent-state/plane-toolchain/github-config.json")
 VARIABLES = ("PLANE_ENABLED", "PLANE_MCP_URL", "PLANE_WORKSPACE", "PLANE_PROJECT")
-SECRET = "PLANE_API_KEY"  # noqa: S105 - a name, not a value
+SECRET_NAME = "PLANE_API_KEY"  # noqa: S105 - a name, not a value
 # No part starts with "-", so gh can never read a value as an option.
 REPO = re.compile(
-    r"(?:[A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]{1,5})?/)?"
+    r"(?:[A-Za-z0-9][A-Za-z0-9.-]*"
+    r"(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?"
+    r"/)?"
     r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*"
 )
 HASH = re.compile(r"[0-9a-f]{64}")
@@ -44,7 +46,7 @@ def repository(value):
 
 def gh(repo, *args, data=None):
     """Run gh against repo and return stdout. Never echoes gh's output on failure."""
-    env = {k: v for k, v in os.environ.items() if k != SECRET}
+    env = {k: v for k, v in os.environ.items() if k != SECRET_NAME}
     env["GH_PROMPT_DISABLED"] = "1"
     kwargs = {"input": data} if data is not None else {"stdin": subprocess.DEVNULL}
     try:
@@ -66,8 +68,8 @@ def listing(repo):
     """Return ({variable name: value}, {secret names}) currently on repo."""
     try:
         variables = json.loads(gh(repo, "variable", "list", "--json", "name,value"))
-        secrets = json.loads(gh(repo, "secret", "list", "--json", "name"))
-        return {v["name"]: v["value"] for v in variables}, {s["name"] for s in secrets}
+        secret_list = json.loads(gh(repo, "secret", "list", "--json", "name"))
+        return {v["name"]: v["value"] for v in variables}, {s["name"] for s in secret_list}
     except (json.JSONDecodeError, KeyError, TypeError):
         raise ValueError("Unexpected gh output") from None
 
@@ -108,15 +110,24 @@ def receipt_path(target):
     return current
 
 
-def save(path, saved):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    (path.parent / ".gitignore").write_text("*\n")  # the receipt names the repository
+def write_private(path, text):
+    """Write text to path through an exclusive temp file (never a symlink), mode 0600."""
+    if path.is_symlink():
+        raise ValueError("Refusing symlinked receipt paths")
     temporary = path.with_name(f".{path.name}.tmp")
     temporary.unlink(missing_ok=True)
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
     with os.fdopen(os.open(temporary, flags, 0o600), "w") as output:
-        output.write(json.dumps(saved, indent=2) + "\n")
+        output.write(text)
     os.replace(temporary, path)
+
+
+def save(path, saved):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # The receipt names the repository. The ignore file stays after revert and also covers
+    # the github-examples receipt in the same directory.
+    write_private(path.parent / ".gitignore", "*\n")
+    write_private(path, json.dumps(saved, indent=2) + "\n")
 
 
 def apply(target, repo, env):
@@ -131,20 +142,24 @@ def apply(target, repo, env):
     saved = load(path) if path.exists() else None
     if saved and saved["repo"] != repo:
         raise ValueError("The receipt belongs to another repository; revert it first")
-    current, secrets = listing(repo)
+    current, secret_names = listing(repo)
     owned = saved["variables"] if saved else {}
     for name in VARIABLES:
         if name in current and name not in owned:
             raise ValueError(f"{name} already exists and was not set by apply; refusing")
-    if SECRET in secrets and not (saved and saved["secret"]):
-        raise ValueError(f"{SECRET} already exists and was not set by apply; refusing")
-    # Record every name before setting any, so an interrupted apply can be reverted.
+    for name, value in owned.items():
+        if name in current and digest(current[name]) != value:
+            raise ValueError(f"{name} changed since apply; refusing to overwrite")
+    if SECRET_NAME in secret_names and not (saved and saved["secret"]):
+        raise ValueError("The secret already exists and was not set by apply; refusing")
+    # Record every name before setting any, so an interrupted apply can be reverted. The secret
+    # is recorded up front too: apply refused a pre-existing one, so revert only removes ours.
     hashes = {name: digest(value) for name, value in values.items()}
     save(path, {"repo": repo, "variables": hashes, "secret": True})
     for name, value in values.items():
         gh(repo, "variable", "set", name, data=value)
-    gh(repo, "secret", "set", SECRET, data=settings.key)
-    print(f"Set {len(values)} variables and the {SECRET} secret on {repo}")
+    gh(repo, "secret", "set", SECRET_NAME, data=settings.key)
+    print(f"Set {len(values)} variables and the secret on {repo}")
 
 
 def revert(target, repo):
@@ -156,24 +171,24 @@ def revert(target, repo):
     if repo and repo != saved["repo"]:
         raise ValueError("The receipt belongs to another repository")
     repo = saved["repo"]
-    current, secrets = listing(repo)
+    current, secret_names = listing(repo)
     for name, value in saved["variables"].items():
         if name in current and digest(current[name]) != value:
             raise ValueError(f"{name} changed since apply; refusing removal")
     for name in saved["variables"]:
         if name in current:
             gh(repo, "variable", "delete", name)
-    if saved["secret"] and SECRET in secrets:
-        gh(repo, "secret", "delete", SECRET)
+    if saved["secret"] and SECRET_NAME in secret_names:
+        gh(repo, "secret", "delete", SECRET_NAME)
     path.unlink()
     print(f"Removed what apply set on {repo}")
 
 
 def check(repo):
-    current, secrets = listing(repo)
+    current, secret_names = listing(repo)
     for name in VARIABLES:
         print(f"{name}: {'set' if name in current else 'missing'}")
-    print(f"{SECRET}: {'set' if SECRET in secrets else 'missing'}")
+    print("secret:", "set" if SECRET_NAME in secret_names else "missing")
 
 
 def main(argv, env):

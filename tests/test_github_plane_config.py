@@ -59,6 +59,7 @@ def test_apply_sets_variables_and_secret_on_stdin(world, capsys):
     assert secret_call["stdin"] == KEY
     assert all(KEY not in " ".join(c["argv"]) for c in calls)
     assert all(c["argv"][-2:] == ["-R", REPOSITORY] for c in calls)
+    assert not any(c["env_has_key"] for c in calls)
     assert KEY not in capsys.readouterr().out
 
 
@@ -90,7 +91,7 @@ def test_apply_refuses_existing_unowned_names(world):
     (world.state / "vars.json").write_text(
         json.dumps({"variables": {}, "secrets": ["PLANE_API_KEY"]})
     )
-    with pytest.raises(ValueError, match="PLANE_API_KEY already exists"):
+    with pytest.raises(ValueError, match="secret already exists"):
         main(["apply", str(world.checkout), REPOSITORY], ENV)
 
 
@@ -153,14 +154,14 @@ def test_revert_rejects_a_mismatched_repository(world):
 
 def test_check_reports_names_without_values(world, capsys):
     main(["check", REPOSITORY], {})
-    assert "PLANE_API_KEY: missing" in capsys.readouterr().out
+    assert "secret: missing" in capsys.readouterr().out
     main(["apply", str(world.checkout), REPOSITORY], ENV)
     capsys.readouterr()
     main(["check", REPOSITORY], {})
     out = capsys.readouterr().out
     for name in module["VARIABLES"]:
         assert f"{name}: set" in out
-    assert "PLANE_API_KEY: set" in out
+    assert "secret: set" in out
     assert KEY not in out
     assert ENV["PLANE_WORKSPACE"] not in out
     assert ENV["PLANE_PROJECT"] not in out
@@ -183,6 +184,7 @@ def test_list_calls_use_devnull_stdin(world):
         "example/demo",
         "ghe.example.com/example/demo",
         "ghe.example.com:8443/example/demo",
+        "ghe.example.com:65535/example/demo",
         "a.b-c/d_e.f",
     ],
 )
@@ -197,6 +199,9 @@ def test_repository_accepts(value):
         "example/-demo",
         "--repo/x",
         "-h:8443/example/demo",
+        "ghe.example.com:0/example/demo",
+        "ghe.example.com:65536/example/demo",
+        "ghe.example.com:99999/example/demo",
         "example",
         "example/demo/extra/more",
         "example/demo extra",
@@ -245,6 +250,35 @@ def test_symlinked_receipt_directory_is_refused(world, tmp_path):
     with pytest.raises(ValueError, match="symlinked"):
         main(["apply", str(world.checkout), REPOSITORY], ENV)
     assert not any(outside.iterdir())
+
+
+def test_symlinked_gitignore_is_refused(world, tmp_path):
+    outside = tmp_path / "victim"
+    outside.write_text("keep\n")
+    world.receipt.parent.mkdir(parents=True)
+    (world.receipt.parent / ".gitignore").symlink_to(outside)
+    with pytest.raises(ValueError, match="symlinked"):
+        main(["apply", str(world.checkout), REPOSITORY], ENV)
+    assert outside.read_text() == "keep\n"
+    assert not (world.state / "calls.jsonl").exists() or not any(
+        c["argv"][:2] == ["secret", "set"] for c in world.calls()
+    )
+
+
+def test_reapply_refuses_a_variable_edited_after_apply(world):
+    main(["apply", str(world.checkout), REPOSITORY], ENV)
+    db = world.db()
+    db["variables"]["PLANE_WORKSPACE"] = "edited"
+    (world.state / "vars.json").write_text(json.dumps(db))
+    with pytest.raises(ValueError, match="PLANE_WORKSPACE changed"):
+        main(["apply", str(world.checkout), REPOSITORY], ENV)
+    assert world.db()["variables"]["PLANE_WORKSPACE"] == "edited"
+
+
+def test_revert_leaves_the_gitignore(world):
+    main(["apply", str(world.checkout), REPOSITORY], ENV)
+    main(["revert", str(world.checkout)], {})
+    assert (world.receipt.parent / ".gitignore").read_text() == "*\n"
 
 
 def test_usage_errors(world):

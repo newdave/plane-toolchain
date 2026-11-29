@@ -8,14 +8,14 @@ state/calls.jsonl, so tests can assert on what was passed and on which stream.
 import sys
 
 PROGRAM = """#!{python}
-import json, sys
+import json, os, sys
 from pathlib import Path
 
 state = Path({state!r})
 args = sys.argv[1:]
 data = None if sys.stdin.isatty() else sys.stdin.read()
 with open(state / "calls.jsonl", "a") as log:
-    log.write(json.dumps({{"argv": args, "stdin": data}}) + "\\n")
+    log.write(json.dumps({{"argv": args, "stdin": data, "env_has_key": "PLANE_API_KEY" in os.environ}}) + "\\n")
 store = state / "vars.json"
 db = json.loads(store.read_text()) if store.exists() else {{"variables": {{}}, "secrets": []}}
 kind, action = args[0], args[1]

@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- Owner tasks (PTC-127, PTC-147): `owner:github-config:apply`, `revert` and `check` set, remove and report the `PLANE_ENABLED`, `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` Actions variables and the `PLANE_API_KEY` secret on a repository through `gh`. The key comes from the environment and goes to `gh secret set` on stdin, never argv, a file or output. Apply refuses names it did not set, records a receipt in a git-ignored directory (validated hashes, duplicate entries refused), and revert removes only what the receipt lists. The repository is always explicit (`[HOST[:PORT]/]OWNER/REPO`, no leading `-`, port kept), never `gh repo set-default`. See `docs/github-actions.md`.
+- Owner tasks (PTC-127, PTC-147): `owner:github-config:apply`, `revert` and `check` set, remove and report the `PLANE_ENABLED`, `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` Actions variables and the `PLANE_API_KEY` secret on a repository through `gh`. The key comes from the environment and goes to `gh secret set` on stdin, never argv, a file or output. Apply refuses names it did not set and variables edited since apply, writes the receipt directory's `.gitignore` (kept after revert; also covers the github-examples receipt) without following symlinks, records a receipt in a git-ignored directory (validated hashes, duplicate entries refused), and revert removes only what the receipt lists. The repository is always explicit (`[HOST[:PORT]/]OWNER/REPO`, no leading `-`, port kept), never `gh repo set-default`. See `docs/github-actions.md`.
 
 ### Changed
 
