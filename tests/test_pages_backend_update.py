@@ -104,7 +104,7 @@ def test_late_store_check_hint_names_when_to_recheck_and_what_to_compare():
     assert hint["seconds"] == LATE_STORE_WINDOW_SECONDS
     assert hint["recheck_after"] == "2026-11-13T01:02:15+00:00"
     assert hint["compare"] == "description_html"
-    assert "retry" in hint["on_difference"]
+    assert "compare its content before retrying" in hint["on_difference"]
 
 
 def test_update_without_force_is_refused_before_any_side_effect():
@@ -125,6 +125,7 @@ def test_update_without_force_is_refused_before_any_side_effect():
         {"description_html": " \n\t "},
         {"force": "yes"},
         {"name": "rename"},
+        {"access": 0},
     ],
 )
 def test_update_rejects_invalid_requests_before_any_side_effect(data):

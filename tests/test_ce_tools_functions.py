@@ -150,9 +150,9 @@ def _page_client(log, patch_reply=None, reread_html="<p>new</p>"):
 def _page(client, action, **kw):
     args = dict(
         page_id="",
-        name="N",
+        name="",
         description_html="<p>new</p>",
-        access=1,
+        access=None,
         expected_updated_at="2026-11-13T01:02:03Z",
         force=True,
     )
@@ -163,9 +163,11 @@ def _page(client, action, **kw):
 def test_ce_page_create_and_retrieve_paths():
     log = []
     client = _page_client(log)
-    assert _page(client, "create") == {"id": "p"}
+    assert _page(client, "create", name="N") == {"id": "p"}
     body = {"name": "N", "description_html": "<p>new</p>", "access": 1}
     assert log[1] == ("post", f"ws/projects/{A}/ce-pages", body)
+    _page(client, "create", name="N", access=0)
+    assert log[-1] == ("post", f"ws/projects/{A}/ce-pages", {**body, "access": 0})
     _page(client, "retrieve", page_id=B)
     assert log[-1] == ("get", f"ws/projects/{A}/ce-pages/{B}")
 
@@ -194,8 +196,9 @@ def test_ce_page_update_sends_precondition_body_and_confirms_late_store(monkeypa
     )
     assert slept == [12]
     assert result["late_store"] == "unchanged"
-    # Live replaced the update after the write: the tool fails naming the page.
-    with pytest.raises(RuntimeError, match="overwritten by an open editor"):
+    # The page changed after the write: the tool fails naming the page and asks for a
+    # content comparison, because a retry after a benign change would only get 409.
+    with pytest.raises(RuntimeError, match="compare the content before retrying"):
         _page(_page_client([], reply, reread_html="<p>old</p>"), "update", page_id=B)
 
 
@@ -210,8 +213,26 @@ def test_ce_page_update_refuses_bad_requests_before_any_write():
         _page(client, "update", page_id="")
     with pytest.raises(ValueError, match="list, retrieve, create and update only"):
         _page(client, "delete")
-    # Body checks run after the project access probe, as before; no page write is sent.
-    assert {entry[0] for entry in log} == {"project"}
+    # Update fields are checked before the project access probe: no request is sent.
+    assert log == []
+
+
+@pytest.mark.parametrize(
+    ("fields", "named"),
+    [
+        ({"name": "Renamed"}, "name"),
+        ({"name": "Renamed", "description_html": ""}, "name"),
+        ({"access": 0}, "access"),
+        ({"access": 1}, "access"),
+        ({"name": "Renamed", "access": 0}, "name or access"),
+    ],
+)
+def test_ce_page_update_refuses_name_and_access_before_any_request(fields, named):
+    # Dropping them silently made the caller believe the page was renamed or re-shared.
+    log = []
+    with pytest.raises(ValueError, match=f"update cannot change {named};"):
+        _page(_page_client(log), "update", page_id=B, **fields)
+    assert log == []
 
 
 def test_sdk_calls_all_go_through_the_one_thread_helper(monkeypatch):

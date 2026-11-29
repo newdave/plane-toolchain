@@ -87,18 +87,20 @@ def relation_result(response):
 CE_PAGE_DESCRIPTION = """Plane CE project Pages: list, retrieve, create, update.
 
 Create and update validate HTML and use Plane Live to generate the editor document.
-access: 0 public within project, 1 private. Project membership and private-page
-permissions are enforced by the backend with the caller's API key.
+access (create only): 0 public within project, 1 private (default). Project membership
+and private-page permissions are enforced by the backend with the caller's API key.
 Retrieve/list before creating to avoid duplicate pages after an uncertain write.
 
-update replaces the whole body of page_id with description_html. Pass
+update replaces the whole body of page_id with description_html and changes nothing
+else: name and access are refused on update, before any request. Pass
 expected_updated_at exactly as returned by retrieve; a changed page is refused (409).
 Locked and archived pages are refused. update requires force=true because it
 disconnects everyone editing the page in Live first; unsaved edits from the last
 few seconds may be lost. The replaced body is kept as a page version.
 After the write the tool waits the backend's late_store_check seconds (about 12), retrieves
-the page and compares its body digest. The result carries late_store: "unchanged"; if an open
-editor's late save replaced the update, the tool fails naming the page, so retrieve and retry.
+the page and compares its body digest. The result carries late_store: "unchanged"; if the
+page changed after the update (usually an open editor's late save), the tool fails naming
+the page: retrieve it and compare the content before retrying.
 """
 
 
@@ -113,8 +115,19 @@ def page_request(action, project_id, page_id):
     return path
 
 
-def page_update_body(description_html, expected_updated_at, force):
-    """Request body for a whole-body Page update; the backend validates it again."""
+def page_update_body(description_html, expected_updated_at, force, name="", access=None):
+    """Request body for a whole-body Page update; the backend validates it again.
+
+    Fields update cannot apply are refused, never dropped, so a caller cannot believe they
+    changed. An empty name and access None mean "not supplied".
+    """
+    supplied = (("name", name != ""), ("access", access is not None))
+    unsupported = [field for field, given in supplied if given]
+    if unsupported:
+        raise ValueError(
+            f"update cannot change {' or '.join(unsupported)}; it replaces only the whole "
+            "body (description_html)"
+        )
     if not isinstance(expected_updated_at, str) or not expected_updated_at:
         raise ValueError("update requires expected_updated_at from retrieve")
     # An empty body would wipe the page; create may still be empty, update may not.
@@ -212,9 +225,11 @@ async def confirm_late_store(result, retrieve, sleep):
     page = await retrieve()
     html = page.get("description_html") if isinstance(page, dict) else None
     if hashlib.sha256((html or "").encode()).hexdigest() != hint.get("html_sha256"):
+        # Usually Live's late store replaced the update, but it may be a legitimate later
+        # edit; a blind retry would then fail with 409 or overwrite that edit.
         raise RuntimeError(
-            f"Page {result.get('id')} was overwritten by an open editor after the update; "
-            "retrieve it and retry"
+            f"Page {result.get('id')} changed after the update, probably an open editor's "
+            "late save; retrieve it and compare the content before retrying"
         )
     return {**result, "late_store": "unchanged"}
 
@@ -235,17 +250,11 @@ async def run_page_action(client, workspace, path, action, project_id, fields):
             {
                 "name": fields["name"],
                 "description_html": fields["description_html"],
-                "access": fields["access"],
+                "access": 1 if fields["access"] is None else fields["access"],
             },
         )
     if action == "update":
-        result = await sdk_call(
-            sdk_private(client.pages, "_patch"),
-            endpoint,
-            page_update_body(
-                fields["description_html"], fields["expected_updated_at"], fields["force"]
-            ),
-        )
+        result = await sdk_call(sdk_private(client.pages, "_patch"), endpoint, fields["update"])
         return await confirm_late_store(
             result,
             lambda: sdk_call(sdk_private(client.pages, "_get"), endpoint),
@@ -329,9 +338,12 @@ async def run_ce_page(
     expected_updated_at,
     force,
 ):
-    """Validate a ce_page request, then run it."""
+    """Validate a ce_page request, then run it; update fields are checked before any request."""
     path = page_request(action, project_id, page_id)
     project_id = canonical_uuid(project_id)
+    update = None
+    if action == "update":
+        update = page_update_body(description_html, expected_updated_at, force, name, access)
     return await run_page_action(
         client,
         workspace,
@@ -344,6 +356,7 @@ async def run_ce_page(
             access=access,
             expected_updated_at=expected_updated_at,
             force=force,
+            update=update,
         ),
     )
 
@@ -414,7 +427,7 @@ def main():
         page_id: str = "",
         name: str = "",
         description_html: str = "",
-        access: int = 1,
+        access: int | None = None,
         expected_updated_at: str = "",
         force: bool = False,
     ) -> dict | list:
