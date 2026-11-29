@@ -1,6 +1,5 @@
 """Project installer adds Plane integration without overwriting another project's work."""
 
-import hashlib
 import http.server
 import json
 import os
@@ -598,27 +597,35 @@ def test_edited_legacy_block_still_refused(tmp_path):
         apply(tmp_path)
 
 
-def legacy_shim_install(path):
+def reindent(text, indent):
+    """The shim as a shfmt hook would re-indent it (-i N, tabs, or -ci's deeper case arms)."""
+    return "\n".join((indent + line.strip()) if line.strip() else "" for line in text.split("\n"))
+
+
+REINDENTS = {"i0": "", "i2": "  ", "i4": "    ", "tabs": "\t", "ci": "      "}
+
+
+def install_reindented_shim(path):
     apply(path)
     shim = path / ".plane/plane.sh"
     assert shim.read_text() == installer["SHIM"]
-    shim.write_text(installer["LEGACY_SHIM"])
+    shim.write_text(reindent(installer["SHIM"], "    "))
     shim.chmod(0o755)
 
 
-def test_revert_restores_install_with_pre_worktree_shim(tmp_path):
-    legacy_shim_install(tmp_path)
+def test_revert_restores_install_with_reindented_shim(tmp_path):
+    install_reindented_shim(tmp_path)
     drop_local(tmp_path)
     revert(tmp_path)
     assert not list(tmp_path.iterdir())
 
 
-def test_repeat_apply_on_pre_worktree_shim_reports_outdated_without_rewriting(tmp_path, capsys):
-    legacy_shim_install(tmp_path)
+def test_repeat_apply_on_reindented_shim_reports_outdated_without_rewriting(tmp_path, capsys):
+    install_reindented_shim(tmp_path)
     capsys.readouterr()
     apply(tmp_path)
     assert "shim is not the current version" in capsys.readouterr().out
-    assert (tmp_path / ".plane/plane.sh").read_text() == installer["LEGACY_SHIM"]
+    assert (tmp_path / ".plane/plane.sh").read_text() == reindent(installer["SHIM"], "    ")
 
 
 def relayout(path, style):
@@ -631,63 +638,116 @@ def relayout(path, style):
 
 
 @pytest.mark.parametrize("style", ["wide", "compact"])
-def test_revert_survives_prettier_style_json_and_shfmt_stable_shell(tmp_path, style):
+def test_revert_survives_prettier_style_json_and_current_shim_unchanged(tmp_path, style):
     apply(tmp_path)
     for rel in (".mcp.json", ".claude/settings.json", ".codex/hooks.json", ".plane/install.json"):
         relayout(tmp_path / rel, style)
     shim = tmp_path / ".plane/plane.sh"
-    assert shim.read_text() == (ROOT / "tests/fixtures/plane.sh.shfmt").read_text()
+    assert shim.read_text() == installer["SHIM"]
     revert(tmp_path)
     assert not (tmp_path / ".mcp.json").exists()
     assert not (tmp_path / ".plane/plane.sh").exists()
     assert not (tmp_path / ".plane/install.json").exists()
 
 
-SHFMT_STYLES = ("i0", "i2ci", "i4")
-SHIM_SOURCES = (
-    "plane.sh",
-    "plane.sh.pre-prompt",
-    "plane.sh.pre-config",
-    "plane.sh.pre-quotes",
-    "plane.sh.pre-venv",
-    "plane.sh.pre-shfmt",
-    "plane.sh.legacy",
-)
-# Every non-current form revert must accept: older templates, and each source in the shfmt
-# styles `-i 0`, `-i 2` (the .shfmt fixtures), `-i 2 -ci` and `-i 4`.
-SHIM_FORMS = [
-    *(f"templates/project/{name}" for name in SHIM_SOURCES[1:]),
-    *(f"tests/fixtures/{name}.shfmt" for name in SHIM_SOURCES[1:]),
-    *(f"tests/fixtures/{name}.shfmt-{style}" for name in SHIM_SOURCES for style in SHFMT_STYLES),
-]
-
-
-@pytest.mark.parametrize("form", SHIM_FORMS)
-def test_revert_accepts_every_known_shim_form(tmp_path, form):
+@pytest.mark.parametrize("style", REINDENTS)
+def test_revert_accepts_the_current_shim_in_every_shfmt_style(tmp_path, style):
     apply(tmp_path)
-    (tmp_path / ".plane/plane.sh").write_text((ROOT / form).read_text())
+    (tmp_path / ".plane/plane.sh").write_text(reindent(installer["SHIM"], REINDENTS[style]))
     revert(tmp_path)
     assert not (tmp_path / ".plane/plane.sh").exists()
 
 
-@pytest.mark.parametrize("form", SHIM_FORMS)
-def test_revert_refuses_one_character_edit_of_any_shim_form(tmp_path, form):
+def test_revert_accepts_crlf_and_trailing_blanks_in_the_shim(tmp_path):
     apply(tmp_path)
     shim = tmp_path / ".plane/plane.sh"
-    shim.write_text((ROOT / form).read_text().replace("exit 2", "exit 3", 1))
+    shim.write_bytes(installer["SHIM"].replace("\n", "  \r\n").encode())
+    revert(tmp_path)
+    assert not shim.exists()
+
+
+@pytest.mark.parametrize("style", REINDENTS)
+def test_revert_refuses_one_word_edit_of_the_shim_in_every_style(tmp_path, style):
+    apply(tmp_path)
+    shim = tmp_path / ".plane/plane.sh"
+    shim.write_text(reindent(installer["SHIM"].replace("exit 2", "exit 3", 1), REINDENTS[style]))
     before = snapshot(tmp_path)
     with pytest.raises(ValueError, match="plane.sh"):
         revert(tmp_path)
     assert snapshot(tmp_path) == before
 
 
-def test_known_shim_digests_equal_non_current_forms():
-    current = hashlib.sha256(installer["SHIM"].encode()).hexdigest()
-    forms = {hashlib.sha256((ROOT / form).read_bytes()).hexdigest() for form in SHIM_FORMS}
-    assert installer["KNOWN_SHIM_SHA256"] == forms - {current}
-    # -i 2 of the current template is the shipped shim itself.
-    shipped = (ROOT / "tests/fixtures/plane.sh.shfmt").read_text()
-    assert shipped == installer["SHIM"]
+def test_known_shim_digests_are_earlier_versions_only():
+    known = installer["KNOWN_SHIM_SHA256"]
+    assert len(known) == 7
+    assert installer["shim_digest"](installer["SHIM"]) not in known
+    assert installer["shim_digest"](installer["SHIM"]) in installer["SHIM_DIGESTS"]
+    assert known <= installer["SHIM_DIGESTS"]
+    assert None not in installer["SHIM_DIGESTS"]
+
+
+@pytest.mark.parametrize("style", REINDENTS)
+def test_normalised_digest_ignores_indentation_style(style):
+    digest = installer["shim_digest"]
+    assert digest(reindent(installer["SHIM"], REINDENTS[style])) == digest(installer["SHIM"])
+
+
+def test_normalised_digest_tells_real_edits_apart():
+    digest, shim = installer["shim_digest"], installer["SHIM"]
+    assert digest(shim.replace("exit 2", "exit 3", 1)) != digest(shim)
+    assert digest(shim + "# note\n") != digest(shim)
+    assert digest(shim.replace("\n", "\n\n", 1)) != digest(shim)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "cat <<EOF\n  indented\nEOF\n",
+        'echo "a\n  b"\n',
+        "echo 'a\n  b'\n",
+        "echo $'a\\\n  b'\n",
+        'echo "a\\\n  b"\n',
+        "echo a\\ \n",
+        "echo a\\\n  b\n",
+        'echo \\# "a\n b"\n',
+        'echo ${x% #*} "a\n b"\n',
+        "echo \\$'a\n b'\n",
+    ],
+)
+def test_normalised_digest_refuses_text_where_whitespace_is_content(text):
+    assert installer["shim_digest"](text) is None
+    assert installer["normalise_shim"](text) is None
+
+
+def test_current_shim_is_line_safe():
+    assert installer["shim_is_line_safe"](installer["SHIM"])
+
+
+def test_shfmt_output_of_the_current_shim_ignores_indentation():
+    shfmt = shutil.which("shfmt")
+    if not shfmt:
+        pytest.skip("shfmt not installed")
+    shim = installer["SHIM"]
+    padded = "\n".join(f"        {line}   " for line in shim.split("\n"))
+
+    def fmt(text):
+        return subprocess.run(  # noqa: S603
+            [shfmt, "-i", "2", "-ln", "bash"],
+            input=text,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    out = fmt(shim)
+    if out.returncode:
+        pytest.skip("shfmt not usable")
+    assert fmt(padded).stdout == out.stdout
+
+
+def test_normalised_digest_allows_quoted_strings_and_comments_on_one_line():
+    text = "# it's fine\n    echo \"${dirs%%$'\\n'*}\" 'a b'\n"
+    assert installer["normalise_shim"](text) == text.replace("    echo", "echo")
 
 
 def test_revert_refuses_semantically_changed_json(tmp_path):
@@ -700,11 +760,6 @@ def test_revert_refuses_semantically_changed_json(tmp_path):
     with pytest.raises(ValueError, match=r"\.mcp\.json"):
         revert(tmp_path)
     assert snapshot(tmp_path) == before
-
-
-def test_shipped_shim_equals_shfmt_output_fixture():
-    shipped = (ROOT / "templates/project/plane.sh").read_text()
-    assert shipped == (ROOT / "tests/fixtures/plane.sh.shfmt").read_text()
 
 
 def enabled(target):
@@ -778,9 +833,7 @@ def old_install(path):
     old = json.loads(settings.read_text())
     del old["enabledMcpjsonServers"]
     settings.write_text(json.dumps(old, indent=2) + "\n")
-    (path / ".plane/plane.sh").write_text(
-        (ROOT / "templates/project/plane.sh.pre-venv").read_text()
-    )
+    (path / ".plane/plane.sh").write_text(reindent(installer["SHIM"], "    "))
 
 
 def test_repeat_apply_on_old_install_names_both_updates_and_changes_nothing(tmp_path, capsys):

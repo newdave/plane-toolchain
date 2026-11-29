@@ -53,69 +53,31 @@ SHIM = (TEMPLATES / "plane.sh").read_text()
 SKILL = (TEMPLATES / "skills/plane-tasks/SKILL.md").read_text(encoding="utf-8")
 # One copy per client: Claude Code reads .claude/skills, Codex and other agents .agents/skills.
 SKILL_PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-tasks/SKILL.md")
-# Shim as installed by PTC-48, before the worktree fallback. Installs made then still carry it:
-# revert accepts it, and apply reports it as outdated without rewriting it.
-LEGACY_SHIM = (TEMPLATES / "plane.sh.legacy").read_text()
-# SHA-256 of every shim version revert accepts besides the current template (exact bytes, no
-# normalisation, so an edited shim is still refused). A target shfmt hook can reformat the
-# shim, so each accepted source is also covered in these shfmt v3.14.1 styles, generated in a
-# directory with no .editorconfig: `-i 0` (tabs, the defaults), `-i 2`, `-i 2 -ci`, `-i 4`.
-# Any other style is refused: `git checkout` (or reconcile by hand) .plane/plane.sh before
-# revert. TO ADD A VERSION: when plane.sh changes, keep the outgoing template in the set
-# (its bytes plus the four shfmt forms) with fixtures under tests/fixtures; the test checks
-# the set equals exactly the digests of the non-current fixture forms.
+# SHA-256 of `shim_digest` (shim text with line endings, indentation and trailing blanks
+# normalised) for every earlier shim version revert and the outdated notice accept. A target
+# shfmt hook can re-indent the shim in any style (`-i N`, tabs, `-ci`); all of them hash the same.
+# Any real content change hashes differently and is refused: `git checkout` (or reconcile by
+# hand) .plane/plane.sh before revert. The current template is matched by SHIM_DIGESTS (its exact text by `text != content`).
+# shfmt also splits one-line `{ ...; }` blocks, so the raw legacy and pre-shfmt shims differ
+# from their shfmt forms. TO ADD A VERSION: when plane.sh changes, record the outgoing
+# template's `shim_digest` here with a comment naming the version; it needs no fixture files.
+# First run test_current_shim_is_line_safe and the whitespace-guard tests on that template: a
+# digest is only safe to record if `shim_is_line_safe` is True for it.
 KNOWN_SHIM_SHA256 = {
-    # plane.sh.legacy (PTC-48 shim; also matched as LEGACY_SHIM text), raw.
-    "553f99744e23a956517c92da48625430921c7fda30f4b46ab8ec86c47cca9308",
-    # plane.sh.legacy, shfmt -i 0.
-    "2f64f488538f08c4d1cf7f395e19923aa9f94f8e0e69c23726cd8d4ba2b4cbe8",
-    # plane.sh.legacy, shfmt -i 2.
-    "915912c27ab6315ac4963a6da4737671b79330ec24da8eb1a5840e2cf57de867",
-    # plane.sh.legacy, shfmt -i 2 -ci.
-    "6a73817b925470f93e9fbb9442b8ed811d05e36dab3057b5d6f7af945c2bbeaf",
-    # plane.sh.legacy, shfmt -i 4.
-    "8b828c55a6399beda01812c860f08954300249c4420c1cbb105619e611c15e54",
-    # plane.sh.pre-shfmt (shim before PTC-54, PTC-47 worktree fallback), raw.
-    "35124f25fcdf23a3c5b300915cf752161e4721201d2cdc19f1fae30be2c73710",
-    # plane.sh.pre-venv (PTC-54 shim before VIRTUAL_ENV clearing), raw. It is also the
-    # shfmt -i 2 form of plane.sh.pre-venv and of plane.sh.pre-shfmt (shfmt-stable).
-    "ba068b6d1f6ad6b1e09c1e6d1e979587eda7ddc675bdfa9dd2d715ef079b97a9",
-    # plane.sh.pre-venv and plane.sh.pre-shfmt, shfmt -i 0 (same bytes from both).
-    "17285686487c6c95aec80260927f4ef7cedf74e1a8d078d5cd630127790eb05e",
-    # plane.sh.pre-venv and plane.sh.pre-shfmt, shfmt -i 2 -ci (same bytes from both).
-    "67c0a37573d63a7ad8a40bd0825a74287ff23b5d8305b78295fd19018aca3d51",
-    # plane.sh.pre-venv and plane.sh.pre-shfmt, shfmt -i 4 (same bytes from both).
-    "fccb403454719381d6e607105361d1feee74465063b67a2730172376b1be43db",
-    # plane.sh.pre-quotes (shim before PTC-76 PLANE_TOOLCHAIN quote stripping), raw and -i 2.
-    "9534600d60faf3c8cf343f46690ba794b26d2099033ab1c927a05b620f66ed57",
-    # plane.sh.pre-quotes, shfmt -i 0.
-    "5ee180219ba62a63a99622bcf6ed63b1d59004114bd7ab5b7abf16a457b7ad97",
-    # plane.sh.pre-quotes, shfmt -i 2 -ci.
-    "3d333a638bc32443f40203e6d3e035de8aebc2205136890ee46dd030d2ceaf60",
-    # plane.sh.pre-quotes, shfmt -i 4.
-    "bf5d23d0062e49a0c79b817fa8f42d5a5ae8cb550f0b0ef62f87986badbdd598",
-    # plane.sh.pre-config (shim before values moved to config/), raw and -i 2.
-    "e7fddf862bbafa97c0290096710f0d7c85e47e3843e0ee50a3ecef2a46656fe5",
-    # plane.sh.pre-config, shfmt -i 0.
-    "0c646a2bfdad71a388b36cdc0717eababe6c318d523d536ad30d533a636c1541",
-    # plane.sh.pre-config, shfmt -i 2 -ci.
-    "c72cf940db29097839da6d0e56653d2f8031f24dea5eef1c7c3ebafa6224b847",
-    # plane.sh.pre-config, shfmt -i 4.
-    "b3946f6369659da6f3c9581654758b5f0e580b8ed0bb2747ca4b53258b6d0bdc",
-    # plane.sh.pre-prompt (shim before the prompt subcommand), raw and -i 2.
-    "f6b281044db35dc9f936909ca12ba75211c94d4f6751914732ef555373f169a4",
-    # plane.sh.pre-prompt, shfmt -i 0.
-    "bbc3fbc5402dc2d86088ea62b46ca0838662eb106fdbd32620e4c6efa7edbd2a",
-    # plane.sh.pre-prompt, shfmt -i 2 -ci.
-    "a66d9be9a937ff8756b93816010646370c0c93d95299122608bb7d8c446fff17",
-    # plane.sh.pre-prompt, shfmt -i 4.
-    "1e3cc1091d67ba051acdc11e6dfbac5709b302baa79073ab0f999dd294260dbe",
-    # plane.sh (current template), shfmt -i 0. Its raw and -i 2 form is SHIM itself.
-    "9c5ce574cfdc1f4525bb48533fb0119d754e95c3398b374747e48b79f308cc12",
-    # plane.sh (current template), shfmt -i 2 -ci.
-    "449a09393ec04352964c7b02ec05b40bb7de23174e06e8ea82e4126f5e382b29",
-    # plane.sh (current template), shfmt -i 4.
-    "f6387a339a7606596a94ea1f75becf459f9af5bc297d95d8c4934cd7c71ea2e3",
+    # PTC-48 shim (before the worktree fallback), as committed.
+    "2a69b70be40af7382b24b451c05abe82ba00096b90d6f0e051729a75e35f365f",
+    # PTC-48 shim after shfmt split its one-line blocks.
+    "1b2b3c433ab51abfaeb4e6afeda571760aa1b02b03af7cdd05183eafaa245941",
+    # Shim before PTC-54 (PTC-47 worktree fallback), as committed.
+    "410a38ee600ce6bd5ecbdf957147d2ff8a2cc8c227764959b3fb2b8bd6dff39e",
+    # PTC-54 shim before VIRTUAL_ENV clearing; also the shfmt form of the one above.
+    "ad0dc15b4bf4313753e81087f9a9b0213e42e71624b87e26773c7106a1c9002d",
+    # Shim before PTC-76 PLANE_TOOLCHAIN quote stripping.
+    "c9988cb07cc0aa7ef1f64a7e51fa51d03fc8d1b11bdab908588b86792a597eaf",
+    # Shim before values moved from .plane/ to config/.
+    "bd2e746a754eb1a714b48135e8762dac31944cbe377a5ee781f24ebaf29b3eb6",
+    # Shim before the prompt subcommand (PTC-126).
+    "3a8d45936fdf925b083c0d6ca38830f967e44c096fb56cee93435a1ecfccbc4a",
 }
 SETTING_NAMES = ("PLANE_MCP_URL", "PLANE_WORKSPACE", "PLANE_PROJECT")
 # Installs before the move kept the values in .plane/ behind this file; revert still removes it.
@@ -174,7 +136,100 @@ class Changed(ValueError):
     """An installed artefact no longer matches what the installer wrote."""
 
 
-def insert_file(content, *, reuse=False, also=(), digests=()):
+def shim_is_line_safe(text):
+    """True when per-line whitespace cannot change what bash does with the text.
+
+    Conservative: refuses a here-doc, any quote spanning lines, a backslash before a newline, a
+    `#` inside `${...}` or right after an operator, and anything it cannot follow.
+    """
+    if "<<" in text:
+        return False
+    quote, depth, boundary, i = None, 0, True, 0
+    while i < len(text):
+        c = text[i]
+        if c == "\n" and quote:
+            return False
+        if quote is None:
+            if c == "\\":
+                if text[i + 1 : i + 2] == "\n":
+                    return False
+                i += 2
+                boundary = False
+                continue
+            if c == "#" and boundary:
+                if depth:
+                    return False
+                i = text.find("\n", i)
+                if i < 0:
+                    break
+                continue
+            if c == "#" and text[i - 1 : i] in tuple("|&()<>{}`"):
+                return False
+            if c == "$" and text[i + 1 : i + 2] == "'":
+                quote = "$'"
+                i += 2
+                continue
+            if c == "$" and text[i + 1 : i + 2] == "{":
+                depth += 1
+                i += 2
+                boundary = False
+                continue
+            if c == "{" and depth:
+                depth += 1
+            elif c == "}" and depth:
+                depth -= 1
+            elif c in "'\"":
+                quote = c
+            boundary = c in " \t\n;"
+        elif quote == "'":
+            if c == "'":
+                quote, boundary = None, False
+        else:
+            if c == "\\":
+                if text[i + 1 : i + 2] == "\n":
+                    return False
+                i += 1
+            elif c == quote[-1]:
+                quote, boundary = None, False
+        i += 1
+    return quote is None and depth == 0
+
+
+def normalise_shim(text):
+    """Shim text with line endings and per-line indentation and trailing blanks removed.
+
+    This covers every re-indentation a shfmt hook makes (`-i N`, tabs, `-ci`). Comments and the
+    words on each line are untouched. Returns None when a quoted string or here-doc spans
+    lines, where whitespace is content and must match exactly.
+    """
+    text = text.replace("\r\n", "\n")
+    if not shim_is_line_safe(text):
+        return None
+    lines = []
+    for line in text.split("\n"):
+        bare = line.rstrip(" \t")
+        if bare != line and bare.endswith("\\"):
+            return None  # `\ ` escapes a space; stripping it would make a line continuation
+        lines.append(bare.lstrip(" \t"))
+    return "\n".join(lines)
+
+
+def shim_digest(text):
+    """SHA-256 of the normalised shim, or None when it cannot be normalised safely."""
+    norm = normalise_shim(text)
+    return None if norm is None else hashlib.sha256(norm.encode()).hexdigest()
+
+
+# Every shim revert accepts: earlier versions, and the current one re-indented. Never None, which
+# `shim_digest` returns for text it cannot normalise safely.
+SHIM_DIGESTS = (KNOWN_SHIM_SHA256 | {shim_digest(SHIM)}) - {None}
+
+
+def sha256_text(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def insert_file(content, *, reuse=False, also=(), digests=(), digest=sha256_text):
     def insert(old):
         # Revert keeps an identical .gitignore while ignored local files remain.
         if old is not None and not (reuse and old == content):
@@ -182,7 +237,7 @@ def insert_file(content, *, reuse=False, also=(), digests=()):
         return content
 
     def remove(text, created):
-        known = hashlib.sha256(text.encode()).hexdigest() in digests
+        known = digest(text) in digests
         if text != content and text not in also and not known:
             raise Changed("changed since installation")
         return None
@@ -353,7 +408,7 @@ def remove_ignore(text, created):
 
 KINDS = {
     "ignore": (insert_ignore, remove_ignore),
-    "shim": insert_file(SHIM, also=(LEGACY_SHIM,), digests=KNOWN_SHIM_SHA256),
+    "shim": insert_file(SHIM, digests=SHIM_DIGESTS, digest=shim_digest),
     "gitignore": insert_file(GITIGNORE, reuse=True),
     "include": insert_file("@AGENTS.md\n"),
     # A checkout with autocrlf, or an editor, may have converted the line endings; accept those.
@@ -791,8 +846,7 @@ def outdated(target, receipt):
                 "Revert, then apply again to get the current block."
             )
         if entry["kind"] == "shim" and text != SHIM:
-            digest = hashlib.sha256(text.encode()).hexdigest()
-            if text == LEGACY_SHIM or digest in KNOWN_SHIM_SHA256:
+            if shim_digest(text) in SHIM_DIGESTS:
                 print(
                     f"{rel}: shim is not the current version. Revert, then apply again "
                     "to update this installation."
