@@ -1,0 +1,19 @@
+docs/extensions.md
+  s_846b5cbeeef106::t_7280d862fabb5e 73-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "440e6f14d7c474e1e0eedee82ae8f9dc881295a7",
+  "prompts": {},
+  "sessions": {
+    "s_846b5cbeeef106": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "089e7e3f-2615-40eb-8fe7-bcbb266a1c2a",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
