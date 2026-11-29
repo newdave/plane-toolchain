@@ -94,9 +94,35 @@ Keep all four. Nothing upstream replaces them, and nothing needs to change in co
 - The adapter therefore stays the only Pages path for an API key. It adds the `ce-pages`
   routes inside Plane's Django process and keeps Plane's permissions
   (`docs/extensions.md`). Update is still the only edit path.
-- The Pages backend is the one adapter that imports Plane internals. `docs/extensions.md`
-  records that no import, model field, route, serializer or permission rule it uses was
-  removed or renamed in v1.5.1. This review did not repeat that check.
+- The Pages backend is the one adapter that imports Plane internals, so its symbols were
+  checked one by one at v1.5.1 (`makeplane/plane@v1.5.1`; paths under `apps/api/plane/`
+  unless `apps/live/` is given). The list comes from `pages_backend.py`, not from memory.
+  All 14 groups below exist with the shape the adapter needs: 9 are the same as at v1.4.3
+  and 5 changed in ways the adapter tolerates (marked "changed"). None is missing.
+
+  | Symbol the adapter uses | v1.5.1 location | Result |
+  | --- | --- | --- |
+  | `BaseAPIView` (`api.views.base`) | `api/views/base.py:52` | changed: `initial()` now rejects a body that is not an object or array with 400. The adapter already refuses such bodies itself |
+  | `ProjectPagePermission` (`app.permissions`) | `app/permissions/page.py:18`, exported `permissions/__init__.py:23` | changed: a guest who does not own the page is refused unless `guest_view_all_features` (`page.py:61-64`). The adapter already applies that rule in `visible()` |
+  | `PageViewSet.permission_classes == [ProjectPagePermission]` (startup guard) | `app/views/page/base.py:80` | same, so the guard still passes |
+  | `PageSerializer` and its `create` context keys `project_id`, `owned_by_id`, `description_json`, `description_binary`, `description_html` | `app/serializers/page.py:25, 71-77` | changed: `is_locked`, `archived_at`, `updated_at` and others are read-only (`:59-69`) and `create` sanitises `description_html` again (`:79-87`). The adapter sets none of those through the serializer; the double sanitising is harmless |
+  | `PageDetailSerializer` | `app/serializers/page.py:148` | same fields; adds `validate_description_html` |
+  | `PageBinaryUpdateSerializer` (`description_binary`, `description_html`, `description_json`) | `app/serializers/page.py:198-203` | same |
+  | `page_transaction(new_description_html, old_description_html, page_id)` | `bgtasks/page_transaction_task.py:85` | same file as v1.4.3 |
+  | `Page` fields `description_html`, `description_json`, `description_binary`, `owned_by`, `access`, `archived_at`, `is_locked`, `parent`, `updated_at`; `Page.save()` derives `description_stripped` | `db/models/page.py:23, 32-48, 70-77`; `updated_at` is `auto_now` (`db/mixins.py:20`) | same file as v1.4.3 |
+  | `PageVersion` fields `page_id`, `workspace_id`, `owned_by_id`, `last_saved_at`, `description_*` | `db/models/page.py:158-165` | same file as v1.4.3 |
+  | `project_pages__project_id` and `project_pages__deleted_at` lookups (`ProjectPage`) | `db/models/page.py:135-138` | same file as v1.4.3 |
+  | `Project` (`archived_at`, `guest_view_all_features`) and `ProjectMember` (`role`, `is_active`); guest role `5` | `db/models/project.py:68, 102, 116, 260, 269, 274`; `ROLE.GUEST = 5` at `:27` | changed: `Project` gains a timezone change tracker (`:68, 168-222`) that does not touch these fields. All `db.models` exports are still present (`db/models/__init__.py:51-57`) |
+  | `redis_instance()` | `settings/redis.py:9` | changed: builds the client with `Redis.from_url`; same name and no arguments |
+  | Live admin channel `hocuspocus:admin` and the `force_close` message (`command`, `docId`, `reason`, `code` 4000, `originServer`, `timestamp`; reason `admin_request`) | `apps/live/src/extensions/redis.ts:28, 56-70`; `apps/live/src/types/admin-commands.ts:13, 18, 34-41`; `apps/live/src/extensions/force-close-handler.ts:36, 69` (50 ms wait) | same as v1.4.3 (`redis.ts:26`) except the client calls are awaited |
+  | Live `POST /live/convert-document/` (`description_html`, `variant` `document`; reply `description_json`, `description_binary`) | `apps/live/src/controllers/document.controller.ts:17-28, 36-45`; `apps/live/src/env.ts:21` (`/live`) | same |
+
+  `track_page_version` still reads the missing `Page.description`
+  (`bgtasks/page_version_task.py:45`), so the adapter still does not queue it.
+  The adapter's startup guards fail closed on drift: an import error, or a changed
+  `PageViewSet.permission_classes`, stops the Django process (`RuntimeError`) instead of
+  serving Pages. A changed field name or serializer context key would not be caught at
+  startup; only the live check (PTC-166) can confirm those at run time.
 
 ## Consequences
 
