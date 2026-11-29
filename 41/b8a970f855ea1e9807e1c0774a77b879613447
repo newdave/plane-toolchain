@@ -1,0 +1,50 @@
+tests/fixtures/plane.sh.pre-prompt.shfmt-i4
+  s_60cefad1b994bf::t_374642e599c2d9 1-79
+tests/fixtures/plane.sh.pre-prompt.shfmt
+  s_60cefad1b994bf::t_374642e599c2d9 1-79
+tests/fixtures/plane.sh.shfmt
+  s_60cefad1b994bf::t_374642e599c2d9 3,67-79,89
+tests/fixtures/plane.sh.shfmt-i2ci
+  s_60cefad1b994bf::t_374642e599c2d9 3,67-79,89
+docs/project-install.md
+  s_60cefad1b994bf::t_176956b3ef36b0 18,71
+  s_60cefad1b994bf::t_e65d4443e24adc 72
+tests/fixtures/plane.sh.pre-prompt.shfmt-i0
+  s_60cefad1b994bf::t_374642e599c2d9 1-79
+scripts/install_project.py
+  s_60cefad1b994bf::t_498ae93534481d 105-107,109,111,113-118
+tests/test_project_install.py
+  s_60cefad1b994bf::t_498ae93534481d 632
+scripts/plane-prompt.zsh
+  s_60cefad1b994bf::t_9fdfa45115b7ff 4-6,21,45,61
+templates/project/plane.sh
+  s_60cefad1b994bf::t_e618451e1cd4eb 3,67-79,89
+tests/fixtures/plane.sh.shfmt-i4
+  s_60cefad1b994bf::t_374642e599c2d9 3,67-79,89
+templates/project/plane.sh.pre-prompt
+  s_60cefad1b994bf::t_e618451e1cd4eb 1-79
+tests/fixtures/plane.sh.shfmt-i0
+  s_60cefad1b994bf::t_374642e599c2d9 3,67-79,89
+tests/fixtures/plane.sh.pre-prompt.shfmt-i2ci
+  s_60cefad1b994bf::t_374642e599c2d9 1-79
+tests/test_project_prompt_shim.py
+  s_60cefad1b994bf::t_96ff4c770db8f7 1-106
+CHANGELOG.md
+  s_60cefad1b994bf::t_176956b3ef36b0 9-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "41b8a970f855ea1e9807e1c0774a77b879613447",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
