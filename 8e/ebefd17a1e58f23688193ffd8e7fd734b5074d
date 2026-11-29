@@ -1,0 +1,55 @@
+tests/test_workspace_rename_deploy_apply.py
+  s_60cefad1b994bf::t_405973cf2fd986 345,348
+src/plane_toolchain/workspace_rename_backend_restore.py
+  s_60cefad1b994bf::t_60a93436995295 52-55,57,59,61,88-89,140-143
+tests/fake_orm.py
+  s_60cefad1b994bf::t_b843797405c51d 354-356,374-377,380-382
+src/plane_toolchain/workspace_rename.py
+  s_60cefad1b994bf::t_60a93436995295 63-64,212-213
+src/plane_toolchain/workspace_rename_backend_django.py
+  s_60cefad1b994bf::t_2161f602e74425 28
+  s_60cefad1b994bf::t_60a93436995295 49-62,201-203,207-212,221,224-225
+tests/test_workspace_rename_journal_stream.py
+  s_60cefad1b994bf::t_b96652c50f2f67 146
+  s_60cefad1b994bf::t_da345d2873f2f5 8
+  s_60cefad1b994bf::t_8d1e5686ece2f8 59
+  s_60cefad1b994bf::t_183de05a927e08 131,142,147
+  s_60cefad1b994bf::t_4b88465c12066e 101,125-126,133-134,136,138
+  s_60cefad1b994bf::t_9ba54900b92c27 1-7,9-58,60-100,102-124,127-130,132,135,137,139-141,143-145,148-149
+CHANGELOG.md
+  s_60cefad1b994bf::t_d0698c9655749c 19
+src/plane_toolchain/workspace_rename_snippet.py
+  s_60cefad1b994bf::t_af32b2a295e1db 139-147,200-202,210-212,223-224,257,267-289,313-314,506
+docs/workspace-rename.md
+  s_60cefad1b994bf::t_b843797405c51d 82
+src/plane_toolchain/workspace_rename_revert.py
+  s_60cefad1b994bf::t_781b62d6b19938 7-8,54,189
+  s_60cefad1b994bf::t_a22bdc2d9c2d4d 190-191,197,202
+tests/fake_docker.py
+  s_60cefad1b994bf::t_b843797405c51d 59,262
+tests/support_workspace_rename_deploy.py
+  s_60cefad1b994bf::t_b843797405c51d 189
+tests/test_workspace_rename_deploy_revert.py
+  s_60cefad1b994bf::t_405973cf2fd986 43
+  s_60cefad1b994bf::t_3100553590c82f 3,45-47
+src/plane_toolchain/workspace_rename_receipt.py
+  s_60cefad1b994bf::t_d7d104702b39fd 207,212
+  s_60cefad1b994bf::t_781b62d6b19938 396,398
+  s_60cefad1b994bf::t_01916f3ade803e 193-195,200,202-206,208-211,213-231
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "8eebefd17a1e58f23688193ffd8e7fd734b5074d",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
