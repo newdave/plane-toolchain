@@ -56,9 +56,9 @@ Keep all four. Nothing upstream replaces them, and nothing needs to change in co
   `snoozed_till` and `duplicate_to` (`serializers/intake.py:97-99` at v1.5.1), which is what
   `ce_intake` relies on.
 - Behaviour upstream changed, not the route. v1.5.1 returns 403 unless the caller created the
-  item or is a project or workspace admin (`views/intake.py:365-376`; v1.4.3 had no such
-  check). The triage fields are still applied only for project role above member (`views/intake.py:428`
-  at v1.5.1, `:398` at v1.4.3). `ce_intake` already surfaces the 403 and rereads to detect a
+  item or is a project or workspace admin (`views/intake.py:365-376`; v1.4.3 had no creator/admin
+  403 on the update path). The triage fields are still applied only for project role above member
+  (`views/intake.py:428` at v1.5.1, `:398` at v1.4.3). `ce_intake` already surfaces the 403 and rereads to detect a
   silent no-op, so no code change is needed.
 
 ### `ce_workitem_relation`: keep
