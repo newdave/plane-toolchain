@@ -342,9 +342,10 @@ def test_partial_restore_and_every_skip_reach_the_operator(host, capsys):
         "plane-api",
         wr.snippet_source(),
         "restore",
-        {"old": OLD, "new": NEW, "journal": host.journal()},
+        {"old": OLD, "new": NEW},
         host.directory,
         host.fake.popen,
+        journal=host.journal(),
     )
     wr.report("restore", summary, events)
     out = capsys.readouterr().out

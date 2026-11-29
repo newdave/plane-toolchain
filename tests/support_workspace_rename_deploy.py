@@ -186,7 +186,7 @@ class Host:
         self.fake = make_fake_docker()
         self.orm = rename_orm()
         self.orm.cache["session:x"] = "kept until flush"
-        self.shell = ManageShell(self.orm)
+        self.shell = ManageShell(self.orm, docker=self.fake)
         self.fake.on_manage_shell = self.shell
         self.directory = tmp_path / "receipts"
         self.clock = Clock()

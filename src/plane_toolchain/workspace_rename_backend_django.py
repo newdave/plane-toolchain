@@ -25,6 +25,7 @@ if "validate_slug" not in globals():  # absent only when imported outside the sh
         step_slug,
     )
     from plane_toolchain.workspace_rename_backend_restore import (  # noqa: F401
+        _Refuse,
         flush_cache,
         health,
         restore,
@@ -43,6 +44,20 @@ def _read_ack():
     written: step_slug rolls back, step_rows stops before the row."""
     if sys.stdin.buffer.readline() != b"ack\n":
         raise JournalNotAcked("journal line not acknowledged")
+
+
+def _stdin_journal(stdin):
+    """Yield the journal records the host streams after the program: one JSON object per line,
+    ended by an empty line. Input that ends first (the host was killed mid-stream) or a line
+    that is not JSON refuses the journal; `restore` has written nothing by then."""
+    while True:
+        raw = stdin.readline()
+        if raw == b"\n":
+            return
+        try:
+            yield json.loads(raw)
+        except ValueError:  # includes the empty read at end of input
+            raise _Refuse("journal_invalid") from None
 
 
 OPERATIONS = {
@@ -183,12 +198,18 @@ def _django_orm():
     return orm
 
 
-def _main(request, orm_factory, convert_factory, out, probe_factory=None, ack=_read_ack):
+def _main(
+    request, orm_factory, convert_factory, out, probe_factory=None, ack=_read_ack, stdin=None
+):
     """Run one request, writing each event as one sorted-key JSON line through `out`. After a
     `journal` line, `ack()` must return before the operation goes on (and writes the row).
 
-    The request carries everything an operation needs, including restore's journal: stdin
-    carries the request and program first (see the host's BOOTSTRAP), then only acks."""
+    The request carries everything an operation needs except restore's journal: stdin carries
+    the request and program first (see the host's BOOTSTRAP), then that journal when the
+    request says `journal_stream` (`stdin` defaults to sys.stdin.buffer), then only acks."""
+    args = request["args"]
+    if args.get("journal_stream") is True:
+        args = {**args, "journal": _stdin_journal(stdin or sys.stdin.buffer)}
 
     def emit(event):
         out(json.dumps(event, sort_keys=True))
@@ -197,11 +218,11 @@ def _main(request, orm_factory, convert_factory, out, probe_factory=None, ack=_r
 
     run(
         request["op"],
-        request["args"],
+        args,
         orm_factory(),
         emit,
-        convert_factory(request["args"]),
-        probe_factory(request["args"]) if probe_factory else None,
+        convert_factory(args),
+        probe_factory(args) if probe_factory else None,
     )
 
 

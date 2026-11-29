@@ -4,8 +4,8 @@ import os
 
 from plane_toolchain.remote import say
 from plane_toolchain.workspace_rename_receipt import (
-    journal_workspace,
-    load_journal,
+    iter_journal,
+    journal_scan,
     load_receipt,
     set_receipt_field,
     step_order,
@@ -39,7 +39,6 @@ def revert_restore_rows(run):
     args = {
         "old": run["old"],
         "new": run["new"],
-        "journal": run["records"],
         "workspace_id": run["workspace_id"],
     }
     summary, events = run_snippet(
@@ -52,6 +51,7 @@ def revert_restore_rows(run):
         uid,
         run["names"].values(),
         run["idle"],
+        journal=iter_journal(directory, uid),  # streamed on stdin, never held whole
     )
     report("restore", summary, events)
     crash("after_restore")
@@ -186,20 +186,20 @@ def run_revert(data, seams):
             raise RuntimeError("receipt state is unknown")
         if step == "reverted":
             return "Revert already complete"
-        records = load_journal(directory, uid)  # the current journal only, never a rotated one
-        workspace_id = journal_workspace(records)
-        if records and workspace_id is None:
+        # The current journal only, never a rotated one; scanned line by line.
+        count, workspace_id = journal_scan(directory, uid)
+        if count and workspace_id is None:
             raise RuntimeError("journal has no workspace record")
         origin = step if phase == "apply" else receipt.get("reverted_from")
         committed = origin in applied and applied.index(origin) >= applied.index("slug_done")
         restore_needed = False
         if phase == "apply" or step == "reverting":
-            if not records and committed:
+            if not count and committed:
                 raise RuntimeError(
                     "journal is empty but the receipt is past the slug change; restore "
                     "backup.dump by hand as the last resort"
                 )
-            if records:
+            if count:
                 state = run_slug_state(run, workspace_id)
                 if state == "unknown":
                     raise RuntimeError(
@@ -226,7 +226,6 @@ def run_revert(data, seams):
         say("Resuming the revert from step " + step)
 
     run.update(
-        records=records,
         workspace_id=workspace_id,
         origin=origin,
         restore_needed=restore_needed,

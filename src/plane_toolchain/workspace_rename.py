@@ -60,6 +60,8 @@ from plane_toolchain.workspace_rename_run import run_directory, seam_uid
 from plane_toolchain.workspace_rename_snippet import (
     APPLY_OPS,
     BOOTSTRAP,
+    JOURNAL_BATCH,
+    JOURNAL_END,
     KILL_WAIT,
     KILLER,
     SHELL,
@@ -207,6 +209,8 @@ SHIPPED_CONSTANTS = {
     "TIMEOUT_CHECK_SECONDS": TIMEOUT_CHECK_SECONDS,
     "CONTAINER_GRACE": CONTAINER_GRACE,
     "SNIPPET_IDLE_SECONDS": SNIPPET_IDLE_SECONDS,
+    "JOURNAL_BATCH": JOURNAL_BATCH,
+    "JOURNAL_END": JOURNAL_END,
     "KILL_WAIT": KILL_WAIT,
     "SNIPPET_MARKER": SNIPPET_MARKER,
     "STUCK": STUCK,

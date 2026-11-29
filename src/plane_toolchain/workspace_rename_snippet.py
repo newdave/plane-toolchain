@@ -136,6 +136,15 @@ SHELL = ("python", "manage.py", "shell")
 # (the request line and the snippet) from stdin and run them. Stdin then stays open for acks:
 # the host writes `ack` after each journal line is fsynced, and the snippet waits for it before
 # the write that line covers. Plain `manage.py shell` would read stdin to its end first.
+# A restore also gets its journal there, after the program (see JOURNAL_END).
+JOURNAL_BATCH = 1 << 20  # bytes of journal lines written to stdin at once
+
+
+# Ends a streamed journal: one empty line after the records (one JSON object per line). Without
+# it (a host killed mid-stream) the snippet refuses the journal and writes nothing.
+JOURNAL_END = b"\n"
+
+
 BOOTSTRAP = (
     "import sys; exec(sys.stdin.buffer.read(int(sys.stdin.buffer.readline())).decode('utf-8'))"
 )
@@ -188,7 +197,9 @@ def stop_snippet(api, token, popen):
     return run_killer(api, token, popen) == "gone"
 
 
-def run_snippet(api, snippet, op, args, directory, popen, uid=None, hide=(), idle=None):
+def run_snippet(
+    api, snippet, op, args, directory, popen, uid=None, hide=(), idle=None, journal=None
+):
     """Run one snippet operation through `docker exec -i <api> python manage.py shell`.
 
     The program runs as `manage.py shell -c BOOTSTRAP`. Stdin is a length line, then the
@@ -196,7 +207,9 @@ def run_snippet(api, snippet, op, args, directory, popen, uid=None, hide=(), idl
     line by line; non-JSON lines are ignored and never echoed. Each `journal` event is appended
     to the journal (fsynced) and only then acknowledged with an `ack` line on stdin; the
     snippet writes the row it covers only after that ack. Journal lines are never kept or
-    printed. Returns (summary or None, other events). A non-zero exit gives no summary.
+    printed. A `journal` (an iterable of records, for restore) is streamed on stdin after the
+    program, one JSON line per record and then JOURNAL_END, so the program stays small however
+    large the journal is; the request only says `journal_stream`. Returns (summary or None, other events). A non-zero exit gives no summary.
     Stderr goes to a temporary file. Without a summary, an `exit` event carries the exit code
     and snippet_cause (exception class and redacted stderr tail; `hide` names are masked).
 
@@ -207,6 +220,8 @@ def run_snippet(api, snippet, op, args, directory, popen, uid=None, hide=(), idl
     the process is confirmed gone. If that cannot be confirmed the failure is a STUCK one:
     callers must not restart services or reset the receipt then.
     """
+    if journal is not None:
+        args = {**args, "journal_stream": True}
     request = json.dumps({"op": op, "args": args}, sort_keys=True)
     source = "RENAME_REQUEST = __import__('json').loads(" + repr(request) + ")\n" + snippet
     # `check` and `slugs` only read and take no lock, so their marker is not a directory's: a
@@ -239,6 +254,7 @@ def run_snippet(api, snippet, op, args, directory, popen, uid=None, hide=(), idl
             popen,
             uid,
             SNIPPET_IDLE_SECONDS if idle is None else idle,
+            journal,
         )
         if summary is None:
             code = process.wait()
@@ -248,9 +264,29 @@ def run_snippet(api, snippet, op, args, directory, popen, uid=None, hide=(), idl
     return summary, events
 
 
-def read_snippet(process, source, api, op, token, directory, popen, uid, idle):
-    """run_snippet's loop: pipe `source` to the started snippet `process`, then read its
-    output; returns (summary, events)."""
+def stream_journal(process, records, arm):
+    """Write `records` to the snippet's stdin as batched JSON lines, then JOURNAL_END. `arm`
+    restarts the idle deadline after each batch. A snippet that refused and exited closes the
+    pipe: stop writing, its refusal is read from stdout."""
+    batch, size = [], 0
+    try:
+        for record in records:
+            line = json.dumps(record, sort_keys=True, separators=(",", ":")).encode() + b"\n"
+            batch.append(line)
+            size += len(line)
+            if size >= JOURNAL_BATCH:
+                process.stdin.write(b"".join(batch))
+                batch, size = [], 0
+                arm()
+        process.stdin.write(b"".join(batch) + JOURNAL_END)
+        process.stdin.flush()
+    except BrokenPipeError:
+        pass
+
+
+def read_snippet(process, source, api, op, token, directory, popen, uid, idle, journal=None):
+    """run_snippet's loop: pipe `source` (and the `journal` records, if any) to the started
+    snippet `process`, then read its output; returns (summary, events)."""
     summary, events = None, []
     expired, timer = [], []
 
@@ -274,6 +310,8 @@ def read_snippet(process, source, api, op, token, directory, popen, uid, idle):
         program = source.encode()
         process.stdin.write(str(len(program)).encode() + b"\n" + program)
         process.stdin.flush()  # stdin stays open: the acks follow
+        if journal is not None:
+            stream_journal(process, journal, arm)
         for raw in process.stdout:
             arm()
             try:
@@ -465,6 +503,7 @@ SHIPPED = (
     is_stuck,
     stop_snippet,
     run_snippet,
+    stream_journal,
     read_snippet,
     report,
     snippet_ok,

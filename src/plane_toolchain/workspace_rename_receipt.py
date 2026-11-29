@@ -190,26 +190,45 @@ def append_journal(directory, record, uid=None):
                 os.close(parent)
 
 
-def load_journal(directory, uid=None):
-    """Return journal records. A torn trailing line is ignored; any other bad line is refused."""
+def iter_journal(directory, uid=None):
+    """Yield journal records one line at a time. A torn trailing line (no newline) is ignored;
+    any other bad line is refused. The path is checked when iteration starts."""
     uid = os.geteuid() if uid is None else uid
     secure_receipt_dir(directory, uid)
     path = pathlib.Path(directory) / "records.jsonl"
     if not os.path.lexists(path):
-        return []
+        return
     private_file_check(path, uid, False)
-    lines = path.read_bytes().split(b"\n")
-    records = []
-    for index, raw in enumerate(lines):
-        if not raw:
-            continue
-        try:
-            records.append(json.loads(raw))
-        except ValueError:
-            if index == len(lines) - 1:
-                break  # torn final line: the crash happened mid-append
-            raise RuntimeError("journal has a corrupt line") from None
-    return records
+    with open(path, "rb") as handle:
+        for raw in handle:
+            if not raw.strip(b"\n"):
+                continue
+            try:
+                record = json.loads(raw)
+            except ValueError:
+                if not raw.endswith(b"\n"):
+                    return  # torn final line: the crash happened mid-append
+                raise RuntimeError("journal has a corrupt line") from None
+            yield record
+
+
+def load_journal(directory, uid=None):
+    """Return journal records (see iter_journal), all in memory."""
+    return list(iter_journal(directory, uid))
+
+
+def journal_scan(directory, uid=None):
+    """(record count, journalled workspace id) from one line-by-line pass; two ids refuse."""
+    count = 0
+
+    def counted():
+        nonlocal count
+        for record in iter_journal(directory, uid):
+            count += 1
+            yield record
+
+    workspace_id = journal_workspace(counted())
+    return count, workspace_id
 
 
 def set_receipt_field(directory, name, value, uid=None):
@@ -374,7 +393,9 @@ SHIPPED = (
     receipt_dir,
     repair_journal_tail,
     append_journal,
+    iter_journal,
     load_journal,
+    journal_scan,
     sha256_file,
     leftover_files,
     journal_workspace,

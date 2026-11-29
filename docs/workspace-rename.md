@@ -79,7 +79,7 @@ The code is tested against fakes, not a real Plane. Verify these against a Plane
 
 The owner should run `mise run owner:plane-workspace-rename:check` once against the real v1.4.3 deployment (or a copy) and record the result: the probe has only been run against fakes.
 
-- The snippet runs as `python manage.py shell -c <bootstrap>`, which reads a length line and then the program from stdin and leaves stdin open for the journal acknowledgements. A passing `check` shows that `shell -c` runs it; the acknowledgement path itself first runs in apply's slug step, whose transaction rolls back if an acknowledgement does not arrive.
+- The snippet runs as `python manage.py shell -c <bootstrap>`, which reads a length line and then the program from stdin and leaves stdin open for the journal acknowledgements. A restore also reads its journal from stdin after the program, one record per line and then an empty line, so the program size does not depend on the journal; the snippet validates every record before it writes anything, and refuses a stream that ends early. A passing `check` shows that `shell -c` runs it; the acknowledgement path itself first runs in apply's slug step, whose transaction rolls back if an acknowledgement does not arrive.
 
 - `EmailNotificationLog` exists (table `email_notification_logs`) and has no workspace column. The snippet attributes a row to the old workspace when its `data` names `workspace_slug` with the old slug. A reused old slug or a nested key could match unrelated logs, so prefer the top-level key.
 - `Description.workspace_id` exists (table `descriptions`), and comments link to a `Description` row.

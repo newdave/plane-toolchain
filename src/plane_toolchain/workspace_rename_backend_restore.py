@@ -49,14 +49,16 @@ def _restore_plan(args):
     """Validate the request's journal; return (workspace_id, {(table, id): originals}).
 
     Generations: a rolled-back step_slug leaves journal lines that a rerun repeats, so the
-    first original per (table, id, column) wins. Raises _Refuse before anything is written."""
+    first original per (table, id, column) wins. Raises _Refuse before anything is written.
+
+    `args["journal"]` is a list or an iterator (the streamed journal, read record by record).
+    The whole journal is validated here, before restore writes anything."""
     records = args.get("journal")
-    if not isinstance(records, list):
+    if not isinstance(records, list) and not hasattr(records, "__next__"):
         raise _Refuse("journal_invalid")
-    if not records:
-        raise _Refuse("journal_empty")
-    workspace_id, rows = None, {}
+    workspace_id, rows, seen = None, {}, False
     for record in records:
+        seen = True
         if not isinstance(record, dict) or not isinstance(record.get("id"), str):
             raise _Refuse("journal_invalid")
         if record.get("kind") == "workspace":
@@ -83,6 +85,8 @@ def _restore_plan(args):
         originals = rows.setdefault((table, record["id"]), {})
         for column, value in values.items():
             originals.setdefault(column, value)
+    if not seen:
+        raise _Refuse("journal_empty")
     if workspace_id is None:
         raise _Refuse("workspace_record_missing")
     given = args.get("workspace_id")
@@ -133,9 +137,10 @@ def _restore_row(orm, table, row_id, originals, workspace_id, old, new, hosts):
 def restore(args, orm, emit):
     """Write each journalled original back with queryset `.update()`, in one transaction.
 
-    The journal arrives in the request (`args["journal"]`, the T5 records), because stdin
-    carries the program (and then only acks) under `manage.py shell -c BOOTSTRAP`. The
-    journal's workspace id must hold NEW (or OLD, once restored), and no other workspace may
+    The journal (the T5 records) arrives as `args["journal"]`: a list, or under the shipped tail
+    an iterator over the lines the host streams on stdin after the program (the request only
+    says `journal_stream`), so the program text does not grow with the journal. It is read and
+    validated whole before the first write. The journal's workspace id must hold NEW (or OLD, once restored), and no other workspace may
     hold OLD. Rows that no longer hold the
     expected rewrite are skipped and reported, and the summary is then `ok:false, partial:true`.
     Never calls Live. Idempotent."""

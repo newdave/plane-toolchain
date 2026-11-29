@@ -56,6 +56,7 @@ class FakeDocker:
         # `exec ... manage.py shell`; pg_dump* serve the backup stream; queue_depths is one
         # RabbitMQ depth per probe (the last repeats); crash_at arms a one-shot Killed.
         self.on_manage_shell = None
+        self.shell_tail = b""  # stdin after the program: a streamed journal, then acks
         self.pg_dump = b"PGDMP-fake-dump"
         self.pg_dump_code = 0
         self.pg_dump_stderr = b""
@@ -258,7 +259,7 @@ class FakeDocker:
             assert self.on_manage_shell is not None, "no manage.py shell handler set"
             if "-c" in rest:  # BOOTSTRAP: a length line, then exactly that many program bytes
                 length, _, body = (input or b"").partition(b"\n")
-                input = body[: int(length)]
+                input, self.shell_tail = body[: int(length)], body[int(length) :]
             if self.snippet_outlives_client:
                 self.procs.append(env.get("PLANE_RENAME_RUN", ""))
             stdout, code = self.on_manage_shell((input or b"").decode())

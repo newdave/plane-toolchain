@@ -351,8 +351,9 @@ class ManageShell:
     The program runs before the host reads any output, so the host's acks cannot reach it:
     stdin answers `ack` to every read instead, counted in `acks` (compare FakeDocker.acks)."""
 
-    def __init__(self, orm, live=None, api_status=200):
-        self.orm, self.live = orm, live or FakeLiveService()
+    def __init__(self, orm, live=None, api_status=200, docker=None):
+        self.orm, self.live, self.docker = orm, live or FakeLiveService(), docker
+        self.program_sizes, self.streamed = [], []
         self.api = {"status": api_status}
         self.requests = []
         self.die_at = None
@@ -370,8 +371,15 @@ class ManageShell:
         namespace = {"__name__": "__main__"}
         shell = self
 
+        tail = io.BytesIO(self.docker.shell_tail if self.docker else b"")
+        self.program_sizes.append(len(text.encode()))
+        self.streamed.append(tail.getvalue())
+
         class Acks:
             def readline(self):
+                line = tail.readline()  # a streamed journal first, then an ack for every read
+                if line:
+                    return line
                 shell.acks += 1
                 return b"ack\n"
 
