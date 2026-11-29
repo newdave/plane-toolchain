@@ -8,7 +8,7 @@ The extensions augment the official Plane MCP server. They reuse its API-key aut
 | --- | --- | --- |
 | `ce_workitem_relation` | Definitions, list, create built-in dependencies | Additive, same project, 1–100 distinct targets; no deletion or custom definitions |
 | `ce_intake` | Decide an intake record: reject (-1), snooze (0), accept (1), duplicate (2) | `decide` only; `workitem_id` is the record's issue id; snooze needs `snoozed_till`, duplicate needs `duplicate_to`; CE applies it for project admins only |
-| `ce_page` | List, retrieve, create, update project Pages | Update replaces the whole body; needs `expected_updated_at` and `force=true`; no deletion |
+| `ce_page` | List, retrieve, create, update project Pages | Update replaces the whole body only (`name` and `access` refused); needs `expected_updated_at` and `force=true`; no deletion |
 
 Relations normalise CE `issue_id` objects into the MCP dependency contract. CE relations are workspace-wide, so `list` may return issue ids from other projects. Each row keeps its own `project_id`; rows are not filtered, only ids are exposed (no content), and reading the issue still needs that project's membership. Each source and target is checked through the project-scoped work-item API before creating a relation.
 
@@ -19,15 +19,16 @@ Pages require both the MCP extension and the backend adapter. The backend keeps 
 Permission model, aligned with Plane CE v1.4.3 (`apps/api/plane/app/permissions/page.py` `ProjectPagePermission`, and `apps/api/plane/app/views/page/base.py` `PagesDescriptionViewSet.partial_update` and `PageViewSet.retrieve`/`list`, read at tag `v1.4.3`):
 
 - The view keeps `IsAuthenticated` and Plane's own `ProjectPagePermission`; startup fails if `PageViewSet.permission_classes` is not exactly that. The caller must be an active project member.
-- Create (POST) and update (PATCH) need project role admin or member. Guests may read only.
-- A page owner passes the object check. A non-owner passes only on a public page (`access=0`); another user's private page is denied (403 from the permission class, 404 from the view).
+- URL kwargs (PTC-160, read at tags `v1.4.3` and `v1.5.1`): `ProjectPagePermission.has_permission` reads `slug`, `project_id` and `page_id` with `view.kwargs.get()`, the same names Plane's own page routes in `apps/api/plane/app/urls/page.py` use (`pk` appears only on the version route, which this class does not read). The `ce-pages` routes pass `slug` and `project_id`, and the detail route also passes `page_id`, so no check passes vacuously at either tag. A missing `page_id` would skip the class's page-level checks, so startup fails unless the class source (parsed, so comments and docstrings do not count) reads exactly those three names as literals.
+- Create (POST) and update (PATCH) need project role admin or member. Guests may read only. The view checks the PATCH role itself (403 for a guest or a non-member, before any page lookup), so update does not depend on the permission class alone. This is stricter than CE, which also lets a guest edit a page they own.
+- A page owner passes the object check (PATCH still needs admin/member, see above). A non-owner passes only on a public page (`access=0`); another user's private page is denied (403 from the permission class, 404 from the view).
 - So any admin or member can update any public page, whoever owns it. This matches Plane's own description update, which filters on `owned_by=user OR access=0`.
 - A guest without `guest_view_all_features` sees only pages they own (Plane's retrieve and list rule). The view applies the same filter.
 - Differences from Plane, all stricter: the view also refuses an archived project (404), and update requires `force=true` and `expected_updated_at`. Locked and archived pages are refused as in Plane. Creation converts HTML through Plane Live into consistent JSON and binary document formats before writing in a transaction. Conversion failure writes nothing. List requests fail above 1,000 Pages rather than silently truncating results.
 
 ### Page update
 
-`ce_page` update sends `PATCH .../ce-pages/<page_id>/` with `description_html`, `expected_updated_at` and `force`. The backend runs these steps in order and writes nothing if one fails:
+`ce_page` update sends `PATCH .../ce-pages/<page_id>/` with `description_html`, `expected_updated_at` and `force`. It changes nothing else: a `name` or `access` passed to update is refused by the tool before any request (not even the project check is sent), and the backend refuses any other field with 400. The backend runs these steps in order and writes nothing if one fails:
 
 1. Validate the request. Without `force=true` it refuses: an edit disconnects open editors.
 2. Load the page. Refuse locked (400), archived (400) or changed pages (409 when `updated_at` differs from `expected_updated_at`, compared as instants). Record a SHA-256 digest of the stored HTML and binary body.
@@ -47,7 +48,7 @@ The update returns as soon as the transaction commits, so a worker is never held
 - `html_sha256`: SHA-256 of the stored HTML just written.
 - `on_difference`: what a mismatch means.
 
-Detection happens in the `ce_page` MCP tool, not the API. `ce_page` is async: after a successful PATCH it waits the hinted `seconds` (the SDK calls run in threads, so the event loop is never blocked), retrieves the page and compares the SHA-256 of `description_html` with `late_store_check.html_sha256`. It returns the update response plus `late_store: "unchanged"`. If the digest differs, Live's late store replaced the body (the write and its version stay) and the tool fails with "Page <id> was overwritten by an open editor after the update; retrieve it and retry", as the old 409 did. The wait is capped at 60 seconds. A backend payload without `late_store_check` is returned unchanged.
+Detection happens in the `ce_page` MCP tool, not the API. `ce_page` is async: after a successful PATCH it waits the hinted `seconds` (the SDK calls run in threads, so the event loop is never blocked), retrieves the page and compares the SHA-256 of `description_html` with `late_store_check.html_sha256`. It returns the update response plus `late_store: "unchanged"`. If the digest differs, the page changed after the update (the write and its version stay) and the tool fails with "Page <id> changed after the update, probably an open editor's late save; retrieve it and compare the content before retrying". The backend's `on_difference` says the same. Usually Live's late store replaced the body, but a legitimate later edit looks the same, and if the update survived a retry would only get 409. The wait is capped at 60 seconds. A backend payload without `late_store_check` is returned unchanged.
 
 Other clients of the REST route must wait `seconds` after the response (not compare `recheck_after` against their own clock), then retrieve and compare the digest. A mismatch can in rare cases be benign (a legitimate edit by someone else after the update): compare the content, and retry once if the update is missing. The recheck cost is that the MCP call takes about 13 seconds plus conversion time, as before, but no API worker is held. A store after the window goes undetected, as before.
 
@@ -67,6 +68,10 @@ Risks:
 - An editor that reconnects inside the wait loads the old body.
 - An offline client keeps its old document state. When it reconnects, it may merge that state into the new body.
 - The previous body stays recoverable from page version history.
+
+**PTC-160 migration note.** Only `pages_backend.py` changed, so only the Pages payload digest changed. Startup now reads the `ProjectPagePermission` source and fails if it reads URL kwargs other than `slug`, `project_id` and `page_id`, or if the source cannot be read. PATCH also refuses guests and non-members in the view. Hosts report a source difference on `owner:plane-pages:check`. Redeploy Pages through the owner tasks with explicit deployment authority: run revert, then apply.
+
+**PTC-154 migration note.** `ce_tools.py` and `pages_backend.py` changed, so both payload digests changed. `ce_tools.py`: update refuses `name` and `access` before any request, the late-store mismatch message asks the caller to compare before retrying, and the `ce_page` `access` parameter now defaults to none (create still sends 1). `pages_backend.py`: only the `on_difference` text. Hosts report a source difference on `owner:plane-mcp-compat:check` and `owner:plane-pages:check`. Redeploy both through the owner tasks with explicit deployment authority: for Pages run revert, then apply; also apply the MCP compat payload.
 
 **PTC-44 migration note.** `ce_tools.py` and `pages_backend.py` changed, so both payload digests changed. Hosts report a source difference on `owner:plane-mcp-compat:check` and `owner:plane-pages:check`. Redeploy both through the owner tasks, with explicit deployment authority. For Pages, run revert, then apply. Update needs both payloads redeployed.
 

@@ -43,13 +43,20 @@
     "returns": "<class 'dict'>"
   },
   "ce_page": {
-    "description": "Plane CE project Pages: list, retrieve, create, update.\n\nCreate and update validate HTML and use Plane Live to generate the editor document.\naccess: 0 public within project, 1 private. Project membership and private-page\npermissions are enforced by the backend with the caller's API key.\nRetrieve/list before creating to avoid duplicate pages after an uncertain write.\n\nupdate replaces the whole body of page_id with description_html. Pass\nexpected_updated_at exactly as returned by retrieve; a changed page is refused (409).\nLocked and archived pages are refused. update requires force=true because it\ndisconnects everyone editing the page in Live first; unsaved edits from the last\nfew seconds may be lost. The replaced body is kept as a page version.\nAfter the write the tool waits the backend's late_store_check seconds (about 12), retrieves\nthe page and compares its body digest. The result carries late_store: \"unchanged\"; if an open\neditor's late save replaced the update, the tool fails naming the page, so retrieve and retry.\n",
+    "description": "Plane CE project Pages: list, retrieve, create, update.\n\nCreate and update validate HTML and use Plane Live to generate the editor document.\naccess (create only): 0 public within project, 1 private (default). Project membership\nand private-page permissions are enforced by the backend with the caller's API key.\nRetrieve/list before creating to avoid duplicate pages after an uncertain write.\n\nupdate replaces the whole body of page_id with description_html and changes nothing\nelse: name and access are refused on update, before any request. Pass\nexpected_updated_at exactly as returned by retrieve; a changed page is refused (409).\nLocked and archived pages are refused. update requires force=true because it\ndisconnects everyone editing the page in Live first; unsaved edits from the last\nfew seconds may be lost. The replaced body is kept as a page version.\nAfter the write the tool waits the backend's late_store_check seconds (about 12), retrieves\nthe page and compares its body digest. The result carries late_store: \"unchanged\"; if the\npage changed after the update (usually an open editor's late save), the tool fails naming\nthe page: retrieve it and compare the content before retrying.\n",
     "parameters": {
       "properties": {
         "access": {
-          "default": 1,
-          "title": "Access",
-          "type": "integer"
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Access"
         },
         "action": {
           "enum": [

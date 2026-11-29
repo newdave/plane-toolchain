@@ -300,3 +300,19 @@ def test_check_counts_description_binaries_step_slug_leaves_stale():
     args = {"old": "old-slug", "new": "new-slug"}
     assert backend.run("step_slug", args, orm, slug_events.append, None)
     assert slug_events[-1]["not_rebuilt"] == 3  # comments hold no binary in Plane CE v1.4.3
+
+
+def test_slugs_op_validates_only_the_slugs_without_scanning_rows():
+    def run(**args):
+        events = []
+        ok = backend.run(
+            "slugs", {"old": "old-slug", "new": "new-slug", **args}, make_orm(), events.append, None
+        )
+        return ok, events
+
+    ok, events = run()
+    assert ok and events == [{"event": "summary", "ok": True, "step": "slugs"}]
+    ok, events = run(new="other")
+    assert not ok and events[0]["reason"] == "new_slug_invalid"
+    ok, events = run(old="missing")
+    assert not ok and events[0]["reason"] == "old_missing_or_deleted"

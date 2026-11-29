@@ -132,6 +132,15 @@ def source_label(container):
     return (container["Config"].get("Labels") or {}).get(NEUTRAL_PAGES_LABEL)
 
 
+def live_url_matches(container, live_url):
+    """Whether the container's CE_PLANE_LIVE_URL is `live_url`; a missing value does not match.
+
+    The Live URL is not in the source digest, so the running container is the record of it.
+    Receipts from earlier releases need no migration: every derived container carries it.
+    """
+    return ("CE_PLANE_LIVE_URL=" + live_url) in (container["Config"].get("Env") or [])
+
+
 def healthy(name, probe, sleep, attempts=45, pages=True, budget=120, clock=time.monotonic):
     """Wait for the API, and the Pages route when pages, inside the container; raise on timeout.
 
@@ -363,6 +372,8 @@ def prune(name, docker, probe, confirm=False):
 def check(current, payload, health):
     if source_label(current) != payload["digest"]:
         raise ValueError("Pages image does not match source")
+    if not live_url_matches(current, payload["live_url"]):
+        raise ValueError("Pages Live URL does not match PLANE_LIVE_URL")
     health(payload["container"])
     return "Pages image and API health verified (digest " + payload["digest"] + ")"
 
@@ -809,6 +820,9 @@ def undo_apply(name, backup, policy, docker, probe, now, swap):
 def apply(current, payload, backup, docker, probe, create, health, now):
     name, digest = payload["container"], payload["digest"]
     applied = current is not None and source_label(current) == digest
+    if applied and not live_url_matches(current, payload["live_url"]):
+        # Same as a source change: revert restores the original, then apply derives afresh.
+        raise ValueError("Pages Live URL changed; run revert, then apply")
     if applied and current["State"].get("Running"):
         health(name)
         return "Pages image already applied; API healthy"
@@ -930,6 +944,7 @@ REMOTE = program(
         restart_arg,
         set_restart,
         source_label,
+        live_url_matches,
         healthy,
         dockerfile,
         build_context,
