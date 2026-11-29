@@ -17,11 +17,12 @@ from plane_toolchain.workspace_rename_snippet import stderr_tail
 # read-only `inspect`) are used; nothing here changes a container definition. REMOTE ships
 # FUNCTIONS (remote.docker plus SHIPPED) with SHIPPED_CONSTANTS and IMPORTS (hashlib, json, os,
 # pathlib, stat, subprocess and time). `crash(label)` is a test seam, a no-op on the host.
-PG_DUMP = 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"'
+PG_DUMP = 'exec timeout %d pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"'
 
 
 DB_SIZE = (
-    'psql -tA -U "$POSTGRES_USER" "$POSTGRES_DB" -c "select pg_database_size(current_database())"'
+    'exec timeout %d psql -tA -U "$POSTGRES_USER" "$POSTGRES_DB" '
+    '-c "select pg_database_size(current_database())"'
 )
 
 
@@ -34,6 +35,12 @@ DB_SIZE_SECONDS = 120
 
 
 BACKUP_SECONDS = 2 * 3600  # pg_dump, and again the pg_restore read-back
+
+
+# Killing the local `docker exec` client leaves its command running in the db container, so each
+# in-container command also runs under `timeout`. The extra seconds keep the client's own deadline
+# first, so a timeout still reads as one.
+CONTAINER_GRACE = 30
 
 
 SALTBOX_LABEL = "com.github.saltbox.saltbox_managed"
@@ -98,7 +105,10 @@ def drain_queue(mq, docker, clock, sleep, timeout=DRAIN_SECONDS, interval=DRAIN_
 def worker_running(names, docker):
     """Whether the worker container runs; an unreadable state counts as running."""
     try:
-        state = json.loads(docker("inspect", names["worker"]))[0].get("State") or {}
+        state = (
+            json.loads(docker("inspect", "--type", "container", names["worker"]))[0].get("State")
+            or {}
+        )
         return bool(state.get("Running"))
     except Exception:  # noqa: BLE001 - when unsure, wait the full drain time
         return True
@@ -161,7 +171,7 @@ def start_services(names, docker, crash=lambda label: None):
 def detect_saltbox(names, docker):
     """Report whether the database container looks Saltbox-managed. Information only."""
     try:
-        document = json.loads(docker("inspect", names["db"]))[0]
+        document = json.loads(docker("inspect", "--type", "container", names["db"]))[0]
         labels = document.get("Config", {}).get("Labels") or {}
     except (subprocess.CalledProcessError, ValueError, IndexError):
         labels = {}
@@ -172,7 +182,8 @@ def detect_saltbox(names, docker):
 
 def kill_after(process, seconds):
     """Kill `process` (a local `docker exec` client) once `seconds` pass; return (timer,
-    expired). `expired` holds True once the deadline fired; cancel the timer when done."""
+    expired). `expired` holds True once the deadline fired; cancel the timer when done. The
+    command inside the container is stopped by its own `timeout` (see CONTAINER_GRACE)."""
     expired = []
 
     def fire():
@@ -191,7 +202,7 @@ def database_size(db, popen):
     process, timer = None, None
     try:
         process = popen(
-            ["docker", "exec", db, "sh", "-c", DB_SIZE],
+            ["docker", "exec", db, "sh", "-c", DB_SIZE % (DB_SIZE_SECONDS + CONTAINER_GRACE)],
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
         )
@@ -235,7 +246,17 @@ def validate_dump(db, dump, popen, hide=()):
     killed and refused."""
     with tempfile.TemporaryFile() as errors, open(dump, "rb") as source:
         process = popen(
-            ["docker", "exec", "-i", db, "pg_restore", "-f", "/dev/null"],
+            [
+                "docker",
+                "exec",
+                "-i",
+                db,
+                "timeout",
+                str(BACKUP_SECONDS + CONTAINER_GRACE),
+                "pg_restore",
+                "-f",
+                "/dev/null",
+            ],
             stdin=source,
             stdout=subprocess.DEVNULL,
             stderr=errors,
@@ -286,7 +307,7 @@ def backup_database(db, directory, popen, crash=lambda label: None, uid=None, hi
     try:
         with tempfile.TemporaryFile() as errors:
             process = popen(
-                ["docker", "exec", db, "sh", "-c", PG_DUMP],
+                ["docker", "exec", db, "sh", "-c", PG_DUMP % (BACKUP_SECONDS + CONTAINER_GRACE)],
                 stdout=subprocess.PIPE,
                 stderr=errors,
             )
@@ -348,7 +369,7 @@ def inspect_services(names, api, docker):
     ids = {}
     for key, name in sorted({**names, "api": api}.items()):
         try:
-            ids[key] = json.loads(docker("inspect", name))[0].get("Id")
+            ids[key] = json.loads(docker("inspect", "--type", "container", name))[0].get("Id")
         except subprocess.CalledProcessError:
             raise RuntimeError("container not found for service " + key) from None
     return ids

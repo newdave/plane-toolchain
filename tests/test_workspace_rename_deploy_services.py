@@ -132,7 +132,8 @@ def test_backup_streams_pg_dump_to_0600_file_and_records_sha256(fake, tmp_path):
     assert stat.S_IMODE(dump.stat().st_mode) == 0o600
     assert digest == hashlib.sha256(fake.pg_dump).hexdigest()
     assert json.loads((directory / "receipt.json").read_text())["backup_sha256"] == digest
-    assert ("exec", "plane-db", "sh", "-c", wr.PG_DUMP) in fake.calls
+    dump_command = wr.PG_DUMP % (wr.BACKUP_SECONDS + wr.CONTAINER_GRACE)
+    assert ("exec", "plane-db", "sh", "-c", dump_command) in fake.calls
     assert not list(directory.glob("*.tmp"))
 
 
@@ -281,3 +282,36 @@ def test_shipped_program_defines_every_global_its_functions_reference():
 
     walk(table)
     assert not missing, f"shipped functions use names the program does not define: {missing}"
+
+
+def test_in_container_commands_run_under_timeout_past_the_client_deadline(fake, tmp_path):
+    directory = receipt_dir(tmp_path)
+    wr.backup_database("plane-db", directory, fake.popen)
+    execs = [c for c in fake.calls if c[0] == "exec"]
+    dump = next(c for c in execs if "pg_dump" in c[-1])
+    size = next(c for c in execs if "pg_database_size" in c[-1])
+    restore = next(c for c in execs if "pg_restore" in c)
+    assert f"exec timeout {wr.BACKUP_SECONDS + wr.CONTAINER_GRACE} pg_dump " in dump[-1]
+    assert f"exec timeout {wr.DB_SIZE_SECONDS + wr.CONTAINER_GRACE} psql " in size[-1]
+    at = restore.index("timeout")
+    assert restore[at + 1] == str(wr.BACKUP_SECONDS + wr.CONTAINER_GRACE)
+    assert restore[at + 2] == "pg_restore"
+    assert wr.CONTAINER_GRACE > 0  # the client's own deadline fires first
+
+
+def test_inspects_name_containers_only_so_a_same_named_image_is_not_a_container(fake):
+    fake.other_objects.add("plane-worker")
+    del fake.containers["plane-worker"]
+    with pytest.raises(RuntimeError, match="container not found for service worker"):
+        wr.inspect_services(NAMES, "plane-api", fake.docker)
+    assert ("inspect", "--type", "container", "plane-worker") in fake.calls
+    assert ("inspect", "plane-worker") not in fake.calls
+
+
+def test_every_rename_inspect_is_typed_as_a_container(fake):
+    wr.inspect_services(NAMES, "plane-api", fake.docker)
+    assert wr.worker_running(NAMES, fake.docker) is True
+    wr.detect_saltbox(NAMES, fake.docker)
+    inspects = [c for c in fake.calls if c[0] == "inspect"]
+    assert len(inspects) > 3
+    assert all(c[1:3] == ("--type", "container") for c in inspects)

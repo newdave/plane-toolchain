@@ -37,6 +37,7 @@ from plane_toolchain.remote import docker, program  # docker is shipped
 from plane_toolchain.workspace_rename_apply import run_apply
 from plane_toolchain.workspace_rename_docker import (
     BACKUP_SECONDS,
+    CONTAINER_GRACE,
     DB_SIZE,
     DB_SIZE_SECONDS,
     DRAIN_INTERVAL,
@@ -187,6 +188,7 @@ SHIPPED_CONSTANTS = {
     "MIN_FREE_BYTES": MIN_FREE_BYTES,
     "DB_SIZE_SECONDS": DB_SIZE_SECONDS,
     "BACKUP_SECONDS": BACKUP_SECONDS,
+    "CONTAINER_GRACE": CONTAINER_GRACE,
     "SNIPPET_IDLE_SECONDS": SNIPPET_IDLE_SECONDS,
     "KILL_WAIT": KILL_WAIT,
     "SNIPPET_MARKER": SNIPPET_MARKER,
