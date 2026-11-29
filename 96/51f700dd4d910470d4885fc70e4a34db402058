@@ -1,0 +1,31 @@
+tests/test_pages_deploy_listing.py
+  s_60cefad1b994bf::t_bd7c2264800e32 150-151
+tests/conftest.py
+  s_60cefad1b994bf::t_bd7c2264800e32 3-4,18,20,22-29
+src/plane_toolchain/remote.py
+  s_60cefad1b994bf::t_bd7c2264800e32 95-101,130-131,242-246,262
+tests/test_pages_deploy_remote.py
+  s_60cefad1b994bf::t_bd7c2264800e32 131
+tests/test_workspace_rename_cli.py
+  s_60cefad1b994bf::t_bd7c2264800e32 67-75,77-78,93,123
+  s_60cefad1b994bf::t_38f0db2f7dc6b5 76
+tests/test_remote.py
+  s_60cefad1b994bf::t_bd7c2264800e32 61-66
+  s_60cefad1b994bf::t_8a28a80a3f455a 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "9651f700dd4d910470d4885fc70e4a34db402058",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
