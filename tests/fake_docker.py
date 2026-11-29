@@ -90,7 +90,14 @@ class FakeDocker:
             "id": ident,
             "hostname": hostname or ident[:12],
             "image": "sha256:base",
-            "env": ["OPAQUE_SECRET=do-not-print", "CE_PLANE_LIVE_URL=http://old:3000"],
+            # A derived container carries the Live URL the test payload deploys; the upstream
+            # original carries an older one.
+            "env": [
+                "OPAQUE_SECRET=do-not-print",
+                "CE_PLANE_LIVE_URL=http://"
+                + ("live" if "plane-toolchain.pages.source" in (labels or {}) else "old")
+                + ":3000",
+            ],
             "labels": dict(labels or {}),
             "running": running,
             "healthy": healthy,
