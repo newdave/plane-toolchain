@@ -12,7 +12,7 @@ EXACT = re.compile(r"^\d+\.\d+\.\d+$")
 
 def test_package_json_pins_mcp_remote_exactly():
     pkg = json.loads((TOOL / "package.json").read_text())
-    assert pkg["dependencies"] == {"mcp-remote": "0.16.6"}
+    assert pkg["dependencies"] == {"mcp-remote": "0.17.2"}
     assert pkg["private"] is True
 
 

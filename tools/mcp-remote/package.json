@@ -3,6 +3,6 @@
   "private": true,
   "description": "Locked mcp-remote dependency tree for scripts/plane-mcp.sh.",
   "dependencies": {
-    "mcp-remote": "0.16.6"
+    "mcp-remote": "0.17.2"
   }
 }
