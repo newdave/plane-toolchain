@@ -62,6 +62,7 @@ class FakeDocker:
         self.pg_restore_code = 0
         self.pg_restore_out = b"; Archive created by pg_dump\n"
         self.pg_restore_stderr = b""
+        self.versions = None  # installed package versions the MCP version probe reads
         self.acks = 0  # `ack` lines the host wrote to a snippet's stdin
         self.shell_stderr = b""  # what `manage.py shell` writes to a captured stderr
         self.restore_input = None  # the dump bytes `pg_restore -l` was fed on stdin
@@ -185,6 +186,10 @@ class FakeDocker:
             routed = self.route_rename_exec(rest, input)
             if routed is not None:
                 return routed
+        if command == "exec" and "importlib.metadata" in rest[-1]:
+            # Package versions in the container: {name: version}; None answers nothing.
+            versions = self.versions
+            return 0, "".join(f"{n} {v}\n" for n, v in (versions or {}).items()).encode()
         if command == "exec":
             container = self.containers.get(rest[0])
             ok = bool(container and container["running"] and container["healthy"])
