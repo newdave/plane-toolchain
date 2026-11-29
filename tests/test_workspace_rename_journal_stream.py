@@ -2,6 +2,8 @@
 
 import io
 import json
+import subprocess
+import sys
 
 import pytest
 from plane_toolchain import workspace_rename as wr
@@ -22,10 +24,19 @@ def stream(records, end=True):
     return io.BytesIO(data + (b"\n" if end else b""))
 
 
-def run_stream(orm, ns, records, **kw):
+def run_stream(orm, ns, records, count=None, data=None, **kw):
+    """Run restore over a streamed journal; `count` is the host's record count."""
     lines = []
-    request = {"op": "restore", "args": {"old": OLD, "new": NEW, "journal_stream": True}}
-    ns["_main"](request, lambda: orm, lambda args: None, lines.append, stdin=stream(records, **kw))
+    args = {
+        "old": OLD,
+        "new": NEW,
+        "journal_stream": True,
+        "journal_records": len(records) if count is None else count,
+    }
+    stdin = stream(records, **kw) if data is None else io.BytesIO(data)
+    ns["_main"](
+        {"op": "restore", "args": args}, lambda: orm, lambda a: None, lines.append, stdin=stdin
+    )
     return [json.loads(line) for line in lines]
 
 
@@ -67,11 +78,28 @@ def test_a_line_that_is_not_json_refuses_the_journal():
     journal = apply_all(orm, ns)
     before = orm.snapshot()
     data = stream(journal, end=False).getvalue() + b"{not json\n\n"
-    lines = []
-    request = {"op": "restore", "args": {"old": OLD, "new": NEW, "journal_stream": True}}
-    ns["_main"](request, lambda: orm, lambda args: None, lines.append, stdin=io.BytesIO(data))
-    assert json.loads(lines[0]) == {"event": "refuse", "reason": "journal_invalid"}
+    events = run_stream(orm, ns, journal, data=data)
+    assert events[0] == {"event": "refuse", "reason": "journal_invalid"}
     assert orm.snapshot() == before
+
+
+def test_a_blank_line_mid_stream_does_not_pass_as_a_shorter_journal():
+    ns, orm = snippet_namespace(), make_orm()
+    journal = apply_all(orm, ns)
+    before, start = orm.snapshot(), len(orm.log)
+    data = stream(journal[:1], end=False).getvalue() + b"\n" + stream(journal[1:]).getvalue()
+    events = run_stream(orm, ns, journal, data=data)
+    assert events[0] == {"event": "refuse", "reason": "journal_invalid"}
+    assert orm.snapshot() == before
+    assert not [e for e in orm.log[start:] if e[0] in ("begin", "update")]
+
+
+def test_a_record_count_that_differs_from_the_hosts_refuses_the_journal():
+    ns, orm = snippet_namespace(), make_orm()
+    journal = apply_all(orm, ns)
+    for count in (len(journal) + 1, len(journal) - 1, "many"):
+        events = run_stream(orm, ns, journal, count=count)
+        assert events[0] == {"event": "refuse", "reason": "journal_invalid"}
 
 
 def test_iter_journal_is_lazy_and_scan_counts_without_holding_records(tmp_path):
@@ -98,27 +126,73 @@ def test_stream_journal_stops_quietly_when_the_snippet_closed_stdin():
     wr.stream_journal(process, [{"kind": "workspace"}], lambda: None)
 
 
-def test_a_journal_over_50_mb_streams_while_the_program_stays_small(host, tmp_path):  # noqa: F811
+def test_a_journal_over_50_mb_completes_a_revert_with_a_small_program(host):  # noqa: F811
     host.deploy()
     base = next(r for r in host.journal() if r.get("table") == "issues")
-    big = wr.secure_receipt_dir(tmp_path / "big")
-    wr.append_journal(big, {"kind": "workspace", "id": "w1", "slug": OLD})
+    rewritten = next(r for r in host.orm.models["issue"].rows if r["id"] == "i1")
+    filler = "<p>" + "x" * BIG_BYTES + "</p>"  # no link: the rewrite leaves it alone
+    for n in range(BIG_ROWS):  # journalled originals, and the rows as the rewrite left them
+        fields = {**base["fields"], "description_html": base["fields"]["description_html"] + filler}
+        wr.append_journal(host.directory, {**base, "id": f"big{n}", "fields": fields})
+        host.orm.models["issue"].rows.append(
+            {
+                **rewritten,
+                "id": f"big{n}",
+                "description_html": rewritten["description_html"] + filler,
+            }
+        )
+    assert (host.directory / "records.jsonl").stat().st_size >= 50_000_000
+    assert "Revert complete" in host.deploy("revert")
     for n in range(BIG_ROWS):
-        fields = {**base["fields"], "description_html": "<p>" + "x" * BIG_BYTES + "</p>"}
-        wr.append_journal(big, {**base, "id": f"big{n}", "fields": fields})
-    assert (big / "records.jsonl").stat().st_size >= 50_000_000
-    summary, _ = wr.run_snippet(
+        row = next(r for r in host.orm.models["issue"].rows if r["id"] == f"big{n}")
+        assert row["description_html"] == base["fields"]["description_html"] + filler
+    assert host.receipt()["restore_partial"] == 0
+    index = host.ops().index("restore")
+    assert host.shell.program_sizes[index] < PROGRAM_LIMIT
+    assert len(host.shell.streamed[index]) >= 50_000_000  # the journal rode on stdin
+
+
+EARLY_EXIT = (
+    "import sys\n"
+    "sys.stdin.buffer.read(int(sys.stdin.buffer.readline()))\n"  # the program, never the journal
+    "sys.stderr.write('RuntimeError: boot failed\\n')\n"
+    "sys.exit(1)\n"
+)
+
+
+@pytest.mark.parametrize("records", [20, 6000], ids=["under_the_pipe_buffer", "over_it"])
+def test_a_snippet_that_exits_before_the_journal_keeps_its_exit_event(host, tmp_path, records):  # noqa: F811
+    killer = host.fake.popen
+
+    def popen(argv, **kw):
+        if "-c" in argv and wr.KILLER in argv:  # the kill script: the fake container answers
+            return killer(argv, **kw)
+        child = subprocess.Popen([sys.executable, "-c", EARLY_EXIT], **kw)  # noqa: S603
+        children.append(child)
+        return child
+
+    children = []
+
+    def journal():
+        children[0].wait()  # the snippet is gone before the first record is written
+        for n in range(records):
+            yield {"kind": "row", "id": str(n), "pad": "x" * 200}
+
+    summary, events = wr.run_snippet(
         "plane-api",
         wr.snippet_source(),
         "restore",
-        {"old": OLD, "new": NEW, "workspace_id": "w1"},
-        big,
-        host.fake.popen,
-        journal=wr.iter_journal(big),
+        {"old": OLD, "new": NEW},
+        tmp_path,
+        popen,
+        journal=journal(),
+        journal_count=records,
     )
-    assert summary["step"] == "restore" and summary["skipped"] == BIG_ROWS  # rows not in the orm
-    assert host.shell.program_sizes[-1] < PROGRAM_LIMIT
-    assert len(host.shell.streamed[-1]) >= 50_000_000  # the journal rode on stdin
+    for child in children:
+        child.stdout.close()
+    assert summary is None
+    assert [(e["event"], e["code"]) for e in events] == [("exit", 1)]
+    assert "boot failed" in str(events[0]["cause"])
 
 
 def test_revert_killed_mid_stream_writes_nothing_and_resumes_to_the_same_end_state(

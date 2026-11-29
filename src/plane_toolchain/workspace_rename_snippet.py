@@ -198,7 +198,17 @@ def stop_snippet(api, token, popen):
 
 
 def run_snippet(
-    api, snippet, op, args, directory, popen, uid=None, hide=(), idle=None, journal=None
+    api,
+    snippet,
+    op,
+    args,
+    directory,
+    popen,
+    uid=None,
+    hide=(),
+    idle=None,
+    journal=None,
+    journal_count=None,
 ):
     """Run one snippet operation through `docker exec -i <api> python manage.py shell`.
 
@@ -209,8 +219,9 @@ def run_snippet(
     snippet writes the row it covers only after that ack. Journal lines are never kept or
     printed. A `journal` (an iterable of records, for restore) is streamed on stdin after the
     program, one JSON line per record and then JOURNAL_END, so the program stays small however
-    large the journal is; the request only says `journal_stream`. Returns (summary or None, other events). A non-zero exit gives no summary.
-    Stderr goes to a temporary file. Without a summary, an `exit` event carries the exit code
+    large the journal is. The request says `journal_stream` and the `journal_count` of records
+    the host counted; the snippet refuses the journal if it receives another number. Returns (summary or None, other events). A non-zero exit gives no
+    summary. Stderr goes to a temporary file. Without a summary, an `exit` event carries the exit code
     and snippet_cause (exception class and redacted stderr tail; `hide` names are masked).
 
     The process runs with a `PLANE_RENAME_RUN=<receipt-dir id>:<token>` marker in its environment. Killing the
@@ -221,7 +232,7 @@ def run_snippet(
     callers must not restart services or reset the receipt then.
     """
     if journal is not None:
-        args = {**args, "journal_stream": True}
+        args = {**args, "journal_stream": True, "journal_records": journal_count}
     request = json.dumps({"op": op, "args": args}, sort_keys=True)
     source = "RENAME_REQUEST = __import__('json').loads(" + repr(request) + ")\n" + snippet
     # `check` and `slugs` only read and take no lock, so their marker is not a directory's: a
@@ -330,7 +341,10 @@ def read_snippet(process, source, api, op, token, directory, popen, uid, idle, j
                 summary = event
             elif event.get("event") != "progress":  # progress only re-arms the deadline
                 events.append(event)
-        process.stdin.close()
+        try:
+            process.stdin.close()
+        except BrokenPipeError:  # a snippet that exited early: its exit event says why
+            pass
     except BaseException as failure:
         disarm()
         process.kill()

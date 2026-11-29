@@ -40,7 +40,13 @@ def test_revert_after_complete_restores_slug_and_all_records_byte_exact(host, mo
         "w2": "other",
     }
     assert host.request("restore") == [
-        {"old": OLD, "new": NEW, "journal_stream": True, "workspace_id": "w1"}
+        {
+            "old": OLD,
+            "new": NEW,
+            "journal_stream": True,
+            "journal_records": len(journal),
+            "workspace_id": "w1",
+        }
     ]
     streamed = host.shell.streamed[host.ops().index("restore")]  # on stdin after the program
     *lines, end, last = streamed.split(b"\n")

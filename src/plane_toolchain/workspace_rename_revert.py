@@ -52,6 +52,7 @@ def revert_restore_rows(run):
         run["names"].values(),
         run["idle"],
         journal=iter_journal(directory, uid),  # streamed on stdin, never held whole
+        journal_count=run["journal_count"],
     )
     report("restore", summary, events)
     crash("after_restore")
@@ -226,6 +227,7 @@ def run_revert(data, seams):
         say("Resuming the revert from step " + step)
 
     run.update(
+        journal_count=count,
         workspace_id=workspace_id,
         origin=origin,
         restore_needed=restore_needed,

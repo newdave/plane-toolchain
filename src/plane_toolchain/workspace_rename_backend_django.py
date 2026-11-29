@@ -46,18 +46,24 @@ def _read_ack():
         raise JournalNotAcked("journal line not acknowledged")
 
 
-def _stdin_journal(stdin):
+def _stdin_journal(stdin, expected):
     """Yield the journal records the host streams after the program: one JSON object per line,
-    ended by an empty line. Input that ends first (the host was killed mid-stream) or a line
-    that is not JSON refuses the journal; `restore` has written nothing by then."""
+    ended by an empty line. Input that ends first (the host was killed mid-stream), a line that
+    is not JSON, or a record count other than `expected` (the host's own count) refuses the
+    journal; `restore` has written nothing by then."""
+    count = 0
     while True:
         raw = stdin.readline()
         if raw == b"\n":
-            return
+            break
         try:
-            yield json.loads(raw)
+            record = json.loads(raw)
         except ValueError:  # includes the empty read at end of input
             raise _Refuse("journal_invalid") from None
+        count += 1
+        yield record
+    if count != expected:  # also an `expected` that is not a number
+        raise _Refuse("journal_invalid")
 
 
 OPERATIONS = {
@@ -209,7 +215,10 @@ def _main(
     request says `journal_stream` (`stdin` defaults to sys.stdin.buffer), then only acks."""
     args = request["args"]
     if args.get("journal_stream") is True:
-        args = {**args, "journal": _stdin_journal(stdin or sys.stdin.buffer)}
+        args = {
+            **args,
+            "journal": _stdin_journal(stdin or sys.stdin.buffer, args.get("journal_records")),
+        }
 
     def emit(event):
         out(json.dumps(event, sort_keys=True))

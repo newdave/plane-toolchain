@@ -346,6 +346,7 @@ def test_partial_restore_and_every_skip_reach_the_operator(host, capsys):
         host.directory,
         host.fake.popen,
         journal=host.journal(),
+        journal_count=len(host.journal()),
     )
     wr.report("restore", summary, events)
     out = capsys.readouterr().out

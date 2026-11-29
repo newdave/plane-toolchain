@@ -1,7 +1,7 @@
 """Restore, health and cache flush operations of the workspace rename snippet.
 
-`restore` writes the journal (sent inside the request) back in one transaction and never calls
-Live. `health` is read-only; `flush_cache` clears the cache.
+`restore` writes the journal (streamed on stdin after the program) back in one transaction and
+never calls Live. `health` is read-only; `flush_cache` clears the cache.
 """
 
 # Dependencies below exist in the Plane backend image, not in this project's environment.
@@ -137,12 +137,13 @@ def _restore_row(orm, table, row_id, originals, workspace_id, old, new, hosts):
 def restore(args, orm, emit):
     """Write each journalled original back with queryset `.update()`, in one transaction.
 
-    The journal (the T5 records) arrives as `args["journal"]`: a list, or under the shipped tail
-    an iterator over the lines the host streams on stdin after the program (the request only
-    says `journal_stream`), so the program text does not grow with the journal. It is read and
-    validated whole before the first write. The journal's workspace id must hold NEW (or OLD, once restored), and no other workspace may
-    hold OLD. Rows that no longer hold the
-    expected rewrite are skipped and reported, and the summary is then `ok:false, partial:true`.
+    The journal (the T5 records) arrives as `args["journal"]`: a list, or under the shipped
+    tail an iterator over the lines the host streams on stdin after the program (the request
+    only says `journal_stream` and how many records), so the program text does not grow with
+    the journal. It is read and validated whole before the first write. The journal's
+    workspace id must hold NEW (or OLD, once restored), and no other workspace may hold OLD.
+    Rows that no longer hold the expected rewrite are skipped and reported, and the summary is
+    then `ok:false, partial:true`.
     Never calls Live. Idempotent."""
     old, new = args["old"], args["new"]
     summary = {"event": "summary", "ok": False, "step": "restore"}
