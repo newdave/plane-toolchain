@@ -96,6 +96,79 @@ def test_journal_append_fsyncs_each_line(home, monkeypatch):
     assert lines[1] == json.dumps(json.loads(lines[1]), sort_keys=True, separators=(",", ":"))
 
 
+def test_journal_append_loops_over_short_writes(home, monkeypatch):
+    wr.secure_receipt_dir(home)
+    real = os.write
+    sizes = []
+
+    def short(fd, data):
+        sizes.append(len(data))
+        return real(fd, bytes(data[:3]))
+
+    monkeypatch.setattr(os, "write", short)
+    record = {"kind": "workspace", "id": "1", "slug": "acme"}
+    wr.append_journal(home, record)
+    monkeypatch.undo()
+    assert len(sizes) > 1
+    assert (home / "records.jsonl").read_text() == json.dumps(
+        record, sort_keys=True, separators=(",", ":")
+    ) + "\n"
+
+
+def _file_fsyncs(monkeypatch):
+    """Record whether each fsync target is a regular file (True) or a directory (False)."""
+    kinds = []
+    real = os.fsync
+    monkeypatch.setattr(
+        os, "fsync", lambda fd: (kinds.append(stat.S_ISREG(os.fstat(fd).st_mode)), real(fd))
+    )
+    return kinds
+
+
+def test_journal_append_zero_write_raises_before_file_fsync(home, monkeypatch):
+    wr.secure_receipt_dir(home)
+    kinds = _file_fsyncs(monkeypatch)
+    monkeypatch.setattr(os, "write", lambda fd, data: 0)
+    with pytest.raises(OSError):
+        wr.append_journal(home, {"kind": "workspace", "id": "1", "slug": "acme"})
+    assert True not in kinds
+    assert False in kinds  # the new entry's directory is still fsynced
+
+
+def test_journal_append_write_error_skips_file_fsync(home, monkeypatch):
+    wr.secure_receipt_dir(home)
+    kinds = _file_fsyncs(monkeypatch)
+
+    def boom(fd, data):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(os, "write", boom)
+    with pytest.raises(OSError, match="disk full"):
+        wr.append_journal(home, {"kind": "workspace", "id": "1", "slug": "acme"})
+    assert True not in kinds
+    assert False in kinds
+
+
+def test_journal_append_retry_after_torn_first_write(home, monkeypatch):
+    wr.secure_receipt_dir(home)
+    real = os.write
+    calls = []
+
+    def tear(fd, data):
+        calls.append(1)
+        return real(fd, bytes(data[:5])) if len(calls) == 1 else 0
+
+    monkeypatch.setattr(os, "write", tear)
+    with pytest.raises(OSError):
+        wr.append_journal(home, {"kind": "workspace", "id": "1", "slug": "acme"})
+    monkeypatch.undo()
+    assert (home / "records.jsonl").stat().st_size == 5
+    second = {"kind": "workspace", "id": "2", "slug": "bolt"}
+    wr.append_journal(home, second)
+    assert wr.load_journal(home) == [second]
+    assert len((home / "records.jsonl").read_text().splitlines()) == 1
+
+
 def test_state_only_moves_forward(home):
     wr.new_receipt(home, "acme", "bolt")
     for step in ("stopped", "backed_up", "slug_done"):

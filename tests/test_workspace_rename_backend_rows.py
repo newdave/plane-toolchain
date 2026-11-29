@@ -469,3 +469,41 @@ def test_unacked_journal_line_writes_nothing(monkeypatch):
         next(e for e in events if e["event"] == "error").items()
     )
     assert row(orm, "issue", "i1")["description_html"] == before["issue"][0]["description_html"]
+
+
+def test_slug_and_rows_steps_emit_progress_while_scanning_unchanged_rows():
+    rows = [
+        {
+            "id": f"i{n:03}",
+            "workspace_id": "w1",
+            "description_html": "<p>none</p>",
+            "description_json": {},
+            "description_binary": b"",
+            "description_stripped": "",
+            "deleted_at": None,
+        }
+        for n in range(25)
+    ]
+    comments = [
+        {
+            "id": f"c{n:03}",
+            "workspace_id": "w1",
+            "comment_html": "<p>none</p>",
+            "comment_stripped": "none",
+            "comment_json": {},
+            "deleted_at": None,
+        }
+        for n in range(25)
+    ]
+    orm = make_orm(
+        issue=("issues", {"description_html": "text"}, rows),
+        comment=("issue_comments", {"comment_html": "text"}, comments),
+    )
+    ns = snippet_namespace()
+    ns["PROGRESS_EVERY"] = 10
+    ns["PAGE_SIZE"] = 4
+    _, slug_events = run_op("step_slug", orm, ns=ns)
+    ok, rows_events = run_op("step_rows", orm, FakeLive(), ns=ns)
+    assert ok
+    assert sum(e["event"] == "progress" for e in slug_events) >= 2
+    assert sum(e["event"] == "progress" for e in rows_events) >= 2

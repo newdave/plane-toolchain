@@ -46,6 +46,15 @@ def test_absolute_url_port_aware():
     assert m.rewrite_html("https://plane.example.com/acme/x", "acme", "beta", hosts)[1] == 0
 
 
+def test_rewrite_href_any_case_and_spacing():
+    src = '<A HREF="/acme/x">a</A><a Href = \'/acme?q=1\'>b</a><a href\n=\n"/acme">c</a>'
+    out, n = m.rewrite_html(src, "acme", "beta", HOSTS)
+    assert out == '<A HREF="/beta/x">a</A><a Href = \'/beta?q=1\'>b</a><a href\n=\n"/beta">c</a>'
+    assert n == 3
+    assert m.scan_text(src, "acme", HOSTS)["href"] == 3
+    assert m.rewrite_html('<a href="/acme-two">x</a>', "acme", "beta", HOSTS)[1] == 0
+
+
 def test_rewrite_root_relative_href():
     src = "<a href=\"/acme/x\">a</a><a href='/acme?q=1'>b</a>"
     out, n = m.rewrite_html(src, "acme", "beta", HOSTS)

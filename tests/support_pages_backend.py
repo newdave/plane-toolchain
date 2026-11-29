@@ -2,7 +2,13 @@
 
 
 def _pages_view(
-    monkeypatch, missing_project=False, binary=None, pages=None, guest=False, guest_flag=True
+    monkeypatch,
+    missing_project=False,
+    binary=None,
+    pages=None,
+    guest=False,
+    guest_flag=True,
+    member=True,
 ):
     """Build the Pages view from stubbed Django/Plane modules (they exist only in the CE image)."""
     import sys
@@ -85,12 +91,23 @@ def _pages_view(
                 return any(q.matches(row) for q in self.others)
             return all(row.get(k) == v for k, v in self.kwargs.items())
 
+    role = (5 if guest else 15) if member else None
+
     class Members:
         def filter(self, **kwargs):
-            return types.SimpleNamespace(exists=lambda: guest)
+            calls.setdefault("members", []).append(kwargs)
+            return types.SimpleNamespace(
+                exists=lambda: guest,
+                values_list=lambda *args, **kwargs: types.SimpleNamespace(first=lambda: role),
+            )
 
     class Permission:
-        pass
+        # Reads the URL arguments CE ProjectPagePermission reads (v1.4.3, v1.5.1).
+        def has_permission(self, request, view):
+            slug = view.kwargs.get("slug")
+            page_id = view.kwargs.get("page_id")
+            project_id = view.kwargs.get("project_id")
+            return bool(slug and project_id) and page_id != ""
 
     class BaseAPIView:
         @classmethod
@@ -145,7 +162,12 @@ def _pages_view(
         Project=Project,
         ProjectMember=types.SimpleNamespace(objects=Members()),
     )
-    module("rest_framework.exceptions", APIException=Exception, ValidationError=ValueError)
+    module(
+        "rest_framework.exceptions",
+        APIException=Exception,
+        PermissionDenied=PermissionError,
+        ValidationError=ValueError,
+    )
     module("rest_framework.permissions", IsAuthenticated=object)
     module(
         "rest_framework.response",
@@ -424,7 +446,12 @@ def _patch_env(monkeypatch, locked_changes=None, reads=(b"new",), existing_versi
     module("requests", post=post, RequestException=OSError)
     module("django.db", transaction=types.SimpleNamespace(atomic=atomic))
     module("django.shortcuts", get_object_or_404=get_object_or_404)
-    module("rest_framework.exceptions", APIException=_ApiError, ValidationError=ValueError)
+    module(
+        "rest_framework.exceptions",
+        APIException=_ApiError,
+        PermissionDenied=PermissionError,
+        ValidationError=ValueError,
+    )
     module("plane.settings.redis", redis_instance=Client)
     module(
         "plane.bgtasks.page_transaction_task",
