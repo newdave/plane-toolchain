@@ -1,0 +1,23 @@
+docs/decisions/0004-ce-extensions-on-v1-5.md
+  s_60cefad1b994bf::t_8cad4e69fe4e94 1-123
+CHANGELOG.md
+  s_60cefad1b994bf::t_0bd570a1dd476c 11
+docs/extensions.md
+  s_60cefad1b994bf::t_0bd570a1dd476c 82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "2dbf8ede4ad1e7998e5c7e7f25956b76104b5bf2",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
