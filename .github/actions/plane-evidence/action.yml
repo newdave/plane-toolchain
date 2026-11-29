@@ -11,7 +11,7 @@ inputs:
     description: Plane workspace slug.
     required: true
   project:
-    description: Plane project identifier or ID the references resolve in.
+    description: Plane project UUID (not the short identifier) the references resolve in.
     required: true
   task-source:
     description: Work item external_source that task references match.

@@ -85,7 +85,7 @@ Pin each action to a full 40-character commit SHA: copy the `Pin:` line from the
 | `plane-api-key` | none | both | Dedicated bot key. Required for the gate. May be empty for evidence, which then skips. |
 | `mcp-url` | none | both | Plane MCP endpoint. Required. |
 | `workspace` | none | both | Workspace slug. Required. |
-| `project` | none | both | Project the references resolve in. Required. |
+| `project` | none | both | Project UUID the references resolve in, not the short identifier such as `PTC`. Required. |
 | `task-source` | none | both | Work item `external_source` that task IDs match. Required. |
 | `comment-source` | none | both | `external_source` recorded on comments. Required. |
 | `github-token` | `github.token` | both | Token for GitHub API reads and the gate's status write. |
@@ -120,7 +120,7 @@ jobs:
           plane-api-key: ${{ secrets.PLANE_API_KEY }}
           mcp-url: https://plane.example.com/mcp
           workspace: example
-          project: demo
+          project: 00000000-0000-4000-8000-000000000001
           task-source: example-github
           comment-source: example-github
 ```
@@ -135,7 +135,7 @@ Evidence step at the end of a same-repo CI job. It must not fail the job:
           plane-api-key: ${{ secrets.PLANE_API_KEY }}
           mcp-url: https://plane.example.com/mcp
           workspace: example
-          project: demo
+          project: 00000000-0000-4000-8000-000000000001
           task-source: example-github
           comment-source: example-github
           label: ci

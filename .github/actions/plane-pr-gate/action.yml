@@ -2,7 +2,7 @@ name: Plane PR gate
 description: Post the Plane task references status for a pull request. Fails closed. Use only on pull_request_target.
 inputs:
   plane-api-key:
-    description: Dedicated Plane bot key with single-project Member access. Required for the gate; may be empty for evidence, which then skips.
+    description: Dedicated Plane bot key with single-project Member access. Required.
     required: true
   mcp-url:
     description: Plane MCP endpoint URL.
@@ -11,7 +11,7 @@ inputs:
     description: Plane workspace slug.
     required: true
   project:
-    description: Plane project identifier or ID the references resolve in.
+    description: Plane project UUID (not the short identifier) the references resolve in.
     required: true
   task-source:
     description: Work item external_source that task references match.
