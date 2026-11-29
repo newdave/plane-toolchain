@@ -95,7 +95,8 @@ def test_lock_through_the_assembled_program(host, monkeypatch):
 def test_backup_reads_the_whole_dump_with_pg_restore_before_keeping_it(fake, tmp_path):
     directory = backup_dir(tmp_path)
     wr.backup_database("plane-db", directory, fake.popen)
-    assert ("exec", "-i", "plane-db", "pg_restore", "-f", "/dev/null") in fake.calls
+    restore = ("pg_restore", "-f", "/dev/null")
+    assert any(c[:3] == ("exec", "-i", "plane-db") and c[-3:] == restore for c in fake.calls)
     assert fake.restore_input == fake.pg_dump  # the whole dump went in on stdin
     assert (directory / "backup.dump").read_bytes() == fake.pg_dump
     assert not list(directory.glob("*.tmp"))

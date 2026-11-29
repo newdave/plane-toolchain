@@ -17,6 +17,7 @@ dev = [
     "ruff>=0.14,<1",
     "pyyaml>=6,<7",
     "pytest-cov>=6,<8",
+    "plane-sdk==0.3.3",
 ]
 
 [tool.pytest.ini_options]
@@ -25,11 +26,13 @@ testpaths = ["tests"]
 filterwarnings = ["error"]
 
 [tool.coverage.run]
-source = ["plane_toolchain"]
+source = ["plane_toolchain", "scripts", "examples/github"]
 
 [tool.coverage.report]
-# Floor is the measured total (81.7% at PTC-80) rounded down. Raise it; never lower it.
-fail_under = 81
+# Floor is the measured total (93.73% at PTC-134 and PTC-138, with the rename backend measured
+# under its real filename and scripts/ and examples/github/ in source) rounded down. Raise it;
+# never lower it.
+fail_under = 93
 
 [tool.ruff]
 line-length = 100
