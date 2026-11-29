@@ -70,7 +70,18 @@ Risks:
 
 **PTC-44 migration note.** `ce_tools.py` and `pages_backend.py` changed, so both payload digests changed. Hosts report a source difference on `owner:plane-mcp-compat:check` and `owner:plane-pages:check`. Redeploy both through the owner tasks, with explicit deployment authority. For Pages, run revert, then apply. Update needs both payloads redeployed.
 
-The backend adapter was tested against **Plane CE v1.4.3**. Its Django imports, permission contract and Live conversion route depend on that layout. Compatibility with another version requires testing in a separate environment. The MCP entry point imports `plane` and `plane_mcp` from the existing official server image; those server dependencies are not installed by the client package.
+The backend adapter was tested against **Plane CE v1.4.3**. Its Django imports, permission contract and Live conversion route depend on that layout. Compatibility with another version requires testing in a separate environment.
+
+**Plane CE v1.5.1 and plane-mcp-server v0.3.7 (source review only).** On 29 November 2026 the upstream sources were compared with the versions above: Plane v1.4.3 against v1.5.1, plane-mcp-server v0.3.2 against v0.3.7, and plane-sdk 0.2.23 against 0.3.3. Every import, model field, route, serializer, permission rule and task signature the adapters use is still present; nothing was removed or renamed, so no code changed. Still true in v1.5.1: `intake-issues/<id>/status` is not routed, so `ce_intake` is still needed; `track_page_version` still reads the missing `Page.description`; the official `intake` tool still calls the `/status` path. Behaviour that changed upstream:
+
+- Intake PATCH now returns 403 unless the caller created the item or is a project or workspace admin, where v1.4.3 accepted it and ignored the fields. `ce_intake` surfaces the error. `duplicate_to` must be in the same project, and `snoozed_till` is stored as the start of that day in the project's time zone. The reread compares only `status`, so the rounding does not fail it.
+- Relation lists contain only issues the caller can view, and creating a relation requires the related issue to be in the URL project.
+- `ProjectPagePermission` now refuses a guest who does not own the page unless the project has `guest_view_all_features`, which `pages_backend` already enforces. `PageSerializer.create` now sanitises `description_html` itself, so the HTML is sanitised twice; this is harmless.
+- `makeplane/plane-backend:v1.5.1` is built with `uv sync` and has no pip, and the v0.3.7 MCP image (`python:3.11-slim-trixie`) ships neither pip nor uv. Neither image needs pip or uv at run time.
+
+None of this was run against a live v1.5.1 or v0.3.7 server. Before redeploying on those versions, run `owner:plane-mcp-compat:check`, `owner:plane-pages:check` and the workspace rename `check` in a separate environment. Also confirm that FastMCP 3.4.11 still accepts the entry point's `server.tool(...)` and `server.run(...)` calls, and that the bind-mounted entry point path matches the new image.
+
+The MCP entry point imports `plane` and `plane_mcp` from the existing official server image; those server dependencies are not installed by the client package.
 
 ## Existing deployment helpers
 
