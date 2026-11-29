@@ -24,6 +24,7 @@ INSPECT = ("inspect", "plane-mcp")
 def mcp_host():
     fake = FakeDocker()
     fake.add("plane-mcp")
+    fake.versions = dict(mcp_deploy.TESTED_VERSIONS)
     return fake
 
 
@@ -143,10 +144,40 @@ def test_check_compares_entry_point(root, monkeypatch, capsys):
     fake = mcp_host()
     with pytest.raises(ValueError, match="MCP compatibility entry point differs"):
         remote("check", root, fake, monkeypatch)
+    capsys.readouterr()
     (root / "server.py").write_text(DESIRED)
     remote("check", root, fake, monkeypatch)
-    assert capsys.readouterr().out == "MCP entry point verified\n"
+    assert capsys.readouterr().out == (
+        "plane-mcp-server 0.3.7 (tested)\nplane-sdk 0.3.3 (tested)\nMCP entry point verified\n"
+    )
     assert RESTART not in fake.calls
+
+
+def test_check_survives_a_failing_version_probe(root, monkeypatch, capsys):
+    (root / "server.py").write_text(DESIRED)
+    fake = mcp_host()
+    fake.probe_error = RuntimeError("docker exec timed out after 30 s")
+    remote("check", root, fake, monkeypatch)
+    assert capsys.readouterr().out == (
+        "WARNING: plane-mcp-server version unreadable in the container (tested 0.3.7)\n"
+        "WARNING: plane-sdk version unreadable in the container (tested 0.3.3)\n"
+        "MCP entry point verified\n"
+    )
+    (root / "server.py").write_text(ORIGINAL.decode())
+    with pytest.raises(ValueError, match="MCP compatibility entry point differs"):
+        remote("check", root, fake, monkeypatch)
+
+
+def test_check_warns_when_versions_drift_or_are_unreadable(root, monkeypatch, capsys):
+    (root / "server.py").write_text(DESIRED)
+    fake = mcp_host()
+    fake.versions = {"plane-mcp-server": "0.4.0"}
+    remote("check", root, fake, monkeypatch)
+    assert capsys.readouterr().out == (
+        "WARNING: plane-mcp-server 0.4.0 differs from tested 0.3.7; retest ce_tools\n"
+        "WARNING: plane-sdk version unreadable in the container (tested 0.3.3)\n"
+        "MCP entry point verified\n"
+    )
 
 
 def test_refuses_tracked_symlinked_or_missing_entry_point(root, tmp_path, monkeypatch):

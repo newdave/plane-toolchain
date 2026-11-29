@@ -10,7 +10,7 @@ For which official tool actions work on Plane CE at all, see [official MCP suppo
 | --- | --- | --- |
 | `ce_workitem_relation` | Definitions, list, create built-in dependencies | Additive, same project, 1–100 distinct targets; no deletion or custom definitions |
 | `ce_intake` | Decide an intake record: reject (-1), snooze (0), accept (1), duplicate (2) | `decide` only; `workitem_id` is the record's issue id; snooze needs `snoozed_till`, duplicate needs `duplicate_to`; CE applies it for project admins only |
-| `ce_page` | List, retrieve, create, update project Pages | Update replaces the whole body; needs `expected_updated_at` and `force=true`; no deletion |
+| `ce_page` | List, retrieve, create, update project Pages | Update replaces the whole body only (`name` and `access` refused); needs `expected_updated_at` and `force=true`; no deletion |
 
 Relations normalise CE `issue_id` objects into the MCP dependency contract. CE relations are workspace-wide, so `list` may return issue ids from other projects. Each row keeps its own `project_id`; rows are not filtered, only ids are exposed (no content), and reading the issue still needs that project's membership. Each source and target is checked through the project-scoped work-item API before creating a relation.
 
@@ -29,7 +29,7 @@ Permission model, aligned with Plane CE v1.4.3 (`apps/api/plane/app/permissions/
 
 ### Page update
 
-`ce_page` update sends `PATCH .../ce-pages/<page_id>/` with `description_html`, `expected_updated_at` and `force`. The backend runs these steps in order and writes nothing if one fails:
+`ce_page` update sends `PATCH .../ce-pages/<page_id>/` with `description_html`, `expected_updated_at` and `force`. It changes nothing else: a `name` or `access` passed to update is refused by the tool before any request (not even the project check is sent), and the backend refuses any other field with 400. The backend runs these steps in order and writes nothing if one fails:
 
 1. Validate the request. Without `force=true` it refuses: an edit disconnects open editors.
 2. Load the page. Refuse locked (400), archived (400) or changed pages (409 when `updated_at` differs from `expected_updated_at`, compared as instants). Record a SHA-256 digest of the stored HTML and binary body.
@@ -49,7 +49,7 @@ The update returns as soon as the transaction commits, so a worker is never held
 - `html_sha256`: SHA-256 of the stored HTML just written.
 - `on_difference`: what a mismatch means.
 
-Detection happens in the `ce_page` MCP tool, not the API. `ce_page` is async: after a successful PATCH it waits the hinted `seconds` (the SDK calls run in threads, so the event loop is never blocked), retrieves the page and compares the SHA-256 of `description_html` with `late_store_check.html_sha256`. It returns the update response plus `late_store: "unchanged"`. If the digest differs, Live's late store replaced the body (the write and its version stay) and the tool fails with "Page <id> was overwritten by an open editor after the update; retrieve it and retry", as the old 409 did. The wait is capped at 60 seconds. A backend payload without `late_store_check` is returned unchanged.
+Detection happens in the `ce_page` MCP tool, not the API. `ce_page` is async: after a successful PATCH it waits the hinted `seconds` (the SDK calls run in threads, so the event loop is never blocked), retrieves the page and compares the SHA-256 of `description_html` with `late_store_check.html_sha256`. It returns the update response plus `late_store: "unchanged"`. If the digest differs, the page changed after the update (the write and its version stay) and the tool fails with "Page <id> changed after the update, probably an open editor's late save; retrieve it and compare the content before retrying". The backend's `on_difference` says the same. Usually Live's late store replaced the body, but a legitimate later edit looks the same, and if the update survived a retry would only get 409. The wait is capped at 60 seconds. A backend payload without `late_store_check` is returned unchanged.
 
 Other clients of the REST route must wait `seconds` after the response (not compare `recheck_after` against their own clock), then retrieve and compare the digest. A mismatch can in rare cases be benign (a legitimate edit by someone else after the update): compare the content, and retry once if the update is missing. The recheck cost is that the MCP call takes about 13 seconds plus conversion time, as before, but no API worker is held. A store after the window goes undetected, as before.
 
@@ -70,6 +70,8 @@ Risks:
 - An offline client keeps its old document state. When it reconnects, it may merge that state into the new body.
 - The previous body stays recoverable from page version history.
 
+**PTC-154 migration note.** `ce_tools.py` and `pages_backend.py` changed, so both payload digests changed. `ce_tools.py`: update refuses `name` and `access` before any request, the late-store mismatch message asks the caller to compare before retrying, and the `ce_page` `access` parameter now defaults to none (create still sends 1). `pages_backend.py`: only the `on_difference` text. Hosts report a source difference on `owner:plane-mcp-compat:check` and `owner:plane-pages:check`. Redeploy both through the owner tasks with explicit deployment authority: for Pages run revert, then apply; also apply the MCP compat payload.
+
 **PTC-44 migration note.** `ce_tools.py` and `pages_backend.py` changed, so both payload digests changed. Hosts report a source difference on `owner:plane-mcp-compat:check` and `owner:plane-pages:check`. Redeploy both through the owner tasks, with explicit deployment authority. For Pages, run revert, then apply. Update needs both payloads redeployed.
 
 The backend adapter was tested against **Plane CE v1.4.3**. Its Django imports, permission contract and Live conversion route depend on that layout. Compatibility with another version requires testing in a separate environment.
@@ -80,6 +82,8 @@ The backend adapter was tested against **Plane CE v1.4.3**. Its Django imports, 
 - Relation lists contain only issues the caller can view, and creating a relation requires the related issue to be in the URL project.
 - `ProjectPagePermission` now refuses a guest who does not own the page unless the project has `guest_view_all_features`, which `pages_backend` already enforces. `PageSerializer.create` now sanitises `description_html` itself, so the HTML is sanitised twice; this is harmless.
 - `makeplane/plane-backend:v1.5.1` is built with `uv sync` and has no pip, and the v0.3.7 MCP image (`python:3.11-slim-trixie`) ships neither pip nor uv. Neither image needs pip or uv at run time.
+
+The tested versions live in one constant, `TESTED_VERSIONS` in `src/plane_toolchain/mcp_deploy.py` (plane-mcp-server 0.3.7, plane-sdk 0.3.3). `owner:plane-mcp-compat:check` reads both versions inside the MCP container, prints them, and warns (without failing) when either differs or cannot be read. plane-sdk is also a locked dev dependency at the same version, and `tests/test_sdk_contract.py` fails CI when the real SDK lacks a private method (`_get`, `_post`, `_patch`) that `ce_tools.py` calls through `sdk_private`. A test checks that `uv.lock` and the constant agree, so bump them together: a Renovate plane-sdk bump fails that test until `TESTED_VERSIONS` is bumped with it.
 
 None of this was run against a live v1.5.1 or v0.3.7 server. Before redeploying on those versions, run `owner:plane-mcp-compat:check`, `owner:plane-pages:check` and the workspace rename `check` in a separate environment. Also confirm that FastMCP 3.4.11 still accepts the entry point's `server.tool(...)` and `server.run(...)` calls, and that the bind-mounted entry point path matches the new image.
 
