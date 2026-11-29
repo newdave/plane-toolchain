@@ -30,6 +30,7 @@ Follow [configuration](docs/configuration.md) before enabling remote access. Sta
 
 - [Configuration and client integration](docs/configuration.md)
 - [CE extension contract and deployment](docs/extensions.md)
+- [Official MCP support on Plane CE](docs/mcp-support.md)
 - [Workspace slug rename runbook](docs/workspace-rename.md)
 - [Installing into other projects](docs/project-install.md)
 - [Agent workflow guide](docs/agent-workflow.md)

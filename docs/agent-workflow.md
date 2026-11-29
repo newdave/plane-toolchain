@@ -33,6 +33,20 @@ Why the work exists.
 
 `Files`, `Dependencies` and `Notes` are optional sections. Every new task gets a priority (`urgent`, `high`, `medium` or `low`), never `none`; when the owner gave none, choose one from the impact and urgency, and report it. Review the whole remote description before you replace it, and never rewrite it for a state-only change.
 
+## What the official tools support on CE
+
+Many official actions have no route on Plane CE and fail with 404, for example Pages, work item types and properties, work logs, milestones, initiatives, views, releases, templates and dashboards. [Official MCP support on Plane CE](mcp-support.md) lists every action and its status, from source. Check it before you plan around a tool, and report an unavailable action instead of retrying.
+
+CE rejects PQL: a `pql` or `filters` parameter on `workitem list` returns 400. Filter listed items client-side.
+
+## Epics and sub-issues
+
+CE has no work item type routes, so `workitem_type resolve` and the Epic type do not work, and `childOf()` is PQL. Use the `parent` field instead:
+
+- Create a child with `workitem create` and `parent=<parent work item UUID>`. Nest an existing item with `workitem update` and `parent`. The parent must be in the same project.
+- To list children, run `workitem list` for the project without `pql`, follow pagination, and keep the items whose `parent` equals the parent's UUID. `sub_issues_count` on the parent says how many to expect.
+- Do not call `workitem_type` or send `pql`. CE cannot mark a work item as an Epic, so say that in the plan if one is wanted.
+
 ## Task lifecycle
 
 Reconcile status at start, pause, handoff and finish, and before a session ends. Apply it to the selected task or approved batch only.
