@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Pre-commit (PTC-137): now matches `mise run check` minus pytest. Shellcheck also covers `templates/project/*.sh`, and new hooks run `zizmor --offline` and `zsh -n scripts/plane-prompt.zsh`.
 - CI (PTC-136): the `check` job keeps the mise tool cache (`cache: false` removed) and caches the uv download cache keyed on `uv.lock` and the npm cache keyed on `tools/mcp-remote/package-lock.json`, with SHA-pinned `actions/cache` v6.1.0. `release.yml` does not use these caches.
 
 ### Fixed
