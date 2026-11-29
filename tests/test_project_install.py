@@ -690,6 +690,46 @@ def test_shipped_shim_equals_shfmt_output_fixture():
     assert shipped == (ROOT / "tests/fixtures/plane.sh.shfmt").read_text()
 
 
+# Which shim version each existing template or fixture belongs to. shfmt rewrites one-line
+# `{ ...; }` blocks into several lines, so the raw legacy and pre-shfmt sources are versions of
+# their own; their shfmt forms are the same text as plane.sh.pre-venv's.
+SHIM_VERSION_OF = {
+    "plane.sh": "current",
+    "plane.sh.pre-prompt": "pre-prompt",
+    "plane.sh.pre-config": "pre-config",
+    "plane.sh.pre-quotes": "pre-quotes",
+    "plane.sh.pre-venv": "pre-venv",
+    "plane.sh.pre-shfmt": "pre-shfmt raw",
+    "plane.sh.legacy": "legacy raw",
+}
+
+
+def shim_version(path):
+    if path.name in SHIM_VERSION_OF:
+        return SHIM_VERSION_OF[path.name]
+    source = path.name.split(".shfmt")[0]
+    if source in ("plane.sh.pre-shfmt", "plane.sh.pre-venv"):
+        return "pre-venv"
+    if source == "plane.sh.legacy":
+        return "legacy shfmt"
+    return SHIM_VERSION_OF[source]
+
+
+def test_normalised_digest_collapses_every_template_and_fixture_to_one_per_version():
+    files = sorted((ROOT / "templates/project").glob("plane.sh*")) + sorted(
+        (ROOT / "tests/fixtures").glob("plane.sh*")
+    )
+    assert len(files) == 7 + 28
+    digests = {}
+    for path in files:
+        digest = installer["shim_digest"](path.read_text())
+        assert digest, path
+        digests.setdefault(shim_version(path), set()).add(digest)
+    assert {v: len(d) for v, d in digests.items()} == dict.fromkeys(digests, 1)
+    assert len(digests) == 8
+    assert len(set().union(*digests.values())) == 8
+
+
 def enabled(target):
     return json.loads((target / ".claude/settings.json").read_text()).get("enabledMcpjsonServers")
 

@@ -174,6 +174,72 @@ class Changed(ValueError):
     """An installed artefact no longer matches what the installer wrote."""
 
 
+def shim_is_line_safe(text):
+    """True when no quoted string or here-doc spans lines, so per-line whitespace is cosmetic."""
+    if "<<" in text:
+        return False
+    quote, i = None, 0
+    while i < len(text):
+        c = text[i]
+        if c == "\n" and quote:
+            return False
+        if quote is None:
+            if c == "\\":
+                i += 1
+            elif c == "#" and (i == 0 or text[i - 1] in " \t\n;"):
+                i = text.find("\n", i)
+                if i < 0:
+                    break
+                continue
+            elif c == "'" and text[i - 1 : i] == "$":
+                quote = "$'"
+            elif c in "'\"":
+                quote = c
+        elif quote == "'" and c == "'":
+            quote = None
+        elif quote == "$'":
+            if c == "\\":
+                i += 1
+                if text[i : i + 1] == "\n":
+                    return False
+            elif c == "'":
+                quote = None
+        elif quote == '"':
+            if c == "\\":
+                i += 1
+                if text[i : i + 1] == "\n":
+                    return False
+            elif c == '"':
+                quote = None
+        i += 1
+    return quote is None
+
+
+def normalise_shim(text):
+    """Shim text with line endings and per-line indentation and trailing blanks removed.
+
+    This covers every re-indentation a shfmt hook makes (`-i N`, tabs, `-ci`). Comments and the
+    words on each line are untouched. Returns None when a quoted string or here-doc spans
+    lines, where whitespace is content and must match exactly.
+    """
+    text = text.replace("\r\n", "\n")
+    if not shim_is_line_safe(text):
+        return None
+    lines = []
+    for line in text.split("\n"):
+        bare = line.rstrip(" \t")
+        if bare != line and bare.endswith("\\"):
+            return None  # `\ ` escapes a space; stripping it would make a line continuation
+        lines.append(bare.lstrip(" \t"))
+    return "\n".join(lines)
+
+
+def shim_digest(text):
+    """SHA-256 of the normalised shim, or None when it cannot be normalised safely."""
+    norm = normalise_shim(text)
+    return None if norm is None else hashlib.sha256(norm.encode()).hexdigest()
+
+
 def insert_file(content, *, reuse=False, also=(), digests=()):
     def insert(old):
         # Revert keeps an identical .gitignore while ignored local files remain.
