@@ -1,0 +1,33 @@
+docs/agent-workflow.md
+  s_60cefad1b994bf::t_7bc3ec87aa315f 72
+tests/test_cli.py
+  s_60cefad1b994bf::t_9f7253cd0daba8 681-729
+src/plane_toolchain/cli_commands.py
+  s_60cefad1b994bf::t_d1b6dd9e114bf0 9,273-275,279-308,395
+  s_60cefad1b994bf::t_edf545035aa5cf 121-123,125
+  s_60cefad1b994bf::t_97f22ea3e0b8dc 276-278
+src/plane_toolchain/cli.py
+  s_60cefad1b994bf::t_d1b6dd9e114bf0 30,100-104,230
+docs/cli.md
+  s_60cefad1b994bf::t_1c0c1b67aae57d 75
+  s_60cefad1b994bf::t_b6c9ba3390a9a6 80-81
+  s_60cefad1b994bf::t_065bfa373abc03 131
+CHANGELOG.md
+  s_60cefad1b994bf::t_b67fce30a9e75b 9-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "c9876dc58bc9edeb6b233d134f9b8a370711aac1",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
