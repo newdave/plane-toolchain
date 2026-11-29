@@ -72,9 +72,12 @@ mise run plane:cli -- page list
 mise run plane:cli -- page show 00000000-0000-0000-0000-000000000001
 mise run plane:cli -- page create --name "Plan" --file plan.html
 mise run plane:cli -- page create --name "Notes" --html "<p>Hi</p>" --public
+mise run plane:cli -- page link 00000000-0000-0000-0000-000000000001 --task PTC-12
 ```
 
 Pages are private by default. `--public` makes a Page visible to the whole project.
+
+`page link PAGE_ID --task REF` links a Page to a work item. CE has no Page-to-work-item route, so the CLI adds a work item link (`workitem_link`) whose URL is the Page's web address and whose title is the Page name. It builds the address as `<origin of PLANE_MCP_URL>/<workspace>/projects/<project>/pages/<page id>`, so it assumes the web app is served from the MCP URL's origin. It reads the existing links first and creates nothing when that URL is already linked, so rerunning is safe. It then rereads the links and exits 5 if the URL is missing. It prints `created`, `title` and `url`. It never edits the Page and never deletes a link.
 
 Relations:
 
@@ -125,7 +128,7 @@ On success the CLI prints one JSON document to standard output, with sorted keys
 
 ## Readback
 
-`task update`, `comment add`, `page create` and `relation add` reread the remote state after writing. `task update` compares the body text with tags and whitespace normalised; `page create` also checks the access level and a non-empty body. If the reread does not match, the CLI exits 5 with `plane: write not confirmed by readback; check the remote state`. The write may still have happened. Check before you try again.
+`task update`, `comment add`, `page create`, `page link` and `relation add` reread the remote state after writing. `task update` compares the body text with tags and whitespace normalised; `page create` also checks the access level and a non-empty body. If the reread does not match, the CLI exits 5 with `plane: write not confirmed by readback; check the remote state`. The write may still have happened. Check before you try again.
 
 ## Limits
 

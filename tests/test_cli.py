@@ -678,3 +678,52 @@ def test_per_page_is_positive_and_capped_at_page_size(tmp_path):
         code, _, _ = run(["task", "list", "--per-page", bad], fake, tmp_path)
         assert code == 2
         assert fake.calls == []
+
+
+PAGE_URL = f"https://plane.example.com/example-workspace/projects/{PROJECT}/pages/{PAGE}"
+LINK_ARGV = ["page", "link", PAGE, "--task", OTHER]
+
+
+def link_calls(*actions):
+    ids = {"project_id": PROJECT, "workitem_id": OTHER}
+    retrieve = ("ce_page", {"action": "retrieve", "project_id": PROJECT, "page_id": PAGE})
+    calls = [retrieve]
+    for action in actions:
+        if action == "create":
+            arguments = {"action": "create", **ids, "url": PAGE_URL, "title": "Plan"}
+            calls.append(("workitem_link", arguments))
+        else:
+            calls.append(("workitem_link", {"action": "list", **ids}))
+    return calls
+
+
+def test_page_link_creates_the_link_and_rereads(tmp_path):
+    row = {"id": "l1", "url": PAGE_URL, "title": "Plan"}
+    fake = Fake([PLAN_PAGE, [], row, [row]])
+    code, out, _ = run(LINK_ARGV, fake, tmp_path)
+    assert code == 0
+    assert fake.calls == link_calls("list", "create", "list")
+    assert json.loads(out) == {"created": True, "title": "Plan", "url": PAGE_URL}
+
+
+def test_page_link_is_idempotent(tmp_path):
+    rows = {"results": [{"id": "l1", "url": PAGE_URL}]}
+    fake = Fake([PLAN_PAGE, rows, rows])
+    code, out, _ = run(LINK_ARGV, fake, tmp_path)
+    assert code == 0
+    assert fake.calls == link_calls("list", "list")
+    assert json.loads(out)["created"] is False
+
+
+def test_page_link_missing_on_reread_exits_5(tmp_path):
+    fake = Fake([PLAN_PAGE, [], {"id": "l1"}, [{"id": "l0", "url": "https://x.example/"}]])
+    code, _, err = run(LINK_ARGV, fake, tmp_path)
+    assert code == 5
+    assert err.startswith("plane: write not confirmed")
+
+
+def test_page_link_validates_arguments_without_connecting(tmp_path):
+    for argv in (["page", "link", "nope", "--task", OTHER], ["page", "link", PAGE, "--task", "x"]):
+        fake = Fake()
+        code, _, _ = run(argv, fake, tmp_path)
+        assert code == 2 and fake.entered == 0

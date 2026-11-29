@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- CLI Page link (PTC-168): `page link PAGE_ID --task REF` links a Page to a work item. The official Page attach action has no CE route and `ce_page` has no link action, so the route is a documented convention: a `workitem_link` whose URL is the Page's web address (built from the `PLANE_MCP_URL` origin, `PLANE_WORKSPACE`, the project and the Page) and whose title is the Page name. It creates nothing when the URL is already linked, rereads the links and exits 5 if the URL is missing. No Page edit and no deletion path. `docs/agent-workflow.md` names the route.
+
 ### Changed
 
 - `mcp-remote` 0.16.6 to 0.17.2 in `tools/mcp-remote`. The releases add OAuth fixes and options and fail a request whose response stream ends without an answer. The bridge's `--transport http-only`, `--silent` and `--header` flags are unchanged. Run `mise run setup` to install the new tree; until then the bridge refuses the stale one.
