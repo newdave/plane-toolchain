@@ -83,7 +83,7 @@ One source per kind of planning information:
 - Module: one bounded feature outcome and its member tasks. A Module does not start or complete tasks.
 - Repository: code and shared technical contracts only. Do not keep an active backlog, spec or plan in repository files.
 
-A Page may explain sequencing and link to work items. Do not copy mutable checklists, dependencies or status into Pages or Git. Link Pages, Module and work items to each other with verified links, and reread after each write.
+A Page may explain sequencing and link to work items. Do not copy mutable checklists, dependencies or status into Pages or Git. Link Pages, Module and work items to each other with verified links, and reread after each write. A Page links to a work item by convention: the work item carries a link to the Page's web URL. Run `mise run plane:cli -- page link <PAGE-ID> --task <ID>` (see [CLI](cli.md)). It creates the link once, rereads the links and fails if the URL is missing. `ce_page` has no link action and the Page itself is not edited.
 
 An agent skill or plugin that defaults to writing specs or plans into the repository is overridden by this policy. Do not edit installed plugins or user-level settings.
 

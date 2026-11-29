@@ -52,6 +52,23 @@ Installation refuses to overwrite existing files and refuses any symlink under `
 
 After installing, run **Check Plane MCP** from the Actions tab. Then run **Record Plane evidence** from the default branch with a work-item UUID in the configured project. Each new workflow run appends a comment. Rerunning the same workflow run finds its own comment (and, for completion, the state already set) and does not repeat them. Failed writes are not automatically retried; check Plane before running again.
 
+## Set the Plane variables and secret
+
+Three owner tasks set, remove and report the variables the composite actions read (`PLANE_ENABLED`, `PLANE_MCP_URL`, `PLANE_WORKSPACE`, `PLANE_PROJECT`) and the `PLANE_API_KEY` secret. They need an authenticated `gh` and admin access to the repository. `REPO` is `[HOST[:PORT]/]OWNER/REPO`; a GitHub Enterprise host keeps its port. A value starting with `-` is refused.
+
+```sh
+export PLANE_MCP_URL=... PLANE_WORKSPACE=... PLANE_PROJECT=<uuid> PLANE_API_KEY=...
+mise run owner:github-config:apply -- /path/to/your/checkout OWNER/REPO
+mise run owner:github-config:check -- OWNER/REPO
+mise run owner:github-config:revert -- /path/to/your/checkout
+```
+
+Values are validated like the session settings (`PLANE_PROJECT` must be a UUID, `PLANE_MCP_URL` HTTPS). `PLANE_ENABLED` is set to `true`. The API key comes from the environment only and goes to `gh secret set` on stdin: never argv, a file or output. `gh` runs without `PLANE_API_KEY` in its own environment.
+
+Apply refuses a name that already exists and was not set by a previous apply, and refuses an owned variable whose value was edited since, so it never overwrites your configuration. It records the names it sets, with a hash of each variable value, in `.agent-state/plane-toolchain/github-config.json` in the checkout. That directory carries its own `.gitignore` (`*`) because the receipt names the repository; it also covers the github-examples receipt in the same directory, and revert leaves it in place. A symlinked `.gitignore` is refused. The receipt is written before anything is set (including the secret, which is safe because apply refuses a secret it did not set), so an interrupted apply is finished by running apply again or undone by revert. One narrow window remains: if the first apply is interrupted before `gh secret set` succeeds, the receipt already claims the secret, so if someone then creates their own `PLANE_API_KEY` secret, a later apply overwrites it and revert deletes it. Re-run apply right after an interrupted one. Revert removes only what the receipt lists and refuses a variable whose value changed since apply. `check` prints which variables and whether the secret exist (as `secret: set` or `secret: missing`), never a value.
+
+Always pass `REPO` explicitly. The tasks never use `gh repo set-default`, so a fork checkout whose default points at the upstream repository cannot send the variables or key there by accident. Confirm the repository name before you run apply; the key is sent to that repository.
+
 ## Call completion after deployment
 
 Add a caller job only after your existing deploy job verifies both the expected deployed revision and service health. This fragment assumes your deploy job emits a `verified` output set to the string `true` only after those checks pass:
@@ -113,9 +130,9 @@ permissions:
 jobs:
   plane:
     if: vars.PLANE_ENABLED == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
-      - uses: newdave/plane-toolchain/.github/actions/plane-pr-gate@<40-character-sha> # v0.5.0
+      - uses: newdave/plane-toolchain/.github/actions/plane-pr-gate@<40-character-sha> # v0.5.1
         with:
           plane-api-key: ${{ secrets.PLANE_API_KEY }}
           mcp-url: https://plane.example.com/mcp
@@ -130,7 +147,7 @@ Evidence step at the end of a same-repo CI job. It must not fail the job:
 ```yaml
       - if: always() && vars.PLANE_ENABLED == 'true'
         continue-on-error: true
-        uses: newdave/plane-toolchain/.github/actions/plane-evidence@<40-character-sha> # v0.5.0
+        uses: newdave/plane-toolchain/.github/actions/plane-evidence@<40-character-sha> # v0.5.1
         with:
           plane-api-key: ${{ secrets.PLANE_API_KEY }}
           mcp-url: https://plane.example.com/mcp

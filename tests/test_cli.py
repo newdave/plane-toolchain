@@ -678,3 +678,98 @@ def test_per_page_is_positive_and_capped_at_page_size(tmp_path):
         code, _, _ = run(["task", "list", "--per-page", bad], fake, tmp_path)
         assert code == 2
         assert fake.calls == []
+
+
+PAGE_URL = f"https://plane.example.com/example-workspace/projects/{PROJECT}/pages/{PAGE}"
+LINK_ARGV = ["page", "link", PAGE, "--task", OTHER]
+
+
+def link_calls(*actions):
+    ids = {"project_id": PROJECT, "workitem_id": OTHER}
+    retrieve = ("ce_page", {"action": "retrieve", "project_id": PROJECT, "page_id": PAGE})
+    calls = [retrieve]
+    for action in actions:
+        if action == "create":
+            arguments = {"action": "create", **ids, "url": PAGE_URL, "title": "Plan"}
+            calls.append(("workitem_link", arguments))
+        else:
+            listing = {"action": "list", **ids, "cursor": "", "per_page": 100}
+            calls.append(("workitem_link", listing))
+    return calls
+
+
+def test_page_link_creates_the_link_and_rereads(tmp_path):
+    row = {"id": "l1", "url": PAGE_URL, "title": "Plan"}
+    fake = Fake([PLAN_PAGE, [], row, [row]])
+    code, out, _ = run(LINK_ARGV, fake, tmp_path)
+    assert code == 0
+    assert fake.calls == link_calls("list", "create", "list")
+    assert json.loads(out) == {"created": True, "title": "Plan", "url": PAGE_URL}
+
+
+def test_page_link_is_idempotent(tmp_path):
+    rows = {"results": [{"id": "l1", "url": PAGE_URL}]}
+    fake = Fake([PLAN_PAGE, rows, rows])
+    code, out, _ = run(LINK_ARGV, fake, tmp_path)
+    assert code == 0
+    assert fake.calls == link_calls("list", "list")
+    assert json.loads(out)["created"] is False
+
+
+def test_page_link_finds_an_existing_link_on_a_later_page(tmp_path):
+    first = {"results": [{"id": "l0"}], "next_page_results": True, "next_cursor": "n1"}
+    second = {"results": [{"id": "l1", "url": PAGE_URL}], "next_page_results": False}
+    fake = Fake([PLAN_PAGE, first, second, first, second])
+    code, out, _ = run(LINK_ARGV, fake, tmp_path)
+    assert code == 0
+    assert [name for name, _ in fake.calls].count("workitem_link") == 4
+    assert fake.calls[2][1]["cursor"] == "n1"
+    assert json.loads(out)["created"] is False
+
+
+def test_page_link_uses_the_web_url_override(tmp_path):
+    env = {**ENV, "PLANE_WEB_URL": "https://app.example.net/"}
+    row = {"id": "l1", "url": PAGE_URL.replace("plane.example.com", "app.example.net")}
+    fake = Fake([PLAN_PAGE, [], row, [row]])
+    code, out, _ = run(LINK_ARGV, fake, tmp_path, env=env)
+    assert code == 0
+    assert json.loads(out)["url"] == row["url"]
+
+
+@pytest.mark.parametrize(
+    "bad", ["http://app.example.net", "https://u:p@app.example.net", "https://app.example.net/x"]
+)
+def test_page_link_refuses_a_bad_web_url_without_echoing_it(tmp_path, bad):
+    fake = Fake()
+    code, _, err = run(LINK_ARGV, fake, tmp_path, env={**ENV, "PLANE_WEB_URL": bad})
+    assert code == 3
+    assert "PLANE_WEB_URL" in err and bad not in err and fake.entered == 0
+
+
+def test_page_link_untitled_page_gets_a_default_title(tmp_path):
+    row = {"id": "l1", "url": PAGE_URL}
+    fake = Fake([{**PLAN_PAGE, "name": " "}, [], row, [row]])
+    code, out, _ = run(LINK_ARGV, fake, tmp_path)
+    assert code == 0
+    assert fake.calls[2][1]["title"] == f"Page {PAGE[:8]}"
+
+
+def test_page_link_missing_page_fails_before_any_link_call(tmp_path):
+    fake = Fake(error=ToolError("not found"))
+    code, _, _ = run(LINK_ARGV, fake, tmp_path)
+    assert code != 0
+    assert [name for name, _ in fake.calls] == ["ce_page"]
+
+
+def test_page_link_missing_on_reread_exits_5(tmp_path):
+    fake = Fake([PLAN_PAGE, [], {"id": "l1"}, [{"id": "l0", "url": "https://x.example/"}]])
+    code, _, err = run(LINK_ARGV, fake, tmp_path)
+    assert code == 5
+    assert err.startswith("plane: write not confirmed")
+
+
+def test_page_link_validates_arguments_without_connecting(tmp_path):
+    for argv in (["page", "link", "nope", "--task", OTHER], ["page", "link", PAGE, "--task", "x"]):
+        fake = Fake()
+        code, _, _ = run(argv, fake, tmp_path)
+        assert code == 2 and fake.entered == 0
