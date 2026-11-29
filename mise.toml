@@ -100,6 +100,15 @@ env = { VIRTUAL_ENV = false }
 [tasks."owner:github-examples:revert"]
 run = "uv run --locked python scripts/github_examples.py revert"
 env = { VIRTUAL_ENV = false }
+[tasks."owner:github-config:apply"]
+run = "uv run --locked python scripts/github_plane_config.py apply"
+env = { VIRTUAL_ENV = false }
+[tasks."owner:github-config:revert"]
+run = "uv run --locked python scripts/github_plane_config.py revert"
+env = { VIRTUAL_ENV = false }
+[tasks."owner:github-config:check"]
+run = "uv run --locked python scripts/github_plane_config.py check"
+env = { VIRTUAL_ENV = false }
 [tasks."owner:project:apply"]
 run = "uv run --locked python scripts/install_project.py apply"
 env = { VIRTUAL_ENV = false }
