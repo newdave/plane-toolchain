@@ -1,0 +1,27 @@
+tests/fake_docker.py
+  s_60cefad1b994bf::t_e0c5f0a8abb93a 93-100
+tests/test_pages_deploy_apply.py
+  s_60cefad1b994bf::t_77efa0e327e05a 683-696
+tests/test_pages_deploy_remote.py
+  s_60cefad1b994bf::t_253c2bd87d3a40 73-80
+CHANGELOG.md
+  s_60cefad1b994bf::t_f70c531aae7a65 18
+src/plane_toolchain/pages_deploy.py
+  s_60cefad1b994bf::t_e0c5f0a8abb93a 135-143,375-376,823-825,947
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "b10658c608c80695b84927d9f606e11972ea09f1",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
