@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `mcp-remote` 0.16.6 to 0.17.2 in `tools/mcp-remote`. The releases add OAuth fixes and options and fail a request whose response stream ends without an answer. The bridge's `--transport http-only`, `--silent` and `--header` flags are unchanged. Run `mise run setup` to install the new tree; until then the bridge refuses the stale one.
+- Docs: `docs/extensions.md` records a source review of Plane CE v1.5.1, plane-mcp-server v0.3.7 and plane-sdk 0.3.3. Nothing the adapters use was removed or renamed, so `ce_tools.py` and `pages_backend.py` are unchanged and need no redeploy. The note lists the upstream behaviour changes (intake 403 for callers who are neither the creator nor an admin, `snoozed_till` stored as the day start, filtered relation lists) and the checks to run before redeploying on those versions.
+
 ### Fixed
 
 - Session URL guard (PTC-129): `tracked()` now returns False only when `git ls-files` exits 1 (not tracked). Any other git failure (such as exit 128 for dubious ownership or a corrupt repository) and a missing `git` inside a checkout (a `.git` entry in the file's directory or an ancestor) count as tracked, so `.env` and `config/local.env` no longer supply `PLANE_MCP_URL`, which receives the API key, when git cannot answer. Outside a checkout the file still counts as untracked. The path is resolved first (relative roots and symlinked directories find their checkout), a symlinked file counts as tracked, and the name is matched case-insensitively so a committed `.Env` covers `.env` on a case-insensitive filesystem.
