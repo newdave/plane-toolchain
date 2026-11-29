@@ -213,7 +213,8 @@ async def confirm_late_store(result, retrieve, sleep):
     result is the backend's update response; retrieve is an async callable returning the
     page; sleep is asyncio.sleep or a test stand-in. A backend without late_store_check
     (older payload) is returned unchanged. A body digest that differs from the hint means
-    Live replaced the update; the error names the page id only.
+    the page changed after the update (usually Live's late store, possibly a later
+    legitimate edit); the error names the page id only.
     """
     hint = result.get("late_store_check") if isinstance(result, dict) else None
     if not isinstance(hint, dict):

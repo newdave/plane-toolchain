@@ -22,7 +22,7 @@ def test_server_payloads_match_existing_deployment_receipts():
         # PTC-111: digest changed (tool bodies are module-level functions; one SDK thread helper).
         # PTC-109: digest changed (validate snoozed_till, relation rows, FASTMCP_PORT).
         # PTC-154: digest changed (update refuses name and access; late-store mismatch wording).
-        "ce_tools.py": "aedd546b878ab161615262f6d9e14aa6d7a334a8214e320af0e56e7db714e2d5",
+        "ce_tools.py": "860ad7a50af9e06009962cf6bd88c9af6213db921cabca850556ad330036babc",
         # PTC-19: digest changed (client messages from a fixed table; CodeQL stack-trace alerts).
         # PTC-44: digest changed (page update route, force_close via Redis); see docs/extensions.md.
         # PTC-29: digest changed (comment and docstring wording only).
