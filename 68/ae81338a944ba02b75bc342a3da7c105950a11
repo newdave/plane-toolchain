@@ -1,0 +1,87 @@
+CONTRIBUTING.md
+  s_561f340cd260b9::t_51af35bc33d95a 38
+docs/extensions.md
+  s_561f340cd260b9::t_267575b9f3f466 22-24,72-73
+docs/workspace-rename.md
+  s_561f340cd260b9::t_a8ee6481d1596c 150,186,188
+pyproject.toml
+  s_561f340cd260b9::t_9df06baf41f461 29,32-35
+scripts/plane-mcp.sh
+  s_561f340cd260b9::t_64dc47da455176 54-56
+src/plane_toolchain/pages_backend.py
+  s_561f340cd260b9::t_3084ad4e3dda1f 8,11,59-113,290,313,380-394,436-438,510-517,519,522
+src/plane_toolchain/pages_deploy.py
+  s_561f340cd260b9::t_b3d33f4e4212d6 135-143,375-376,823-825,947
+src/plane_toolchain/relation_plan.py
+  s_561f340cd260b9::t_9e1006ba3db901 103-110,127-129
+src/plane_toolchain/workspace_rename.py
+  s_561f340cd260b9::t_2db0e365f74513 40,46,49,193-195
+src/plane_toolchain/workspace_rename_backend.py
+  s_561f340cd260b9::t_0d0aed63172afc 276-277,288,347-353,409-413,415,421-425,505-507,591,858
+src/plane_toolchain/workspace_rename_docker.py
+  s_561f340cd260b9::t_ca88920bea9a44 20,24-25,40-45,108-111,174,185-186,199-226,233,239-242,245-246,282-292,337,344,406,437
+src/plane_toolchain/workspace_rename_match.py
+  s_561f340cd260b9::t_7c43b1add251bb 44-45,59
+src/plane_toolchain/workspace_rename_receipt.py
+  s_561f340cd260b9::t_95e223588c189c 173-181,183-190
+src/plane_toolchain/workspace_rename_snippet.py
+  s_561f340cd260b9::t_0290cd2d3544d6 235-237,343-344,458-459,475
+tests/fake_docker.py
+  s_561f340cd260b9::t_ac158d40a18c87 75-76,97-104,127,156-162,266-269,275
+tests/support_pages_backend.py
+  s_561f340cd260b9::t_f55a98ce08637d 5-11,94-95,98-102,105-110,165-170,449-454
+tests/support_workspace_rename_backend.py
+  s_561f340cd260b9::t_de90bf234a1691 9,18-25,171,181
+tests/test_connection_transport.py
+  s_561f340cd260b9::t_b15df65695f0d2 1-154
+tests/test_github_evidence_cli.py
+  s_561f340cd260b9::t_8b9cf4f9b68b7a 383-418
+tests/test_legacy_payloads.py
+  s_561f340cd260b9::t_f0e558de43f82e 34-36
+tests/test_pages_backend_update.py
+  s_561f340cd260b9::t_e444f49acdb637 7,300-327
+tests/test_pages_backend_visibility.py
+  s_561f340cd260b9::t_db74e0c3c390da 38,67-159
+tests/test_pages_deploy_apply.py
+  s_561f340cd260b9::t_427dee0b597d07 683-705
+tests/test_pages_deploy_remote.py
+  s_561f340cd260b9::t_6d341d3f2eb695 73-88
+tests/test_relation_plan.py
+  s_561f340cd260b9::t_04cf8398a60775 298-335
+tests/test_session_paths.py
+  s_561f340cd260b9::t_3b8b1a5b5723a1 1-121
+tests/test_workspace_rename_backend_branches.py
+  s_561f340cd260b9::t_aac88928e09889 1-186
+tests/test_workspace_rename_backend_check.py
+  s_561f340cd260b9::t_5458a708addd47 303-318
+tests/test_workspace_rename_backend_rows.py
+  s_561f340cd260b9::t_c85ddc35d5b0eb 472-509
+tests/test_workspace_rename_deploy_resume_edges.py
+  s_561f340cd260b9::t_fafe01381ad6b0 210
+tests/test_workspace_rename_deploy_services.py
+  s_561f340cd260b9::t_6a2cc79227e039 135-136,254,286-334
+tests/test_workspace_rename_hardening_gates.py
+  s_561f340cd260b9::t_00aee3cd1c868a 41-50,487-492,675-688
+tests/test_workspace_rename_hardening_lock_backup.py
+  s_561f340cd260b9::t_0064acd29ceb94 98-99
+tests/test_workspace_rename_match.py
+  s_561f340cd260b9::t_a49bc44b45a954 49-57
+tests/test_workspace_rename_receipt.py
+  s_561f340cd260b9::t_f423ce6ff622a0 99-171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "68ae81338a944ba02b75bc342a3da7c105950a11",
+  "prompts": {},
+  "sessions": {
+    "s_561f340cd260b9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a988850-e41a-4dc6-8dbf-9d6aa3faeaa3",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
