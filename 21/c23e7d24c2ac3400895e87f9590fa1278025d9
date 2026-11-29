@@ -1,0 +1,19 @@
+CHANGELOG.md
+  s_561f340cd260b9::t_aab5bcc34f810e 9-13,16,25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "21c23e7d24c2ac3400895e87f9590fa1278025d9",
+  "prompts": {},
+  "sessions": {
+    "s_561f340cd260b9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a988850-e41a-4dc6-8dbf-9d6aa3faeaa3",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
