@@ -1,0 +1,48 @@
+CHANGELOG.md
+  h_0ffae09af89a2b 9-13,16,21,26-28
+CONTRIBUTING.md
+  h_0ffae09af89a2b 5-6
+docs/extensions.md
+  h_0ffae09af89a2b 84-85
+mise.toml
+  h_0ffae09af89a2b 9-12
+pyproject.toml
+  h_0ffae09af89a2b 20
+scripts/plane-mcp.sh
+  h_0ffae09af89a2b 54-56
+src/plane_toolchain/mcp_deploy.py
+  h_0ffae09af89a2b 58-63,176-204,267-268,447,453-457
+src/plane_toolchain/pages_deploy.py
+  h_0ffae09af89a2b 135-143,375-376,823-825,947
+src/plane_toolchain/workspace_rename_receipt.py
+  h_0ffae09af89a2b 173-181,183-190
+src/plane_toolchain/workspace_rename_snippet.py
+  h_0ffae09af89a2b 342-343
+tests/fake_docker.py
+  h_0ffae09af89a2b 65-66,97-104,127,206-211
+tests/test_github_evidence_cli.py
+  h_0ffae09af89a2b 383-418
+tests/test_mcp_deploy.py
+  h_0ffae09af89a2b 27,147,150-152,156-182
+tests/test_pages_deploy_apply.py
+  h_0ffae09af89a2b 683-705
+tests/test_pages_deploy_remote.py
+  h_0ffae09af89a2b 73-88
+tests/test_sdk_contract.py
+  h_0ffae09af89a2b 1-73
+tests/test_workspace_rename_receipt.py
+  h_0ffae09af89a2b 99-171
+uv.lock
+  h_0ffae09af89a2b 40-48,134-264,609-623,635,650,940-954,1144-1152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "f5f42c8afde8951c357d22a4603de6f65693c50b",
+  "prompts": {},
+  "humans": {
+    "h_0ffae09af89a2b": {
+      "author": "David Hill <me@newdave.com>"
+    }
+  }
+}
