@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Owner tasks (PTC-127, PTC-147): `owner:github-config:apply`, `revert` and `check` set, remove and report the `PLANE_ENABLED`, `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` Actions variables and the `PLANE_API_KEY` secret on a repository through `gh`. The key comes from the environment and goes to `gh secret set` on stdin, never argv, a file or output. Apply refuses names it did not set, records a receipt in a git-ignored directory (validated hashes, duplicate entries refused), and revert removes only what the receipt lists. The repository is always explicit (`[HOST[:PORT]/]OWNER/REPO`, no leading `-`, port kept), never `gh repo set-default`. See `docs/github-actions.md`.
+
 ### Changed
 
 - `mcp-remote` 0.16.6 to 0.17.2 in `tools/mcp-remote`. The releases add OAuth fixes and options and fail a request whose response stream ends without an answer. The bridge's `--transport http-only`, `--silent` and `--header` flags are unchanged. Run `mise run setup` to install the new tree; until then the bridge refuses the stale one.
