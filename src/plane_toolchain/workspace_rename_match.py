@@ -41,7 +41,8 @@ def hosts_from_url(url):
 def _patterns(old, hosts):
     o = re.escape(old)
     pats = {
-        "href": re.compile(rf"""(?<=href=")/{o}{_END}|(?<=href=')/{o}{_END}"""),
+        # Any case of `href` and optional spaces around `=`; the head group is kept as written.
+        "href": re.compile(rf"""(?P<head>(?i:href)\s*=\s*["'])/{o}{_END}"""),
         "embed": re.compile(rf"""(?<=workspace_identifier="){o}(?=")"""),
     }
     names = [re.escape(h) for h in hosts if h]
@@ -55,7 +56,7 @@ def _sub(pats, text, old, new):
     if "url" in pats:
         text, n = pats["url"].subn(lambda x: x.group(0)[: -len(old)] + new, text)
         total += n
-    text, n = pats["href"].subn("/" + new, text)
+    text, n = pats["href"].subn(lambda x: x["head"] + "/" + new, text)
     total += n
     text, n = pats["embed"].subn(new, text)
     return text, total + n

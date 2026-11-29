@@ -4,6 +4,7 @@ import pytest
 from plane_toolchain.pages_backend import creation_payload
 from support_pages_backend import (
     NON_OBJECT_BODIES,
+    PAGES,
     STAMP,
     _closes,
     _page,
@@ -104,7 +105,7 @@ def test_late_store_check_hint_names_when_to_recheck_and_what_to_compare():
     assert hint["seconds"] == LATE_STORE_WINDOW_SECONDS
     assert hint["recheck_after"] == "2026-11-13T01:02:15+00:00"
     assert hint["compare"] == "description_html"
-    assert "retry" in hint["on_difference"]
+    assert "compare its content before retrying" in hint["on_difference"]
 
 
 def test_update_without_force_is_refused_before_any_side_effect():
@@ -125,6 +126,7 @@ def test_update_without_force_is_refused_before_any_side_effect():
         {"description_html": " \n\t "},
         {"force": "yes"},
         {"name": "rename"},
+        {"access": 0},
     ],
 )
 def test_update_rejects_invalid_requests_before_any_side_effect(data):
@@ -295,3 +297,31 @@ def test_post_non_object_live_reply_is_a_conversion_failure(monkeypatch, reply):
         view.post(view.request, "w", "x")
     assert str(caught.value) == "Live document conversion unavailable; nothing written"
     assert caught.value.status_code == 502
+
+
+@pytest.mark.parametrize("role", [{"guest": True}, {"member": False}])
+def test_guest_or_non_member_cannot_update_a_public_page(monkeypatch, role):
+    # The view checks the role itself, not only through ProjectPagePermission, and
+    # refuses before any page lookup or write.
+    view, calls, _ = _pages_view(monkeypatch, pages=PAGES, guest_flag=True, **role)
+    view.request.data = {
+        "description_html": "<p>x</p>",
+        "expected_updated_at": STAMP,
+        "force": True,
+    }
+    with pytest.raises(PermissionError):
+        view.patch(view.request, "w", "x", page_id="other-public")
+    assert "lookups" not in calls
+    assert calls["members"][0]["project_id"] == "x"
+
+
+def test_member_role_check_passes_before_the_page_lookup(monkeypatch):
+    view, calls, http404 = _pages_view(monkeypatch, pages=PAGES)
+    view.request.data = {
+        "description_html": "<p>x</p>",
+        "expected_updated_at": STAMP,
+        "force": True,
+    }
+    with pytest.raises(http404):
+        view.patch(view.request, "w", "x", page_id="other-private")
+    assert calls["members"][0]["workspace__slug"] == "w"

@@ -6,6 +6,7 @@ import json
 from fake_orm import FakeOrm, clone
 from plane_toolchain import workspace_rename_backend as backend
 from plane_toolchain import workspace_rename_match as match
+from plane_toolchain.workspace_rename import snippet_source
 
 
 URL = "https://plane.example.com/old-slug/browse/X-1/"
@@ -14,8 +15,14 @@ URL = "https://plane.example.com/old-slug/browse/X-1/"
 PRIVATE = "private-sentence-xyz"
 
 
-def snippet_source():
-    return inspect.getsource(match) + "\n" + inspect.getsource(backend)
+def exec_snippet(ns):
+    """Exec the shipped source into ns, each part under its real filename so coverage.py can
+    attribute the lines. The parts are the pieces workspace_rename.snippet_source() joins."""
+    parts = (match, backend)
+    assert "\n".join(inspect.getsource(m) for m in parts) == snippet_source()
+    for module in parts:
+        exec(compile(inspect.getsource(module), module.__file__, "exec"), ns)  # noqa: S102
+    return ns
 
 
 def make_orm(**extra):
@@ -161,8 +168,7 @@ def run_check(orm, old="old-slug", new="new-slug"):
 
 def namespace_run(orm, old="old-slug", new="new-slug"):
     """Exec the combined shipped source, as the container does, then call run."""
-    ns = {}
-    exec(compile(snippet_source(), "snippet", "exec"), ns)  # noqa: S102
+    ns = exec_snippet({})
     events = []
     ok = ns["run"]("check", {"old": old, "new": new}, orm, events.append, None)
     return ok, events
@@ -172,9 +178,7 @@ NEW_URL = "https://plane.example.com/new-slug/browse/X-1/"
 
 
 def snippet_namespace():
-    ns = {}
-    exec(compile(snippet_source(), "snippet", "exec"), ns)  # noqa: S102
-    return ns
+    return exec_snippet({})
 
 
 class FakeLive:

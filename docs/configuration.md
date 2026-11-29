@@ -25,6 +25,7 @@ Inject these values into the process environment using your secret manager or CI
 | `PLANE_MCP_URL` | HTTPS streamable HTTP endpoint, typically `/http/api-key/mcp` |
 | `PLANE_WORKSPACE` | Existing workspace slug |
 | `PLANE_PROJECT` | Project UUID; resolve it with the authenticated MCP project tool |
+| `PLANE_WEB_URL` | Optional. HTTPS origin of the Plane web app, used by `page link`; default is the origin of `PLANE_MCP_URL`. Read from the environment only |
 | `PLANE_API_KEY` | Secret API key for a user with the required project access |
 
 The client needs the hosted MCP endpoint, not the Plane web URL. HTTP is allowed only for loopback development. Keys are never accepted in URL query strings or command arguments.

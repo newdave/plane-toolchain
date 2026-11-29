@@ -232,8 +232,9 @@ def run_snippet(api, snippet, op, args, directory, popen, uid=None, hide=(), idl
     """
     request = json.dumps({"op": op, "args": args}, sort_keys=True)
     source = "RENAME_REQUEST = __import__('json').loads(" + repr(request) + ")\n" + snippet
-    # A check only reads and takes no lock, so its marker is not a directory's: a sweep ignores it.
-    token = ("check" if op == "check" else run_id(directory)) + ":" + os.urandom(8).hex()
+    # `check` and `slugs` only read and take no lock, so their marker is not a directory's: a
+    # sweep ignores it.
+    token = ("check" if op in ("check", "slugs") else run_id(directory)) + ":" + os.urandom(8).hex()
     with tempfile.TemporaryFile() as errors:
         process = popen(
             [
@@ -339,7 +340,8 @@ def read_snippet(process, source, api, op, token, directory, popen, uid, idle):
             raise RuntimeError(STUCK + " (" + op + ")")
         if expired:
             raise RuntimeError(
-                f"{op} timed out after {idle:g} s without output; the snippet "
+                f"{op} timed out after {idle:g} s without output (raise "
+                "PLANE_RENAME_SNIPPET_IDLE_SECONDS if the step is slow); the snippet "
                 "process was stopped in the API container"
             )
         summary = None
@@ -453,8 +455,8 @@ def slug_state(api, snippet, old, new, workspace_id, directory, popen, uid=None,
 
     With the journalled `workspace_id`, health reports whether NEW is held by exactly that
     workspace and OLD by none ("renamed"), and, with the slugs swapped, whether OLD is held by
-    it and NEW by none ("original"). Without an id, a passing `check` (OLD live, NEW free) is
-    "original". Health's API check is ignored here; only the slug checks count."""
+    it and NEW by none ("original"). Without an id, a passing `slugs` (OLD live, NEW free; no
+    row scan) is "original". Health's API check is ignored here; only the slug checks count."""
 
     def held(first, second):
         args = {"old": first, "new": second, "workspace_id": workspace_id}
@@ -470,7 +472,7 @@ def slug_state(api, snippet, old, new, workspace_id, directory, popen, uid=None,
                 return "renamed"
             return "original" if held(new, old) else "unknown"
         summary, _ = run_snippet(
-            api, snippet, "check", {"old": old, "new": new}, directory, popen, idle=idle
+            api, snippet, "slugs", {"old": old, "new": new}, directory, popen, idle=idle
         )
         return "original" if summary is not None and summary.get("ok") is True else "unknown"
     except Exception:  # noqa: BLE001 - a failed probe is an unknown state, never a guess

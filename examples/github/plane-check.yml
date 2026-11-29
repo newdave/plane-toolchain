@@ -6,7 +6,7 @@ permissions:
 jobs:
   check:
     if: vars.PLANE_ENABLED == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - name: Validate pinned toolchain revision

@@ -35,7 +35,7 @@ def test_guest_without_guest_view_all_features_sees_only_own_pages(monkeypatch):
 
 
 def test_guest_with_guest_view_all_features_sees_public_pages(monkeypatch):
-    # Guests still cannot PATCH: ProjectPagePermission allows PATCH for admin/member only.
+    # Guests still cannot PATCH: the view enforces the admin/member role (require_writer).
     ids = _visible_ids(monkeypatch, guest=True, guest_flag=True)
     assert ids == ["other-public", "own-private", "own-public"]
 
@@ -64,3 +64,96 @@ def test_detail_route_allows_get_and_patch_only(monkeypatch):
     args, _ = pages_backend.routes()[1]
     assert args[0].endswith("<uuid:page_id>/")
     assert args[1].allowed == ["get", "patch"]
+
+
+def test_permission_kwargs_are_the_literal_view_kwargs_reads():
+    from plane_toolchain.pages_backend import PERMISSION_KWARGS, permission_kwargs
+
+    source = 'a = view.kwargs.get("slug")\nb = view.kwargs["page_id"]\nview.kwargs.get("slug")'
+    assert permission_kwargs(source) == ("page_id", "slug")
+    assert permission_kwargs('key = "pk"\nview.kwargs.get(key)') is None
+    assert permission_kwargs("kw = view.kwargs\nkw.get('pk')") is None
+    assert permission_kwargs('self.kwargs.get("pk")') is None
+    assert permission_kwargs("def broken(:") is None
+    assert permission_kwargs('getattr(view, "kwargs")["pk"]') is None
+    assert permission_kwargs('request.parser_context["kwargs"]["pk"]') is None
+    assert permission_kwargs('vars(view)["kwargs"].get("pk")') is None
+    assert PERMISSION_KWARGS == ("page_id", "project_id", "slug")
+
+
+def test_permission_kwargs_ignore_docstrings_comments_and_kwargs_parameters():
+    from plane_toolchain.pages_backend import permission_kwargs
+
+    source = """
+    class Permission:
+        \"\"\"Reads view.kwargs["slug"], view.kwargs["pk"] and friends from the kwargs.\"\"\"
+
+        def has_permission(self, request, view, **kwargs):
+            # kwargs: slug, page_id and project_id come from view.kwargs.
+            logger.debug("view.kwargs %s", kwargs)
+            slug = view.kwargs.get("slug")
+            page_id = view.kwargs.get("page_id")
+            return view.kwargs.get("project_id"), slug, page_id
+    """
+    assert permission_kwargs(source) == ("page_id", "project_id", "slug")
+
+
+@pytest.mark.parametrize("tag", ["v1.4.3", "v1.5.1"])
+def test_permission_kwargs_of_the_ce_has_permission_reads(tag):
+    # has_permission's kwargs reads, copied from CE v1.4.3 and v1.5.1
+    # apps/api/plane/app/permissions/page.py (the rest of the class reads no kwargs).
+    from plane_toolchain.pages_backend import PERMISSION_KWARGS, permission_kwargs
+
+    source = """
+    class ProjectPagePermission(BasePermission):
+        def has_permission(self, request, view):
+            if request.user.is_anonymous:
+                return False
+
+            user_id = request.user.id
+            slug = view.kwargs.get("slug")
+            page_id = view.kwargs.get("page_id")
+            project_id = view.kwargs.get("project_id")
+            return slug, page_id, project_id, user_id
+    """
+    assert permission_kwargs(source) == PERMISSION_KWARGS
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'def has_permission(self, request, view):\n    return view.kwargs.get("pk")\n',
+        'def has_permission(self, request, view):\n    return view.kwargs.get("slug")\n',
+        "def has_permission(self, request, view):\n"
+        '    return [view.kwargs.get(n) for n in ("slug", "page_id", "project_id")]\n',
+        "def has_permission(self, request, view):\n"
+        '    return [view.kwargs.get(n) for n in ("slug", "page_id", "project_id", "pk")]\n',
+        'def has_permission(self, request, view):\n    return view.kwargs.get("pk"), '
+        'view.kwargs.get("slug"), view.kwargs.get("page_id"), view.kwargs.get("project_id")\n',
+        None,
+    ],
+)
+def test_startup_fails_if_plane_page_permission_reads_other_kwargs(monkeypatch, source):
+    # Verified at CE v1.4.3 and v1.5.1: ProjectPagePermission reads slug, project_id and
+    # page_id, which the routes pass. Any other read could pass vacuously: fail closed.
+    import inspect
+    import sys
+
+    from plane_toolchain import pages_backend
+
+    _pages_view(monkeypatch)
+    permission = sys.modules["plane.app.permissions"].ProjectPagePermission
+    real = inspect.getsource
+
+    def getsource(obj):
+        if obj is not permission:
+            return real(obj)
+        if source is None:
+            raise OSError("could not get source code")
+        return source
+
+    monkeypatch.setattr(inspect, "getsource", getsource)
+    with pytest.raises(RuntimeError) as failure:
+        pages_backend.routes()
+    assert str(failure.value) == pages_backend.PERMISSION_KWARGS_CHANGED
+    assert "pk" not in str(failure.value)

@@ -38,6 +38,16 @@ def test_probe_names_a_missing_field():
     assert events[-1] == {"event": "summary", "ok": False, "step": "probe"}
 
 
+def test_probe_reports_a_model_the_orm_does_not_carry():
+    from support_workspace_rename_backend import make_orm
+
+    orm = make_orm()
+    del orm.models["comment"]
+    ok, events = probe(orm)
+    assert not ok
+    assert list(mismatches(events)) == [("comment", "", "missing")]
+
+
 def test_probe_reports_every_mismatch_at_once():
     from support_workspace_rename_backend import make_orm
 
@@ -474,6 +484,12 @@ def test_sweep_refuses_and_kills_nothing_when_another_directory_has_a_live_run(h
     assert not mutating(host.fake)
 
 
+def test_slugs_marker_is_not_a_directory_marker(host):
+    snippet_call(host, op="slugs")
+    argv = next(c for c in host.fake.calls if "manage.py" in c)
+    assert argv[3].split("=", 1)[1].startswith("check:")
+
+
 def test_check_marker_is_not_a_directory_marker(host):
     snippet_call(host)
     argv = next(c for c in host.fake.calls if "manage.py" in c)
@@ -656,3 +672,17 @@ def test_snippet_idle_uses_a_valid_payload_value_else_the_default():
     for bad in (-5, 0, True, "9", 86401, None):
         assert wr.snippet_idle({"snippet_idle_seconds": bad}) == wr.SNIPPET_IDLE_SECONDS
     assert wr.snippet_idle({}) == wr.SNIPPET_IDLE_SECONDS
+
+
+def test_slug_state_without_an_id_uses_the_slug_only_op(monkeypatch):
+    from plane_toolchain import workspace_rename_snippet as snippet
+
+    ops = []
+
+    def fake(api, source, op, args, directory, popen, uid=None, hide=(), idle=None):
+        ops.append(op)
+        return {"ok": True}, []
+
+    monkeypatch.setattr(snippet, "run_snippet", fake)
+    assert snippet.slug_state("api", "src", "a", "b", None, "dir", None) == "original"
+    assert ops == ["slugs"]
