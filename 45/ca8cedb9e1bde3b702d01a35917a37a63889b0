@@ -1,0 +1,31 @@
+CHANGELOG.md
+  s_60cefad1b994bf::t_06b0c3f4ee26d7 34
+docs/decisions/0004-ce-extensions-on-v1-5.md
+  s_60cefad1b994bf::t_8727e231f67916 124-126
+docs/extensions.md
+  s_60cefad1b994bf::t_63fb025fd53817 74
+src/plane_toolchain/pages_backend.py
+  s_60cefad1b994bf::t_865235011bcddd 70-102,122,131-139,147,149,151,360,373-380,583-598
+tests/support_pages_backend.py
+  s_60cefad1b994bf::t_651ebb59ad5706 66,178,180,182-184,203-237,463,522-526
+tests/test_legacy_payloads.py
+  s_60cefad1b994bf::t_bef6dca8b6fc42 36-37
+tests/test_pages_backend_visibility.py
+  s_60cefad1b994bf::t_a3e626ddb6e568 4-10,192-209,215,217,221-228
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "45ca8cedb9e1bde3b702d01a35917a37a63889b0",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
