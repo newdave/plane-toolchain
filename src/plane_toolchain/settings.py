@@ -63,7 +63,7 @@ def web_origin(env, mcp_url: str) -> str:
         return f"{parts.scheme}://{parts.netloc}"
     try:
         parsed = urlsplit(web)
-        parsed.port
+        parsed.port  # raises ValueError for a bad port; the value is not needed
     except ValueError:
         raise ValueError("Invalid PLANE_WEB_URL") from None
     if (

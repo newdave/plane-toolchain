@@ -288,9 +288,10 @@ async def page_link(call: Call, project: str, namespace: argparse.Namespace) -> 
     page = await call(
         "ce_page", {"action": "retrieve", "project_id": project_id, "page_id": page_id}
     )
-    title = str(page.get("name") or "").strip() if isinstance(page, dict) else ""
-    if not title:
-        raise ReadbackError
+    if not isinstance(page, dict):
+        raise UsageError("Page not found")
+    # An untitled Page still links; the title is only a label.
+    title = str(page.get("name") or "").strip() or f"Page {page_id[:8]}"
     url = page_url(namespace, project_id, page_id)
     ids = {"project_id": project_id, "workitem_id": workitem_id}
     created = not any(row.get("url") == url for row in await link_rows(call, ids))

@@ -746,6 +746,21 @@ def test_page_link_refuses_a_bad_web_url_without_echoing_it(tmp_path, bad):
     assert "PLANE_WEB_URL" in err and bad not in err and fake.entered == 0
 
 
+def test_page_link_untitled_page_gets_a_default_title(tmp_path):
+    row = {"id": "l1", "url": PAGE_URL}
+    fake = Fake([{**PLAN_PAGE, "name": " "}, [], row, [row]])
+    code, out, _ = run(LINK_ARGV, fake, tmp_path)
+    assert code == 0
+    assert fake.calls[2][1]["title"] == f"Page {PAGE[:8]}"
+
+
+def test_page_link_missing_page_fails_before_any_link_call(tmp_path):
+    fake = Fake(error=ToolError("not found"))
+    code, _, _ = run(LINK_ARGV, fake, tmp_path)
+    assert code != 0
+    assert [name for name, _ in fake.calls] == ["ce_page"]
+
+
 def test_page_link_missing_on_reread_exits_5(tmp_path):
     fake = Fake([PLAN_PAGE, [], {"id": "l1"}, [{"id": "l0", "url": "https://x.example/"}]])
     code, _, err = run(LINK_ARGV, fake, tmp_path)
