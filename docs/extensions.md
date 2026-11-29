@@ -79,7 +79,7 @@ The backend adapter was tested against **Plane CE v1.4.3**. Its Django imports, 
 - `ProjectPagePermission` now refuses a guest who does not own the page unless the project has `guest_view_all_features`, which `pages_backend` already enforces. `PageSerializer.create` now sanitises `description_html` itself, so the HTML is sanitised twice; this is harmless.
 - `makeplane/plane-backend:v1.5.1` is built with `uv sync` and has no pip, and the v0.3.7 MCP image (`python:3.11-slim-trixie`) ships neither pip nor uv. Neither image needs pip or uv at run time.
 
-None of this was run against a live v1.5.1 or v0.3.7 server. Before redeploying on those versions, run `owner:plane-mcp-compat:check`, `owner:plane-pages:check` and the workspace rename `check` in a separate environment. Also confirm that FastMCP 3.4.11 still accepts the entry point's `server.tool(...)` and `server.run(...)` calls, and that the bind-mounted entry point path matches the new image.
+[ADR 0004](decisions/0004-ce-extensions-on-v1-5.md) evaluates whether v1.5.1 lets any extension retire: it does not, and all four stay. None of this was run against a live v1.5.1 or v0.3.7 server. Before redeploying on those versions, run `owner:plane-mcp-compat:check`, `owner:plane-pages:check` and the workspace rename `check` in a separate environment. Also confirm that FastMCP 3.4.11 still accepts the entry point's `server.tool(...)` and `server.run(...)` calls, and that the bind-mounted entry point path matches the new image.
 
 The MCP entry point imports `plane` and `plane_mcp` from the existing official server image; those server dependencies are not installed by the client package.
 
