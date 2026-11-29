@@ -196,6 +196,34 @@ def kill_after(process, seconds):
     return timer, expired
 
 
+NO_TIMEOUT = "backup refused: the db container has no timeout command"
+TIMEOUT_CHECK_SECONDS = 30
+
+
+def require_timeout(db, popen):
+    """Refuse unless the db container has `timeout`, which bounds its dump, size and read-back
+    commands. Without it each would exit 127 and read as an unrelated failure."""
+    process, timer = None, None
+    try:
+        process = popen(
+            ["docker", "exec", db, "sh", "-c", "command -v timeout"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        timer, expired = kill_after(process, TIMEOUT_CHECK_SECONDS)
+        found = process.wait() == 0 and not expired
+    except Exception:  # noqa: BLE001 - an unanswered check is a refusal too
+        found = False
+        if process is not None:
+            process.kill()
+            process.wait()
+    finally:
+        if timer is not None:
+            timer.cancel()
+    if not found:
+        raise RuntimeError(NO_TIMEOUT)
+
+
 def database_size(db, popen):
     """Size of the Plane database in bytes from the db container, or None if it is unknown
     (including a query still running after DB_SIZE_SECONDS)."""
@@ -208,9 +236,14 @@ def database_size(db, popen):
         )
         timer, expired = kill_after(process, DB_SIZE_SECONDS)
         out = process.stdout.read(64)
-        if process.wait() != 0 or expired:
+        code = process.wait()
+        if code == 127:  # no `timeout` in the container: never fall back to the minimum
+            raise RuntimeError(NO_TIMEOUT)
+        if code != 0 or expired:
             return None
         return int(out.decode().strip())
+    except RuntimeError:
+        raise
     except Exception:  # noqa: BLE001 - an unknown size falls back to the minimum
         if process is not None:
             process.kill()
@@ -301,6 +334,7 @@ def backup_database(db, directory, popen, crash=lambda label: None, uid=None, hi
         raise RuntimeError("backup.dump already exists in the receipt directory; refusing")
     if os.path.lexists(temporary):
         os.unlink(temporary)
+    require_timeout(db, popen)
     check_free_space(directory, db, popen)
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     digest, size, failure, process, timer = hashlib.sha256(), 0, None, None, None
@@ -400,6 +434,7 @@ SHIPPED = (
     start_services,
     detect_saltbox,
     kill_after,
+    require_timeout,
     database_size,
     check_free_space,
     validate_dump,

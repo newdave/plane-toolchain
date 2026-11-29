@@ -251,6 +251,7 @@ def test_backup_read_error_kills_and_waits_for_child(tmp_path):
 
         def wait(self):
             events.append("wait")
+            return 0
 
     directory = receipt_dir(tmp_path)
     with pytest.raises(OSError, match="pipe broke"):
@@ -315,3 +316,19 @@ def test_every_rename_inspect_is_typed_as_a_container(fake):
     inspects = [c for c in fake.calls if c[0] == "inspect"]
     assert len(inspects) > 3
     assert all(c[1:3] == ("--type", "container") for c in inspects)
+
+
+def test_missing_timeout_command_refuses_before_size_probe_and_leaves_no_dump(fake, tmp_path):
+    fake.has_timeout = False
+    directory = receipt_dir(tmp_path)
+    with pytest.raises(RuntimeError, match="db container has no timeout command"):
+        wr.backup_database("plane-db", directory, fake.popen)
+    assert not any("pg_database_size" in c[-1] for c in fake.calls if c[0] == "exec")
+    assert not any("pg_dump" in " ".join(c) for c in fake.calls)
+    assert not list(directory.glob("backup.dump*"))
+
+
+def test_size_probe_exit_127_is_a_refusal_not_the_minimum(fake):
+    fake.has_timeout = False
+    with pytest.raises(RuntimeError, match="no timeout command"):
+        wr.database_size("plane-db", fake.popen)

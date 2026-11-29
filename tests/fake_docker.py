@@ -70,6 +70,7 @@ class FakeDocker:
         # immortal: the kill script cannot stop them.
         self.procs = []
         self.hang_ops = set()
+        self.has_timeout = True  # False: the db image lacks `timeout` (check exit 1, wrapped 127)
         self.other_objects = set()  # names of non-container objects (image, volume, network)
         self.hang_exec = None  # a popen argv substring (e.g. "pg_dump") that hangs once
         self.snippet_outlives_client = False
@@ -247,6 +248,10 @@ class FakeDocker:
                 self.procs.append(env.get("PLANE_RENAME_RUN", ""))
             stdout, code = self.on_manage_shell((input or b"").decode())
             return code, stdout if isinstance(stdout, bytes) else stdout.encode()
+        if rest[1:] == ["sh", "-c", "command -v timeout"]:
+            return (0, b"/usr/bin/timeout\n") if self.has_timeout else (1, b"")
+        if not self.has_timeout and "timeout" in " ".join(rest):
+            return 127, b""
         if "pg_database_size" in rest[-1]:
             return (1, b"") if self.db_size is None else (0, f"{self.db_size}\n".encode())
         if "pg_restore" in rest:
