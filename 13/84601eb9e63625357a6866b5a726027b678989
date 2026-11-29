@@ -1,0 +1,136 @@
+.github/actions/plane-evidence/action.yml
+  h_0ffae09af89a2b 14
+.github/actions/plane-pr-gate/action.yml
+  h_0ffae09af89a2b 5,14
+CHANGELOG.md
+  h_0ffae09af89a2b 12-14,18,21,24,28-37,39
+CONTRIBUTING.md
+  h_0ffae09af89a2b 5-6,38
+docs/agent-workflow.md
+  h_0ffae09af89a2b 72,82
+docs/cli.md
+  h_0ffae09af89a2b 59,75,80-81,131
+docs/configuration.md
+  h_0ffae09af89a2b 28
+docs/extensions.md
+  h_0ffae09af89a2b 11,22-24,31,51,72-75,87-88
+docs/github-actions.md
+  h_0ffae09af89a2b 88,116,118,123,133,138
+docs/project-install.md
+  h_0ffae09af89a2b 42
+docs/workspace-rename.md
+  h_0ffae09af89a2b 150,186,188
+examples/github/plane-check.yml
+  h_0ffae09af89a2b 9
+examples/github/plane-comment.yml
+  h_0ffae09af89a2b 16,34
+examples/github/plane-complete.yml
+  h_0ffae09af89a2b 22,42
+mise.toml
+  h_0ffae09af89a2b 9-12
+pyproject.toml
+  h_0ffae09af89a2b 20,29,32-35
+scripts/install_project.py
+  h_0ffae09af89a2b 684
+scripts/plane-mcp.sh
+  h_0ffae09af89a2b 54-56
+src/plane_toolchain/ce_tools.py
+  h_0ffae09af89a2b 90-91,94-95,101-103,118-130,216-217,229-230,232-233,254,258,342,345-347,360,431
+src/plane_toolchain/cli.py
+  h_0ffae09af89a2b 19,30,74-79,105-109,235-240
+src/plane_toolchain/cli_commands.py
+  h_0ffae09af89a2b 10,121-123,125,273-305,392
+src/plane_toolchain/mcp_deploy.py
+  h_0ffae09af89a2b 58-63,176-204,267-268,447,453-457
+src/plane_toolchain/pages_backend.py
+  h_0ffae09af89a2b 8,11,59-113,257-260,290,313,380-394,436-438,510-517,519,522
+src/plane_toolchain/pages_deploy.py
+  h_0ffae09af89a2b 135-143,375-376,823-825,947
+src/plane_toolchain/relation_plan.py
+  h_0ffae09af89a2b 103-110,127-129
+src/plane_toolchain/settings.py
+  h_0ffae09af89a2b 58-82
+src/plane_toolchain/workspace_rename.py
+  h_0ffae09af89a2b 40,46,49,193-195
+src/plane_toolchain/workspace_rename_backend.py
+  h_0ffae09af89a2b 276-277,288,347-353,409-413,415,421-425,505-507,591,858
+src/plane_toolchain/workspace_rename_docker.py
+  h_0ffae09af89a2b 20,24-25,40-45,108-111,174,185-186,199-226,233,239-242,245-246,282-292,337,344,406,437
+src/plane_toolchain/workspace_rename_match.py
+  h_0ffae09af89a2b 44-45,59
+src/plane_toolchain/workspace_rename_receipt.py
+  h_0ffae09af89a2b 173-181,183-190
+src/plane_toolchain/workspace_rename_snippet.py
+  h_0ffae09af89a2b 235-237,343-344,458-459,475
+tests/fake_docker.py
+  h_0ffae09af89a2b 65-66,75-76,97-104,127,156-162,206-211,266-269,275
+tests/fixtures/ce_tools_surface.json
+  h_0ffae09af89a2b 46,50-59
+tests/support_pages_backend.py
+  h_0ffae09af89a2b 5-11,94-95,98-102,105-110,165-170,449-454
+tests/support_workspace_rename_backend.py
+  h_0ffae09af89a2b 9,18-25,171,181
+tests/test_ce_tools.py
+  h_0ffae09af89a2b 167,283,324
+tests/test_ce_tools_functions.py
+  h_0ffae09af89a2b 153,155,166,169-170,199-201,216-235
+tests/test_cli.py
+  h_0ffae09af89a2b 681-775
+tests/test_connection_transport.py
+  h_0ffae09af89a2b 1-154
+tests/test_github_actions.py
+  h_0ffae09af89a2b 99-125
+tests/test_github_evidence_cli.py
+  h_0ffae09af89a2b 383-418
+tests/test_legacy_payloads.py
+  h_0ffae09af89a2b 24-25,33-36
+tests/test_mcp_deploy.py
+  h_0ffae09af89a2b 27,147,150-152,156-182
+tests/test_pages_backend_update.py
+  h_0ffae09af89a2b 7,108,129,300-327
+tests/test_pages_backend_visibility.py
+  h_0ffae09af89a2b 38,67-159
+tests/test_pages_deploy_apply.py
+  h_0ffae09af89a2b 683-705
+tests/test_pages_deploy_remote.py
+  h_0ffae09af89a2b 73-88
+tests/test_project_install.py
+  h_0ffae09af89a2b 497-513
+tests/test_relation_plan.py
+  h_0ffae09af89a2b 298-335
+tests/test_sdk_contract.py
+  h_0ffae09af89a2b 1-73
+tests/test_session_paths.py
+  h_0ffae09af89a2b 1-121
+tests/test_workspace_rename_backend_branches.py
+  h_0ffae09af89a2b 1-186
+tests/test_workspace_rename_backend_check.py
+  h_0ffae09af89a2b 303-318
+tests/test_workspace_rename_backend_rows.py
+  h_0ffae09af89a2b 472-509
+tests/test_workspace_rename_deploy_resume_edges.py
+  h_0ffae09af89a2b 210
+tests/test_workspace_rename_deploy_services.py
+  h_0ffae09af89a2b 135-136,254,286-334
+tests/test_workspace_rename_hardening_gates.py
+  h_0ffae09af89a2b 41-50,487-492,675-688
+tests/test_workspace_rename_hardening_lock_backup.py
+  h_0ffae09af89a2b 98-99
+tests/test_workspace_rename_match.py
+  h_0ffae09af89a2b 49-57
+tests/test_workspace_rename_receipt.py
+  h_0ffae09af89a2b 99-171
+uv.lock
+  h_0ffae09af89a2b 40-48,134-264,609-623,635,650,940-954,1144-1152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "1384601eb9e63625357a6866b5a726027b678989",
+  "prompts": {},
+  "humans": {
+    "h_0ffae09af89a2b": {
+      "author": "David Hill <me@newdave.com>"
+    }
+  }
+}
