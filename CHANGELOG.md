@@ -8,8 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- MCP compat check (PTC-164): `owner:plane-mcp-compat:check` prints the plane-mcp-server and plane-sdk versions installed in the MCP container and warns, without failing, when either differs from `TESTED_VERSIONS` in `mcp_deploy.py` or cannot be read. The shipped remote program text changed, so the host program digest differs; no redeploy is needed beyond the normal copy at the next run.
-- SDK contract test (PTC-165): plane-sdk 0.3.3 is a locked dev dependency, and `tests/test_sdk_contract.py` asserts that every private SDK method `ce_tools.py` calls through `sdk_private` exists on the real client, so an SDK bump that removes one fails CI before deployment.
+- MCP compat check (PTC-164): `owner:plane-mcp-compat:check` prints the plane-mcp-server and plane-sdk versions installed in the MCP container and warns, without failing, when either differs from `TESTED_VERSIONS` in `mcp_deploy.py` or cannot be read. The shipped remote program text changed, so the host program digest differs until the new program text is copied. Owner step: run `owner:plane-mcp-compat:check` against the host. The probe is bounded to 30 s.
+- SDK contract test (PTC-165): plane-sdk 0.3.3 is a locked dev dependency, and `tests/test_sdk_contract.py` asserts that every private SDK method `ce_tools.py` calls through `sdk_private` exists on the real client, so an SDK bump that removes one fails CI before deployment. A Renovate plane-sdk bump also fails the version-consistency test until `TESTED_VERSIONS` is bumped with it.
 
 ### Changed
 

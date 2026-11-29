@@ -186,7 +186,7 @@ def container_versions(docker, container):
         "        print(n, '-')\n"
     )
     try:
-        out = docker("exec", container, "python", "-c", script, check=False).decode()
+        out = docker("exec", container, "python", "-c", script, check=False, timeout=30).decode()
     except Exception:
         out = ""
     found = dict(line.split(" ", 1) for line in out.splitlines() if line.count(" ") == 1)

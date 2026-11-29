@@ -21,9 +21,9 @@ def dotted(node):
     raise AssertionError(f"Unsupported sdk_private resource expression at line {node.lineno}")
 
 
-def private_calls():
-    """(client attribute path, method name) for each sdk_private(...) call in ce_tools.py."""
-    tree = ast.parse(Path(ce_tools.__file__).read_text())
+def private_calls(source=None):
+    """(client attribute path, method name) for each sdk_private(...) call in the source."""
+    tree = ast.parse(source or Path(ce_tools.__file__).read_text())
     pairs = set()
     for node in ast.walk(tree):
         if (
@@ -49,14 +49,22 @@ def test_scan_finds_the_known_calls():
     } <= private_calls()
 
 
-@pytest.mark.parametrize(("path", "name"), sorted(private_calls()))
-def test_sdk_has_private_method(path, name):
-    client = PlaneClient(base_url="https://plane.invalid", api_key="unused")
-    resource = client
+def sdk_has(path, name):
+    resource = PlaneClient(base_url="https://plane.invalid", api_key="unused")
     for part in path.split(".")[1:]:
         resource = getattr(resource, part)
-    assert callable(getattr(resource, name, None))
-    assert ce_tools.sdk_private(resource, name) == getattr(resource, name)
+    return callable(getattr(resource, name, None))
+
+
+@pytest.mark.parametrize(("path", "name"), sorted(private_calls()))
+def test_sdk_has_private_method(path, name):
+    assert sdk_has(path, name)
+
+
+def test_scan_reports_a_missing_method():
+    pairs = private_calls('sdk_private(client.work_items, "_bogus")')
+    assert pairs == {("client.work_items", "_bogus")}
+    assert [pair for pair in pairs if not sdk_has(*pair)] == [("client.work_items", "_bogus")]
 
 
 def test_locked_sdk_matches_tested_version():

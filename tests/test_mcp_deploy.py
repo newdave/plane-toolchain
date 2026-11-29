@@ -153,6 +153,21 @@ def test_check_compares_entry_point(root, monkeypatch, capsys):
     assert RESTART not in fake.calls
 
 
+def test_check_survives_a_failing_version_probe(root, monkeypatch, capsys):
+    (root / "server.py").write_text(DESIRED)
+    fake = mcp_host()
+    fake.probe_error = RuntimeError("docker exec timed out after 30 s")
+    remote("check", root, fake, monkeypatch)
+    assert capsys.readouterr().out == (
+        "WARNING: plane-mcp-server version unreadable in the container (tested 0.3.7)\n"
+        "WARNING: plane-sdk version unreadable in the container (tested 0.3.3)\n"
+        "MCP entry point verified\n"
+    )
+    (root / "server.py").write_text(ORIGINAL.decode())
+    with pytest.raises(ValueError, match="MCP compatibility entry point differs"):
+        remote("check", root, fake, monkeypatch)
+
+
 def test_check_warns_when_versions_drift_or_are_unreadable(root, monkeypatch, capsys):
     (root / "server.py").write_text(DESIRED)
     fake = mcp_host()
