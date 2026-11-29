@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- CI (PTC-136): the `check` job keeps the mise tool cache (`cache: false` removed) and caches the uv download cache keyed on `uv.lock` and the npm cache keyed on `tools/mcp-remote/package-lock.json`, with SHA-pinned `actions/cache` v6.1.0. `release.yml` does not use these caches.
+
 ### Fixed
 
 - Workspace rename revert (PTC-132): when preflight finds no restore is needed (the slug change never committed, or nothing was journalled), revert no longer stops the services or flushes the cache, so there is no needless outage and no forced logout of every user. A revert that restores still stops services, restores, flushes, starts and checks health as before, and the receipt steps are unchanged. The shipped remote program text changes (`revert_restore` and its docstring), so the host program digest differs; no redeploy is needed beyond the normal copy at the next run.
