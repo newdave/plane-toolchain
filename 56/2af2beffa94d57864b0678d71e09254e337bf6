@@ -1,0 +1,35 @@
+docs/cli.md
+  s_60cefad1b994bf::t_d333587050c207 80
+src/plane_toolchain/cli.py
+  s_60cefad1b994bf::t_1c018a6a4676d3 235
+  s_60cefad1b994bf::t_a2693d710396eb 19
+  s_60cefad1b994bf::t_2931d61ec8b5b7 230-234
+src/plane_toolchain/cli_commands.py
+  s_60cefad1b994bf::t_ca4bcb0f7257ef 10
+  s_60cefad1b994bf::t_dca89e65d5b360 274-275,279-280
+tests/test_cli.py
+  s_60cefad1b994bf::t_e8bef8c2751ba8 719-748
+  s_60cefad1b994bf::t_1dfc0f23023109 696-697
+docs/configuration.md
+  s_60cefad1b994bf::t_4c195dd9f9e5e1 28
+CHANGELOG.md
+  s_60cefad1b994bf::t_c842cbcfd7b3a7 11
+src/plane_toolchain/settings.py
+  s_60cefad1b994bf::t_284909303af229 58-82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "562af2beffa94d57864b0678d71e09254e337bf6",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
