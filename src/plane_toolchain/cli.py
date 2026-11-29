@@ -70,7 +70,12 @@ def parser() -> argparse.ArgumentParser:
     update.add_argument("ref", help="task UUID or identifier such as PTC-12")
     update.add_argument("--name", default=None)
     update.add_argument("--state", default=None, help="state UUID")
-    update.add_argument("--priority", choices=PRIORITIES, default=None)
+    update.add_argument(
+        "--priority",
+        choices=PRIORITIES,
+        default=None,
+        help="new priority; 'none' only clears an existing priority and must never be set on a new task",
+    )
     body(update)
 
     comment = groups.add_parser("comment", help="comments").add_subparsers(

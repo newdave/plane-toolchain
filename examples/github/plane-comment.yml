@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   preconditions:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 2
     steps:
       - name: Require trusted event, default branch and enablement
@@ -31,7 +31,7 @@ jobs:
           [[ "$REF" == "$DEFAULT_REF" ]] || { echo '::error::Not the default branch'; exit 1; }
   comment:
     needs: preconditions
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - name: Validate pinned toolchain revision
