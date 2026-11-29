@@ -4,6 +4,8 @@ The extensions augment the official Plane MCP server. They reuse its API-key aut
 
 ## Shipped capabilities
 
+For which official tool actions work on Plane CE at all, see [official MCP support on Plane CE](mcp-support.md).
+
 | Tool | Operations | Limits |
 | --- | --- | --- |
 | `ce_workitem_relation` | Definitions, list, create built-in dependencies | Additive, same project, 1–100 distinct targets; no deletion or custom definitions |

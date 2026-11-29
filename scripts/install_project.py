@@ -53,6 +53,22 @@ SHIM = (TEMPLATES / "plane.sh").read_text()
 SKILL = (TEMPLATES / "skills/plane-tasks/SKILL.md").read_text(encoding="utf-8")
 # One copy per client: Claude Code reads .claude/skills, Codex and other agents .agents/skills.
 SKILL_PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-tasks/SKILL.md")
+# Earlier plane-tasks skill versions, so revert and the outdated notice still recognise an
+# installation from an earlier release. Each is the SHA-256 of a previously committed
+# templates/project/skills/plane-tasks/SKILL.md (git log --follow on main), in LF and CRLF
+# form; the current template is excluded (it matches by text). TO ADD A VERSION: when SKILL.md
+# changes, keep the outgoing template here (both forms) with a fixture under tests/fixtures;
+# the test checks the set equals exactly the digests of the fixture forms.
+KNOWN_SKILL_SHA256 = {
+    # Latest released skill (c72e54e), LF.
+    "e85070da2d1bddcba43c2b68b59a15314d1b8139cbba7c907e5780a4e05a3e91",
+    # Latest released skill, CRLF.
+    "39e41b28499fa858e4de94c22dcef0e709cb4290919829c436e09b23e37c90d8",
+    # Earlier released skill (18027bb), LF.
+    "99d85ad66741ab203e914781c8f8cdbff905574489d923d066234669f8e827d4",
+    # Earlier released skill, CRLF.
+    "9714c20986a5d2ec4c91772619dae8cfbf91ef9df2ceed3bf15e314ee8389e0b",
+}
 # SHA-256 of `shim_digest` (shim text with line endings, indentation and trailing blanks
 # normalised) for every earlier shim version revert and the outdated notice accept. A target
 # shfmt hook can re-indent the shim in any style (`-i N`, tabs, `-ci`); all of them hash the same.
@@ -412,7 +428,7 @@ KINDS = {
     "gitignore": insert_file(GITIGNORE, reuse=True),
     "include": insert_file("@AGENTS.md\n"),
     # A checkout with autocrlf, or an editor, may have converted the line endings; accept those.
-    "skill": insert_file(SKILL, also=(SKILL.replace("\n", "\r\n"),)),
+    "skill": insert_file(SKILL, also=(SKILL.replace("\n", "\r\n"),), digests=KNOWN_SKILL_SHA256),
     "block": (insert_block, remove_block),
     "mcp-json": (insert_server, remove_server),
     "hooks-json": (insert_hook, remove_hook),
@@ -844,6 +860,14 @@ def outdated(target, receipt):
             print(
                 f"{rel}: Plane block still names .plane/ for local values (now config/). "
                 "Revert, then apply again to get the current block."
+            )
+        if (
+            entry["kind"] == "skill"
+            and hashlib.sha256(text.encode()).hexdigest() in KNOWN_SKILL_SHA256
+        ):
+            print(
+                f"{rel}: skill is not the current version. Revert, then apply again "
+                "to update this installation."
             )
         if entry["kind"] == "shim" and text != SHIM:
             if shim_digest(text) in SHIM_DIGESTS:

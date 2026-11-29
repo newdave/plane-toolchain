@@ -50,6 +50,18 @@ Put an unapproved request or discovered scope in Intake after you check for dupl
 
 Decide an intake record with `ce_intake` and action `decide`. Pass the record's `issue` ID, not the record's own ID. The statuses are `-1` rejected, `0` snoozed (needs `snoozed_till`), `1` accepted and `2` duplicate (needs `duplicate_to`, the canonical work item's UUID). Only a project admin's key can decide. Reread to verify the decision and the resulting work item.
 
+## What the official tools support on CE
+
+Many official Plane MCP actions have no route on Plane CE and fail with 404: Pages (use `ce_page`), work item types and properties, work logs, milestones, initiatives, views, releases, templates and dashboards. The list is at https://github.com/newdave/plane-toolchain/blob/main/docs/mcp-support.md. Report an unavailable action; do not retry it. CE also rejects PQL (`pql` or `filters` return 400), so filter listed items yourself.
+
+## Epics and sub-issues
+
+CE has no work item types, so do not use `workitem_type` or the Epic type, and do not use `childOf()` (it is PQL). Use the `parent` field:
+
+- Create a child with `workitem create` and `parent=<parent work item UUID>`, or nest an existing item with `workitem update` and `parent`. The parent must be in the same project.
+- To list children, list the project's work items without `pql`, follow pagination, and keep the items whose `parent` equals the parent's UUID.
+- CE cannot mark a work item as an Epic. Say so in the plan if one is wanted.
+
 ## Planning destinations
 
 Store brainstorms, designs and implementation-plan narratives as project Pages. Work items own execution scope and acceptance. Do not put planning narratives or an active backlog in repository files.

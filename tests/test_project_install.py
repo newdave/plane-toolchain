@@ -1,5 +1,6 @@
 """Project installer adds Plane integration without overwriting another project's work."""
 
+import hashlib
 import http.server
 import json
 import os
@@ -626,6 +627,50 @@ def test_repeat_apply_on_reindented_shim_reports_outdated_without_rewriting(tmp_
     apply(tmp_path)
     assert "shim is not the current version" in capsys.readouterr().out
     assert (tmp_path / ".plane/plane.sh").read_text() == reindent(installer["SHIM"], "    ")
+
+
+SKILL_FIXTURES = [
+    "tests/fixtures/plane-tasks-SKILL.md.v0",
+    "tests/fixtures/plane-tasks-SKILL.md.v1",
+]
+SKILL_PATH = ".claude/skills/plane-tasks/SKILL.md"
+
+
+def known_skill_forms(fixture):
+    text = (ROOT / fixture).read_text()
+    return text, text.replace("\n", "\r\n")
+
+
+@pytest.mark.parametrize("fixture", SKILL_FIXTURES)
+@pytest.mark.parametrize("crlf", [False, True])
+def test_earlier_skill_is_reported_outdated_and_reverts(tmp_path, capsys, fixture, crlf):
+    apply(tmp_path)
+    (tmp_path / SKILL_PATH).write_bytes(known_skill_forms(fixture)[crlf].encode())
+    capsys.readouterr()
+    apply(tmp_path)
+    assert "skill is not the current version" in capsys.readouterr().out
+    revert(tmp_path)
+    assert not (tmp_path / SKILL_PATH).exists()
+
+
+def test_edited_earlier_skill_is_still_refused(tmp_path):
+    apply(tmp_path)
+    skill = tmp_path / SKILL_PATH
+    skill.write_text(known_skill_forms(SKILL_FIXTURES[1])[0] + "\nLocal rule.\n")
+    before = snapshot(tmp_path)
+    with pytest.raises(ValueError, match="SKILL.md"):
+        revert(tmp_path)
+    assert snapshot(tmp_path) == before
+
+
+def test_known_skill_digests_equal_earlier_fixture_forms():
+    forms = {
+        hashlib.sha256(form.encode()).hexdigest()
+        for fixture in SKILL_FIXTURES
+        for form in known_skill_forms(fixture)
+    }
+    assert installer["KNOWN_SKILL_SHA256"] == forms
+    assert installer["SKILL"] not in known_skill_forms(SKILL_FIXTURES[1])
 
 
 def relayout(path, style):
