@@ -100,7 +100,11 @@ def rows(listing: Any, kind: str) -> list[tuple[str, str | None]]:
         for row in (listing.get("dependencies") or {}).get(kind) or []:
             if isinstance(row, dict) and row.get("id"):
                 project = row.get("project_id")
-                found.append((canonical(row["id"]), canonical(project) if project else None))
+                try:
+                    project = canonical(project) if project else None
+                except (AttributeError, TypeError, ValueError):
+                    project = ""  # unreadable project id: never equal to ours, so never fetched
+                found.append((canonical(row["id"]), project))
     return found
 
 
