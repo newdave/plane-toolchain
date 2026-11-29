@@ -73,7 +73,8 @@ def permission_kwargs(source):
     """Sorted names the source reads from view.kwargs; None if any use is not a literal read.
 
     Parsed with ast, so docstrings, comments, log text and **kwargs parameters do not count.
-    Each view.kwargs must be .get("name") or ["name"]; any other .kwargs attribute fails.
+    Each view.kwargs must be .get("name") or ["name"]; any other .kwargs attribute fails,
+    and so does a "kwargs" string (getattr(view, "kwargs"), parser_context["kwargs"]).
     """
     try:
         tree = ast.parse(textwrap.dedent(source))
@@ -82,6 +83,8 @@ def permission_kwargs(source):
     parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
     names = set()
     for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and node.value == "kwargs":
+            return None
         if not (isinstance(node, ast.Attribute) and node.attr == "kwargs"):
             continue
         if not (isinstance(node.value, ast.Name) and node.value.id == "view"):

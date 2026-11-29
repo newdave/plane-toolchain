@@ -75,6 +75,9 @@ def test_permission_kwargs_are_the_literal_view_kwargs_reads():
     assert permission_kwargs("kw = view.kwargs\nkw.get('pk')") is None
     assert permission_kwargs('self.kwargs.get("pk")') is None
     assert permission_kwargs("def broken(:") is None
+    assert permission_kwargs('getattr(view, "kwargs")["pk"]') is None
+    assert permission_kwargs('request.parser_context["kwargs"]["pk"]') is None
+    assert permission_kwargs('vars(view)["kwargs"].get("pk")') is None
     assert PERMISSION_KWARGS == ("page_id", "project_id", "slug")
 
 
@@ -96,9 +99,9 @@ def test_permission_kwargs_ignore_docstrings_comments_and_kwargs_parameters():
 
 
 @pytest.mark.parametrize("tag", ["v1.4.3", "v1.5.1"])
-def test_permission_kwargs_of_the_real_ce_class_body(tag):
-    # has_permission's kwargs reads, verbatim from apps/api/plane/app/permissions/page.py
-    # at both tags (the rest of the class reads no kwargs).
+def test_permission_kwargs_of_the_ce_has_permission_reads(tag):
+    # has_permission's kwargs reads, copied from CE v1.4.3 and v1.5.1
+    # apps/api/plane/app/permissions/page.py (the rest of the class reads no kwargs).
     from plane_toolchain.pages_backend import PERMISSION_KWARGS, permission_kwargs
 
     source = """
