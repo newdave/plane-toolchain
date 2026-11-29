@@ -1,0 +1,42 @@
+tests/test_pages_backend_update.py
+  s_60cefad1b994bf::t_418b7021d6f24b 300-306,312-319,325-327
+  s_60cefad1b994bf::t_dfdc4fad872ffe 7
+  s_60cefad1b994bf::t_8feab758731f37 307-311,320-324
+docs/extensions.md
+  s_60cefad1b994bf::t_c843c21acb7859 72-73
+  s_60cefad1b994bf::t_e79c3ea877c04d 22-23
+CHANGELOG.md
+  s_60cefad1b994bf::t_2bbce38baa6a5f 16
+tests/support_pages_backend.py
+  s_60cefad1b994bf::t_d729964a773569 110
+  s_60cefad1b994bf::t_e4b36f4ad5d884 5-11,94-95,98-102,106-109,165-170,449-454
+  s_60cefad1b994bf::t_296478dedd7fba 105
+src/plane_toolchain/pages_backend.py
+  s_60cefad1b994bf::t_29c919e5f6c105 338-352
+  s_60cefad1b994bf::t_029d4df6aa6b62 58-71
+  s_60cefad1b994bf::t_21ca4379f8becc 10
+  s_60cefad1b994bf::t_7cacb358d68787 394-396
+  s_60cefad1b994bf::t_536906197e2a95 271
+  s_60cefad1b994bf::t_3b8cc0b9ac8f37 248
+  s_60cefad1b994bf::t_34ca5d5974d736 468-473,475-477,480
+tests/test_pages_backend_visibility.py
+  s_60cefad1b994bf::t_e07accc82b7bd3 67-108
+tests/test_legacy_payloads.py
+  s_60cefad1b994bf::t_4dfe01783b4197 34-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "7c4c5bf31c9d2b382b24067dbe8e2e8ca9fe113f",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
