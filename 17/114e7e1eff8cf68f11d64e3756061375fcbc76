@@ -1,0 +1,22 @@
+CHANGELOG.md
+  h_0ffae09af89a2b 12
+src/plane_toolchain/session.py
+  h_0ffae09af89a2b 99-107,109-123,126,131-134,136
+tests/test_session.py
+  h_0ffae09af89a2b 54-214
+tools/mcp-remote/package-lock.json
+  h_0ffae09af89a2b 233-235
+uv.lock
+  h_0ffae09af89a2b 893-913
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "17114e7e1eff8cf68f11d64e3756061375fcbc76",
+  "prompts": {},
+  "humans": {
+    "h_0ffae09af89a2b": {
+      "author": "David Hill <me@newdave.com>"
+    }
+  }
+}
