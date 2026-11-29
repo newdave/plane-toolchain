@@ -1,0 +1,29 @@
+CHANGELOG.md
+  s_561f340cd260b9::t_00de3d49526f1b 12
+docs/github-actions.md
+  s_561f340cd260b9::t_e826f4185b3a22 55-71
+mise.toml
+  s_561f340cd260b9::t_dce68e531d7912 103-111
+scripts/github_plane_config.py
+  s_561f340cd260b9::t_0702f4307b12ed 1-213
+tests/fake_gh.py
+  s_561f340cd260b9::t_f72eb73041b2cf 1-52
+tests/test_github_plane_config.py
+  s_561f340cd260b9::t_59d6a3aa417543 1-287
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "381075bae90a9abe908faf7e50136471a48b261b",
+  "prompts": {},
+  "sessions": {
+    "s_561f340cd260b9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a988850-e41a-4dc6-8dbf-9d6aa3faeaa3",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
