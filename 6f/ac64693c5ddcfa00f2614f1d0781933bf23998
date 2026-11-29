@@ -1,0 +1,23 @@
+tests/test_pages_deploy_remote.py
+  s_60cefad1b994bf::t_97cfa48c2a2c6c 81-88
+tests/test_pages_deploy_apply.py
+  s_60cefad1b994bf::t_762e8259c4dd18 693-705
+tests/fake_docker.py
+  s_60cefad1b994bf::t_7018a197910925 123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "6fac64693c5ddcfa00f2614f1d0781933bf23998",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
