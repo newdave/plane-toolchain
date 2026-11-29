@@ -283,7 +283,14 @@ def test_closed_stderr_does_not_mask_interrupt(root, monkeypatch):
 
 @pytest.mark.parametrize(
     ("host", "directory", "container"),
-    [("-oProxy", "/srv", "c"), ("h", "srv", "c"), ("h", "/srv", "-c")],
+    [
+        ("-oProxy", "/srv", "c"),
+        ("h", "srv", "c"),
+        ("h", "/srv", "-c"),
+        ("h", "/srv", "ünï"),  # Unicode letters are not a Docker name
+        ("h", "/srv", "a b"),
+        ("h", "/srv", ""),  # set but empty: no silent default
+    ],
 )
 def test_main_rejects_unsafe_destination(monkeypatch, host, directory, container):
     monkeypatch.setattr(sys, "argv", ["mcp_deploy", "check"])
@@ -293,6 +300,26 @@ def test_main_rejects_unsafe_destination(monkeypatch, host, directory, container
     monkeypatch.setattr(subprocess, "run", lambda *args, **kw: pytest.fail("Must not connect"))
     with pytest.raises(ValueError, match="Invalid MCP deployment destination"):
         mcp_deploy.main()
+
+
+def test_main_accepts_a_dotted_container_name(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["mcp_deploy", "check"])
+    monkeypatch.setenv("PLANE_MCP_SSH", "h")
+    monkeypatch.setenv("PLANE_MCP_DIRECTORY", "/srv")
+    monkeypatch.setenv("PLANE_MCP_CONTAINER", "plane.mcp_1")
+    calls = []
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kw: calls.append(args))
+    mcp_deploy.main()
+    assert len(calls) == 1
+
+
+def test_git_tracked_refuses_clearly_when_git_is_missing(tmp_path, monkeypatch):
+    def missing(*args, **kw):
+        raise FileNotFoundError(2, "No such file or directory", "git")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(ValueError, match="Cannot run git to check the entry point"):
+        mcp_deploy.git_tracked(tmp_path)
 
 
 def test_remote_program_is_stdlib_only():
@@ -572,7 +599,7 @@ def test_pending_receipt_is_written_before_restart_and_final_after(root):
 def test_first_apply_pending_receipt_has_null_previous(root):
     seen = []
     watch_receipt(root, mcp_host(), DESIRED, seen)
-    assert seen[0]["previous"] is None and seen[0]["pending"] is True
+    assert seen[0] == json.loads(pending(DESIRED.encode(), None))
 
 
 def stop_first_apply(root):
@@ -1324,7 +1351,7 @@ def test_pending_receipt_without_backup_is_not_finalised(root):
     with pytest.raises(ValueError, match="Pending receipt without backup; reconcile"):
         deploy("apply", root, fake, source=V1)
     assert RESTART not in fake.calls
-    assert json.loads((root / "plane-toolchain-ce-receipt.json").read_text())["pending"] is True
+    assert (root / "plane-toolchain-ce-receipt.json").read_text() == pending(V1.encode(), None)
 
 
 def assert_repair_rolled_back(root, fake):
@@ -1343,6 +1370,19 @@ def test_unhealthy_repair_of_pending_receipt_rolls_back(root):
     with pytest.raises(RuntimeError, match="did not become healthy"):
         deploy("apply", root, fake, source=V1)
     assert_repair_rolled_back(root, fake)
+
+
+def test_unhealthy_repair_of_a_pending_upgrade_rolls_back_to_the_original(root):
+    # An upgrade killed before the restart: the repair rolls back to the original, not to V1.
+    fake = mcp_host()
+    stop_upgrade(root, fake)
+    fake.containers["plane-mcp"]["restarting"] = True
+    with pytest.raises(RuntimeError, match="did not become healthy"):
+        deploy("apply", root, fake, source=V2)
+    assert (root / "server.py").read_bytes() == ORIGINAL
+    assert (root / "plane-toolchain-ce-receipt.json").read_text() == pending(
+        V2.encode(), sha(V1.encode())
+    )
 
 
 def test_failed_restart_during_repair_rolls_back(root):

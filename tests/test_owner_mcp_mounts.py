@@ -129,6 +129,5 @@ def test_malformed_output_reports_unparseable(monkeypatch):
 
 def test_container_is_shell_quoted():
     module = runpy.run_path(str(SCRIPT))
-    module["CONTAINER"] = __import__("re").compile(r".+")  # bypass validation: quoting must hold
-    remote = module["ssh_argv"]("h", "a;b")[-1]
+    remote = module["inspect_command"]("a;b")  # validation is bypassed: quoting must hold
     assert remote.endswith(" 'a;b'")

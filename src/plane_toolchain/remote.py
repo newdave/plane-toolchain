@@ -7,6 +7,7 @@ never print runtime configuration.
 import inspect
 import json
 import os
+import re
 import shlex
 import signal
 import subprocess
@@ -62,6 +63,41 @@ def docker_ok(*args, timeout=300):
     return result.returncode == 0
 
 
+def no_such(error):
+    """Whether a failed Docker command's stderr says the container is missing, in any case."""
+    return b"no such" in (error.stderr or b"").lower()
+
+
+def container_names(pattern, docker):
+    """Names of every container (running or not) whose name matches the `pattern` regex.
+
+    One error policy for every listing: a failed or timed-out `ps` raises (CalledProcessError,
+    or RuntimeError from `docker`), so no caller reads a failure as "nothing there". A caller
+    that can do without the list catches both.
+    """
+    listing = docker("ps", "-a", "--filter", "name=" + pattern, "--format", "{{.Names}}")
+    return listing.decode().split()
+
+
+def validate_container_name(name):
+    """Return `name` when it is a plain Docker container name; raise otherwise.
+
+    Names reach docker as operands, in `--filter name=` and in the create URL, so a leading dash,
+    Unicode or any other unusual character is refused (Docker's own name rule). The one
+    container-name check; it ships to the host with the programs that call it.
+    """
+    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name):
+        raise ValueError("Invalid deployment destination")
+    return name
+
+
+def validate_host(host):
+    """Return the SSH destination when it cannot read as an ssh option; raise otherwise."""
+    if not isinstance(host, str) or not host or host.startswith("-"):
+        raise ValueError("Invalid deployment destination")
+    return host
+
+
 def say(text, stream=None):
     """Write one line; a closed SSH channel must not abort the operation."""
     try:
@@ -83,8 +119,11 @@ def program(imports, functions, entry, constants=None):
     return "\n".join(parts + [entry])
 
 
-def ssh_argv(host, source):
-    """SSH argv that never prompts, fails fast on a dead link and keeps the host an operand."""
+def ssh_argv(host, command):
+    """SSH argv that never prompts, fails fast on a dead link and keeps the host an operand.
+
+    `command` is the one remote command string; the caller quotes it. The only definition of
+    the SSH options: scripts build their argv here too."""
     options = [
         "BatchMode=yes",
         "ConnectTimeout=15",
@@ -95,7 +134,7 @@ def ssh_argv(host, source):
     argv = ["ssh"]
     for option in options:
         argv += ["-o", option]
-    return argv + ["--", host, "python3 -c " + shlex.quote(source)]
+    return argv + ["--", host, command]
 
 
 def quiet_failure(kind, failure, trace):
@@ -209,7 +248,7 @@ def run_remote(host, source, payload, check=True, interrupted=INTERRUPTED, timeo
     timeout = ssh_timeout() if timeout is None else timeout
     try:
         result = subprocess.run(  # noqa: S603 - validated owner host; fixed remote program
-            ssh_argv(host, source),
+            ssh_argv(host, "python3 -c " + shlex.quote(source)),
             input=json.dumps(payload),
             text=True,
             check=check,

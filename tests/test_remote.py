@@ -58,7 +58,7 @@ def test_docker_ok_discards_output_and_never_raises(monkeypatch):
 
 
 def test_ssh_argv_never_prompts_and_ends_options_before_host():
-    assert remote.ssh_argv("owner@host", "print(1)") == [
+    assert remote.ssh_argv("owner@host", "python3 -c 'print(1)'") == [
         "ssh",
         "-o",
         "BatchMode=yes",

@@ -31,15 +31,19 @@ from plane_toolchain.legacy import (
     refusal,
 )
 from plane_toolchain.remote import (
+    container_names,
     docker,
     docker_ok,
     guarded,
     hold_sigterm,
+    no_such,
     program,
     release_sigterm,
     require_env,
     run_remote,
     say,
+    validate_container_name,
+    validate_host,
 )
 
 
@@ -78,8 +82,7 @@ def backup_name(name):
 
 def listed_names(name, docker):
     """Container names exactly matching `name` or its backups; a `ps` failure raises (fail closed)."""
-    listing = docker("ps", "-a", "--filter", "name=" + name, "--format", "{{.Names}}")
-    return set(listing.decode().split())
+    return set(container_names(name, docker))
 
 
 def legacy_state(current, name, listed, docker):
@@ -204,17 +207,6 @@ def build_context(base_image, source):
     return stream.getvalue()
 
 
-def validate_container_name(name):
-    """Return `name` when it is a plain Docker container name; raise otherwise.
-
-    Names reach docker as operands, in `--filter name=` and in the create URL, so a leading dash,
-    Unicode or any other unusual character is refused (Docker's own name rule).
-    """
-    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name):
-        raise ValueError("Invalid deployment destination")
-    return name
-
-
 def docker_create(name, body, timeout=30):
     """Create a container through the Docker API socket; the body stays in this process.
 
@@ -293,23 +285,28 @@ def build_image(base, source, digest, docker):
 
 
 def retained_names(name, docker):
-    """Sorted rollback and retired containers of `name`; empty if the listing fails."""
+    """Sorted rollback and retired containers of `name`; a failed listing raises."""
     prefixes = (
         backup_name(name),
         name + "-pages-reverted-",
         name + "-pages-failed-",
     )
-    pattern = "^" + name + "(" + NEUTRAL_PAGES_BACKUP_SUFFIX + "|-pages-(reverted|failed)-)"
-    try:
-        listing = docker("ps", "-a", "--filter", "name=" + pattern, "--format", "{{.Names}}")
-    except subprocess.CalledProcessError:
-        return []
-    return sorted(n for n in listing.decode().split() if n.startswith(prefixes))
+    pattern = (
+        "^" + re.escape(name) + "(" + NEUTRAL_PAGES_BACKUP_SUFFIX + "|-pages-(reverted|failed)-)"
+    )
+    return sorted(n for n in container_names(pattern, docker) if n.startswith(prefixes))
 
 
 def retained_note(name, docker):
-    """` Retained containers: ...` for the operator message, or '' when none (up to 20 named)."""
-    names = retained_names(name, docker)
+    """` Retained containers: ...` for the operator message, or '' when none (up to 20 named).
+
+    Only a note: a listing that fails or times out after the work is done gives '', so a good
+    apply or revert still exits 0.
+    """
+    try:
+        names = retained_names(name, docker)
+    except (subprocess.CalledProcessError, RuntimeError):
+        return ""
     if not names:
         return ""
     more = "; " + str(len(names) - 20) + " more" if len(names) > 20 else ""
@@ -331,10 +328,15 @@ def prune(name, docker, probe, confirm=False):
     `<name>-pages-(reverted|failed)-<digits>[-<digits>...]` qualifies: never the live API, the
     rollback container, a running container, an `-aside` parking name or anything unlabelled
     (an unlabelled one may be the upstream original). The newest `-pages-reverted-` one is also
-    kept, labelled or not, and a container that vanishes before its inspect is skipped.
+    kept, labelled or not, and a container that vanishes before its inspect is skipped. A
+    listing that fails raises: it never reads as "nothing to prune".
     """
     exact = re.compile(re.escape(name) + r"-pages-(reverted|failed)-\d+(-\d+)*")
-    candidates = [n for n in retained_names(name, docker) if exact.fullmatch(n)]
+    try:
+        retained = retained_names(name, docker)
+    except subprocess.CalledProcessError:
+        raise ValueError("Could not list containers (docker ps failed); nothing pruned") from None
+    candidates = [n for n in retained if exact.fullmatch(n)]
     # The newest parked `-pages-reverted-` container is revert recovery evidence: `finish_revert`
     # reads the live restart policy from it and `interrupted_revert` takes its presence as proof
     # a revert died. Removing it could strand a stopped API, so it is never a candidate.
@@ -519,7 +521,7 @@ def settle_unknown(name, probe, docker):
     try:
         held = json.loads(docker("inspect", name))[0]
     except subprocess.CalledProcessError as error:
-        if b"no such" in (error.stderr or b"").lower():  # Docker's answer for a missing container
+        if no_such(error):  # Docker's answer for a missing container
             return "absent", name + " (absent)"
         held = None  # Any other daemon error says nothing about `name`
     except Exception:
@@ -593,11 +595,11 @@ def recover_original_steps(name, backup, probe, docker, policy, now, where):
 def promotion_policy(held, name, docker, probe):
     """Policy for the original about to run as `name`; keeps every parked derived off."""
     prefix = name + "-pages-reverted-"
-    try:  # Optional lookup: a failing `ps` falls through to the default policy.
-        listing = docker("ps", "-a", "--filter", "name=" + prefix, "--format", "{{.Names}}")
-    except subprocess.CalledProcessError:
-        listing = b""
-    parked = sorted(n for n in listing.decode().split() if n.startswith(prefix))
+    try:  # Optional lookup: a failing or timed-out `ps` falls through to the default policy.
+        names = container_names(prefix, docker)
+    except (subprocess.CalledProcessError, RuntimeError):
+        names = []
+    parked = sorted(n for n in names if n.startswith(prefix))
     # Only the newest plain `<prefix><digits>[-<digits>...]` is the live derived; older ones may
     # be stale. A `-1` suffix marks a second revert in the same second; `-aside` is not plain.
     plain = [n for n in parked if re.fullmatch(r"\d+(-\d+)*", n[len(prefix) :])]
@@ -628,14 +630,16 @@ def finish_revert(name, backup, docker, probe, health):
 def interrupted_revert(name, docker):
     """True when a parked derived container shows a revert died before starting the original.
 
-    Without one, a stopped `name` may be stopped on purpose and is left alone.
+    Without one, a stopped `name` may be stopped on purpose and is left alone. None when the
+    listing fails or times out: the state is unknown, and the caller says so.
     """
     prefix = name + "-pages-reverted-"
     try:
-        listing = docker("ps", "-a", "--filter", "name=" + prefix, "--format", "{{.Names}}")
-    except subprocess.CalledProcessError:
-        return False
-    return any(n.startswith(prefix) for n in listing.decode().split())
+        names = container_names(prefix, docker)
+    except (subprocess.CalledProcessError, RuntimeError):
+        say("Warning: could not list containers to tell whether a revert was interrupted")
+        return None
+    return any(n.startswith(prefix) for n in names)
 
 
 def start_restored(current, name, docker, probe, health):
@@ -665,18 +669,30 @@ def revert(current, payload, backup, docker, probe, health, now):
         return finish_revert(name, backup, docker, probe, health)
     if not probe("inspect", backup):
         if source_label(current) is None:
-            if not current["State"].get("Running") and interrupted_revert(name, docker):
-                return start_restored(current, name, docker, probe, health)
+            if not current["State"].get("Running"):
+                interrupted = interrupted_revert(name, docker)
+                if interrupted:
+                    return start_restored(current, name, docker, probe, health)
+                if interrupted is None:  # Unknown: never report it as restored.
+                    return (
+                        "API container " + name + " is stopped and its revert state could not be "
+                        "checked (docker ps failed); start it by hand or rerun revert"
+                    )
             return "Original API container already restored"
         docker("inspect", backup)  # Fail before any change when no rollback container exists.
     # Any source label marks our derived container, including one built from older source.
     if source_label(current) is None:
-        raise ValueError("API changed; refusing rollback")
+        raise ValueError(
+            "API changed; refusing rollback. Rollback container "
+            + backup
+            + " is still present: if the API is the original, remove "
+            + backup
+            + " by hand (docker rm), otherwise reconcile before reverting"
+        )
     reverted = unused_name(name + "-pages-reverted-", probe, now)
     policy = restart_arg(current)  # Live (derived) policy; the backup's own inspect shows `no`.
     done = []  # Completed swap steps, so recovery undoes only what happened.
     try:
-        done.append("stop")
         docker("stop", name)
         docker("rename", name, reverted)
         set_restart(probe, "no", reverted)
@@ -802,7 +818,7 @@ def undo_apply(name, backup, policy, docker, probe, now, swap):
         # inspect that fails for any reason but `No such` is read as "the derived is there":
         # it is stopped and parked below, never left to block the rename back. If it was not
         # there, the stop or rename fails and recover_original sorts out the real state.
-        present = b"no such" not in (error.stderr or b"").lower()
+        present = not no_such(error)
     if present:
         if not probe("stop", name):  # Never rename a running derived aside.
             raise subprocess.CalledProcessError(1, ["docker", "stop", name])
@@ -832,6 +848,9 @@ def apply(current, payload, backup, docker, probe, create, health, now):
     elif applied:
         health(name)  # Stopped derived without a rollback container: refuse via health.
         return "Pages image already applied; API healthy"
+    elif source_label(current) is not None:
+        # A derived container of another source and no original to build from.
+        raise ValueError("Derived container present without a rollback container; run revert first")
     body = derive(current, payload, docker)
     policy = restart_arg(current)  # Read before retiring; restored when promoted back.
     # retired: the original now sits under its backup name. parked: where the rollback moved the
@@ -939,6 +958,8 @@ REMOTE = program(
         docker_ok,
         backup_name,
         refusal,
+        container_names,
+        no_such,
         listed_names,
         legacy_state,
         restart_arg,
@@ -1035,8 +1056,7 @@ def main():
         (host,) = require_env("PLANE_MCP_SSH")
         worker = os.environ.get("PLANE_WORKER_CONTAINER") or "plane-worker"
         image = os.environ.get("PLANE_BACKEND_IMAGE") or None
-        if host.startswith("-"):
-            raise ValueError("Invalid deployment destination")
+        validate_host(host)
         validate_container_name(worker)
         if image and (image.startswith("-") or any(c.isspace() for c in image)):
             raise ValueError("Invalid PLANE_BACKEND_IMAGE")
@@ -1046,8 +1066,7 @@ def main():
         return
     if operation == "prune":
         host, container = require_env("PLANE_MCP_SSH", "PLANE_API_CONTAINER")
-        if host.startswith("-"):
-            raise ValueError("Invalid deployment destination")
+        validate_host(host)
         validate_container_name(container)
         confirm = os.environ.get("PLANE_PAGES_PRUNE") == "yes"
         run_remote(host, REMOTE, dict(operation=operation, container=container, confirm=confirm))
@@ -1057,8 +1076,7 @@ def main():
     )
     if not valid_live_url(live_url):
         sys.exit("Invalid PLANE_LIVE_URL")
-    if host.startswith("-"):
-        raise ValueError("Invalid deployment destination")
+    validate_host(host)
     validate_container_name(container)
     payload = dict(
         operation=operation,

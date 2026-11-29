@@ -264,18 +264,17 @@ LOCAL_INTERRUPTED = (
 )
 
 
-def container_name_ok(name):
-    return (
-        bool(name) and not name.startswith("-") and name.replace("-", "").replace("_", "").isalnum()
-    )
-
-
 def main(argv=None):
     """Owner CLI: check, apply or revert. Values come from the environment, are validated
     before SSH and are never printed. The payload (snippet included) goes on stdin; the remote
     exit code becomes ours."""
     from plane_toolchain.pages_deploy import valid_live_url
-    from plane_toolchain.remote import require_env, run_remote
+    from plane_toolchain.remote import (
+        require_env,
+        run_remote,
+        validate_container_name,
+        validate_host,
+    )
 
     argv = sys.argv[1:] if argv is None else argv
     if len(argv) != 1 or argv[0] not in ("check", "apply", "revert"):
@@ -293,8 +292,11 @@ def main(argv=None):
             sys.exit("Invalid " + name)
     if old == new:
         sys.exit("PLANE_RENAME_FROM and PLANE_RENAME_TO must differ")
-    if host.startswith("-") or not container_name_ok(api):
-        sys.exit("Invalid deployment destination")
+    try:
+        validate_host(host)
+        validate_container_name(api)
+    except ValueError as error:
+        sys.exit(str(error))
     if not valid_live_url(live_url):
         sys.exit("Invalid PLANE_LIVE_URL")
     api_url = os.environ.get("PLANE_API_URL") or None
@@ -303,10 +305,11 @@ def main(argv=None):
     services = {}
     for variable in SERVICE_VARIABLES:
         value = os.environ.get(variable)
-        if value and not container_name_ok(value):
-            sys.exit("Invalid " + variable)
         if value:
-            services[variable] = value
+            try:
+                services[variable] = validate_container_name(value)
+            except ValueError:
+                sys.exit("Invalid " + variable)
     if api in service_names(services).values():
         sys.exit("The API container must differ from every service container")
     undrained = os.environ.get("PLANE_RENAME_ALLOW_UNDRAINED") or None

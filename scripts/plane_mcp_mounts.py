@@ -14,8 +14,9 @@ import shlex
 import subprocess
 import sys
 
+from plane_toolchain.remote import ssh_argv, validate_container_name, validate_host
+
 TIMEOUT = 60  # seconds for the whole SSH call; ConnectTimeout bounds the connection itself
-CONTAINER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 # Bind mounts only: source, destination and mode, tab separated.
 FORMAT = (
     '{{range .Mounts}}{{if eq .Type "bind"}}'
@@ -34,23 +35,21 @@ def settings(env):
         if not env.get(name):
             fail("Missing environment variable: " + name)
     host, container = env["PLANE_MCP_SSH"], env["PLANE_MCP_CONTAINER"]
-    if host.startswith("-") or any(c.isspace() for c in host):
+    try:
+        validate_host(host)
+        if any(c.isspace() for c in host):
+            raise ValueError
+    except ValueError:
         fail("Invalid PLANE_MCP_SSH")
-    if not CONTAINER.fullmatch(container):
+    try:
+        validate_container_name(container)
+    except ValueError:
         fail("Invalid PLANE_MCP_CONTAINER")
     return host, container
 
 
-def ssh_argv(host, container):
-    remote = " ".join(
-        ["docker", "inspect", "--format", shlex.quote(FORMAT), shlex.quote(container)]
-    )
-    options = ["BatchMode=yes", "ConnectTimeout=15", "ServerAliveInterval=15"]
-    options += ["ServerAliveCountMax=4", "LogLevel=QUIET"]
-    argv = ["ssh"]
-    for option in options:
-        argv += ["-o", option]
-    return [*argv, "--", host, remote]
+def inspect_command(container):
+    return " ".join(["docker", "inspect", "--format", shlex.quote(FORMAT), shlex.quote(container)])
 
 
 def mounts(output):
@@ -67,7 +66,7 @@ def main(env=None):
     host, container = settings(os.environ if env is None else env)
     try:
         result = subprocess.run(  # noqa: S603 - fixed argv, host kept an operand after `--`
-            ssh_argv(host, container),
+            ssh_argv(host, inspect_command(container)),
             capture_output=True,
             text=True,
             timeout=TIMEOUT,

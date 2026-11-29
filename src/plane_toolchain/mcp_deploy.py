@@ -28,16 +28,23 @@ from plane_toolchain.remote import (
     require_env,
     run_remote,
     say,
+    validate_container_name,
+    validate_host,
 )
 
 
 def git_tracked(root):
-    """Return whether git tracks the host entry point; never raise."""
-    result = subprocess.run(  # noqa: S603 - fixed git argv
-        ["git", "-C", str(root), "ls-files", "--error-unmatch", "server.py"],  # noqa: S607 - git on PATH
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
+    """Return whether git tracks the host entry point; refuse when git cannot run."""
+    try:
+        result = subprocess.run(  # noqa: S603 - fixed git argv
+            ["git", "-C", str(root), "ls-files", "--error-unmatch", "server.py"],  # noqa: S607 - git on PATH
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    except OSError:
+        raise ValueError(
+            "Cannot run git to check the entry point; install git on the host"
+        ) from None
     return result.returncode == 0
 
 
@@ -286,6 +293,8 @@ def deploy(data, docker, tracked, probe=None, sleep=time.sleep):
         if repairing:
             # Killed after the rewrite and before the restart: the container may still run the
             # old code. Restart and health-check like a normal apply; a failure restores the backup.
+            # That backup is the original, so a repaired upgrade rolls back to the original, not
+            # to the previous version.
             current = backup.read_bytes()
         elif current == desired and recorded.get("pending"):
             # New bytes but no backup to roll back to: restarting could not be undone.
@@ -462,8 +471,13 @@ def main():
     operation = sys.argv[1]
     host, directory = require_env("PLANE_MCP_SSH", "PLANE_MCP_DIRECTORY")
     container = os.environ.get("PLANE_MCP_CONTAINER", "plane-mcp")
-    if host.startswith("-") or not directory.startswith("/") or container.startswith("-"):
-        raise ValueError("Invalid MCP deployment destination")
+    try:
+        validate_host(host)
+        validate_container_name(container)
+        if not directory.startswith("/"):
+            raise ValueError
+    except ValueError:
+        raise ValueError("Invalid MCP deployment destination") from None
     payload = {
         "operation": operation,
         "directory": directory,

@@ -1,4 +1,5 @@
 import json
+import shlex
 import subprocess
 import sys
 import tomllib
@@ -57,6 +58,13 @@ def test_main_requires_env_rename_from_to_ssh_api_container(run, monkeypatch, mi
     assert run == []
 
 
+@pytest.mark.parametrize("name", ["PLANE_API_CONTAINER", "PLANE_WORKER_CONTAINER"])
+def test_main_accepts_a_dotted_container_name(run, monkeypatch, name):
+    monkeypatch.setenv(name, "plane.api_1-x")  # Docker allows a dot; the old check refused it
+    assert call("check") == 0
+    assert len(run) == 1
+
+
 def test_main_requires_known_operation(run):
     for argv in ([], ["deploy"], ["check", "x"]):
         with pytest.raises(SystemExit):
@@ -71,6 +79,9 @@ def test_main_requires_known_operation(run):
         ("PLANE_API_CONTAINER", "api;rm"),
         ("PLANE_API_CONTAINER", "-api"),
         ("PLANE_API_CONTAINER", "api x"),
+        ("PLANE_API_CONTAINER", "ünï"),  # str.isalnum() accepted Unicode letters
+        ("PLANE_WORKER_CONTAINER", "ünï"),
+        ("PLANE_WORKER_CONTAINER", "-w"),
         ("PLANE_RENAME_FROM", "bad slug"),
         ("PLANE_RENAME_FROM", "bad\n"),
         ("PLANE_RENAME_TO", "a/b"),
@@ -97,7 +108,9 @@ def test_main_ssh_argv_uses_program_and_stdin_payload(run, monkeypatch):
     monkeypatch.setenv("PLANE_WEB_CONTAINER", "my-web")
     assert call("apply") == 0
     [((argv,), kw)] = run
-    assert argv == remote.ssh_argv("secret-owner@secret-host", workspace_rename.REMOTE)
+    assert argv == remote.ssh_argv(
+        "secret-owner@secret-host", "python3 -c " + shlex.quote(workspace_rename.REMOTE)
+    )
     assert "check" not in argv and "apply" not in argv
     snippet = workspace_rename.snippet_source()
     for secret in (*SECRETS[1:], "old-slug", "new_slug", "/var/lib/rename"):
