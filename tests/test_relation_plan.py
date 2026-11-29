@@ -295,3 +295,41 @@ def test_remote_cycle_through_two_foreign_items_is_not_detected():
     plan = rp.validate(pairs(("ABC-1", "ABC-2")))
     missing = asyncio.run(rp.validate_remote(world.call, PROJECT, plan))
     assert missing == {IDS["ABC-1"]: [IDS["ABC-2"]]}
+
+
+def test_remote_related_items_without_a_project_id_are_fetched_as_same_project():
+    world = World(edges=[("ABC-2", "ABC-3")])
+    inner = world.call
+
+    async def call(name, args):
+        listing = await inner(name, args)
+        for rows in listing.get("dependencies", {}).values():
+            for related in rows:
+                related.pop("project_id")
+        return listing
+
+    plan = rp.validate(pairs(("ABC-1", "ABC-2")))
+    asyncio.run(rp.validate_remote(call, PROJECT, plan))
+    listed = [c[1]["workitem_id"] for c in world.calls if c[1].get("action") == "list"]
+    assert IDS["ABC-3"] in listed
+
+
+@pytest.mark.parametrize("bad", ["not-a-uuid", 7], ids=["text", "number"])
+def test_remote_related_item_with_a_malformed_project_id_is_refused_before_any_write(bad):
+    world = World(edges=[("ABC-2", "ABC-3")])
+    inner = world.call
+
+    async def call(name, args):
+        listing = await inner(name, args)
+        for rows in listing.get("dependencies", {}).values():
+            for related in rows:
+                related["project_id"] = bad
+        return listing
+
+    plan = rp.validate(pairs(("ABC-1", "ABC-2")))
+    with pytest.raises(
+        UsageError, match=f"Related item {IDS['ABC-3']} has a malformed project id"
+    ) as err:
+        asyncio.run(rp.validate_remote(call, PROJECT, plan))
+    assert str(bad) not in str(err.value).replace(IDS["ABC-3"], "")
+    assert world.writes() == []
