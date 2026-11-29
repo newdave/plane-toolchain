@@ -4,6 +4,8 @@
 Each emits the journal line for a row before it writes that row, with queryset `.update()`
 only. Under the shipped tail, emitting a journal line returns only once the host has
 acknowledged it on stdin (after its fsync); no acknowledgement, no write.
+
+`APPLY_OPS` lives here and the host's snippet part imports it, so the op names are set once.
 """
 
 # Dependencies below exist in the Plane backend image, not in this project's environment.
@@ -17,6 +19,8 @@ if "validate_slug" not in globals():  # absent only when imported outside the sh
         hosts_from_url,
         rewrite_html,
     )
+
+    # Imported by name, so each part holds its own PROGRESS_EVERY; tests patch it in every part.
     from plane_toolchain.workspace_rename_backend_scope import (  # noqa: F401
         BINARY_COLUMNS,
         PAGE_SIZE,

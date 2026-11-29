@@ -565,10 +565,9 @@ def test_cli_idle_override_is_validated_and_sent(monkeypatch):
 
 
 def test_check_scans_emit_progress_that_the_host_does_not_keep(host, monkeypatch):
-    from plane_toolchain import workspace_rename_backend_check as backend_check
-    from support_workspace_rename_backend import make_orm, run_check
+    from support_workspace_rename_backend import make_orm, patch_progress_every, run_check
 
-    monkeypatch.setattr(backend_check, "PROGRESS_EVERY", 1)
+    patch_progress_every(monkeypatch, 1)
     ok, events = run_check(make_orm())
     assert ok and sum(e["event"] == "progress" for e in events) > 10
     source = wr.snippet_source().replace("PROGRESS_EVERY = 500", "PROGRESS_EVERY = 1")

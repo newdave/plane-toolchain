@@ -24,6 +24,13 @@ def exec_snippet(ns):
     return ns
 
 
+def patch_progress_every(monkeypatch, value):
+    """Patch PROGRESS_EVERY in every snippet part that holds it (each imports its own copy)."""
+    for part in SNIPPET_PARTS:
+        if hasattr(part, "PROGRESS_EVERY"):
+            monkeypatch.setattr(part, "PROGRESS_EVERY", value)
+
+
 def make_orm(**extra):
     html = f'<p>{PRIVATE} <a href="{URL}">x</a></p>'
     tables = {

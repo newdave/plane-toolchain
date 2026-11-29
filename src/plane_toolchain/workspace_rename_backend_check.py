@@ -12,6 +12,8 @@ if "validate_slug" not in globals():  # absent only when imported outside the sh
     from plane_toolchain.workspace_rename_match import (  # noqa: F401
         hosts_from_url,
     )
+
+    # Imported by name, so each part holds its own PROGRESS_EVERY; tests patch it in every part.
     from plane_toolchain.workspace_rename_backend_scope import (  # noqa: F401
         BINARY_COLUMNS,
         DERIVED_COLUMNS,
