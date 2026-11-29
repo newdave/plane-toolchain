@@ -14,12 +14,12 @@ apply = runpy.run_path(str(ROOT / "scripts/install_project.py"))["apply"]
 ODD = "pro ject's ^#~ dir"
 
 
-def shim(project, *args, **extra):
+def shim(project, *args, bash="bash", **extra):
     env = {k: v for k, v in os.environ.items() if not k.startswith("PLANE_")}
     env["PLANE_TOOLCHAIN"] = str(ROOT)
     env.update(extra)
     return subprocess.run(  # noqa: S603 - fixed local shim
-        ["bash", str(project / ".plane/plane.sh"), *args],  # noqa: S607
+        [bash, str(project / ".plane/plane.sh"), *args],  # noqa: S607
         env=env,
         capture_output=True,
         text=True,
@@ -104,3 +104,48 @@ _plane_toolchain_prompt
         PROJECT=str(project),
     )
     assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)
+
+
+@pytest.fixture(params=["/bin/bash", "path"])
+def bash(request):
+    if request.param == "/bin/bash":
+        if not os.path.exists("/bin/bash"):
+            pytest.skip("/bin/bash absent")
+        return "/bin/bash"
+    return shutil.which("bash") or pytest.skip("bash unavailable")
+
+
+def test_prompt_paths_read_literally_in_zsh(tmp_path, bash):
+    # Space, quote, extendedglob characters and a newline, under each bash.
+    path = tmp_path / "a b'c ^#~ d\ne"
+    path.mkdir()
+    apply(path)
+    hook = shim(path, "prompt", bash=bash).stdout
+    result = zsh_run(
+        f"""
+source() {{ [[ $2 == "$WANT" && $3 == "$TC" ]] || exit 1; }}
+{hook}
+""",
+        WANT=str(path),
+        TC=str(ROOT),
+    )
+    assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)
+
+
+def test_prompt_does_not_run_code_from_a_quote_in_the_path(tmp_path, bash):
+    path = tmp_path / "x'; touch SENTINEL; '"
+    path.mkdir()
+    apply(path)
+    hook = shim(path, "prompt", bash=bash).stdout
+    result = zsh_run(
+        f"""
+cd "$WORK"
+source() {{ [[ $2 == "$WANT" ]] || exit 1; }}
+{hook}
+""",
+        WORK=str(tmp_path),
+        WANT=str(path),
+    )
+    assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)
+    assert not (tmp_path / "SENTINEL").exists()
+    assert not (path / "SENTINEL").exists()

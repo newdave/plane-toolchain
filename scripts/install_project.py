@@ -111,11 +111,11 @@ KNOWN_SHIM_SHA256 = {
     # plane.sh.pre-prompt, shfmt -i 4.
     "1e3cc1091d67ba051acdc11e6dfbac5709b302baa79073ab0f999dd294260dbe",
     # plane.sh (current template), shfmt -i 0. Its raw and -i 2 form is SHIM itself.
-    "92b62dafd928cb71409b27b4378048a8d801d8c2fd883e66ce3c166448976461",
+    "9c5ce574cfdc1f4525bb48533fb0119d754e95c3398b374747e48b79f308cc12",
     # plane.sh (current template), shfmt -i 2 -ci.
-    "7b762a2841a82eef48e30e4cecdf5a2d17dff26d2a4877109f0280fb56b44ced",
+    "449a09393ec04352964c7b02ec05b40bb7de23174e06e8ea82e4126f5e382b29",
     # plane.sh (current template), shfmt -i 4.
-    "d952d0a6b894b03c7fa6108f6c5ca324ab11c84b9248026e5254b10cb1a2db91",
+    "f6387a339a7606596a94ea1f75becf459f9af5bc297d95d8c4934cd7c71ea2e3",
 }
 SETTING_NAMES = ("PLANE_MCP_URL", "PLANE_WORKSPACE", "PLANE_PROJECT")
 # Installs before the move kept the values in .plane/ behind this file; revert still removes it.

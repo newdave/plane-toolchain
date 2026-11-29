@@ -67,13 +67,17 @@ case "${1:-}" in
   prompt)
     # Prints zsh code for `eval "$(.plane/plane.sh prompt)"` in a project shell hook. Words are
     # single-quoted (a ' becomes '\''), which zsh reads literally even with extendedglob set.
+    # The pattern and replacement sit in variables because macOS bash 3.2 keeps the backslashes
+    # of an inline "${word//\'/...}" replacement, which corrupts the quoting.
     [[ -f "$toolchain/scripts/plane-prompt.zsh" ]] || {
       echo "$missing" >&2
       exit 1
     }
+    q="'"
+    repl="'\\''"
     printf 'source'
     for word in "$toolchain/scripts/plane-prompt.zsh" "$root" "$toolchain"; do
-      printf " '%s'" "${word//\'/\'\\\'\'}"
+      printf " '%s'" "${word//$q/$repl}"
     done
     printf '\n'
     ;;
