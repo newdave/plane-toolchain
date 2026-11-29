@@ -16,6 +16,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Tests (PTC-146, PTC-147): in-process tests now cover every line of `examples/github/plane_event.py`, `scripts/github_examples.py` and `scripts/plane_mcp_mounts.py`. `scripts` and `examples/github` were already coverage source. The measured total is 94.35%, so the `fail_under` floor and `CONTRIBUTING.md` rise from 93 to 94.
+- Tooling (PTC-146): `mise.toml` pins `shfmt` 3.13.1, so the real-shfmt installer test runs in CI instead of skipping.
 - Docs (PTC-167): ADR 0004 (Proposed) evaluates Plane CE v1.5.1 and plane-mcp-server v0.3.7 for retiring the CE extensions. From source, `intake-issues/<id>/status`, a `dependencies/` relation route and key-auth Pages routes are all still missing, so `ce_intake`, `ce_workitem_relation`, `ce_page` and the Pages backend stay. No code change.
 - Python pin (PTC-156): `mise.toml` now sets `UV_PYTHON` from the pinned mise Python (`{{ tools.python.version }}`), so uv builds and reuses `.venv` on the interpreter CI uses instead of keeping an older one that still satisfies `requires-python`. Renovate keeps updating the single pin in `mise.toml`, still capped below 3.15. Run `mise run setup` to recreate a stale `.venv`; `requires-python` is unchanged.
 - `mcp-remote` 0.16.6 to 0.17.2 in `tools/mcp-remote`. The releases add OAuth fixes and options and fail a request whose response stream ends without an answer. The bridge's `--transport http-only`, `--silent` and `--header` flags are unchanged. Run `mise run setup` to install the new tree; until then the bridge refuses the stale one.

@@ -132,3 +132,62 @@ def test_container_is_shell_quoted():
     module["CONTAINER"] = __import__("re").compile(r".+")  # bypass validation: quoting must hold
     remote = module["ssh_argv"]("h", "a;b")[-1]
     assert remote.endswith(" 'a;b'")
+
+
+def test_settings_returns_the_validated_pair_and_fail_prefixes_the_script_name():
+    module = runpy.run_path(str(SCRIPT))
+    assert module["settings"](ENV) == ("owner@host.example", "plane-mcp")
+    with pytest.raises(SystemExit) as info:
+        module["settings"]({})
+    assert str(info.value) == "plane-mcp-mounts: Missing environment variable: PLANE_MCP_SSH"
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("PLANE_MCP_SSH", "-oProxyCommand=x"), ("PLANE_MCP_CONTAINER", "a;b")],
+)
+def test_settings_rejects_invalid_values_in_process(name, value):
+    with pytest.raises(SystemExit, match=f"Invalid {name}"):
+        runpy.run_path(str(SCRIPT))["settings"]({**ENV, name: value})
+
+
+def test_control_characters_in_mount_fields_are_neutralised():
+    rows = runpy.run_path(str(SCRIPT))["mounts"]("/srv/\x1b[31m\t/app\x00\tro\n")
+    assert rows == ["/srv/?[31m\t/app?\tro"]
+
+
+def test_main_prints_the_parsed_rows_and_never_sends_input(monkeypatch, capsys):
+    module = runpy.run_path(str(SCRIPT))
+    seen = {}
+
+    def fake_run(argv, **kw):
+        seen.update(argv=argv, **kw)
+        return subprocess.CompletedProcess(argv, 0, stdout=OUT, stderr="")
+
+    monkeypatch.setattr(module["subprocess"], "run", fake_run)
+    module["main"](ENV)
+    assert capsys.readouterr().out.splitlines() == [
+        "source\tdestination\tmode",
+        "/srv/mcp\t/app/mcp\tro",
+        "/srv/data\t/data\trw",
+    ]
+    assert seen["argv"][0] == "ssh"
+    assert seen["stdin"] == subprocess.DEVNULL
+    assert seen["timeout"] == 60
+
+
+def test_script_entry_point_reads_the_process_environment(monkeypatch):
+    monkeypatch.delenv("PLANE_MCP_SSH", raising=False)
+    with pytest.raises(SystemExit, match="Missing environment variable: PLANE_MCP_SSH"):
+        runpy.run_path(str(SCRIPT), run_name="__main__")
+
+
+def test_ssh_failure_exit_status_is_reported_in_process(monkeypatch):
+    module = runpy.run_path(str(SCRIPT))
+    monkeypatch.setattr(
+        module["subprocess"],
+        "run",
+        lambda *a, **kw: subprocess.CompletedProcess(a, 255, stdout=OUT, stderr=""),
+    )
+    with pytest.raises(SystemExit, match=r"failed \(exit 255\)"):
+        module["main"](ENV)
