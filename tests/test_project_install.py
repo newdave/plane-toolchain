@@ -632,6 +632,7 @@ def test_repeat_apply_on_reindented_shim_reports_outdated_without_rewriting(tmp_
 SKILL_FIXTURES = [
     "tests/fixtures/plane-tasks-SKILL.md.v0",
     "tests/fixtures/plane-tasks-SKILL.md.v1",
+    "tests/fixtures/plane-tasks-SKILL.md.v2",
 ]
 SKILL_PATH = ".claude/skills/plane-tasks/SKILL.md"
 
@@ -656,7 +657,7 @@ def test_earlier_skill_is_reported_outdated_and_reverts(tmp_path, capsys, fixtur
 def test_edited_earlier_skill_is_still_refused(tmp_path):
     apply(tmp_path)
     skill = tmp_path / SKILL_PATH
-    skill.write_text(known_skill_forms(SKILL_FIXTURES[1])[0] + "\nLocal rule.\n")
+    skill.write_text(known_skill_forms(SKILL_FIXTURES[-1])[0] + "\nLocal rule.\n")
     before = snapshot(tmp_path)
     with pytest.raises(ValueError, match="SKILL.md"):
         revert(tmp_path)
@@ -670,7 +671,8 @@ def test_known_skill_digests_equal_earlier_fixture_forms():
         for form in known_skill_forms(fixture)
     }
     assert installer["KNOWN_SKILL_SHA256"] == forms
-    assert installer["SKILL"] not in known_skill_forms(SKILL_FIXTURES[1])
+    for fixture in SKILL_FIXTURES:
+        assert installer["SKILL"] not in known_skill_forms(fixture)
 
 
 def relayout(path, style):

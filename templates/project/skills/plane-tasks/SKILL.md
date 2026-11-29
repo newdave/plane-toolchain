@@ -80,6 +80,8 @@ Use `ce_page` for project Pages: list, retrieve, create and update.
 - Update replaces the whole body. Retrieve the page first and send the full new body, with unrelated content preserved.
 - Update needs `expected_updated_at` exactly as the retrieve returned it. A page that changed since then is refused. Retrieve again and redo the edit.
 - Update needs `force=true`, because an edit disconnects open editors. Use it only when that is acceptable, and after the call check the late-store result the tool reports.
+- If the tool reports that the page changed after the update (a late store, usually an open editor's save), retrieve the page and compare its content with what you sent before you retry. The update may have survived, and a blind retry would only be refused.
+- Update cannot change `name` or `access`. The tool refuses them before any request, and update replaces only the whole body. Do not try to rename a Page or change its access through `ce_page`.
 - Locked and archived Pages are refused. Do not work around that.
 - Edit an existing Page only through `ce_page` update. Never edit it through the database, a session cookie or REST, and never duplicate a Page to avoid the limits. Page deletion and workspace Pages are unsupported.
 - If a Page action is unavailable, report it and keep the pending text in your reply. Do not claim the Page changed, and do not fall back to a repository file.
