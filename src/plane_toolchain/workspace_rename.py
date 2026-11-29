@@ -2,8 +2,8 @@
 
 These functions run on the host inside the stdlib-only REMOTE built by program(), so they take
 every path as an argument and use the standard library only. SHIPPED lists what program()
-ships: the SHIPPED tuples of the parts (workspace_rename_receipt, _docker, _snippet, _run,
-_apply, _revert), each in source order. REMOTE is the assembled host program; `deploy` is its
+ships: the SHIPPED tuples of the parts (workspace_rename_receipt, _docker, _stderr, _snippet,
+_run, _apply, _revert), each in source order. REMOTE is the assembled host program; `deploy` is its
 entry point. `snippet_source` (owner side, not shipped) builds the Django snippet that the
 payload carries to `manage.py shell`.
 `say` and the `docker` helper come from remote.py; program() adds `say` itself.
@@ -32,6 +32,7 @@ from plane_toolchain import (
     workspace_rename_run,
     workspace_rename_share,
     workspace_rename_snippet,
+    workspace_rename_stderr,
 )
 from plane_toolchain.remote import docker, program  # docker is shipped
 from plane_toolchain.workspace_rename_apply import run_apply
@@ -66,6 +67,7 @@ from plane_toolchain.workspace_rename_snippet import (
 PARTS = (
     workspace_rename_receipt,
     workspace_rename_docker,
+    workspace_rename_stderr,
     workspace_rename_snippet,
     workspace_rename_run,
     workspace_rename_apply,
@@ -174,6 +176,7 @@ def _shipped(part):
 SHIPPED = (
     *_shipped(workspace_rename_receipt),
     *_shipped(workspace_rename_docker),
+    *_shipped(workspace_rename_stderr),
     *_shipped(workspace_rename_snippet),
     *_shipped(workspace_rename_run),
     *_shipped(workspace_rename_apply),

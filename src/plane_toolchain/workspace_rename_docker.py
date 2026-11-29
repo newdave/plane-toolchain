@@ -11,7 +11,7 @@ import threading
 
 from plane_toolchain.remote import say
 from plane_toolchain.workspace_rename_receipt import secure_receipt_dir, set_receipt_field
-from plane_toolchain.workspace_rename_snippet import stderr_tail
+from plane_toolchain.workspace_rename_stderr import stderr_tail
 
 # Outage-window Docker orchestration. Only `docker stop`, `start`, `restart` and `exec` (plus
 # read-only `inspect`) are used; nothing here changes a container definition. REMOTE ships
