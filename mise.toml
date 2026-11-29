@@ -5,10 +5,14 @@ uv = "0.13.8"
 actionlint = "1.7.12"
 shellcheck = "0.11.0"
 "aqua:zizmorcore/zizmor" = "1.32.0"
+# decrypts config/plane.enc.env; scripts/plane-mcp.sh falls back to `mise exec -- sops`
+sops = "3.13.3"
 
 [env]
 # uv follows the mise interpreter, so .venv matches CI; one pin, updated by Renovate
 UV_PYTHON = { value = "{{ tools.python.version }}", tools = true }
+# SOPS_AGE_KEY_FILE for `sops exec-env config/plane.enc.env ...`; the bridge uses the same rule
+_.source = "{{config_root}}/scripts/sops-age-key.sh"
 
 [hooks.enter]
 shell = "zsh"

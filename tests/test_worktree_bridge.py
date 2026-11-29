@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -76,6 +77,7 @@ def bridge(tmp_path):
         # The lockfile is tracked in a real checkout, so every worktree has its own.
         write(root, "tools/mcp-remote/package-lock.json", lockfile(lock))
         write(root, "scripts/plane-mcp.sh", (REPO / "scripts/plane-mcp.sh").read_text())
+        write(root, "scripts/sops-age-key.sh", (REPO / "scripts/sops-age-key.sh").read_text())
         dest = root / "src/plane_toolchain"
         dest.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO / "src/plane_toolchain/session.py", dest / "session.py")
@@ -503,3 +505,38 @@ def test_script_fails_when_session_connection_fails(tmp_path, bridge):
     result = run(main)
     assert result.returncode != 0
     assert "main-bin" not in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("key_file", "preset", "expected"),
+    [
+        (True, None, "{home}/.config/sops/age/keys.txt"),
+        (False, None, "unset"),
+        (True, "/custom/keys.txt", "/custom/keys.txt"),
+        (True, "", "{home}/.config/sops/age/keys.txt"),
+    ],
+)
+def test_sops_age_key_rule(tmp_path, key_file, preset, expected):
+    """mise and the bridge share the rule; a missing key file never exports an empty value."""
+    home = tmp_path / "home"
+    if key_file:
+        write(home, ".config/sops/age/keys.txt", "")
+    env = {k: v for k, v in os.environ.items() if k != "SOPS_AGE_KEY_FILE"} | {"HOME": str(home)}
+    if preset is not None:
+        env["SOPS_AGE_KEY_FILE"] = preset
+    script = 'source scripts/sops-age-key.sh; printf %s "${SOPS_AGE_KEY_FILE-unset}"'
+    result = subprocess.run(  # noqa: S603
+        ["bash", "-c", script],  # noqa: S607
+        cwd=REPO,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout == expected.format(home=home)
+
+
+def test_mise_sources_the_sops_age_key_rule():
+    mise = tomllib.loads((REPO / "mise.toml").read_text())
+    assert mise["env"]["_"]["source"] == "{{config_root}}/scripts/sops-age-key.sh"
+    assert "sops" in mise["tools"]

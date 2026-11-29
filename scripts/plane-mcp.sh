@@ -79,10 +79,9 @@ if [[ -z "${PLANE_API_KEY:-}" && -L "$secrets" ]]; then
   exit 1
 fi
 if [[ -z "${PLANE_API_KEY:-}" && -f "$secrets" ]]; then
-  # Clients launch the bridge outside mise; use the same key path on macOS and Linux.
-  if [[ -z "${SOPS_AGE_KEY_FILE:-}" && -f "$HOME/.config/sops/age/keys.txt" ]]; then
-    export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
-  fi
+  # Clients launch the bridge outside mise; apply the same key path rule mise uses.
+  # shellcheck source=/dev/null  # linted on its own; the path is relative to the toolchain root
+  source scripts/sops-age-key.sh
   sops_cmd=(sops)
   command -v sops >/dev/null 2>&1 || sops_cmd=(mise exec -- sops)
   # Capture first: a process substitution would hide sops' exit status.
