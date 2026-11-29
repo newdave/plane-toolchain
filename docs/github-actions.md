@@ -113,9 +113,9 @@ permissions:
 jobs:
   plane:
     if: vars.PLANE_ENABLED == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
-      - uses: newdave/plane-toolchain/.github/actions/plane-pr-gate@<40-character-sha> # v0.5.0
+      - uses: newdave/plane-toolchain/.github/actions/plane-pr-gate@<40-character-sha> # v0.5.1
         with:
           plane-api-key: ${{ secrets.PLANE_API_KEY }}
           mcp-url: https://plane.example.com/mcp
@@ -130,7 +130,7 @@ Evidence step at the end of a same-repo CI job. It must not fail the job:
 ```yaml
       - if: always() && vars.PLANE_ENABLED == 'true'
         continue-on-error: true
-        uses: newdave/plane-toolchain/.github/actions/plane-evidence@<40-character-sha> # v0.5.0
+        uses: newdave/plane-toolchain/.github/actions/plane-evidence@<40-character-sha> # v0.5.1
         with:
           plane-api-key: ${{ secrets.PLANE_API_KEY }}
           mcp-url: https://plane.example.com/mcp
