@@ -1,7 +1,13 @@
 """Pages visibility and permissions by role."""
 
 import pytest
-from support_pages_backend import PAGES, STAMP, _pages_view, _visible_ids
+from support_pages_backend import (
+    EXPECTED_MODEL_FIELDS,
+    PAGES,
+    STAMP,
+    _pages_view,
+    _visible_ids,
+)
 
 
 def test_member_sees_own_pages_and_public_pages_of_others_only(monkeypatch):
@@ -183,17 +189,41 @@ def test_context_keys_are_the_literal_self_context_reads():
     )
 
 
-@pytest.mark.parametrize("field", ["description_json", "is_locked", "project_pages", "workspace"])
-def test_startup_fails_if_a_used_page_field_is_gone(monkeypatch, field):
+@pytest.mark.parametrize(
+    ("model", "field"),
+    [
+        ("Page", "description_json"),
+        ("Page", "is_locked"),
+        ("Page", "project_pages"),
+        ("Page", "workspace"),
+        ("Page", "created_by"),
+        ("ProjectPage", "deleted_at"),
+        ("ProjectPage", "project"),
+        ("Workspace", "slug"),
+        ("PageVersion", "last_saved_at"),
+        ("PageVersion", "owned_by"),
+        ("Project", "guest_view_all_features"),
+        ("ProjectMember", "role"),
+    ],
+)
+def test_startup_fails_if_a_used_model_field_is_gone(monkeypatch, model, field):
     import sys
 
     from plane_toolchain import pages_backend
 
     _pages_view(monkeypatch)
-    meta = sys.modules["plane.db.models"].Page._meta
+    meta = getattr(sys.modules["plane.db.models"], model)._meta
     monkeypatch.setattr(meta, "fields", meta.fields - {field})
-    with pytest.raises(RuntimeError, match=f"Page model has no field {field}$"):
+    with pytest.raises(RuntimeError, match=f"Plane {model} model has no field {field}$"):
         pages_backend.routes()
+
+
+def test_startup_field_table_covers_every_field_the_adapter_touches():
+    from plane_toolchain import pages_backend
+
+    # Compared with a hand-written list, so a field dropped from MODEL_FIELDS is caught.
+    table = {model: set(fields) for model, fields in pages_backend.MODEL_FIELDS}
+    assert table == EXPECTED_MODEL_FIELDS
 
 
 def test_startup_accepts_the_verified_page_fields_and_context_keys(monkeypatch):

@@ -121,8 +121,9 @@ Keep all four. Nothing upstream replaces them, and nothing needs to change in co
   (`bgtasks/page_version_task.py:45`), so the adapter still does not queue it.
   The adapter's startup guards fail closed on drift: an import error, or a changed
   `PageViewSet.permission_classes`, stops the Django process (`RuntimeError`) instead of
-  serving Pages. PTC-171 adds a startup check of the `Page` fields the adapter uses and of
-  the `PageSerializer.create` context keys; the live check (PTC-166) still confirms run-time behaviour.
+  serving Pages. PTC-171 adds a startup check of the model fields the adapter uses (`Page`,
+  `ProjectPage`, `Workspace`, `PageVersion`, `Project`, `ProjectMember`) and of the
+  `PageSerializer.create` context keys (that check sees only `create`'s own source); the live check (PTC-166) still confirms run-time behaviour.
 
 ## Consequences
 

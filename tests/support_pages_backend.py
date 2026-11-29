@@ -63,7 +63,7 @@ def _pages_view(
             raise Http404
 
     class Project:
-        pass
+        _meta = _meta("Project")
 
     def get_object_or_404(source, **kwargs):
         calls.setdefault("lookups", []).append((source, kwargs))
@@ -120,16 +120,6 @@ def _pages_view(
     class FieldDoesNotExist(Exception):
         pass
 
-    class PageMeta:
-        # Every Page field the adapter uses, as the model's _meta reports them.
-        fields = set(pages_backend.PAGE_FIELDS)
-
-        @classmethod
-        def get_field(cls, name):
-            if name not in cls.fields:
-                raise FieldDoesNotExist(name)
-            return name
-
     class PageSerializer:
         # create reads the context keys CE v1.5.1 apps/api/plane/app/serializers/page.py reads.
         def create(self, validated_data):
@@ -185,11 +175,13 @@ def _pages_view(
     module(
         "plane.db.models",
         Page=types.SimpleNamespace(
-            objects=PageRows(pages) if pages is not None else Rows(), _meta=PageMeta
+            objects=PageRows(pages) if pages is not None else Rows(), _meta=_meta("Page")
         ),
-        PageVersion=None,
+        PageVersion=types.SimpleNamespace(_meta=_meta("PageVersion")),
         Project=Project,
-        ProjectMember=types.SimpleNamespace(objects=Members()),
+        ProjectMember=types.SimpleNamespace(objects=Members(), _meta=_meta("ProjectMember")),
+        ProjectPage=types.SimpleNamespace(_meta=_meta("ProjectPage")),
+        Workspace=types.SimpleNamespace(_meta=_meta("Workspace")),
     )
     module(
         "rest_framework.exceptions",
@@ -206,6 +198,41 @@ def _pages_view(
     view.kwargs = {"slug": "w", "project_id": "x"}
     view.request = types.SimpleNamespace(user="u")
     return view, calls, Http404
+
+
+# Fields the routes touch, listed by hand from the adapter's queries and writes. Deliberately
+# not derived from pages_backend.MODEL_FIELDS, so an omission there is caught.
+EXPECTED_MODEL_FIELDS = {
+    "Page": {
+        "id", "name", "access", "owned_by", "created_at", "updated_at", "archived_at",
+        "is_locked", "parent", "description_html", "description_json", "description_binary",
+        "workspace", "project_pages", "created_by", "updated_by",
+    },
+    "ProjectPage": {"page", "project", "deleted_at"},
+    "Workspace": {"slug"},
+    "PageVersion": {
+        "page", "workspace", "owned_by", "description_html", "description_json",
+        "description_binary", "last_saved_at",
+    },
+    "Project": {"id", "workspace", "archived_at", "guest_view_all_features"},
+    "ProjectMember": {"project", "member", "workspace", "is_active", "role"},
+}  # fmt: skip
+
+
+def _meta(model):
+    """A model _meta that knows exactly the fields the adapter touches on that model."""
+    import sys
+    from types import SimpleNamespace
+
+    meta = SimpleNamespace(fields=set(EXPECTED_MODEL_FIELDS[model]))
+
+    def get_field(name):
+        if name not in meta.fields:
+            raise sys.modules["django.core.exceptions"].FieldDoesNotExist(name)
+        return name
+
+    meta.get_field = get_field
+    return meta
 
 
 STAMP = "2026-11-13T01:02:03.123456Z"
@@ -433,7 +460,7 @@ def _patch_env(monkeypatch, locked_changes=None, reads=(b"new",), existing_versi
             log.append(("version", state["depth"] > 0, bytes(kwargs["description_binary"])))
 
     class Project:
-        pass
+        _meta = _meta("Project")
 
     def get_object_or_404(source, **kwargs):
         if source is Project:
@@ -492,7 +519,11 @@ def _patch_env(monkeypatch, locked_changes=None, reads=(b"new",), existing_versi
     monkeypatch.setattr(
         models, "Page", types.SimpleNamespace(objects=PageRows(), _meta=models.Page._meta)
     )
-    monkeypatch.setattr(models, "PageVersion", types.SimpleNamespace(objects=Versions(versions)))
+    monkeypatch.setattr(
+        models,
+        "PageVersion",
+        types.SimpleNamespace(objects=Versions(versions), _meta=models.PageVersion._meta),
+    )
     monkeypatch.setattr(models, "Project", Project)
     monkeypatch.setattr(time, "sleep", lambda seconds: log.append(("sleep", seconds)))
     monkeypatch.setenv("CE_PLANE_LIVE_URL", "http://live.invalid")

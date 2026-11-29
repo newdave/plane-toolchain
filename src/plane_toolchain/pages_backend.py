@@ -67,15 +67,39 @@ PERMISSION_KWARGS_CHANGED = (
     "unreadable); review plane/app/permissions/page.py against the ce-pages routes and "
     "update PERMISSION_KWARGS."
 )
-# Page fields the adapter reads, writes or filters on (checked through the model's _meta).
-# project_pages is the reverse relation from ProjectPage.
-PAGE_FIELDS = (
-    *LIST_FIELDS,
-    "description_html",
-    "description_json",
-    "description_binary",
-    "workspace",
-    "project_pages",
+# Model fields the adapter reads, writes or filters on, checked through each model's _meta.
+# project_pages is the reverse relation from ProjectPage; Workspace.slug is the target of
+# the workspace__slug traversal.
+MODEL_FIELDS = (
+    (
+        "Page",
+        (
+            *LIST_FIELDS,
+            "description_html",
+            "description_json",
+            "description_binary",
+            "workspace",
+            "project_pages",
+            "created_by",
+            "updated_by",
+        ),
+    ),
+    ("ProjectPage", ("page", "project", "deleted_at")),
+    ("Workspace", ("slug",)),
+    (
+        "PageVersion",
+        (
+            "page",
+            "workspace",
+            "owned_by",
+            "description_html",
+            "description_json",
+            "description_binary",
+            "last_saved_at",
+        ),
+    ),
+    ("Project", ("id", "workspace", "archived_at", "guest_view_all_features")),
+    ("ProjectMember", ("project", "member", "workspace", "is_active", "role")),
 )
 # The description_* values POST passes to PageSerializer from the validated binary serializer.
 BODY_FIELDS = ("description_html", "description_json", "description_binary")
@@ -95,24 +119,7 @@ def permission_kwargs(source):
     Each view.kwargs must be .get("name") or ["name"]; any other .kwargs attribute fails,
     and so does a "kwargs" string (getattr(view, "kwargs"), parser_context["kwargs"]).
     """
-    try:
-        tree = ast.parse(textwrap.dedent(source))
-    except (SyntaxError, ValueError):
-        return None
-    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
-    names = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Constant) and node.value == "kwargs":
-            return None
-        if not (isinstance(node, ast.Attribute) and node.attr == "kwargs"):
-            continue
-        if not (isinstance(node.value, ast.Name) and node.value.id == "view"):
-            return None
-        name = _literal_read(node, parents)
-        if name is None:
-            return None
-        names.add(name)
-    return tuple(sorted(names))
+    return _literal_attribute_reads(source, "kwargs", "view")
 
 
 def context_keys(source):
@@ -121,6 +128,15 @@ def context_keys(source):
     Parsed with ast, so docstrings and comments do not count. Each self.context must be
     .get("name") or ["name"]; any other use, or a "context" string, fails.
     """
+    return _literal_attribute_reads(source, "context", "self")
+
+
+def _literal_attribute_reads(source, attr, base):
+    """Sorted keys the source reads from BASE.ATTR; None if any use is not a literal read.
+
+    Every BASE.ATTR must be .get("key") or ["key"]; any other use of that attribute, or an
+    ATTR string, fails. Docstrings and comments do not count (parsed with ast).
+    """
     try:
         tree = ast.parse(textwrap.dedent(source))
     except (SyntaxError, ValueError):
@@ -128,11 +144,11 @@ def context_keys(source):
     parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
     names = set()
     for node in ast.walk(tree):
-        if isinstance(node, ast.Constant) and node.value == "context":
+        if isinstance(node, ast.Constant) and node.value == attr:
             return None
-        if not (isinstance(node, ast.Attribute) and node.attr == "context"):
+        if not (isinstance(node, ast.Attribute) and node.attr == attr):
             continue
-        if not (isinstance(node.value, ast.Name) and node.value.id == "self"):
+        if not (isinstance(node.value, ast.Name) and node.value.id == base):
             return None
         name = _literal_read(node, parents)
         if name is None:
@@ -339,9 +355,9 @@ def routes():
     from contextlib import contextmanager
 
     import requests
-    from django.db import transaction
     from django.core.exceptions import FieldDoesNotExist
     from django.core.exceptions import ValidationError as DjangoValidationError
+    from django.db import transaction
     from django.http import Http404
     from django.shortcuts import get_object_or_404
     from django.urls import path
@@ -354,7 +370,14 @@ def routes():
     )
     from plane.app.views.page.base import PageViewSet
     from plane.bgtasks.page_transaction_task import page_transaction
-    from plane.db.models import Page, PageVersion, Project, ProjectMember
+    from plane.db.models import (
+        Page,
+        PageVersion,
+        Project,
+        ProjectMember,
+        ProjectPage,
+        Workspace,
+    )
     from plane.settings.redis import redis_instance
     from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
     from rest_framework.permissions import IsAuthenticated
@@ -557,11 +580,22 @@ def routes():
     if reads != PERMISSION_KWARGS:
         raise RuntimeError(PERMISSION_KWARGS_CHANGED)
     # Fields and serializer context are read at request time; a rename would only fail then.
-    for field in PAGE_FIELDS:
-        try:
-            Page._meta.get_field(field)
-        except FieldDoesNotExist:
-            raise RuntimeError(f"Plane Page model has no field {field}") from None
+    models = {
+        "Page": Page,
+        "ProjectPage": ProjectPage,
+        "Workspace": Workspace,
+        "PageVersion": PageVersion,
+        "Project": Project,
+        "ProjectMember": ProjectMember,
+    }
+    for model, fields in MODEL_FIELDS:
+        for field in fields:
+            try:
+                models[model]._meta.get_field(field)
+            except FieldDoesNotExist:
+                raise RuntimeError(f"Plane {model} model has no field {field}") from None
+    # Limit: this sees only PageSerializer.create's own source. A helper, super().create()
+    # or a base-class change that reads another key, or a key read but unused, is not seen.
     try:
         keys = context_keys(inspect.getsource(PageSerializer.create))
     except (OSError, TypeError):
