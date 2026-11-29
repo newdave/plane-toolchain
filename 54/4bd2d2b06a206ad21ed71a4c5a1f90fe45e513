@@ -1,0 +1,22 @@
+.github/actions/plane-evidence/action.yml
+  h_0ffae09af89a2b 14
+.github/actions/plane-pr-gate/action.yml
+  h_0ffae09af89a2b 5,14
+CHANGELOG.md
+  h_0ffae09af89a2b 19
+docs/github-actions.md
+  h_0ffae09af89a2b 88,123,138
+tests/test_github_actions.py
+  h_0ffae09af89a2b 99-125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "544bd2d2b06a206ad21ed71a4c5a1f90fe45e513",
+  "prompts": {},
+  "humans": {
+    "h_0ffae09af89a2b": {
+      "author": "David Hill <me@newdave.com>"
+    }
+  }
+}
