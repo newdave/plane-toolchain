@@ -197,7 +197,10 @@ def late_store_check(now, html):
         "seconds": LATE_STORE_WINDOW_SECONDS,
         "compare": "description_html",
         "html_sha256": hashlib.sha256((html or "").encode()).hexdigest(),
-        "on_difference": "Live overwrote the update; retrieve the page and retry",
+        "on_difference": (
+            "The page changed after the update, probably an open editor's late save; "
+            "retrieve it and compare its content before retrying"
+        ),
     }
 
 

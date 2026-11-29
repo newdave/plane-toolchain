@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- MCP compat check (PTC-164): `owner:plane-mcp-compat:check` prints the plane-mcp-server and plane-sdk versions installed in the MCP container and warns, without failing, when either differs from `TESTED_VERSIONS` in `mcp_deploy.py` or cannot be read. The shipped remote program text changed, so the host program digest differs until the new program text is copied. Owner step: run `owner:plane-mcp-compat:check` against the host. The probe is bounded to 30 s.
+- SDK contract test (PTC-165): plane-sdk 0.3.3 is a locked dev dependency, and `tests/test_sdk_contract.py` asserts that every private SDK method `ce_tools.py` calls through `sdk_private` exists on the real client, so an SDK bump that removes one fails CI before deployment. A Renovate plane-sdk bump also fails the version-consistency test until `TESTED_VERSIONS` is bumped with it.
+
 ### Changed
 
 - Python pin (PTC-156): `mise.toml` now sets `UV_PYTHON` from the pinned mise Python (`{{ tools.python.version }}`), so uv builds and reuses `.venv` on the interpreter CI uses instead of keeping an older one that still satisfies `requires-python`. Renovate keeps updating the single pin in `mise.toml`, still capped below 3.15. Run `mise run setup` to recreate a stale `.venv`; `requires-python` is unchanged.
@@ -16,6 +21,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `ce_page` update (PTC-154): a `name` or `access` passed to update is refused before any request instead of being dropped silently, so a caller can no longer believe the page was renamed or its access changed. The `access` parameter now defaults to none (create still sends 1), which changes the tool schema in `tests/fixtures/ce_tools_surface.json`. A late-store digest mismatch now says the page changed after the update and asks the caller to compare the content before retrying, in the tool error and the backend's `on_difference`, as `docs/extensions.md` advises: if the update survived, a retry would only get 409. Update stays the only Page edit path. `ce_tools.py` and `pages_backend.py` changed, so both payload digests change: the owner must redeploy Pages (revert, then apply) and the MCP compat payload with deployment authority. `RELEASED_ENTRY_POINT_DIGESTS` is unchanged until the next release.
 - Installer (PTC-155): `scripts/install_project.py` refuses a `PLANE_API_URL` that carries any userinfo. It rejected a username but let `https://:secret@host` through. The error text never echoes the URL.
 - Action project input (PTC-149): `plane-pr-gate` and `plane-evidence` now say the `project` input is the project UUID, not an identifier, matching what `Settings.from_env` accepts. The docs examples use a UUID instead of `demo`, and the `plane-pr-gate` `plane-api-key` description no longer claims it may be empty. A test feeds the documented example values through `Settings.from_env`. No identifier lookup was added: the MCP offers no cheap project lookup used elsewhere in the code.
 - Write examples (PTC-133): `release` is no longer a trusted event in `plane_event.py` or in the `plane-complete.yml` and `plane-comment.yml` precondition steps. A release run uses a `refs/tags/` ref, so the default-branch check refused it anyway. The error text and `docs/github-actions.md` now list only `workflow_dispatch`, `push` and `schedule`, and a test asserts a `release` event is refused.

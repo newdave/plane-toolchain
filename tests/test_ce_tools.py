@@ -164,6 +164,7 @@ def test_late_store_overwrite_fails_naming_only_the_page_id():
         _confirm(_result(), [{"description_html": "<p>live</p>"}], sleeps)
     assert sleeps == [12]
     assert "page-1" in str(caught.value)
+    assert "compare the content before retrying" in str(caught.value)
     assert "live" not in str(caught.value)
 
 
@@ -279,6 +280,7 @@ def test_ce_page_sdk_calls_run_off_the_event_loop_thread(action):
         access=1,
         expected_updated_at="2026-11-13T01:02:03Z",
         force=True,
+        update={"description_html": "<p>x</p>"},
     )
     asyncio.run(run_page_action(client, "ws", "proj/ce-pages", action, "proj", fields))
     assert len(threads) == 2  # projects.retrieve plus the page call
@@ -319,6 +321,7 @@ def test_ce_page_update_late_store_retrieve_runs_off_the_event_loop_thread(monke
         access=1,
         expected_updated_at="2026-11-13T01:02:03Z",
         force=False,
+        update={"description_html": html},
     )
     out = asyncio.run(
         run_page_action(client, "ws", "proj/ce-pages/page-1", "update", "proj", fields)
