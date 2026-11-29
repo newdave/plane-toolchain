@@ -52,7 +52,7 @@ Decide an intake record with `ce_intake` and action `decide`. Pass the record's 
 
 ## What the official tools support on CE
 
-Many official Plane MCP actions have no route on Plane CE and fail with 404: Pages (use `ce_page`), work item types and properties, work logs, milestones, initiatives, views, releases, templates and dashboards. The list is in `docs/mcp-support.md` in the plane-toolchain checkout. Report an unavailable action; do not retry it. CE also rejects PQL (`pql` or `filters` return 400), so filter listed items yourself.
+Many official Plane MCP actions have no route on Plane CE and fail with 404: Pages (use `ce_page`), work item types and properties, work logs, milestones, initiatives, views, releases, templates and dashboards. The list is at https://github.com/newdave/plane-toolchain/blob/main/docs/mcp-support.md. Report an unavailable action; do not retry it. CE also rejects PQL (`pql` or `filters` return 400), so filter listed items yourself.
 
 ## Epics and sub-issues
 

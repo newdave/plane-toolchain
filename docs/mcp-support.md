@@ -40,21 +40,21 @@ The status holds only when the call reaches that path. Details a route does not 
 | `workitem_activity` | `list`, `retrieve` | works | CE `urls/work_item.py` `work-items/<id>/activities/` |
 | `workitem_link` | `list`, `retrieve`, `create`, `update`, `delete` | works | CE `urls/work_item.py` `work-items/<id>/links/` |
 | `workitem_attachment` | `list`, `read`, `download_url`, `upload_from_url`, `delete` | works | CE `urls/work_item.py` `work-items/<id>/attachments/` (GET, POST, PATCH, DELETE) |
-| `workitem_relation` | `list`, `create` | extension: `ce_workitem_relation` | SDK calls `<id>/dependencies/`, not routed; CE routes `<id>/relations/` (GET, POST) |
+| `workitem_relation` | `list`, `create` | extension: `ce_workitem_relation` | SDK calls `<id>/dependencies/`, not routed; CE routes `<id>/relations/` (GET, POST). The official `list` also calls `client.work_items.custom_relations.*` (SDK `work-item-relations/`, not routed on CE), so it likely errors even for dependencies; `ce_workitem_relation` covers dependencies only |
 | `workitem_relation` | `delete` | 404; relation deletion is unsupported by design | SDK `dependencies/<id>/`; CE `relations/` has no DELETE |
 | `workitem_relation` | `list_definitions`, `create_definition`, `update_definition`, `delete_definition` | 404 | SDK `work-item-relation-definitions/`; not routed |
 | `workitem_type` | `list`, `retrieve`, `resolve`, `create`, `update`, `delete`, `import_to_project` | 404 | SDK `work-item-types`, `import-work-item-types`; not routed. `resolve` fails on its first call, the type list |
 | `workitem_property` | `list`, `retrieve`, `create`, `update`, `delete`, `manage_type_properties`, `list_options`, `retrieve_option`, `create_option`, `update_option`, `delete_option`, `get_value`, `set_value`, `delete_value` | 404 | SDK `work-item-properties`, `work-item-types/<id>/properties`; not routed |
 | `workitem_subscriber` | `list`, `manage` | 404 | MCP `workitem_subscriber.py` uses `client.v2`; no `/api/v2/` |
 | `work_log` | `list`, `create`, `update`, `delete` | 404 | SDK `work-items/<id>/worklogs`; not routed |
-| `cycle` | `list`, `create`, `retrieve`, `update`, `delete`, `list_workitems`, `manage_workitems`, `transfer_workitems`, `complete`, `archive`, `unarchive` | works | CE `urls/cycle.py`; `complete` is an update of `end_date` |
+| `cycle` | `list`, `create`, `retrieve`, `update`, `delete`, `list_workitems`, `manage_workitems`, `transfer_workitems`, `complete`, `archive`, `unarchive` | works | CE `urls/cycle.py`; `complete` is an update of `end_date` (from source; behaviour not confirmed) |
 | `module` | `list`, `retrieve`, `create`, `update`, `delete`, `list_workitems`, `manage_workitems`, `archive`, `unarchive` | works | CE `urls/module.py` |
 | `label` | `list`, `retrieve`, `create`, `update`, `delete` | works | CE `urls/label.py` (project scope) |
 | `state` | `list`, `retrieve`, `create`, `update`, `delete` with `project_id` | works | CE `urls/state.py` |
 | `state` | the same without `project_id` (workspace scope) | 404 | SDK `workspace_states.py` `<slug>/states/`; not routed |
 | `intake` | `list`, `retrieve`, `create`, `delete`, and `update` of source fields only | works | CE `urls/intake.py` `intake-issues/` |
 | `intake` | `update` with `status`, `snoozed_till` or `duplicate_to` | extension: `ce_intake` | SDK calls `intake-issues/<id>/status`, not routed (MCP `intake.py` `update_status`) |
-| `project_estimate` | `retrieve`, `create`, `update`, `delete`, `link`, `list_points`, `create_points`, `update_point`, `delete_point` | works | CE `urls/estimate.py`; `link` is a project update that sets `estimate` |
+| `project_estimate` | `retrieve`, `create`, `update`, `delete`, `link`, `list_points`, `create_points`, `update_point`, `delete_point` | works | CE `urls/estimate.py`; `link` is a project update that sets `estimate` (from source; behaviour not confirmed) |
 | `page` | `list`, `retrieve`, `create`, `update` | extension: `ce_page` (project Pages only) | SDK `pages.py` `<slug>/projects/<id>/pages`, not routed |
 | `page` | `archive`, `delete`, `set_collection`, `list_workitem_pages`, `attach_to_workitem`, `detach_from_workitem`, and workspace Pages | 404, no replacement | SDK `pages.py`, `work-items/<id>/pages`; not routed |
 | `collection` | `list`, `retrieve`, `create`, `update`, `delete`, `list_pages`, `search_pages`, `add_pages`, `remove_page`, `list_members`, `add_member`, `update_member`, `remove_member` | 404 | SDK `collections/`; not routed |
@@ -74,7 +74,7 @@ The status holds only when the call reaches that path. Details a route does not 
 ## Notes
 
 - **PQL does not work on CE.** `GET .../work-items/?pql=...` returns 400 with `PQL and structured filters are not supported on this Plane edition` (CE `views/issue.py`, `IssueListCreateAPIEndpoint.get`; `filters` is refused too). `workitem count` has no route at all. This confirms the note in [CLI](cli.md). Filter client-side after listing.
-- **Where the matrix could be wrong.** It was derived from route tables and call sites. Check with a probe before relying on a row: 405 versus 404 on `change_workspace_role`, method handling on archived-cycle and archived-module routes, and anything where CE returns 403 for permission reasons (intake updates need the creator or an admin in v1.5.1).
+- **Where the matrix could be wrong.** It was derived from route tables and call sites. Check with a probe before relying on a row: 405 versus 404 on `change_workspace_role`, method handling on archived-cycle and archived-module routes, and anything where CE returns 403 for permission reasons (intake updates need the creator or an admin in v1.5.1), and the SDK v1 relations path (`work-item-relations/`) against the CE `relations/` route.
 - **Review again** when CE, plane-mcp-server or plane-sdk changes. v1.5.1 already routes more than v1.4.3 (relations, `work-items/` paths). Run the read-only probes in PTC-166 on a scratch CE instance, never the live host, and record the tag tested.
 
 ## Epics and sub-issues (PTC-170)
@@ -84,7 +84,7 @@ The server's instructions describe epics as work items of type `Epic`: resolve t
 | Step | CE v1.5.1 | Evidence |
 | --- | --- | --- |
 | `workitem_type resolve` or `list` | 404; the type routes are not mounted | SDK `work_item_types.py`; CE `api/urls` has no `work-item-types` |
-| An `Epic` type to point at | None is reachable. The `IssueType` model has `is_epic`, but no CE route lists or creates types. No management command or migration file name mentions issue types or epics (migration bodies were not read) | CE `db/models/issue_type.py`; `db/management/commands`, `db/migrations` file names |
+| An `Epic` type to point at | No CE v1.5.1 API route lists or creates issue types, so none can be discovered. The `IssueType` model has `is_epic`; whether an Epic type is seeded was not checked | CE `db/models/issue_type.py` |
 | `workitem create` with `type_id` | Accepted if you already hold a valid `IssueType` id (`IssueSerializer.type_id`); omitted, it takes the project's default type. You cannot discover an id | CE `serializers/issue.py` |
 | `childOf()` or any `pql` | 400 | CE `views/issue.py` |
 | `parent` on create or update | works. The parent must be a work item in the same workspace and project (`IssueSerializer.validate`) | CE `serializers/issue.py` |
