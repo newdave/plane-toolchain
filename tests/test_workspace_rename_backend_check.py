@@ -3,7 +3,10 @@
 import ast
 import json
 import pathlib
-from plane_toolchain import workspace_rename_backend as backend
+from plane_toolchain import workspace_rename_backend_check as backend_check
+from plane_toolchain import workspace_rename_backend_django as backend_django
+from plane_toolchain import workspace_rename_backend_scope as backend_scope
+from plane_toolchain import workspace_rename_match as match
 from support_workspace_rename_backend import (
     PRIVATE,
     URL,
@@ -76,11 +79,11 @@ def test_plan_streams_each_scope_table_once():
     # PTC-64: the plan scan streams rows with iterator() instead of materialising the queryset.
     orm = make_orm()
     events = []
-    hosts = backend.hosts_from_url(orm.settings.WEB_URL)
-    planned, _ = backend._plan(orm, "w1", "old-slug", hosts, events.append)
+    hosts = match.hosts_from_url(orm.settings.WEB_URL)
+    planned, _ = backend_check._plan(orm, "w1", "old-slug", hosts, events.append)
     assert planned == 7
-    assert {key: orm.models[key].streamed for _, key, _ in backend.REWRITE_SCOPE} == {
-        key: 1 for _, key, _ in backend.REWRITE_SCOPE
+    assert {key: orm.models[key].streamed for _, key, _ in backend_scope.REWRITE_SCOPE} == {
+        key: 1 for _, key, _ in backend_scope.REWRITE_SCOPE
     }
 
 
@@ -232,7 +235,7 @@ def test_snippet_source_has_no_disk_writes_or_prints_of_config():
     # configuration is read only for WEB_URL, never emitted
     uses = [n for n in ast.walk(tree) if isinstance(n, ast.Attribute) and n.attr == "settings"]
     assert all(isinstance(n.value, ast.Name) and n.value.id == "orm" for n in uses)
-    assert pathlib.Path(backend.__file__).read_text().count("print(") == 1
+    assert pathlib.Path(backend_django.__file__).read_text().count("print(") == 1
 
 
 def test_check_reports_bare_url_followed_by_punctuation_as_unfixed():
@@ -298,14 +301,14 @@ def test_check_counts_description_binaries_step_slug_leaves_stale():
     assert events[-1]["not_rebuilt"] == 3
     slug_events = []
     args = {"old": "old-slug", "new": "new-slug"}
-    assert backend.run("step_slug", args, orm, slug_events.append, None)
+    assert backend_django.run("step_slug", args, orm, slug_events.append, None)
     assert slug_events[-1]["not_rebuilt"] == 3  # comments hold no binary in Plane CE v1.4.3
 
 
 def test_slugs_op_validates_only_the_slugs_without_scanning_rows():
     def run(**args):
         events = []
-        ok = backend.run(
+        ok = backend_django.run(
             "slugs", {"old": "old-slug", "new": "new-slug", **args}, make_orm(), events.append, None
         )
         return ok, events

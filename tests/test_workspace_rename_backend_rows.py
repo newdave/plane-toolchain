@@ -4,13 +4,13 @@ import ast
 import base64
 import io
 import builtins
-import inspect
 import json
 import symtable
 import sys
 import types
 import pytest
-from plane_toolchain import workspace_rename_backend as backend
+from plane_toolchain import workspace_rename_backend_apply as backend_apply
+from plane_toolchain import workspace_rename_backend_scope as backend_scope
 from support_workspace_rename_backend import (
     FakeLive,
     NEW_URL,
@@ -47,7 +47,7 @@ def test_journal_line_precedes_each_row_write():
 
 
 def test_step_rows_uses_queryset_update_not_save():
-    tree = ast.parse(inspect.getsource(backend))
+    tree = ast.parse(snippet_source())
     calls = {
         n.func.attr
         for n in ast.walk(tree)
@@ -397,10 +397,10 @@ def test_step_rows_reads_each_row_once_and_journals_that_read():
     _, events = run_op("step_rows", orm, FakeLive())
     assert ["pk"] not in lookups  # no re-read by pk alone
     record = next(r for r in journal(events) if r.get("table") == "issues")
-    assert set(record["fields"]) == set(backend.ROW_FIELDS)
+    assert set(record["fields"]) == set(backend_scope.ROW_FIELDS)
     original = before[record["id"]]
-    fields = backend.journal_values(record)
-    assert fields == {c: original[c] for c in backend.ROW_FIELDS}
+    fields = backend_apply.journal_values(record)
+    assert fields == {c: original[c] for c in backend_scope.ROW_FIELDS}
 
 
 def run_main(orm, op, ack, convert=None):

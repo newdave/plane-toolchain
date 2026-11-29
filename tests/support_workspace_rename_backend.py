@@ -4,9 +4,8 @@ import base64
 import inspect
 import json
 from fake_orm import FakeOrm, clone
-from plane_toolchain import workspace_rename_backend as backend
-from plane_toolchain import workspace_rename_match as match
-from plane_toolchain.workspace_rename import snippet_source
+from plane_toolchain import workspace_rename_backend_django as backend_django
+from plane_toolchain.workspace_rename import SNIPPET_PARTS, snippet_source
 
 
 URL = "https://plane.example.com/old-slug/browse/X-1/"
@@ -18,7 +17,7 @@ PRIVATE = "private-sentence-xyz"
 def exec_snippet(ns):
     """Exec the shipped source into ns, each part under its real filename so coverage.py can
     attribute the lines. The parts are the pieces workspace_rename.snippet_source() joins."""
-    parts = (match, backend)
+    parts = SNIPPET_PARTS
     assert "\n".join(inspect.getsource(m) for m in parts) == snippet_source()
     for module in parts:
         exec(compile(inspect.getsource(module), module.__file__, "exec"), ns)  # noqa: S102
@@ -162,7 +161,7 @@ def make_orm(**extra):
 
 def run_check(orm, old="old-slug", new="new-slug"):
     events = []
-    ok = backend.run("check", {"old": old, "new": new}, orm, events.append, None)
+    ok = backend_django.run("check", {"old": old, "new": new}, orm, events.append, None)
     return ok, events
 
 

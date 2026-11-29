@@ -24,7 +24,11 @@ import time
 
 from plane_toolchain import (
     workspace_rename_apply,
-    workspace_rename_backend,
+    workspace_rename_backend_apply,
+    workspace_rename_backend_check,
+    workspace_rename_backend_django,
+    workspace_rename_backend_restore,
+    workspace_rename_backend_scope,
     workspace_rename_docker,
     workspace_rename_match,
     workspace_rename_receipt,
@@ -72,6 +76,16 @@ PARTS = (
     workspace_rename_run,
     workspace_rename_apply,
     workspace_rename_revert,
+)
+# The Django snippet, in the order it is concatenated and run: each part may use the names of
+# the parts before it, so this tuple is the one place the order is set.
+SNIPPET_PARTS = (
+    workspace_rename_match,
+    workspace_rename_backend_scope,
+    workspace_rename_backend_check,
+    workspace_rename_backend_apply,
+    workspace_rename_backend_restore,
+    workspace_rename_backend_django,
 )
 # One namespace for every part function, like the host program (see workspace_rename_share).
 _ADOPTED = workspace_rename_share.adopt(globals(), PARTS)
@@ -160,12 +174,8 @@ def host_seams():
 
 
 def snippet_source():
-    """The Django snippet shipped in the payload: the matcher, then the backend (owner side)."""
-    return (
-        inspect.getsource(workspace_rename_match)
-        + "\n"
-        + inspect.getsource(workspace_rename_backend)
-    )
+    """The Django snippet shipped in the payload: SNIPPET_PARTS, joined (owner side)."""
+    return "\n".join(inspect.getsource(part) for part in SNIPPET_PARTS)
 
 
 def _shipped(part):
