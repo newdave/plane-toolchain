@@ -96,3 +96,30 @@ def test_docs_link_adr_0002():
     adr = "docs/decisions/0002-github-pr-gate-and-evidence-events.md"
     assert adr in (ROOT / "docs/github-actions.md").read_text()
     assert "pull_request_target" in (ROOT / adr).read_text()
+
+
+def test_documented_project_example_is_accepted_by_settings():
+    from plane_toolchain.settings import Settings
+
+    docs = (ROOT / "docs/github-actions.md").read_text()
+    values = re.findall(r"^\s+project: (\S+)$", docs, re.M)
+    assert values
+    for value in values:
+        Settings.from_env(
+            {
+                "PLANE_ENABLED": "true",
+                "PLANE_MCP_URL": "https://mcp.example.org/http/api-key/mcp",
+                "PLANE_WORKSPACE": "example",
+                "PLANE_PROJECT": value,
+                "PLANE_API_KEY": "fixture-only",
+            }
+        )
+
+
+@pytest.mark.parametrize("name", ACTIONS)
+def test_project_input_says_uuid(name):
+    description = load(name)[1]["inputs"]["project"]["description"]
+    assert "UUID" in description
+    assert "not the short identifier" in description
+    assert "identifier or ID" not in description
+    assert "MCP project tool" in description
