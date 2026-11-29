@@ -1,0 +1,46 @@
+.github/workflows/ci.yml
+  h_0ffae09af89a2b 46-55
+.pre-commit-config.yaml
+  h_0ffae09af89a2b 32-42
+CHANGELOG.md
+  h_0ffae09af89a2b 9-13,17-21,23
+README.md
+  h_0ffae09af89a2b 6,13
+docs/workspace-rename.md
+  h_0ffae09af89a2b 201
+src/plane_toolchain/github_evidence_cli.py
+  h_0ffae09af89a2b 237-238,258-262,264-266,284-286,304-311,348-349,383-384,386-401
+src/plane_toolchain/mcp_deploy.py
+  h_0ffae09af89a2b 248-257,264,335
+src/plane_toolchain/relation_plan.py
+  h_0ffae09af89a2b 96-98,102-103,115-120,148-149,152-158,199
+src/plane_toolchain/session.py
+  h_0ffae09af89a2b 99-107,109-123,126,131-134,136
+src/plane_toolchain/workspace_rename_revert.py
+  h_0ffae09af89a2b 82-83,86,168-171
+tests/test_github_evidence_cli.py
+  h_0ffae09af89a2b 5-6,261-382,853-895
+tests/test_mcp_deploy.py
+  h_0ffae09af89a2b 569-570,1263-1323
+tests/test_relation_plan.py
+  h_0ffae09af89a2b 26-28,34,50-55,59-60,243-297
+tests/test_session.py
+  h_0ffae09af89a2b 54-214
+tests/test_workspace_rename_deploy_revert.py
+  h_0ffae09af89a2b 60,67-69,142-163,250,255-256,267,272-274
+tools/mcp-remote/package-lock.json
+  h_0ffae09af89a2b 233-235
+uv.lock
+  h_0ffae09af89a2b 893-913
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "ed36c905171e278ec0f170194f553fdfcc391081",
+  "prompts": {},
+  "humans": {
+    "h_0ffae09af89a2b": {
+      "author": "David Hill <me@newdave.com>"
+    }
+  }
+}
