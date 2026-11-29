@@ -128,9 +128,7 @@ def test_main_ships_fixed_program_and_source_digest_over_ssh(monkeypatch):
     [((argv,), kw)] = calls
     assert argv[0] == "ssh" and argv[1:3] == ["-o", "BatchMode=yes"]
     assert argv[-3:] == ["--", "owner@host", "python3 -c " + shlex.quote(pages_deploy.REMOTE)]
-    assert argv == remote_module.ssh_argv(
-        "owner@host", "python3 -c " + shlex.quote(pages_deploy.REMOTE)
-    )
+    assert argv == remote_module.ssh_python_argv("owner@host", pages_deploy.REMOTE)
     assert kw["text"] and kw["check"]
     sent = json.loads(kw["input"])
     source = (pages_deploy.Path(pages_deploy.__file__).with_name("pages_backend.py")).read_text()

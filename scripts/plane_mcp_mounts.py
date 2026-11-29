@@ -37,8 +37,6 @@ def settings(env):
     host, container = env["PLANE_MCP_SSH"], env["PLANE_MCP_CONTAINER"]
     try:
         validate_host(host)
-        if any(c.isspace() for c in host):
-            raise ValueError
     except ValueError:
         fail("Invalid PLANE_MCP_SSH")
     try:

@@ -92,8 +92,13 @@ def validate_container_name(name):
 
 
 def validate_host(host):
-    """Return the SSH destination when it cannot read as an ssh option; raise otherwise."""
-    if not isinstance(host, str) or not host or host.startswith("-"):
+    """Return the SSH destination when it is one plain word that cannot read as an ssh option."""
+    if (
+        not isinstance(host, str)
+        or not host
+        or host.startswith("-")
+        or any(c.isspace() for c in host)
+    ):
         raise ValueError("Invalid deployment destination")
     return host
 
@@ -122,7 +127,8 @@ def program(imports, functions, entry, constants=None):
 def ssh_argv(host, command):
     """SSH argv that never prompts, fails fast on a dead link and keeps the host an operand.
 
-    `command` is the one remote command string; the caller quotes it. The only definition of
+    `command` is the one remote command string and must already be shell-quoted (for Python
+    source use `ssh_python_argv`). The only definition of
     the SSH options: scripts build their argv here too."""
     options = [
         "BatchMode=yes",
@@ -233,6 +239,11 @@ def ssh_timeout():
     return seconds
 
 
+def ssh_python_argv(host, source):
+    """SSH argv that runs the Python `source` on the host; this does the shell quoting."""
+    return ssh_argv(host, "python3 -c " + shlex.quote(source))
+
+
 def run_remote(host, source, payload, check=True, interrupted=INTERRUPTED, timeout=None):
     """Run the remote program over SSH with the payload on stdin; return its exit code.
 
@@ -248,7 +259,7 @@ def run_remote(host, source, payload, check=True, interrupted=INTERRUPTED, timeo
     timeout = ssh_timeout() if timeout is None else timeout
     try:
         result = subprocess.run(  # noqa: S603 - validated owner host; fixed remote program
-            ssh_argv(host, "python3 -c " + shlex.quote(source)),
+            ssh_python_argv(host, source),
             input=json.dumps(payload),
             text=True,
             check=check,

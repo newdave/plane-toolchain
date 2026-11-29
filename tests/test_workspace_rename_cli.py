@@ -1,5 +1,4 @@
 import json
-import shlex
 import subprocess
 import sys
 import tomllib
@@ -65,6 +64,18 @@ def test_main_accepts_a_dotted_container_name(run, monkeypatch, name):
     assert len(run) == 1
 
 
+def test_main_treats_an_empty_api_container_as_missing(run, monkeypatch):
+    monkeypatch.setenv("PLANE_API_CONTAINER", "")
+    assert call() == "Missing environment variable: PLANE_API_CONTAINER"
+    assert run == []
+
+
+def test_main_treats_an_empty_service_variable_as_unset(run, monkeypatch):
+    monkeypatch.setenv("PLANE_WORKER_CONTAINER", "")  # deliberate: empty means the default
+    assert call("check") == 0
+    assert "services" not in json.loads(run[0][1]["input"])
+
+
 def test_main_requires_known_operation(run):
     for argv in ([], ["deploy"], ["check", "x"]):
         with pytest.raises(SystemExit):
@@ -79,6 +90,7 @@ def test_main_requires_known_operation(run):
         ("PLANE_API_CONTAINER", "api;rm"),
         ("PLANE_API_CONTAINER", "-api"),
         ("PLANE_API_CONTAINER", "api x"),
+        ("PLANE_MCP_SSH", "host x"),
         ("PLANE_API_CONTAINER", "ünï"),  # str.isalnum() accepted Unicode letters
         ("PLANE_WORKER_CONTAINER", "ünï"),
         ("PLANE_WORKER_CONTAINER", "-w"),
@@ -108,9 +120,7 @@ def test_main_ssh_argv_uses_program_and_stdin_payload(run, monkeypatch):
     monkeypatch.setenv("PLANE_WEB_CONTAINER", "my-web")
     assert call("apply") == 0
     [((argv,), kw)] = run
-    assert argv == remote.ssh_argv(
-        "secret-owner@secret-host", "python3 -c " + shlex.quote(workspace_rename.REMOTE)
-    )
+    assert argv == remote.ssh_python_argv("secret-owner@secret-host", workspace_rename.REMOTE)
     assert "check" not in argv and "apply" not in argv
     snippet = workspace_rename.snippet_source()
     for secret in (*SECRETS[1:], "old-slug", "new_slug", "/var/lib/rename"):

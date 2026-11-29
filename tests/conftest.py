@@ -1,5 +1,7 @@
 """Test configuration: shared support modules get pytest's assertion introspection."""
 
+import sys
+
 import pytest
 
 for name in (
@@ -13,11 +15,16 @@ for name in (
 
 
 @pytest.fixture(autouse=True)
-def armed_hangs_fired():
+def armed_hangs_fired(request):
     """A hang_after that never fired means the timeout path was not tested."""
-    import support_pages_deploy
-
-    support_pages_deploy.ARMED.clear()
+    failed = request.session.testsfailed
     yield
-    unfired = [state for state in support_pages_deploy.ARMED if not state["fired"]]
+    if "support_pages_deploy" not in sys.modules:
+        return
+    support_pages_deploy = sys.modules["support_pages_deploy"]
+    armed = list(support_pages_deploy.ARMED)
+    support_pages_deploy.ARMED.clear()
+    if request.session.testsfailed > failed:
+        return  # a failing test reports its own error; no second one
+    unfired = [state for state in armed if not state["fired"]]
     assert not unfired, "hang_after armed but never fired"

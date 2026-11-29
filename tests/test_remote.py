@@ -1,5 +1,6 @@
 """Docker CLI seam routing; output must never leak unless the caller asks for it."""
 
+import shlex
 import ast
 import inspect
 import re
@@ -55,6 +56,12 @@ def test_docker_ok_discards_output_and_never_raises(monkeypatch):
     monkeypatch.setattr(subprocess, "run", run)
     assert remote.docker_ok("inspect", "missing") is False
     assert calls == [{"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "timeout": 300}]
+
+
+def test_ssh_python_argv_quotes_the_source_as_one_word():
+    argv = remote.ssh_python_argv("owner@host", "print('a; b')")
+    assert argv[-3:] == ["--", "owner@host", "python3 -c " + shlex.quote("print('a; b')")]
+    assert argv[:-3] == remote.ssh_argv("owner@host", "x")[:-3]
 
 
 def test_ssh_argv_never_prompts_and_ends_options_before_host():

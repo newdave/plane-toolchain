@@ -147,8 +147,8 @@ def test_retained_names_escapes_the_container_name_in_the_filter():
         seen.append(args)
         return b""
 
-    assert pages_deploy.retained_names("my.api+", docker) == []
-    assert "name=^my\\.api\\+(" in seen[0][3]
+    assert pages_deploy.retained_names("my-api.v2+", docker) == []
+    assert "name=^my\\-api\\.v2\\+(" in seen[0][3]
 
 
 def test_container_names_lets_a_failed_listing_raise():
