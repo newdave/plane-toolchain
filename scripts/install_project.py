@@ -102,12 +102,20 @@ KNOWN_SHIM_SHA256 = {
     "c72cf940db29097839da6d0e56653d2f8031f24dea5eef1c7c3ebafa6224b847",
     # plane.sh.pre-config, shfmt -i 4.
     "b3946f6369659da6f3c9581654758b5f0e580b8ed0bb2747ca4b53258b6d0bdc",
-    # plane.sh (current template), shfmt -i 0. Its raw and -i 2 form is SHIM itself.
+    # plane.sh.pre-prompt (shim before the prompt subcommand), raw and -i 2.
+    "f6b281044db35dc9f936909ca12ba75211c94d4f6751914732ef555373f169a4",
+    # plane.sh.pre-prompt, shfmt -i 0.
     "bbc3fbc5402dc2d86088ea62b46ca0838662eb106fdbd32620e4c6efa7edbd2a",
-    # plane.sh (current template), shfmt -i 2 -ci.
+    # plane.sh.pre-prompt, shfmt -i 2 -ci.
     "a66d9be9a937ff8756b93816010646370c0c93d95299122608bb7d8c446fff17",
-    # plane.sh (current template), shfmt -i 4.
+    # plane.sh.pre-prompt, shfmt -i 4.
     "1e3cc1091d67ba051acdc11e6dfbac5709b302baa79073ab0f999dd294260dbe",
+    # plane.sh (current template), shfmt -i 0. Its raw and -i 2 form is SHIM itself.
+    "92b62dafd928cb71409b27b4378048a8d801d8c2fd883e66ce3c166448976461",
+    # plane.sh (current template), shfmt -i 2 -ci.
+    "7b762a2841a82eef48e30e4cecdf5a2d17dff26d2a4877109f0280fb56b44ced",
+    # plane.sh (current template), shfmt -i 4.
+    "d952d0a6b894b03c7fa6108f6c5ca324ab11c84b9248026e5254b10cb1a2db91",
 }
 SETTING_NAMES = ("PLANE_MCP_URL", "PLANE_WORKSPACE", "PLANE_PROJECT")
 # Installs before the move kept the values in .plane/ behind this file; revert still removes it.

@@ -629,6 +629,7 @@ def test_revert_survives_prettier_style_json_and_shfmt_stable_shell(tmp_path, st
 SHFMT_STYLES = ("i0", "i2ci", "i4")
 SHIM_SOURCES = (
     "plane.sh",
+    "plane.sh.pre-prompt",
     "plane.sh.pre-config",
     "plane.sh.pre-quotes",
     "plane.sh.pre-venv",

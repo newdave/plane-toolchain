@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Project installer (PTC-126, PTC-147): the installed shim has a `prompt` subcommand. `.plane/plane.sh prompt` prints a `source` line for `scripts/plane-prompt.zsh` with the project root and the toolchain path, so a consumer shell hook can run `eval "$(.plane/plane.sh prompt)"` instead of keeping a copy of the script. The status is read for the project (`PLANE_CONFIG_ROOT`) and the cache key follows the project's config files, now including `config/plane.enc.env`. Words are single-quoted, not `%q`-escaped, so zsh with `extendedglob` reads `^`, `#` and `~` in a path literally. The shim changed, so an installation made earlier reports it outdated; revert and apply again. Revert still accepts the old shim.
+
 ### Changed
 
 - `mcp-remote` 0.16.6 to 0.17.2 in `tools/mcp-remote`. The releases add OAuth fixes and options and fail a request whose response stream ends without an answer. The bridge's `--transport http-only`, `--silent` and `--header` flags are unchanged. Run `mise run setup` to install the new tree; until then the bridge refuses the stale one.
