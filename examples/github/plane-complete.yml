@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   preconditions:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 2
     steps:
       - name: Require trusted event, default branch and enablement
@@ -39,7 +39,7 @@ jobs:
           [[ "$DEPLOYMENT_VERIFIED" == 'true' ]] || { echo '::error::Deployment not verified'; exit 1; }
   complete:
     needs: preconditions
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - name: Validate pinned toolchain revision

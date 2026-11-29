@@ -207,7 +207,7 @@ def test_apply_preflight_runs_cache_dry_run_and_saltbox_before_any_stop(host, ca
     host.deploy()
     first_stop = next(i for i, c in enumerate(host.fake.calls) if c[0] == "stop")
     before = host.fake.calls[:first_stop]
-    assert ("inspect", "plane-db") in before
+    assert ("inspect", "--type", "container", "plane-db") in before
     assert host.shell.requests[1] == {"op": "flush_cache", "args": {"dry_run": True}}
     assert sum("manage.py" in c for c in before) == 2
     assert "Saltbox-managed host" in capsys.readouterr().out

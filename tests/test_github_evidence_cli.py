@@ -380,6 +380,42 @@ def test_connection_error_text_digits_are_not_a_status():
     assert str(caught.value) == "Plane bot cannot read the project (connection error)"
 
 
+@pytest.mark.parametrize(
+    "text", ["Connect call failed ('10.0.0.5', 443)", "10.0.0.5:443", "host:503"]
+)
+def test_connection_error_with_status_like_text_is_never_an_http_status(text):
+    def error():
+        return httpx2.ConnectError(text)
+
+    async def down(name, arguments):
+        raise error()
+
+    with pytest.raises(cli.Failure) as caught:
+        run(cli.preflight(down, "p"))
+    assert str(caught.value) == "Plane bot cannot read the project (connection error)"
+
+    sleeps = []
+
+    async def sleep(seconds):
+        sleeps.append(seconds)
+
+    def connect():
+        raise error()
+
+    async def open_session():
+        async with cli._connected(connect, sleep=sleep):
+            pass
+
+    with pytest.raises(cli.Failure) as caught:
+        run(open_session())
+    assert str(caught.value) == "Plane connection failed (connection error)"
+    assert sleeps == [2, 4, 8]  # retried, not refused as an HTTP status
+
+    flagged = error()
+    flagged.plane_operation = "workitem list"
+    assert cli.classify(flagged) == "Plane workitem list failed (connection error)"
+
+
 def test_github_transport_error_named():
     def boom(request):
         raise httpx2.ConnectError("https://host/secret")
