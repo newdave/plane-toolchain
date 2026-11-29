@@ -1,0 +1,53 @@
+tests/test_pages_deploy_remote.py
+  s_60cefad1b994bf::t_877948cb47db91 131-133
+tests/test_pages_deploy_apply.py
+  s_60cefad1b994bf::t_37067aea7a71d7 164,174
+tests/test_pages_deploy_listing.py
+  s_60cefad1b994bf::t_4c3c8871e9e35f 1-183
+CHANGELOG.md
+  s_60cefad1b994bf::t_25dae17f472a8b 19,32
+tests/test_workspace_rename_cli.py
+  s_60cefad1b994bf::t_0991de14ba10f2 61-67,82-84
+  s_60cefad1b994bf::t_877948cb47db91 2,111-113
+tests/test_remote.py
+  s_60cefad1b994bf::t_877948cb47db91 61
+tests/test_owner_mcp_mounts.py
+  s_60cefad1b994bf::t_877948cb47db91 132
+tests/test_mcp_deploy.py
+  s_60cefad1b994bf::t_0991de14ba10f2 286-293,305-324,602,1354,1375-1385
+  s_60cefad1b994bf::t_49d006a3d50294 1386-1387
+src/plane_toolchain/mcp_deploy.py
+  s_60cefad1b994bf::t_bfd6eef4b95874 45-47
+  s_60cefad1b994bf::t_0991de14ba10f2 296-297
+  s_60cefad1b994bf::t_9387d01e72d335 31-32,37-44,474-480
+src/plane_toolchain/workspace_rename.py
+  s_60cefad1b994bf::t_9387d01e72d335 272-277,295-299,309-312
+scripts/plane_mcp_mounts.py
+  s_60cefad1b994bf::t_9387d01e72d335 17-18,38-42,44-46,51-52,69
+tests/conftest.py
+  s_60cefad1b994bf::t_37067aea7a71d7 13-23
+src/plane_toolchain/pages_deploy.py
+  s_60cefad1b994bf::t_d611d19bab2568 34,39,45-46,331-332,335-339,672-680,685-691,851-853,961-962,1059,1069,1079
+  s_60cefad1b994bf::t_1839280f7f53b2 85,288,294,296-297,301-309,524,598-602,633-634,638-642,821
+  s_60cefad1b994bf::t_ecfd070fd7cd06 295
+src/plane_toolchain/remote.py
+  s_60cefad1b994bf::t_ee4475679342ac 10,66-100,122-126,137,251
+tests/support_pages_deploy.py
+  s_60cefad1b994bf::t_37067aea7a71d7 260-262,268-269,275
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "db254fe2ae8fb6203e621a4036d0f0652ccfef87",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
