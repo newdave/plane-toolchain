@@ -315,7 +315,7 @@ def test_remote_related_items_without_a_project_id_are_fetched_as_same_project()
 
 
 @pytest.mark.parametrize("bad", ["not-a-uuid", 7], ids=["text", "number"])
-def test_remote_related_item_with_a_malformed_project_id_is_skipped_not_a_crash(bad):
+def test_remote_related_item_with_a_malformed_project_id_is_refused_before_any_write(bad):
     world = World(edges=[("ABC-2", "ABC-3")])
     inner = world.call
 
@@ -327,7 +327,9 @@ def test_remote_related_item_with_a_malformed_project_id_is_skipped_not_a_crash(
         return listing
 
     plan = rp.validate(pairs(("ABC-1", "ABC-2")))
-    missing = asyncio.run(rp.validate_remote(call, PROJECT, plan))
-    assert missing == {IDS["ABC-1"]: [IDS["ABC-2"]]}
-    listed = [c[1]["workitem_id"] for c in world.calls if c[1].get("action") == "list"]
-    assert IDS["ABC-3"] not in listed
+    with pytest.raises(
+        UsageError, match=f"Related item {IDS['ABC-3']} has a malformed project id"
+    ) as err:
+        asyncio.run(rp.validate_remote(call, PROJECT, plan))
+    assert str(bad) not in str(err.value).replace(IDS["ABC-3"], "")
+    assert world.writes() == []

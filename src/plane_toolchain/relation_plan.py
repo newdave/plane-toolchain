@@ -103,7 +103,10 @@ def rows(listing: Any, kind: str) -> list[tuple[str, str | None]]:
                 try:
                     project = canonical(project) if project else None
                 except (AttributeError, TypeError, ValueError):
-                    project = ""  # unreadable project id: never equal to ours, so never fetched
+                    raise UsageError(
+                        f"Related item {row['id']} has a malformed project id; "
+                        "cannot check it for cycles"
+                    ) from None
                 found.append((canonical(row["id"]), project))
     return found
 
@@ -121,7 +124,9 @@ async def inspect_remote(
     relations are workspace-wide, and the relation tool only reads items in `project`.
     Limit: a cycle through a single foreign item is still refused, but edges between
     two foreign items are never read, so longer foreign paths are not detected. A row
-    without a project id is treated as same-project and fetched.
+    without a project id is treated as same-project and fetched. A row whose project id
+    is malformed is refused with a UsageError naming the item, since the cycle check
+    cannot place it.
     """
     names: dict[str, str] = {}
     for ident in dict.fromkeys(i for pair in plan for i in pair):
