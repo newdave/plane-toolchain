@@ -680,3 +680,26 @@ def test_apply_rollback_parks_the_labelled_derived_when_its_own_inspect_fails(ho
     assert not host.containers[failed]["running"]
     assert retained(host) == {failed: "no"}
     assert "Rollback incomplete" not in capsys.readouterr().err
+
+
+def test_apply_refuses_to_skip_when_only_the_live_url_changed(applied):
+    applied.containers["api"]["env"] = ["CE_PLANE_LIVE_URL=http://elsewhere:3000"]
+    with pytest.raises(ValueError, match="Live URL changed; run revert, then apply") as caught:
+        deploy("apply", applied)
+    assert "elsewhere" not in str(caught.value) and "live:3000" not in str(caught.value)
+    assert not MUTATIONS & {call[0] for call in applied.calls}
+
+
+@pytest.mark.parametrize("env", [[], None], ids=["empty", "null"])
+def test_apply_refuses_when_the_live_url_is_absent(applied, env):
+    applied.containers["api"]["env"] = env
+    with pytest.raises(ValueError, match="Live URL changed; run revert, then apply"):
+        deploy("apply", applied)
+    assert not MUTATIONS & {call[0] for call in applied.calls}
+
+
+def test_apply_after_revert_deploys_the_new_live_url(applied):
+    applied.containers["api"]["env"] = ["CE_PLANE_LIVE_URL=http://elsewhere:3000"]
+    assert deploy("revert", applied).startswith("Original API container restored")
+    assert deploy("apply", applied).startswith("Pages derived image applied")
+    assert "CE_PLANE_LIVE_URL=http://live:3000" in applied.containers["api"]["env"]
