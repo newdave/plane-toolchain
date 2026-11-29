@@ -1,0 +1,23 @@
+src/plane_toolchain/ce_tools.py
+  s_60cefad1b994bf::t_a5ba8a92a8b3d1 216-217
+docs/agent-workflow.md
+  s_60cefad1b994bf::t_a43deedcd14e7b 82
+tests/test_legacy_payloads.py
+  s_60cefad1b994bf::t_2331419806b0cc 25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "30d74decf25f958985e1a30a8865121d1afbd821",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
