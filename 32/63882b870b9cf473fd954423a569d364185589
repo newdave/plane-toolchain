@@ -1,0 +1,31 @@
+tests/test_github_actions.py
+  s_60cefad1b994bf::t_cf50a08a9f5b35 121
+  s_60cefad1b994bf::t_bba9c0c86a2bec 99-120
+.github/actions/plane-pr-gate/action.yml
+  s_60cefad1b994bf::t_8514ebb48a1daa 5
+  s_60cefad1b994bf::t_3814bea9658409 14
+CHANGELOG.md
+  s_60cefad1b994bf::t_ef8beebfd4bfc3 16
+.github/actions/plane-evidence/action.yml
+  s_60cefad1b994bf::t_4462787241d31f 14
+docs/github-actions.md
+  s_60cefad1b994bf::t_017748f774f313 138
+  s_60cefad1b994bf::t_dfed99359516b1 123
+  s_60cefad1b994bf::t_46c530675e5687 88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "3263882b870b9cf473fd954423a569d364185589",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
