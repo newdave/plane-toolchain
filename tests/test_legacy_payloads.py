@@ -21,7 +21,8 @@ def test_server_payloads_match_existing_deployment_receipts():
         # PTC-97: digest changed (ce_page runs every SDK call in a thread).
         # PTC-111: digest changed (tool bodies are module-level functions; one SDK thread helper).
         # PTC-109: digest changed (validate snoozed_till, relation rows, FASTMCP_PORT).
-        "ce_tools.py": "5430d8b8ef62a4e48909d1f17443945e75103e2306868c65f0214a7d24ff853a",
+        # PTC-154: digest changed (update refuses name and access; late-store mismatch wording).
+        "ce_tools.py": "860ad7a50af9e06009962cf6bd88c9af6213db921cabca850556ad330036babc",
         # PTC-19: digest changed (client messages from a fixed table; CodeQL stack-trace alerts).
         # PTC-44: digest changed (page update route, force_close via Redis); see docs/extensions.md.
         # PTC-29: digest changed (comment and docstring wording only).
@@ -29,7 +30,8 @@ def test_server_payloads_match_existing_deployment_receipts():
         # PTC-70: digest changed (update returns at once with late_store_check; no post-commit polling).
         # PTC-70: digest changed again (late_store_check carries html_sha256).
         # PTC-92: digest changed (update refuses an empty body; access refuses bool).
-        "pages_backend.py": "d9738acc55f8b8166ab935e16831cfd7b7ac38775682fda7f437904553f4254e",
+        # PTC-154: digest changed (late_store_check on_difference asks to compare first).
+        "pages_backend.py": "c69517b3bd0171b0882cd884fe4147e575901c1f6c5934a5b315b8c051701f13",
     }
     for name, digest in expected.items():
         assert hashlib.sha256((root / name).read_bytes()).hexdigest() == digest
