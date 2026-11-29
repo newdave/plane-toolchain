@@ -1,0 +1,35 @@
+tests/support_pages_backend.py
+  s_60cefad1b994bf::t_904aee8738857d 120-142,170-174,182,187-189
+  s_60cefad1b994bf::t_4ac8073e289b0e 492-494
+CHANGELOG.md
+  s_60cefad1b994bf::t_f30c580f84e2dc 34
+tests/test_pages_backend_visibility.py
+  s_60cefad1b994bf::t_904aee8738857d 160-173,175-269
+  s_60cefad1b994bf::t_3981b0532c0bec 174
+tests/test_legacy_payloads.py
+  s_60cefad1b994bf::t_4ac8073e289b0e 37
+  s_60cefad1b994bf::t_f30c580f84e2dc 36
+docs/extensions.md
+  s_60cefad1b994bf::t_f30c580f84e2dc 74-75
+docs/decisions/0004-ce-extensions-on-v1-5.md
+  s_60cefad1b994bf::t_f30c580f84e2dc 124-125
+src/plane_toolchain/pages_backend.py
+  s_60cefad1b994bf::t_3981b0532c0bec 461
+  s_60cefad1b994bf::t_e76e99deb67864 70-88,118-143,145,343,559-575
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "e1888a23977b561b5162c19819089ccca23890d2",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
