@@ -736,7 +736,7 @@ def settings(target, env):
     local_host = parts.hostname in {"localhost", "127.0.0.1", "::1"}
     if (
         not parts.hostname
-        or parts.username
+        or "@" in parts.netloc  # any userinfo, even an empty user with a password
         or parts.query
         or parts.fragment
         or parts.scheme not in {"https", "http"}

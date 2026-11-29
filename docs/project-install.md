@@ -39,7 +39,7 @@ Apply refuses, without writing anything, when a target already has a `plane` MCP
 Apply writes two things that anyone who clones the project gets, if they commit them:
 
 - `enabledMcpjsonServers: ["plane"]` in `.claude/settings.json`, which makes Claude start the `plane` MCP server without asking.
-- A SessionStart hook, and an MCP server entry, that run `bash .plane/plane.sh`. The shim is a shell script in the repository, and it runs the bridge from the toolchain path in `.plane/local.env`.
+- A SessionStart hook, and an MCP server entry, that run `bash .plane/plane.sh`. The shim is a shell script in the repository, and it runs the bridge from the toolchain path in `config/local.env`.
 
 Together, opening the project in Claude runs shell code from the repository with no approval prompt. Review the committed `.plane/plane.sh` and the settings diff like any other code that runs on checkout, and install only into projects whose contributors you trust. Pass `--no-preapprove` to apply to leave `enabledMcpjsonServers` alone: Claude then asks before it starts the `plane` server. The hook and the MCP entry are still installed.
 

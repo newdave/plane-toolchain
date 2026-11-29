@@ -493,6 +493,23 @@ def test_label_refuses_before_any_network_call(tmp_path, setup, env, message):
     assert plane.calls == [] and plane.keys == []
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://user@plane.example.test",
+        "https://:fake-pw@plane.example.test",
+        "https://user:fake-pw@plane.example.test",
+    ],
+)
+def test_label_refuses_url_userinfo_without_echoing_it(tmp_path, url):
+    labelled(tmp_path)
+    plane = FakePlane()
+    with pytest.raises(ValueError, match="PLANE_API_URL") as caught:
+        installer["label"](tmp_path, {**ENV, "PLANE_API_URL": url}, plane)
+    assert "fake-pw" not in str(caught.value) and "user" not in str(caught.value)
+    assert plane.calls == [] and plane.keys == []
+
+
 def test_label_refuses_without_installation(tmp_path):
     plane = FakePlane()
     with pytest.raises(ValueError, match="receipt"):

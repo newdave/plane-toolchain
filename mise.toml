@@ -6,6 +6,10 @@ actionlint = "1.7.12"
 shellcheck = "0.11.0"
 "aqua:zizmorcore/zizmor" = "1.32.0"
 
+[env]
+# uv follows the mise interpreter, so .venv matches CI; one pin, updated by Renovate
+UV_PYTHON = { value = "{{ tools.python.version }}", tools = true }
+
 [hooks.enter]
 shell = "zsh"
 script = 'source "{{config_root}}/scripts/plane-prompt.zsh" "{{config_root}}"'
@@ -95,6 +99,15 @@ run = "uv run --locked python scripts/github_examples.py apply"
 env = { VIRTUAL_ENV = false }
 [tasks."owner:github-examples:revert"]
 run = "uv run --locked python scripts/github_examples.py revert"
+env = { VIRTUAL_ENV = false }
+[tasks."owner:github-config:apply"]
+run = "uv run --locked python scripts/github_plane_config.py apply"
+env = { VIRTUAL_ENV = false }
+[tasks."owner:github-config:revert"]
+run = "uv run --locked python scripts/github_plane_config.py revert"
+env = { VIRTUAL_ENV = false }
+[tasks."owner:github-config:check"]
+run = "uv run --locked python scripts/github_plane_config.py check"
 env = { VIRTUAL_ENV = false }
 [tasks."owner:project:apply"]
 run = "uv run --locked python scripts/install_project.py apply"

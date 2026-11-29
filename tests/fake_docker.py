@@ -62,6 +62,8 @@ class FakeDocker:
         self.pg_restore_code = 0
         self.pg_restore_out = b"; Archive created by pg_dump\n"
         self.pg_restore_stderr = b""
+        self.probe_error = None  # raised by the version probe, as a hung docker exec would
+        self.versions = None  # installed package versions the MCP version probe reads
         self.acks = 0  # `ack` lines the host wrote to a snippet's stdin
         self.shell_stderr = b""  # what `manage.py shell` writes to a captured stderr
         self.restore_input = None  # the dump bytes `pg_restore -l` was fed on stdin
@@ -70,6 +72,8 @@ class FakeDocker:
         # immortal: the kill script cannot stop them.
         self.procs = []
         self.hang_ops = set()
+        self.has_timeout = True  # False: the db image lacks `timeout` (check exit 1, wrapped 127)
+        self.other_objects = set()  # names of non-container objects (image, volume, network)
         self.hang_exec = None  # a popen argv substring (e.g. "pg_dump") that hangs once
         self.snippet_outlives_client = False
         self.immortal = False
@@ -90,7 +94,14 @@ class FakeDocker:
             "id": ident,
             "hostname": hostname or ident[:12],
             "image": "sha256:base",
-            "env": ["OPAQUE_SECRET=do-not-print", "CE_PLANE_LIVE_URL=http://old:3000"],
+            # A derived container carries the Live URL the test payload deploys; the upstream
+            # original carries an older one.
+            "env": [
+                "OPAQUE_SECRET=do-not-print",
+                "CE_PLANE_LIVE_URL=http://"
+                + ("live" if "plane-toolchain.pages.source" in (labels or {}) else "old")
+                + ":3000",
+            ],
             "labels": dict(labels or {}),
             "running": running,
             "healthy": healthy,
@@ -113,7 +124,7 @@ class FakeDocker:
             "Config": {
                 "Hostname": container["hostname"],
                 "Image": container["image"],
-                "Env": list(container["env"]),
+                "Env": None if container["env"] is None else list(container["env"]),
                 "Labels": dict(container["labels"]),
             },
             "HostConfig": json.loads(json.dumps(container["host_config"])),
@@ -142,6 +153,13 @@ class FakeDocker:
         if self.failing(args):
             return 1, b""
         if command == "inspect":
+            if rest[0] == "--type":  # `docker inspect --type container NAME`
+                kind, rest = rest[1], rest[2:]
+            else:  # untyped: Docker also finds an image, volume or network of that name
+                kind = None
+                if rest[0] in self.other_objects and rest[0] not in self.containers:
+                    return 0, json.dumps([{"Id": "sha256:" + "0" * 64}]).encode()
+            assert kind in (None, "container"), kind
             if rest[0] not in self.containers:
                 self.call_stderr = self.no_such + rest[0].encode() + b"\n"
                 return 1, b""
@@ -185,6 +203,12 @@ class FakeDocker:
             routed = self.route_rename_exec(rest, input)
             if routed is not None:
                 return routed
+        if command == "exec" and "importlib.metadata" in rest[-1]:
+            # Package versions in the container: {name: version}; None answers nothing.
+            if self.probe_error:
+                raise self.probe_error
+            versions = self.versions
+            return 0, "".join(f"{n} {v}\n" for n, v in (versions or {}).items()).encode()
         if command == "exec":
             container = self.containers.get(rest[0])
             ok = bool(container and container["running"] and container["healthy"])
@@ -239,12 +263,16 @@ class FakeDocker:
                 self.procs.append(env.get("PLANE_RENAME_RUN", ""))
             stdout, code = self.on_manage_shell((input or b"").decode())
             return code, stdout if isinstance(stdout, bytes) else stdout.encode()
+        if rest[1:] == ["sh", "-c", "command -v timeout"]:
+            return (0, b"/usr/bin/timeout\n") if self.has_timeout else (1, b"")
+        if not self.has_timeout and "timeout" in " ".join(rest):
+            return 127, b""
         if "pg_database_size" in rest[-1]:
             return (1, b"") if self.db_size is None else (0, f"{self.db_size}\n".encode())
         if "pg_restore" in rest:
             self.restore_input = input
             return self.pg_restore_code, self.pg_restore_out
-        if rest[-1].startswith("pg_dump"):
+        if "pg_dump" in rest[-1]:
             return self.pg_dump_code, self.pg_dump
         if "rabbitmqctl" in " ".join(rest) and "list_queues" in " ".join(rest):
             self.queue_probes.append(" ".join(rest[1:]))
