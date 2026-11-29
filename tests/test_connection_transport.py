@@ -1,0 +1,154 @@
+"""connection.connection() against a stubbed MCP transport, and decode() result shapes."""
+
+import asyncio
+import json
+from contextlib import asynccontextmanager
+from types import SimpleNamespace
+
+import pytest
+from plane_toolchain import connection as conn
+
+PROJECT = "0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d"
+ENV = {
+    "PLANE_ENABLED": "true",
+    "PLANE_MCP_URL": "https://plane.example.com/mcp",
+    "PLANE_WORKSPACE": "acme",
+    "PLANE_PROJECT": PROJECT,
+    "PLANE_API_KEY": "plane_api_testvalue",
+}
+
+
+def text(body):
+    return SimpleNamespace(type="text", text=body)
+
+
+def result(*, structured=None, content=(), error=False):
+    return SimpleNamespace(is_error=error, structured_content=structured, content=list(content))
+
+
+class Transport:
+    """Stubs the HTTP client, the streamable transport and the MCP session."""
+
+    def __init__(self, monkeypatch, tool_names=("workitem",), answer=None):
+        self.seen, self.calls, self.answer = {}, [], answer or result(structured={"id": "x"})
+        outer = self
+
+        class Http:
+            def __init__(self, **kw):
+                outer.seen["http"] = kw
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *exc):
+                return None
+
+        @asynccontextmanager
+        async def streamable(url, http_client):
+            outer.seen["url"], outer.seen["client"] = url, http_client
+            yield ("read", "write")
+
+        class Session:
+            def __init__(self, read, write):
+                outer.seen["streams"] = (read, write)
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *exc):
+                return None
+
+            async def initialize(self):
+                outer.seen["initialized"] = True
+
+            async def list_tools(self):
+                return SimpleNamespace(tools=[SimpleNamespace(name=n) for n in tool_names])
+
+            async def call_tool(self, name, arguments):
+                outer.calls.append((name, arguments))
+                return outer.answer
+
+        monkeypatch.setattr(conn.httpx2, "AsyncClient", Http)
+        monkeypatch.setattr(conn, "streamable_http_client", streamable)
+        monkeypatch.setattr(conn, "ClientSession", Session)
+
+
+def run_call(name="workitem", arguments=None, env=ENV):
+    async def go():
+        async with conn.connection(env) as call:
+            return await call(name, arguments or {"a": 1})
+
+    return asyncio.run(go())
+
+
+def test_connection_sends_bearer_and_workspace_headers_and_calls_the_tool(monkeypatch):
+    transport = Transport(monkeypatch)
+    assert run_call(arguments={"a": 1}) == {"id": "x"}
+    assert transport.seen["http"]["headers"] == {
+        "Authorization": "Bearer plane_api_testvalue",
+        "x-workspace-slug": "acme",
+    }
+    assert transport.seen["url"] == "https://plane.example.com/mcp"
+    assert transport.seen["initialized"] and transport.seen["streams"] == ("read", "write")
+    assert transport.calls == [("workitem", {"a": 1})]
+
+
+def test_connection_refuses_a_tool_the_server_does_not_list(monkeypatch):
+    transport = Transport(monkeypatch, tool_names=("other",))
+    with pytest.raises(conn.ToolError, match="Required MCP tool unavailable"):
+        run_call()
+    assert transport.calls == []
+
+
+def test_connection_validates_the_environment_before_connecting(monkeypatch):
+    transport = Transport(monkeypatch)
+    with pytest.raises(ValueError, match="PLANE_WORKSPACE"):
+        run_call(env={**ENV, "PLANE_WORKSPACE": "bad slug"})
+    assert "http" not in transport.seen
+
+
+def test_connection_defaults_to_the_process_environment(monkeypatch):
+    transport = Transport(monkeypatch)
+    for name, value in ENV.items():
+        monkeypatch.setenv(name, value)
+    assert run_call(env=None) == {"id": "x"}
+    assert transport.seen["http"]["headers"]["x-workspace-slug"] == "acme"
+
+
+def test_configuration_reads_the_process_environment_by_default(monkeypatch):
+    for name, value in ENV.items():
+        monkeypatch.setenv(name, value)
+    assert conn.configuration().url == ENV["PLANE_MCP_URL"]
+
+
+def test_decode_reads_a_single_text_block_as_json():
+    assert conn.decode(result(content=[text(json.dumps({"id": 1}))])) == {"id": 1}
+
+
+@pytest.mark.parametrize(
+    "content",
+    [[], [text("{}"), text("{}")], [SimpleNamespace(type="image")]],
+    ids=["none", "two", "image"],
+)
+def test_decode_refuses_anything_but_one_text_block(content):
+    with pytest.raises(conn.ToolError, match="Unexpected MCP result"):
+        conn.decode(result(content=content))
+
+
+def test_decode_flags_an_error_result_without_echoing_its_body():
+    with pytest.raises(conn.ToolError) as caught:
+        conn.decode(result(error=True, content=[text("secret detail")]))
+    assert "secret detail" not in str(caught.value)
+
+
+def test_decode_unwraps_only_a_lone_result_key():
+    assert conn.decode(result(structured={"result": [1]})) == [1]
+    assert conn.decode(result(structured={"result": 1, "other": 2})) == {"result": 1, "other": 2}
+
+
+@pytest.mark.parametrize("scalar", [1, "s", True])
+def test_decode_refuses_scalars(scalar):
+    with pytest.raises(conn.ToolError, match="Unexpected MCP result"):
+        conn.decode(result(structured=scalar))
+    with pytest.raises(conn.ToolError, match="Unexpected MCP result"):
+        conn.decode(result(structured={"result": scalar}))
