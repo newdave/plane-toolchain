@@ -1,0 +1,23 @@
+scripts/install_project.py
+  s_60cefad1b994bf::t_60b75ba1a22bc0 676
+CHANGELOG.md
+  s_60cefad1b994bf::t_60b75ba1a22bc0 18
+tests/test_project_install.py
+  s_60cefad1b994bf::t_60b75ba1a22bc0 497-513
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "16a8bb0c3993d6ea06af1654ac679fa8df5379ae",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
