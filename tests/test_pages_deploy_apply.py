@@ -690,7 +690,16 @@ def test_apply_refuses_to_skip_when_only_the_live_url_changed(applied):
     assert not MUTATIONS & {call[0] for call in applied.calls}
 
 
-def test_apply_after_revert_deploys_the_new_live_url(host):
-    host.containers["api"]["env"] = ["CE_PLANE_LIVE_URL=http://elsewhere:3000"]
-    deploy("apply", host)
-    assert "CE_PLANE_LIVE_URL=http://live:3000" in host.containers["api"]["env"]
+@pytest.mark.parametrize("env", [[], None], ids=["empty", "null"])
+def test_apply_refuses_when_the_live_url_is_absent(applied, env):
+    applied.containers["api"]["env"] = env
+    with pytest.raises(ValueError, match="Live URL changed; run revert, then apply"):
+        deploy("apply", applied)
+    assert not MUTATIONS & {call[0] for call in applied.calls}
+
+
+def test_apply_after_revert_deploys_the_new_live_url(applied):
+    applied.containers["api"]["env"] = ["CE_PLANE_LIVE_URL=http://elsewhere:3000"]
+    assert deploy("revert", applied).startswith("Original API container restored")
+    assert deploy("apply", applied).startswith("Pages derived image applied")
+    assert "CE_PLANE_LIVE_URL=http://live:3000" in applied.containers["api"]["env"]

@@ -120,7 +120,7 @@ class FakeDocker:
             "Config": {
                 "Hostname": container["hostname"],
                 "Image": container["image"],
-                "Env": list(container["env"]),
+                "Env": None if container["env"] is None else list(container["env"]),
                 "Labels": dict(container["labels"]),
             },
             "HostConfig": json.loads(json.dumps(container["host_config"])),

@@ -78,6 +78,14 @@ def test_check_reports_live_url_drift_without_printing_it(applied, monkeypatch):
     assert applied.calls == [*LOOKUP, HELD]
 
 
+@pytest.mark.parametrize("env", [[], None], ids=["empty", "null"])
+def test_check_reports_an_absent_live_url(applied, monkeypatch, env):
+    applied.containers["api"]["env"] = env
+    with pytest.raises(ValueError, match="Live URL does not match PLANE_LIVE_URL"):
+        remote("check", applied, monkeypatch)
+    assert applied.calls == [*LOOKUP, HELD]
+
+
 def test_check_rejects_label_mismatch(host, monkeypatch):
     with pytest.raises(ValueError, match="Pages image does not match source"):
         remote("check", host, monkeypatch)
