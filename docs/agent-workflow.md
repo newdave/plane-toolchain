@@ -79,7 +79,7 @@ An agent skill or plugin that defaults to writing specs or plans into the reposi
 
 - Update replaces the whole body. Retrieve first and send the complete new body.
 - `expected_updated_at` is required and must be the `updated_at` the retrieve returned. A page that changed since is refused (409): retrieve and redo the edit.
-- `force=true` is required, because an update disconnects open editors. Live can still store a late edit after the update. The tool waits, rereads and fails when an open editor overwrote the new body, so check its result.
+- `force=true` is required, because an update disconnects open editors. Live can still store a late edit after the update. The tool waits, rereads and fails when the page changed after the update (usually an open editor's late save), so check its result. On that failure, retrieve the Page and compare the content before retrying. Update cannot change `name` or `access`; the tool refuses them before any request.
 - Locked and archived Pages are refused. The previous body stays in the page's version history (the newest 20 versions are kept).
 - Existing Pages may be edited only through `ce_page` update. Never overwrite a Page through the database, a session cookie or REST, and never duplicate a Page to avoid the limits. Deletion, archival and workspace Pages are unsupported.
 - If a Page action is unavailable, report it and keep the pending text. Do not claim the Page changed and do not fall back to a repository file.
