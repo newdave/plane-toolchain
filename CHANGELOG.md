@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Python pin (PTC-156): `mise.toml` now sets `UV_PYTHON` from the pinned mise Python (`{{ tools.python.version }}`), so uv builds and reuses `.venv` on the interpreter CI uses instead of keeping an older one that still satisfies `requires-python`. Renovate keeps updating the single pin in `mise.toml`, still capped below 3.15. Run `mise run setup` to recreate a stale `.venv`; `requires-python` is unchanged.
 - `mcp-remote` 0.16.6 to 0.17.2 in `tools/mcp-remote`. The releases add OAuth fixes and options and fail a request whose response stream ends without an answer. The bridge's `--transport http-only`, `--silent` and `--header` flags are unchanged. Run `mise run setup` to install the new tree; until then the bridge refuses the stale one.
 - Docs: `docs/extensions.md` records a source review of Plane CE v1.5.1, plane-mcp-server v0.3.7 and plane-sdk 0.3.3. Nothing the adapters use was removed or renamed, so `ce_tools.py` and `pages_backend.py` are unchanged and need no redeploy. The note lists the upstream behaviour changes (intake 403 for callers who are neither the creator nor an admin, `snoozed_till` stored as the day start, filtered relation lists) and the checks to run before redeploying on those versions.
 - Pre-commit (PTC-137): now matches `mise run check` minus pytest. Shellcheck also covers `templates/project/*.sh`, and new hooks run `zizmor --offline` and `zsh -n scripts/plane-prompt.zsh`.

@@ -2,6 +2,8 @@
 
 Run `mise run setup` and `mise run check` before committing. Work on a branch and submit a pull request. CI must pass before merging.
 
+`mise.toml` sets `UV_PYTHON` from the pinned mise Python, so uv builds `.venv` on the same interpreter as CI. Run `mise run setup` after pulling a change to the pin: uv recreates a `.venv` on another version. Run uv through `mise run` or `mise exec`, or with mise activated; a bare shell without mise falls back to any Python that satisfies `requires-python`.
+
 Install the git hooks once per clone with `pre-commit install --hook-type pre-commit --hook-type commit-msg`. A global git template hook usually installs only the pre-commit stage, so without this command the commit-msg check does not run. The hooks run ruff, actionlint, shellcheck, YAML/JSON and private-key checks on commit, and reject AI attribution trailers (`Co-authored-by:` or "Generated with/by" naming an AI tool) in commit messages; human co-authors are fine. Tool versions come from `uv.lock` and `mise.toml`. Pytest stays in `mise run check` and CI.
 
 The default branch is protected by the ruleset in `.github/rulesets/main.json`: pull requests only, the `check` status (posted by GitHub Actions, integration id 15368) must pass on an up-to-date branch, linear history (rebase or squash), and no force-push or deletion. Pull requests may use auto-merge, and merged branches are deleted. The repository owner maintains it with `gh`:
