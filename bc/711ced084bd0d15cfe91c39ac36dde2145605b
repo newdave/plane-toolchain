@@ -1,0 +1,31 @@
+CHANGELOG.md
+  s_60cefad1b994bf::t_e55fac384e2d0b 19
+docs/mcp-support.md
+  s_60cefad1b994bf::t_ad5987b5e70f3d 43,50,57,77,87
+scripts/install_project.py
+  s_60cefad1b994bf::t_2631e0fba2a8df 67-82,368,801-808
+templates/project/skills/plane-tasks/SKILL.md
+  s_60cefad1b994bf::t_222dfda7992a33 55
+tests/fixtures/plane-tasks-SKILL.md.v0
+  s_60cefad1b994bf::t_520736c4d90ee9 1-85
+tests/fixtures/plane-tasks-SKILL.md.v1
+  s_60cefad1b994bf::t_5863b9b012df7e 1-87
+tests/test_project_install.py
+  s_60cefad1b994bf::t_62aa042952acc7 607-650
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "bc711ced084bd0d15cfe91c39ac36dde2145605b",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
