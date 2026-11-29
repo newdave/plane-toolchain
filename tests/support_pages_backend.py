@@ -117,6 +117,29 @@ def _pages_view(
     class PageViewSet:
         permission_classes = [Permission]
 
+    class FieldDoesNotExist(Exception):
+        pass
+
+    class PageMeta:
+        # Every Page field the adapter uses, as the model's _meta reports them.
+        fields = set(pages_backend.PAGE_FIELDS)
+
+        @classmethod
+        def get_field(cls, name):
+            if name not in cls.fields:
+                raise FieldDoesNotExist(name)
+            return name
+
+    class PageSerializer:
+        # create reads the context keys CE v1.5.1 apps/api/plane/app/serializers/page.py reads.
+        def create(self, validated_data):
+            project_id = self.context["project_id"]
+            owned_by_id = self.context["owned_by_id"]
+            description_json = self.context["description_json"]
+            description_binary = self.context["description_binary"]
+            description_html = self.context["description_html"]
+            return project_id, owned_by_id, description_json, description_binary, description_html
+
     class DetailSerializer:
         def __init__(self, instance, many=False):
             self.data = {"detail": instance}
@@ -144,7 +167,11 @@ def _pages_view(
     module(
         "django.core",
     )
-    module("django.core.exceptions", ValidationError=DjangoValidationError)
+    module(
+        "django.core.exceptions",
+        FieldDoesNotExist=FieldDoesNotExist,
+        ValidationError=DjangoValidationError,
+    )
     module("django.db.models", Q=Q)
     module("plane.api.views.base", BaseAPIView=BaseAPIView)
     module("plane.app.permissions", ProjectPagePermission=Permission)
@@ -152,12 +179,14 @@ def _pages_view(
         "plane.app.serializers",
         PageBinaryUpdateSerializer=binary,
         PageDetailSerializer=DetailSerializer,
-        PageSerializer=None,
+        PageSerializer=PageSerializer,
     )
     module("plane.app.views.page.base", PageViewSet=PageViewSet)
     module(
         "plane.db.models",
-        Page=types.SimpleNamespace(objects=PageRows(pages) if pages is not None else Rows()),
+        Page=types.SimpleNamespace(
+            objects=PageRows(pages) if pages is not None else Rows(), _meta=PageMeta
+        ),
         PageVersion=None,
         Project=Project,
         ProjectMember=types.SimpleNamespace(objects=Members()),
@@ -460,7 +489,9 @@ def _patch_env(monkeypatch, locked_changes=None, reads=(b"new",), existing_versi
     serializers = sys.modules["plane.app.serializers"]
     monkeypatch.setattr(serializers, "PageBinaryUpdateSerializer", Binary)
     models = sys.modules["plane.db.models"]
-    monkeypatch.setattr(models, "Page", types.SimpleNamespace(objects=PageRows()))
+    monkeypatch.setattr(
+        models, "Page", types.SimpleNamespace(objects=PageRows(), _meta=models.Page._meta)
+    )
     monkeypatch.setattr(models, "PageVersion", types.SimpleNamespace(objects=Versions(versions)))
     monkeypatch.setattr(models, "Project", Project)
     monkeypatch.setattr(time, "sleep", lambda seconds: log.append(("sleep", seconds)))

@@ -67,6 +67,25 @@ PERMISSION_KWARGS_CHANGED = (
     "unreadable); review plane/app/permissions/page.py against the ce-pages routes and "
     "update PERMISSION_KWARGS."
 )
+# Page fields the adapter reads, writes or filters on (checked through the model's _meta).
+# project_pages is the reverse relation from ProjectPage.
+PAGE_FIELDS = (
+    *LIST_FIELDS,
+    "description_html",
+    "description_json",
+    "description_binary",
+    "workspace",
+    "project_pages",
+)
+# The description_* values POST passes to PageSerializer from the validated binary serializer.
+BODY_FIELDS = ("description_html", "description_json", "description_binary")
+# Context keys the adapter passes to PageSerializer; create must read exactly these.
+CONTEXT_KEYS = tuple(sorted(("project_id", "owned_by_id", *BODY_FIELDS)))
+# Startup failure text; it never carries source text.
+CONTEXT_KEYS_CHANGED = (
+    "Plane PageSerializer.create context keys differ from those the adapter passes (or its "
+    "source is unreadable); review plane/app/serializers/page.py and update CONTEXT_KEYS."
+)
 
 
 def permission_kwargs(source):
@@ -96,8 +115,34 @@ def permission_kwargs(source):
     return tuple(sorted(names))
 
 
+def context_keys(source):
+    """Sorted keys the source reads from self.context; None if any use is not a literal read.
+
+    Parsed with ast, so docstrings and comments do not count. Each self.context must be
+    .get("name") or ["name"]; any other use, or a "context" string, fails.
+    """
+    try:
+        tree = ast.parse(textwrap.dedent(source))
+    except (SyntaxError, ValueError):
+        return None
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and node.value == "context":
+            return None
+        if not (isinstance(node, ast.Attribute) and node.attr == "context"):
+            continue
+        if not (isinstance(node.value, ast.Name) and node.value.id == "self"):
+            return None
+        name = _literal_read(node, parents)
+        if name is None:
+            return None
+        names.add(name)
+    return tuple(sorted(names))
+
+
 def _literal_read(node, parents):
-    """The str key of view.kwargs.get("key") or view.kwargs["key"], else None."""
+    """The str key of NAME.attr.get("key") or NAME.attr["key"], else None."""
     parent = parents.get(node)
     if isinstance(parent, ast.Subscript) and parent.value is node:
         key = parent.slice
@@ -295,6 +340,7 @@ def routes():
 
     import requests
     from django.db import transaction
+    from django.core.exceptions import FieldDoesNotExist
     from django.core.exceptions import ValidationError as DjangoValidationError
     from django.http import Http404
     from django.shortcuts import get_object_or_404
@@ -412,12 +458,7 @@ def routes():
                 raise ValidationError(message) from None
             except ValueError:
                 raise ValidationError("Invalid page input") from None
-            binary = PageBinaryUpdateSerializer(
-                data={
-                    key: data[key]
-                    for key in ("description_html", "description_json", "description_binary")
-                }
-            )
+            binary = PageBinaryUpdateSerializer(data={key: data[key] for key in BODY_FIELDS})
             binary.is_valid(raise_exception=True)
             serializer = PageSerializer(
                 data={"name": data["name"], "access": data["access"]},
@@ -515,6 +556,23 @@ def routes():
         reads = None
     if reads != PERMISSION_KWARGS:
         raise RuntimeError(PERMISSION_KWARGS_CHANGED)
+    # Fields and serializer context are read at request time; a rename would only fail then.
+    for field in PAGE_FIELDS:
+        try:
+            Page._meta.get_field(field)
+        except FieldDoesNotExist:
+            raise RuntimeError(f"Plane Page model has no field {field}") from None
+    try:
+        keys = context_keys(inspect.getsource(PageSerializer.create))
+    except (OSError, TypeError):
+        keys = None
+    if keys is None:
+        raise RuntimeError(CONTEXT_KEYS_CHANGED)
+    for key in CONTEXT_KEYS:
+        if key not in keys:
+            raise RuntimeError(f"Plane PageSerializer.create does not read context key {key}")
+    if keys != CONTEXT_KEYS:
+        raise RuntimeError(CONTEXT_KEYS_CHANGED)
     base = "workspaces/<str:slug>/projects/<uuid:project_id>/ce-pages/"
     detail = base + "<uuid:page_id>/"
     return [
