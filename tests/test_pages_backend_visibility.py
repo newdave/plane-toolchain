@@ -64,3 +64,45 @@ def test_detail_route_allows_get_and_patch_only(monkeypatch):
     args, _ = pages_backend.routes()[1]
     assert args[0].endswith("<uuid:page_id>/")
     assert args[1].allowed == ["get", "patch"]
+
+
+def test_permission_kwargs_are_the_literal_view_kwargs_reads():
+    from plane_toolchain.pages_backend import PERMISSION_KWARGS, permission_kwargs
+
+    source = 'a = view.kwargs.get("slug")\nb = view.kwargs["page_id"]\nview.kwargs.get("slug")'
+    assert permission_kwargs(source) == ("page_id", "slug")
+    assert permission_kwargs('key = "pk"\nview.kwargs.get(key)') is None
+    assert permission_kwargs('request.parser_context["kwargs"]["pk"]') is None
+    assert PERMISSION_KWARGS == ("page_id", "project_id", "slug")
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'def has_permission(self, request, view):\n    return view.kwargs.get("pk")\n',
+        'def has_permission(self, request, view):\n    return view.kwargs.get("slug")\n',
+        None,
+    ],
+)
+def test_startup_fails_if_plane_page_permission_reads_other_kwargs(monkeypatch, source):
+    # Verified at CE v1.4.3 and v1.5.1: ProjectPagePermission reads slug, project_id and
+    # page_id, which the routes pass. Any other read could pass vacuously: fail closed.
+    import inspect
+    import sys
+
+    from plane_toolchain import pages_backend
+
+    _pages_view(monkeypatch)
+    permission = sys.modules["plane.app.permissions"].ProjectPagePermission
+    real = inspect.getsource
+
+    def getsource(obj):
+        if obj is not permission:
+            return real(obj)
+        if source is None:
+            raise OSError("could not get source code")
+        return source
+
+    monkeypatch.setattr(inspect, "getsource", getsource)
+    with pytest.raises(RuntimeError, match="permission contract changed"):
+        pages_backend.routes()

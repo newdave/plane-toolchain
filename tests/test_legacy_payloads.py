@@ -31,7 +31,8 @@ def test_server_payloads_match_existing_deployment_receipts():
         # PTC-70: digest changed again (late_store_check carries html_sha256).
         # PTC-92: digest changed (update refuses an empty body; access refuses bool).
         # PTC-154: digest changed (late_store_check on_difference asks to compare first).
-        "pages_backend.py": "c69517b3bd0171b0882cd884fe4147e575901c1f6c5934a5b315b8c051701f13",
+        # PTC-160: digest changed (startup pins permission URL kwargs; PATCH role check).
+        "pages_backend.py": "9ca3a4c0fff6e909c4b59efdc5bdab69e3a721b28b0adb8deb3c5f8fcabebdb6",
     }
     for name, digest in expected.items():
         assert hashlib.sha256((root / name).read_bytes()).hexdigest() == digest

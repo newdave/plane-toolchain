@@ -19,7 +19,8 @@ Pages require both the MCP extension and the backend adapter. The backend keeps 
 Permission model, aligned with Plane CE v1.4.3 (`apps/api/plane/app/permissions/page.py` `ProjectPagePermission`, and `apps/api/plane/app/views/page/base.py` `PagesDescriptionViewSet.partial_update` and `PageViewSet.retrieve`/`list`, read at tag `v1.4.3`):
 
 - The view keeps `IsAuthenticated` and Plane's own `ProjectPagePermission`; startup fails if `PageViewSet.permission_classes` is not exactly that. The caller must be an active project member.
-- Create (POST) and update (PATCH) need project role admin or member. Guests may read only.
+- URL kwargs (PTC-160, read at tags `v1.4.3` and `v1.5.1`): `ProjectPagePermission.has_permission` reads `slug`, `project_id` and `page_id` with `view.kwargs.get()`, the same names Plane's own page routes in `apps/api/plane/app/urls/page.py` use (`pk` appears only on the version route, which this class does not read). The `ce-pages` routes pass `slug` and `project_id`, and the detail route also passes `page_id`, so no check passes vacuously at either tag. A missing `page_id` would skip the class's page-level checks, so startup fails unless the class source reads exactly those three names as literals and the detail route passes exactly them.
+- Create (POST) and update (PATCH) need project role admin or member. Guests may read only. The view checks the PATCH role itself (403 for a guest or a non-member, before any page lookup), so update does not depend on the permission class alone. This is stricter than CE, which also lets a guest edit a page they own.
 - A page owner passes the object check. A non-owner passes only on a public page (`access=0`); another user's private page is denied (403 from the permission class, 404 from the view).
 - So any admin or member can update any public page, whoever owns it. This matches Plane's own description update, which filters on `owned_by=user OR access=0`.
 - A guest without `guest_view_all_features` sees only pages they own (Plane's retrieve and list rule). The view applies the same filter.
@@ -67,6 +68,8 @@ Risks:
 - An editor that reconnects inside the wait loads the old body.
 - An offline client keeps its old document state. When it reconnects, it may merge that state into the new body.
 - The previous body stays recoverable from page version history.
+
+**PTC-160 migration note.** Only `pages_backend.py` changed, so only the Pages payload digest changed. Startup now reads the `ProjectPagePermission` source and fails if it reads URL kwargs other than `slug`, `project_id` and `page_id`, or if the source cannot be read. PATCH also refuses guests and non-members in the view. Hosts report a source difference on `owner:plane-pages:check`. Redeploy Pages through the owner tasks with explicit deployment authority: run revert, then apply.
 
 **PTC-154 migration note.** `ce_tools.py` and `pages_backend.py` changed, so both payload digests changed. `ce_tools.py`: update refuses `name` and `access` before any request, the late-store mismatch message asks the caller to compare before retrying, and the `ce_page` `access` parameter now defaults to none (create still sends 1). `pages_backend.py`: only the `on_difference` text. Hosts report a source difference on `owner:plane-mcp-compat:check` and `owner:plane-pages:check`. Redeploy both through the owner tasks with explicit deployment authority: for Pages run revert, then apply; also apply the MCP compat payload.
 
