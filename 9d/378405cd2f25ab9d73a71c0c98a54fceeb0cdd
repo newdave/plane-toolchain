@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_60cefad1b994bf::t_583e28fe7025c1 13,20
+src/plane_toolchain/relation_plan.py
+  s_60cefad1b994bf::t_78ceea1d7513ee 106-109,127-129
+tests/test_relation_plan.py
+  s_60cefad1b994bf::t_e47bea5b36abd1 318,330-335
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "9d378405cd2f25ab9d73a71c0c98a54fceeb0cdd",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
