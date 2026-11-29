@@ -5,9 +5,10 @@ Existing documents are edited only as a whole-body replacement with an updated_a
 precondition, after force-closing open editors through Live's Redis admin channel.
 """
 
+import ast
 import hashlib
 import json
-import re
+import textwrap
 from datetime import datetime, timedelta, timezone
 
 # Dependencies below exist in the Plane backend image, not this toolchain's environment.
@@ -60,15 +61,53 @@ VERSION_LIMIT = 20
 PERMISSION_KWARGS = ("page_id", "project_id", "slug")
 # CE ROLE.ADMIN and ROLE.MEMBER: the roles ProjectPagePermission lets PATCH.
 WRITE_ROLES = (20, 15)
-_KWARG_READ = re.compile(r"""\bview\.kwargs(?:\.get\(|\[)\s*["'](\w+)["']""")
+# Startup failure text; it never carries source text or values.
+PERMISSION_KWARGS_CHANGED = (
+    "Plane ProjectPagePermission URL kwargs differ from the verified set (or its source is "
+    "unreadable); review plane/app/permissions/page.py against the ce-pages routes and "
+    "update PERMISSION_KWARGS."
+)
 
 
 def permission_kwargs(source):
-    """Sorted kwargs names the source reads from view.kwargs; None if a read is not literal."""
-    names = _KWARG_READ.findall(source)
-    if len(names) != source.count("kwargs"):
+    """Sorted names the source reads from view.kwargs; None if any use is not a literal read.
+
+    Parsed with ast, so docstrings, comments, log text and **kwargs parameters do not count.
+    Each view.kwargs must be .get("name") or ["name"]; any other .kwargs attribute fails.
+    """
+    try:
+        tree = ast.parse(textwrap.dedent(source))
+    except (SyntaxError, ValueError):
         return None
-    return tuple(sorted(set(names)))
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    names = set()
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Attribute) and node.attr == "kwargs"):
+            continue
+        if not (isinstance(node.value, ast.Name) and node.value.id == "view"):
+            return None
+        name = _literal_read(node, parents)
+        if name is None:
+            return None
+        names.add(name)
+    return tuple(sorted(names))
+
+
+def _literal_read(node, parents):
+    """The str key of view.kwargs.get("key") or view.kwargs["key"], else None."""
+    parent = parents.get(node)
+    if isinstance(parent, ast.Subscript) and parent.value is node:
+        key = parent.slice
+    elif isinstance(parent, ast.Attribute) and parent.attr == "get":
+        call = parents.get(parent)
+        if not (isinstance(call, ast.Call) and call.func is parent and call.args):
+            return None
+        key = call.args[0]
+    else:
+        return None
+    if isinstance(key, ast.Constant) and isinstance(key.value, str):
+        return key.value
+    return None
 
 
 class PageInputError(ValueError):
@@ -466,15 +505,15 @@ def routes():
     if PageViewSet.permission_classes != [ProjectPagePermission]:
         raise RuntimeError("Plane Pages permission contract changed")
     # The class reads URL kwargs with .get(); one the route does not pass would be None
-    # and could skip its page checks. Pin the reads and the route to the verified names.
+    # and could skip its page checks. Pin the reads to the names the routes below pass.
     try:
         reads = permission_kwargs(inspect.getsource(ProjectPagePermission))
     except (OSError, TypeError):
         reads = None
+    if reads != PERMISSION_KWARGS:
+        raise RuntimeError(PERMISSION_KWARGS_CHANGED)
     base = "workspaces/<str:slug>/projects/<uuid:project_id>/ce-pages/"
     detail = base + "<uuid:page_id>/"
-    if reads != PERMISSION_KWARGS or tuple(sorted(re.findall(r"<\w+:(\w+)>", detail))) != reads:
-        raise RuntimeError("Plane Pages permission contract changed")
     return [
         path(base, Pages.as_view(http_method_names=["get", "post"])),
         path(detail, Pages.as_view(http_method_names=["get", "patch"])),
