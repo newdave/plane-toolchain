@@ -1,0 +1,26 @@
+CHANGELOG.md
+  h_0ffae09af89a2b 12-13
+src/plane_toolchain/github_evidence_cli.py
+  h_0ffae09af89a2b 237-238,258-262,264-266,284-286,304-311,348-349,383-384,386-401
+src/plane_toolchain/session.py
+  h_0ffae09af89a2b 99-107,109-123,126,131-134,136
+tests/test_github_evidence_cli.py
+  h_0ffae09af89a2b 5-6,261-382,853-895
+tests/test_session.py
+  h_0ffae09af89a2b 54-214
+tools/mcp-remote/package-lock.json
+  h_0ffae09af89a2b 233-235
+uv.lock
+  h_0ffae09af89a2b 893-913
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "bdc90dec079b673bbfa61ab89b1f62093c63a3f4",
+  "prompts": {},
+  "humans": {
+    "h_0ffae09af89a2b": {
+      "author": "David Hill <me@newdave.com>"
+    }
+  }
+}
