@@ -51,8 +51,9 @@ done < <(printf '%s\n' "$entries")
 # Optional SOPS-encrypted key file (ignored by *.enc.env). Only PLANE_API_KEY is exported.
 # Installed projects (PLANE_CONFIG_ROOT, set by .plane/plane.sh) use their own config/plane.enc.env,
 # falling back to the older .plane/plane.enc.env until it is moved.
-secrets="$(pick config/plane.enc.env)"
-if [[ -n "${PLANE_CONFIG_ROOT:-}" ]]; then
+if [[ -z "${PLANE_CONFIG_ROOT:-}" ]]; then
+  secrets="$(pick config/plane.enc.env)"
+else
   secrets="$PLANE_CONFIG_ROOT/config/plane.enc.env"
   # An installed project used from its own linked worktree falls back to its main checkout.
   pmain=""
