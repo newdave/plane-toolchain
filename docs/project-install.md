@@ -15,7 +15,7 @@ Without mise, run `python3 /path/to/plane-toolchain/scripts/install_project.py a
 
 | Path | Change |
 | --- | --- |
-| `.plane/plane.sh` | Shim with `mcp`, `session`, `status`, `enable` and `disable` commands |
+| `.plane/plane.sh` | Shim with `mcp`, `session`, `status`, `prompt`, `enable` and `disable` commands |
 | `config/.gitignore` | Appends a marked block that ignores local values, encrypted keys and switch state; created if absent |
 | `config/local.env` | Created if absent: toolchain path, `PLANE_ENABLED=false` and seeded values; mode 0600; ignored. An existing file is left as it is |
 | `.plane/install.json` | Receipt used by revert; commit it with the rest |
@@ -67,6 +67,8 @@ Revert never deletes the label, because work items may still use it. It drops th
 The shim sets `PLANE_CONFIG_ROOT` to the target project. The bridge then reads `PLANE_ENABLED`, `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` only from the target's `config/local.env`; exported values still take precedence. It does not read the target's `.env` or its other `config/` files. `PLANE_API_KEY` comes from the environment or SOPS-encrypted `config/plane.enc.env`, as described in [configuration](configuration.md).
 
 `PLANE_TOOLCHAIN` in `config/local.env`, or exported, locates this checkout. The shim drops a trailing ` # comment` and one pair of single or double quotes around it. Unlike the session reader, it does not trim spaces around the value. Each developer's machine sets its own path, so committed files contain no absolute paths. When mise is installed, the shim runs the bridge through `mise -C <toolchain> exec` to use the pinned Node.
+
+`.plane/plane.sh prompt` prints one line, `source '<toolchain>/scripts/plane-prompt.zsh' '<project>' '<toolchain>'`, for a zsh hook that shows `[Plane:<state>]` in the prompt. Run it as `eval "$(.plane/plane.sh prompt)"` (for example in a mise `hooks.enter` script), in place of a local copy of the script. The state is the project's, and the script's cache re-reads it when the project's `config/local.env`, `config/plane.enc.env`, `.env` or the deprecated `.plane/local.env` changes, or after 30 seconds. Each word is single-quoted, with an embedded `'` written as `'\''`, so a path containing spaces, quotes, `^`, `#` or `~` is read literally even with `extendedglob` set. The command exits 1 with a message when the toolchain is not found. Removing the hook is `_plane_toolchain_prompt_remove`.
 
 After apply, set the connection values, run `.plane/plane.sh enable` and restart Codex or Claude sessions. `.plane/plane.sh status` reports the local switch offline; it does not contact Plane.
 
