@@ -1,0 +1,44 @@
+CHANGELOG.md
+  h_0ffae09af89a2b 21,26-29
+docs/workspace-rename.md
+  h_0ffae09af89a2b 150,186
+scripts/plane-mcp.sh
+  h_0ffae09af89a2b 54-56
+src/plane_toolchain/pages_deploy.py
+  h_0ffae09af89a2b 135-143,375-376,823-825,947
+src/plane_toolchain/workspace_rename.py
+  h_0ffae09af89a2b 40,46,49,193-195
+src/plane_toolchain/workspace_rename_docker.py
+  h_0ffae09af89a2b 20,24-25,40-45,108-111,174,185-186,199-226,233,239-242,245-246,282-292,337,344,406,437
+src/plane_toolchain/workspace_rename_receipt.py
+  h_0ffae09af89a2b 173-181,183-190
+src/plane_toolchain/workspace_rename_snippet.py
+  h_0ffae09af89a2b 343-344
+tests/fake_docker.py
+  h_0ffae09af89a2b 75-76,97-104,127,156-162,266-269,275
+tests/test_github_evidence_cli.py
+  h_0ffae09af89a2b 383-418
+tests/test_pages_deploy_apply.py
+  h_0ffae09af89a2b 683-705
+tests/test_pages_deploy_remote.py
+  h_0ffae09af89a2b 73-88
+tests/test_workspace_rename_deploy_resume_edges.py
+  h_0ffae09af89a2b 210
+tests/test_workspace_rename_deploy_services.py
+  h_0ffae09af89a2b 135-136,254,286-334
+tests/test_workspace_rename_hardening_lock_backup.py
+  h_0ffae09af89a2b 98-99
+tests/test_workspace_rename_receipt.py
+  h_0ffae09af89a2b 99-171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "bf70c4a403e738493f252e090426f8fb96846213",
+  "prompts": {},
+  "humans": {
+    "h_0ffae09af89a2b": {
+      "author": "David Hill <me@newdave.com>"
+    }
+  }
+}
