@@ -1,0 +1,70 @@
+.github/actions/plane-evidence/action.yml
+  h_0ffae09af89a2b 14
+.github/actions/plane-pr-gate/action.yml
+  h_0ffae09af89a2b 5,14
+CHANGELOG.md
+  h_0ffae09af89a2b 9-13,16,21,26-30
+CONTRIBUTING.md
+  h_0ffae09af89a2b 5-6
+docs/agent-workflow.md
+  h_0ffae09af89a2b 82
+docs/extensions.md
+  h_0ffae09af89a2b 11,30,50,71-72,84-85
+docs/github-actions.md
+  h_0ffae09af89a2b 88,123,138
+mise.toml
+  h_0ffae09af89a2b 9-12
+pyproject.toml
+  h_0ffae09af89a2b 20
+scripts/install_project.py
+  h_0ffae09af89a2b 676
+scripts/plane-mcp.sh
+  h_0ffae09af89a2b 54-56
+src/plane_toolchain/ce_tools.py
+  h_0ffae09af89a2b 90-91,94-95,101-103,118-130,216-217,229-230,232-233,254,258,342,345-347,360,431
+src/plane_toolchain/mcp_deploy.py
+  h_0ffae09af89a2b 58-63,176-204,267-268,447,453-457
+src/plane_toolchain/pages_backend.py
+  h_0ffae09af89a2b 200-203
+src/plane_toolchain/pages_deploy.py
+  h_0ffae09af89a2b 135-143,375-376,823-825,947
+tests/fake_docker.py
+  h_0ffae09af89a2b 65-66,95-102,125,197-202
+tests/fixtures/ce_tools_surface.json
+  h_0ffae09af89a2b 46,50-59
+tests/test_ce_tools.py
+  h_0ffae09af89a2b 167,283,324
+tests/test_ce_tools_functions.py
+  h_0ffae09af89a2b 153,155,166,169-170,199-201,216-235
+tests/test_github_actions.py
+  h_0ffae09af89a2b 99-125
+tests/test_github_evidence_cli.py
+  h_0ffae09af89a2b 383-418
+tests/test_legacy_payloads.py
+  h_0ffae09af89a2b 24-25,33-34
+tests/test_mcp_deploy.py
+  h_0ffae09af89a2b 27,147,150-152,156-182
+tests/test_pages_backend_update.py
+  h_0ffae09af89a2b 107,128
+tests/test_pages_deploy_apply.py
+  h_0ffae09af89a2b 683-705
+tests/test_pages_deploy_remote.py
+  h_0ffae09af89a2b 73-88
+tests/test_project_install.py
+  h_0ffae09af89a2b 497-513
+tests/test_sdk_contract.py
+  h_0ffae09af89a2b 1-73
+uv.lock
+  h_0ffae09af89a2b 40-48,134-264,609-623,635,650,940-954,1144-1152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "5796eb7ef20d11158289df4f33ec5f8a4336de33",
+  "prompts": {},
+  "humans": {
+    "h_0ffae09af89a2b": {
+      "author": "David Hill <me@newdave.com>"
+    }
+  }
+}
