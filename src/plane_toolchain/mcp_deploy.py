@@ -55,6 +55,12 @@ RELEASED_ENTRY_POINT_DIGESTS = (
 )
 
 
+# The plane-mcp-server and plane-sdk versions ce_tools.py was reviewed against (docs/extensions.md).
+# `check` warns when the container differs; uv.lock pins the same plane-sdk for the contract test
+# (tests/test_sdk_contract.py). Shipped into the remote program.
+TESTED_VERSIONS = {"plane-mcp-server": "0.3.7", "plane-sdk": "0.3.3"}
+
+
 def sha256(value):
     return hashlib.sha256(value).hexdigest()
 
@@ -167,6 +173,35 @@ def plain_entry_point(content):
     return "get_header_mcp" in names and not any(isinstance(n, defs) for n in ast.walk(tree))
 
 
+def container_versions(docker, container):
+    """Return one operator line per tested package: its version in the container, with a warning
+    when it differs from TESTED_VERSIONS or cannot be read. Read-only; never raises on a failed
+    read, so the entry point comparison still decides the exit status."""
+    script = (
+        "import importlib.metadata as m\n"
+        "for n in " + repr(tuple(TESTED_VERSIONS)) + ":\n"
+        "    try:\n"
+        "        print(n, m.version(n))\n"
+        "    except m.PackageNotFoundError:\n"
+        "        print(n, '-')\n"
+    )
+    try:
+        out = docker("exec", container, "python", "-c", script, check=False, timeout=30).decode()
+    except Exception:
+        out = ""
+    found = dict(line.split(" ", 1) for line in out.splitlines() if line.count(" ") == 1)
+    lines = []
+    for name, tested in TESTED_VERSIONS.items():
+        version = found.get(name, "-")
+        if version == "-":
+            lines.append(f"WARNING: {name} version unreadable in the container (tested {tested})")
+        elif version != tested:
+            lines.append(f"WARNING: {name} {version} differs from tested {tested}; retest ce_tools")
+        else:
+            lines.append(f"{name} {version} (tested)")
+    return lines
+
+
 def inspect_state(docker, container):
     """Return (running, restarting, health status or None, restart count); no config leaves."""
     document = json.loads(docker("inspect", container))[0]
@@ -229,6 +264,8 @@ def deploy(data, docker, tracked, probe=None, sleep=time.sleep):
     desired = data["source"].encode()
     compile(desired, str(target), "exec")
     if operation == "check":
+        for line in container_versions(docker, data["container"]):
+            say(line)
         if current != desired:
             raise ValueError("MCP compatibility entry point differs")
         return "MCP entry point verified"
@@ -407,12 +444,17 @@ REMOTE = program(
         overwritable,
         interrupted_write,
         plain_entry_point,
+        container_versions,
         inspect_state,
         wait_healthy,
         deploy,
     ],
     guarded("say(deploy(json.load(sys.stdin), docker, git_tracked))\n"),
-    {**MCP, "RELEASED_ENTRY_POINT_DIGESTS": RELEASED_ENTRY_POINT_DIGESTS},
+    {
+        **MCP,
+        "RELEASED_ENTRY_POINT_DIGESTS": RELEASED_ENTRY_POINT_DIGESTS,
+        "TESTED_VERSIONS": TESTED_VERSIONS,
+    },
 )
 
 

@@ -62,6 +62,8 @@ class FakeDocker:
         self.pg_restore_code = 0
         self.pg_restore_out = b"; Archive created by pg_dump\n"
         self.pg_restore_stderr = b""
+        self.probe_error = None  # raised by the version probe, as a hung docker exec would
+        self.versions = None  # installed package versions the MCP version probe reads
         self.acks = 0  # `ack` lines the host wrote to a snippet's stdin
         self.shell_stderr = b""  # what `manage.py shell` writes to a captured stderr
         self.restore_input = None  # the dump bytes `pg_restore -l` was fed on stdin
@@ -92,7 +94,14 @@ class FakeDocker:
             "id": ident,
             "hostname": hostname or ident[:12],
             "image": "sha256:base",
-            "env": ["OPAQUE_SECRET=do-not-print", "CE_PLANE_LIVE_URL=http://old:3000"],
+            # A derived container carries the Live URL the test payload deploys; the upstream
+            # original carries an older one.
+            "env": [
+                "OPAQUE_SECRET=do-not-print",
+                "CE_PLANE_LIVE_URL=http://"
+                + ("live" if "plane-toolchain.pages.source" in (labels or {}) else "old")
+                + ":3000",
+            ],
             "labels": dict(labels or {}),
             "running": running,
             "healthy": healthy,
@@ -115,7 +124,7 @@ class FakeDocker:
             "Config": {
                 "Hostname": container["hostname"],
                 "Image": container["image"],
-                "Env": list(container["env"]),
+                "Env": None if container["env"] is None else list(container["env"]),
                 "Labels": dict(container["labels"]),
             },
             "HostConfig": json.loads(json.dumps(container["host_config"])),
@@ -194,6 +203,12 @@ class FakeDocker:
             routed = self.route_rename_exec(rest, input)
             if routed is not None:
                 return routed
+        if command == "exec" and "importlib.metadata" in rest[-1]:
+            # Package versions in the container: {name: version}; None answers nothing.
+            if self.probe_error:
+                raise self.probe_error
+            versions = self.versions
+            return 0, "".join(f"{n} {v}\n" for n, v in (versions or {}).items()).encode()
         if command == "exec":
             container = self.containers.get(rest[0])
             ok = bool(container and container["running"] and container["healthy"])
