@@ -1,0 +1,25 @@
+tests/test_workspace_rename_receipt.py
+  s_60cefad1b994bf::t_33e349f7434593 99-127
+CHANGELOG.md
+  s_60cefad1b994bf::t_3c4bd6b975c5a0 16
+src/plane_toolchain/workspace_rename_snippet.py
+  s_60cefad1b994bf::t_fb435c08649fed 342-343
+src/plane_toolchain/workspace_rename_receipt.py
+  s_60cefad1b994bf::t_33e349f7434593 174-179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "839cc2cac371e387a9c3601d1afc7c823c55efb6",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
