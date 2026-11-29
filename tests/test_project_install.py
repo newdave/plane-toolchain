@@ -588,7 +588,7 @@ def reindent(text, indent):
 REINDENTS = {"i0": "", "i2": "  ", "i4": "    ", "tabs": "\t", "ci": "      "}
 
 
-def legacy_shim_install(path):
+def install_reindented_shim(path):
     apply(path)
     shim = path / ".plane/plane.sh"
     assert shim.read_text() == installer["SHIM"]
@@ -596,15 +596,15 @@ def legacy_shim_install(path):
     shim.chmod(0o755)
 
 
-def test_revert_restores_install_with_pre_worktree_shim(tmp_path):
-    legacy_shim_install(tmp_path)
+def test_revert_restores_install_with_reindented_shim(tmp_path):
+    install_reindented_shim(tmp_path)
     drop_local(tmp_path)
     revert(tmp_path)
     assert not list(tmp_path.iterdir())
 
 
-def test_repeat_apply_on_pre_worktree_shim_reports_outdated_without_rewriting(tmp_path, capsys):
-    legacy_shim_install(tmp_path)
+def test_repeat_apply_on_reindented_shim_reports_outdated_without_rewriting(tmp_path, capsys):
+    install_reindented_shim(tmp_path)
     capsys.readouterr()
     apply(tmp_path)
     assert "shim is not the current version" in capsys.readouterr().out
@@ -691,11 +691,41 @@ def test_normalised_digest_tells_real_edits_apart():
         "echo $'a\\\n  b'\n",
         'echo "a\\\n  b"\n',
         "echo a\\ \n",
+        "echo a\\\n  b\n",
+        'echo \\# "a\n b"\n',
+        'echo ${x% #*} "a\n b"\n',
+        "echo \\$'a\n b'\n",
     ],
 )
 def test_normalised_digest_refuses_text_where_whitespace_is_content(text):
     assert installer["shim_digest"](text) is None
     assert installer["normalise_shim"](text) is None
+
+
+def test_current_shim_is_line_safe():
+    assert installer["shim_is_line_safe"](installer["SHIM"])
+
+
+def test_shfmt_output_of_the_current_shim_ignores_indentation():
+    shfmt = shutil.which("shfmt")
+    if not shfmt:
+        pytest.skip("shfmt not installed")
+    shim = installer["SHIM"]
+    padded = "\n".join(f"        {line}   " for line in shim.split("\n"))
+
+    def fmt(text):
+        return subprocess.run(  # noqa: S603
+            [shfmt, "-i", "2", "-ln", "bash"],
+            input=text,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    out = fmt(shim)
+    if out.returncode:
+        pytest.skip("shfmt not usable")
+    assert fmt(padded).stdout == out.stdout
 
 
 def test_normalised_digest_allows_quoted_strings_and_comments_on_one_line():

@@ -57,10 +57,12 @@ SKILL_PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-task
 # normalised) for every earlier shim version revert and the outdated notice accept. A target
 # shfmt hook can re-indent the shim in any style (`-i N`, tabs, `-ci`); all of them hash the same.
 # Any real content change hashes differently and is refused: `git checkout` (or reconcile by
-# hand) .plane/plane.sh before revert. The current template is matched by SHIM_DIGEST instead.
+# hand) .plane/plane.sh before revert. The current template is matched by SHIM_DIGESTS (its exact text by `text != content`).
 # shfmt also splits one-line `{ ...; }` blocks, so the raw legacy and pre-shfmt shims differ
 # from their shfmt forms. TO ADD A VERSION: when plane.sh changes, record the outgoing
 # template's `shim_digest` here with a comment naming the version; it needs no fixture files.
+# First run test_current_shim_is_line_safe and the whitespace-guard tests on that template: a
+# digest is only safe to record if `shim_is_line_safe` is True for it.
 KNOWN_SHIM_SHA256 = {
     # PTC-48 shim (before the worktree fallback), as committed.
     "2a69b70be40af7382b24b451c05abe82ba00096b90d6f0e051729a75e35f365f",
@@ -135,44 +137,62 @@ class Changed(ValueError):
 
 
 def shim_is_line_safe(text):
-    """True when no quoted string or here-doc spans lines, so per-line whitespace is cosmetic."""
+    """True when per-line whitespace cannot change what bash does with the text.
+
+    Conservative: refuses a here-doc, any quote spanning lines, a backslash before a newline, a
+    `#` inside `${...}` or right after an operator, and anything it cannot follow.
+    """
     if "<<" in text:
         return False
-    quote, i = None, 0
+    quote, depth, boundary, i = None, 0, True, 0
     while i < len(text):
         c = text[i]
         if c == "\n" and quote:
             return False
         if quote is None:
             if c == "\\":
-                i += 1
-            elif c == "#" and (i == 0 or text[i - 1] in " \t\n;"):
+                if text[i + 1 : i + 2] == "\n":
+                    return False
+                i += 2
+                boundary = False
+                continue
+            if c == "#" and boundary:
+                if depth:
+                    return False
                 i = text.find("\n", i)
                 if i < 0:
                     break
                 continue
-            elif c == "'" and text[i - 1 : i] == "$":
+            if c == "#" and text[i - 1 : i] in tuple("|&()<>{}`"):
+                return False
+            if c == "$" and text[i + 1 : i + 2] == "'":
                 quote = "$'"
+                i += 2
+                continue
+            if c == "$" and text[i + 1 : i + 2] == "{":
+                depth += 1
+                i += 2
+                boundary = False
+                continue
+            if c == "{" and depth:
+                depth += 1
+            elif c == "}" and depth:
+                depth -= 1
             elif c in "'\"":
                 quote = c
-        elif quote == "'" and c == "'":
-            quote = None
-        elif quote == "$'":
+            boundary = c in " \t\n;"
+        elif quote == "'":
+            if c == "'":
+                quote, boundary = None, False
+        else:
             if c == "\\":
-                i += 1
-                if text[i : i + 1] == "\n":
+                if text[i + 1 : i + 2] == "\n":
                     return False
-            elif c == "'":
-                quote = None
-        elif quote == '"':
-            if c == "\\":
                 i += 1
-                if text[i : i + 1] == "\n":
-                    return False
-            elif c == '"':
-                quote = None
+            elif c == quote[-1]:
+                quote, boundary = None, False
         i += 1
-    return quote is None
+    return quote is None and depth == 0
 
 
 def normalise_shim(text):
