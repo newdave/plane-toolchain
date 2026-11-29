@@ -1,0 +1,37 @@
+tests/fake_docker.py
+  s_60cefad1b994bf::t_2eb53a3d70b401 65,189-192
+docs/extensions.md
+  s_60cefad1b994bf::t_e14e5b720741c5 82-83
+pyproject.toml
+  s_60cefad1b994bf::t_1355d5e3063f97 20
+src/plane_toolchain/mcp_deploy.py
+  s_60cefad1b994bf::t_2eb53a3d70b401 58-63,176-204,267-268,447,453-457
+tests/test_sdk_contract.py
+  s_60cefad1b994bf::t_cc6045e4118981 59
+  s_60cefad1b994bf::t_e7a8365fc24f9f 1-58,60-65
+tests/test_mcp_deploy.py
+  s_60cefad1b994bf::t_03d2935b9ebc81 150-152,156-165
+  s_60cefad1b994bf::t_c559b4f034afe2 27
+  s_60cefad1b994bf::t_af10e5e97c73ec 147
+  s_60cefad1b994bf::t_5dace3e5ad1a1d 166-167
+CHANGELOG.md
+  s_60cefad1b994bf::t_e14e5b720741c5 9-13
+uv.lock
+  s_60cefad1b994bf::t_62cc7958315a18 40-48,134-264,609-623,635,650,940-954,1144-1152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "889bbbe8689b5c1b413422cf23d2f27aecd5d39a",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
