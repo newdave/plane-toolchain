@@ -96,6 +96,35 @@ def test_journal_append_fsyncs_each_line(home, monkeypatch):
     assert lines[1] == json.dumps(json.loads(lines[1]), sort_keys=True, separators=(",", ":"))
 
 
+def test_journal_append_loops_over_short_writes(home, monkeypatch):
+    wr.secure_receipt_dir(home)
+    real = os.write
+    sizes = []
+
+    def short(fd, data):
+        sizes.append(len(data))
+        return real(fd, bytes(data[:3]))
+
+    monkeypatch.setattr(os, "write", short)
+    record = {"kind": "workspace", "id": "1", "slug": "acme"}
+    wr.append_journal(home, record)
+    monkeypatch.undo()
+    assert len(sizes) > 1
+    assert (home / "records.jsonl").read_text() == json.dumps(
+        record, sort_keys=True, separators=(",", ":")
+    ) + "\n"
+
+
+def test_journal_append_zero_write_raises_before_fsync(home, monkeypatch):
+    wr.secure_receipt_dir(home)
+    synced = []
+    monkeypatch.setattr(os, "write", lambda fd, data: 0)
+    monkeypatch.setattr(os, "fsync", lambda fd: synced.append(fd))
+    with pytest.raises(OSError):
+        wr.append_journal(home, {"kind": "workspace", "id": "1", "slug": "acme"})
+    assert synced == []
+
+
 def test_state_only_moves_forward(home):
     wr.new_receipt(home, "acme", "bolt")
     for step in ("stopped", "backed_up", "slug_done"):

@@ -171,7 +171,12 @@ def append_journal(directory, record, uid=None):
     try:
         if not created:
             repair_journal_tail(descriptor)
-        os.write(descriptor, line.encode())
+        data = memoryview(line.encode())
+        while data:  # os.write may be short; ack only a whole line
+            written = os.write(descriptor, data)
+            if written <= 0:
+                raise OSError("journal write made no progress")
+            data = data[written:]
         os.fsync(descriptor)
     finally:
         os.close(descriptor)
