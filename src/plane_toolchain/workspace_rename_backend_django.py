@@ -62,7 +62,7 @@ def _stdin_journal(stdin, expected):
             raise _Refuse("journal_invalid") from None
         count += 1
         yield record
-    if count != expected:  # also an `expected` that is not a number
+    if type(expected) is not int or count != expected:  # a bool or text is no count
         raise _Refuse("journal_invalid")
 
 

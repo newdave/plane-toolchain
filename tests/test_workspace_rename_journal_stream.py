@@ -97,8 +97,11 @@ def test_a_blank_line_mid_stream_does_not_pass_as_a_shorter_journal():
 def test_a_record_count_that_differs_from_the_hosts_refuses_the_journal():
     ns, orm = snippet_namespace(), make_orm()
     journal = apply_all(orm, ns)
-    for count in (len(journal) + 1, len(journal) - 1, "many"):
-        events = run_stream(orm, ns, journal, count=count)
+    for records, count in [(journal, len(journal) + 1), (journal, len(journal) - 1)]:
+        events = run_stream(orm, ns, records, count=count)
+        assert events[0] == {"event": "refuse", "reason": "journal_invalid"}
+    for count in ("many", True):  # not a number; True must not pass for one record
+        events = run_stream(orm, ns, journal[:1], count=count)
         assert events[0] == {"event": "refuse", "reason": "journal_invalid"}
 
 
@@ -161,7 +164,11 @@ EARLY_EXIT = (
 
 
 @pytest.mark.parametrize("records", [20, 6000], ids=["under_the_pipe_buffer", "over_it"])
-def test_a_snippet_that_exits_before_the_journal_keeps_its_exit_event(host, tmp_path, records):  # noqa: F811
+def test_a_snippet_that_exits_before_the_journal_keeps_its_exit_event(
+    host,  # noqa: F811
+    tmp_path,
+    records,
+):
     killer = host.fake.popen
 
     def popen(argv, **kw):

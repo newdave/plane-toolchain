@@ -220,8 +220,9 @@ def run_snippet(
     printed. A `journal` (an iterable of records, for restore) is streamed on stdin after the
     program, one JSON line per record and then JOURNAL_END, so the program stays small however
     large the journal is. The request says `journal_stream` and the `journal_count` of records
-    the host counted; the snippet refuses the journal if it receives another number. Returns (summary or None, other events). A non-zero exit gives no
-    summary. Stderr goes to a temporary file. Without a summary, an `exit` event carries the exit code
+    the host counted; the snippet refuses the journal if it receives another number. Returns
+    (summary or None, other events). A non-zero exit gives no summary. Stderr goes to a
+    temporary file. Without a summary, an `exit` event carries the exit code
     and snippet_cause (exception class and redacted stderr tail; `hide` names are masked).
 
     The process runs with a `PLANE_RENAME_RUN=<receipt-dir id>:<token>` marker in its environment. Killing the
