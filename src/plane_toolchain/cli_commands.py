@@ -7,6 +7,7 @@ from html.parser import HTMLParser
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from plane_toolchain.connection import paginated
 from plane_toolchain.ids import IDENTIFIER, canonical, is_uuid
 
 Call = Callable[[str, dict], Awaitable[Any]]
@@ -117,9 +118,11 @@ def validate(namespace: argparse.Namespace) -> None:
         namespace.body = read_body(namespace, "--html or --file") if has_body else None
     if key == ("comment", "add"):
         namespace.body = read_body(namespace, "--html or --file")
-    if key == ("page", "show") and not is_uuid(namespace.page_id):
+    if key == ("page", "link"):
+        task_reference(namespace.task)
+    if key in {("page", "show"), ("page", "link")} and not is_uuid(namespace.page_id):
         raise UsageError("Page must be a UUID")
-    if key == ("page", "show"):
+    if key in {("page", "show"), ("page", "link")}:
         namespace.page_id = canonical(namespace.page_id)
     if key == ("page", "create"):
         if not namespace.name.strip():
@@ -267,6 +270,39 @@ async def page_create(call: Call, project: str, namespace: argparse.Namespace) -
     return page
 
 
+def page_url(namespace: argparse.Namespace, project: str, page_id: str) -> str:
+    """Return the Page's web URL: the web origin plus the workspace, project and Page."""
+    return f"{namespace.web_origin}/{namespace.workspace}/projects/{project}/pages/{page_id}"
+
+
+async def link_rows(call: Call, ids: dict) -> list:
+    rows = await paginated(call, "workitem_link", {"action": "list", **ids})
+    return [row for row in rows if isinstance(row, dict)]
+
+
+async def page_link(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    project_id, workitem_id = await resolve_task(
+        call, project, namespace.task, getattr(namespace, "project", None)
+    )
+    page_id = canonical(namespace.page_id)
+    page = await call(
+        "ce_page", {"action": "retrieve", "project_id": project_id, "page_id": page_id}
+    )
+    if not isinstance(page, dict):
+        raise UsageError("Page not found")
+    # An untitled Page still links; the title is only a label.
+    title = str(page.get("name") or "").strip() or f"Page {page_id[:8]}"
+    url = page_url(namespace, project_id, page_id)
+    ids = {"project_id": project_id, "workitem_id": workitem_id}
+    created = not any(row.get("url") == url for row in await link_rows(call, ids))
+    if created:
+        await call("workitem_link", {"action": "create", **ids, "url": url, "title": title})
+    rows = await link_rows(call, ids)
+    if not any(row.get("url") == url for row in rows):
+        raise ReadbackError
+    return {"created": created, "title": title, "url": url}
+
+
 async def relation_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     project_id, workitem_id = await resolve_task(
         call, project, namespace.ref, getattr(namespace, "project", None)
@@ -353,6 +389,7 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("page", "list"): page_list,
     ("page", "show"): page_show,
     ("page", "create"): page_create,
+    ("page", "link"): page_link,
     ("relation", "list"): relation_list,
     ("relation", "add"): relation_add,
     ("relation", "plan"): relation_plan_run,
