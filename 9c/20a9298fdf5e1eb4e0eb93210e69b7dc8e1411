@@ -1,0 +1,36 @@
+scripts/plane-mcp.sh
+  s_60cefad1b994bf::t_8f2697871dddb5 82,84
+  s_60cefad1b994bf::t_02745c6c59bc04 83
+scripts/sops-age-key.sh
+  s_60cefad1b994bf::t_f10190b15c8374 2-9
+  s_60cefad1b994bf::t_9d53321d447c5c 1
+CHANGELOG.md
+  s_60cefad1b994bf::t_6c6cd4f7c28979 31
+mise.toml
+  s_60cefad1b994bf::t_2b0143344977e2 8-9,14-15
+docs/configuration.md
+  s_60cefad1b994bf::t_f5be674ccea4b0 33
+docs/cli.md
+  s_60cefad1b994bf::t_8b5e3946465533 41-42
+tests/test_worktree_bridge.py
+  s_60cefad1b994bf::t_a7ad0985131c58 80
+  s_60cefad1b994bf::t_f9137e02ed1e08 7
+  s_60cefad1b994bf::t_ee7fde2c0edec9 528
+  s_60cefad1b994bf::t_16d0b93a71b90e 508-527,529-542
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "9c20a9298fdf5e1eb4e0eb93210e69b7dc8e1411",
+  "prompts": {},
+  "sessions": {
+    "s_60cefad1b994bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d323967-9834-488c-b166-2182ba779b56",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
