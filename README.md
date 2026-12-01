@@ -36,6 +36,7 @@ Follow [configuration](docs/configuration.md) before enabling remote access. Sta
 - [Agent workflow guide](docs/agent-workflow.md)
 - [GitHub Actions integration](docs/github-actions.md)
 - [Plane CLI](docs/cli.md)
+- [CE to Cloud migration](docs/migration.md)
 - [Live CLI evaluation and recommendation](docs/cli-evaluation.md)
 - [Contributing](CONTRIBUTING.md)
 
