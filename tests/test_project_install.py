@@ -632,6 +632,7 @@ def test_repeat_apply_on_reindented_shim_reports_outdated_without_rewriting(tmp_
 SKILL_FIXTURES = [
     "tests/fixtures/plane-tasks-SKILL.md.v0",
     "tests/fixtures/plane-tasks-SKILL.md.v1",
+    "tests/fixtures/plane-tasks-SKILL.md.v2",
 ]
 SKILL_PATH = ".claude/skills/plane-tasks/SKILL.md"
 

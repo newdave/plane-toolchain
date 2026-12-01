@@ -60,7 +60,11 @@ SKILL_PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-task
 # changes, keep the outgoing template here (both forms) with a fixture under tests/fixtures;
 # the test checks the set equals exactly the digests of the fixture forms.
 KNOWN_SKILL_SHA256 = {
-    # Latest released skill (c72e54e), LF.
+    # Last CE skill (34b8e33), LF.
+    "19063f559d055c70e1d792d3a53acd425d556de52e7dfd45c68850ce83fd1517",
+    # Last CE skill, CRLF.
+    "43c93174a65ea6998093a20a4cec6381d54ba244f65a33765e12c54833f062ac",
+    # Earlier released skill (c72e54e), LF.
     "e85070da2d1bddcba43c2b68b59a15314d1b8139cbba7c907e5780a4e05a3e91",
     # Latest released skill, CRLF.
     "39e41b28499fa858e4de94c22dcef0e709cb4290919829c436e09b23e37c90d8",
