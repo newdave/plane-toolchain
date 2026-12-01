@@ -64,8 +64,11 @@ class Limiter:
             reset = float(headers.get("x-ratelimit-reset"))
         except (TypeError, ValueError):
             return
-        if remaining <= 0:
-            self.block_for(reset - self.wall())
+        wait = reset - self.wall()
+        if remaining <= 0 and math.isfinite(wait):
+            # Never raise here: the response may be a 2xx whose write already applied. An
+            # unreasonable wait is clamped and taken by the next acquire.
+            self.block_for(min(wait, MAX_WAIT))
 
 
 class ReadClient:

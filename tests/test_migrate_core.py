@@ -550,10 +550,22 @@ def test_retry_after_valid_accepted():
 
 
 @pytest.mark.parametrize("reset", ["inf", "nan", "99999999999"])
-def test_ratelimit_reset_unreasonable_refused(reset):
-    c, _ = make(lambda r: ok({}, **{"x-ratelimit-remaining": "0", "x-ratelimit-reset": reset}))
-    with pytest.raises(http.ApiError, match="wait refused"):
-        c.get("x/")
+def test_ratelimit_reset_unreasonable_never_fails_a_2xx(reset):
+    """A 2xx may already have applied a write: bad pacing headers must not turn it into an error."""
+    c, clock = make(
+        lambda r: ok({"done": 1}, **{"x-ratelimit-remaining": "0", "x-ratelimit-reset": reset})
+    )
+    assert c.get("x/") == {"done": 1}
+    assert clock.sleeps == []  # the wait is deferred to the next acquire, never taken here
+
+
+def test_limiter_observe_clamps_an_unreasonable_reset():
+    clock = Clock()
+    lim = http.Limiter(6000, clock.time, clock.sleep, clock.time)
+    lim.observe({"x-ratelimit-remaining": "0", "x-ratelimit-reset": "99999999999"})
+    assert 0 < lim.wait_time() <= http.MAX_WAIT
+    lim.observe({"x-ratelimit-remaining": "0", "x-ratelimit-reset": "nan"})
+    assert lim.wait_time() <= http.MAX_WAIT
 
 
 def test_duplicate_cloud_key_used_once():
