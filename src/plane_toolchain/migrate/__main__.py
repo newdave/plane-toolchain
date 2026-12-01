@@ -18,6 +18,7 @@ from plane_toolchain.migrate.rewrite import RewriteContext, app_url_for
 from plane_toolchain.migrate.setup import Setup, SetupError
 from plane_toolchain.migrate.snapshot import Snapshot
 from plane_toolchain.migrate.state import State, ensure_data_dir
+from plane_toolchain.migrate.verify import Verify, VerifyError, write_report
 
 COMMANDS = (
     "export",
@@ -175,6 +176,37 @@ def _backfill(project: str | None, phase: str | None) -> int:
     return 1 if res.errors else 0
 
 
+def _verify(project: str | None) -> int:
+    cfg = load_config(need_ce=False)
+    ce_url = _https("PLANE_CE_URL", os.environ.get("PLANE_CE_URL", ""))
+    ce_ws = _slug("PLANE_CE_WORKSPACE", os.environ.get("PLANE_CE_WORKSPACE", ""))
+    ensure_data_dir(cfg.data_dir)
+    client = WriteClient(cfg.cloud_url, cfg.cloud_workspace, list(cfg.cloud_keys), CLOUD_RPM)
+    state = State(cfg.data_dir / "state.json")
+    ctx = RewriteContext(
+        state=state,
+        ce_url=ce_url,
+        ce_workspace=ce_ws,
+        app_url=app_url_for(cfg.cloud_url),
+        cloud_workspace=cfg.cloud_workspace,
+    )
+    try:
+        res = Verify(client, Snapshot(cfg.data_dir), state, ctx).run(project)
+    except (ApiError, VerifyError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    write_report(cfg.data_dir, res)
+    for key, n in sorted(res.counts.items()):
+        print(f"{key}: {n}")
+    print(f"skips: {len(res.skips)}")
+    print(f"report: {cfg.data_dir / 'report.md'}")
+    if res.ok:
+        print("verify PASS")
+        return 0
+    print(f"verify FAIL: {len(res.mismatches)} mismatch(es); see the report")
+    return 1
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="plane_toolchain.migrate")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -184,7 +216,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             p.add_argument("--project", metavar="IDENT", help="export only this project identifier")
         if name == "import-archived":
             p.add_argument("--zip", required=True, metavar="PATH", help="CE workspace export zip")
-        if name in ("setup", "csv", "backfill"):
+        if name in ("setup", "csv", "backfill", "verify"):
             p.add_argument("--project", metavar="IDENT", help="only this project identifier")
         if name == "backfill":
             p.add_argument("--phase", metavar="NAME", help=f"one phase of: {', '.join(PHASES)}")
@@ -202,6 +234,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _csv(args.project)
         if args.command == "backfill":
             return _backfill(args.project, args.phase)
+        if args.command == "verify":
+            return _verify(args.project)
         if args.command == "inventory":
             return _inventory()
     except ConfigError as exc:

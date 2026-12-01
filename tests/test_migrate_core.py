@@ -427,7 +427,7 @@ def test_cli_status(tmp_path, monkeypatch, capsys):
     assert "issue: 1" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("cmd", ["import", "verify"])
+@pytest.mark.parametrize("cmd", ["import"])
 def test_cli_unimplemented_exits_2(cmd, capsys):
     assert cli.main([cmd]) == 2
     assert "not implemented" in capsys.readouterr().err
