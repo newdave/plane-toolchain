@@ -167,6 +167,7 @@ class Verify:
             raise VerifyError(str(exc)) from exc
         self.res = VerifyResult()
         self._members = {}
+        self._seen = {}
         for ident, _ce_pid, cloud_pid in projects:
             self.log(f"verify {ident}")
             self.res.idmap[ident] = {}
@@ -181,10 +182,42 @@ class Verify:
         modules = [r for r in self.bf._read(ident, "modules") if r.get("id") and not r.get("error")]
         comments = self._expected(ident, "comments")
         links = self._expected(ident, "links")
+        self._seen = {}
         for row in rows:
             self._item(ident, cloud_pid, row, refs[row["id"]], cycles, modules, comments, links)
+        self._totals(ident, cloud_pid, rows)
         self._relations(ident, cloud_pid, rows, refs)
         self._pages(ident, cloud_pid)
+
+    def _totals(self, ident: str, cloud_pid: str, rows: list[dict]) -> None:
+        """Cloud active and archived totals against CE; Cloud items outside the mapping.
+
+        Cloud items are the project list plus every mapped item read by retrieve, because a
+        list may leave archived items out.
+        """
+        ok, listed = self._try(lambda: self.c.get_all(f"projects/{cloud_pid}/work-items/"))
+        if not ok:
+            self._bad(ident, "-", "count", f"Cloud work item list unreadable (HTTP {listed})")
+            return
+        cloud = dict(self._seen)
+        for r in listed:
+            if r.get("id"):
+                cloud.setdefault(r["id"], r)
+        mapped = set(self.state.items("workitem").values())
+        for cid in sorted(set(cloud) - mapped):
+            self._bad(ident, cid, "unmapped_cloud_item", "Cloud item is not in the mapping")
+        want_archived = sum(1 for r in rows if r.get("archived_at"))
+        want_active = len(rows) - want_archived
+        got_archived = sum(1 for r in cloud.values() if r.get("archived_at"))
+        got_active = len(cloud) - got_archived
+        for key, want, got in (
+            ("active", want_active, got_active),
+            ("archived", want_archived, got_archived),
+        ):
+            self.res.count(ident, f"cloud_items.{key}.expected", want)
+            self.res.count(ident, f"cloud_items.{key}.found", got)
+            if want != got:
+                self._bad(ident, "-", "count", f"{key} items: CE {want}, Cloud {got}")
 
     @staticmethod
     def _ref(ident: str, row: dict) -> str:
@@ -212,6 +245,7 @@ class Verify:
         if not ok or not isinstance(cloud, dict):
             self._bad(ident, ref, "missing", f"Cloud item unreadable (HTTP {cloud})")
             return
+        self._seen[cid] = cloud
         self.res.count(ident, "items.checked")
         if row.get("archived_at"):
             self.res.count(ident, "items.archived")
@@ -294,7 +328,7 @@ class Verify:
                 mine = [r for r in rows if r.get("external_source") == EXTERNAL_SOURCE]
                 self.res.count(ident, "comments.expected", want)
                 self.res.count(ident, "comments.found", min(len(mine), want))
-                if len(mine) < want:
+                if len(mine) != want:
                     self._bad(
                         ident, ref, "comments", f"comments: expected {want}, found {len(mine)}"
                     )

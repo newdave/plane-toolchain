@@ -633,3 +633,47 @@ def test_page_unreadable_and_fatal_auth(tmp_path):
     v2, *_ = make(tmp_path / "x", Denied())
     with pytest.raises(vf.ApiError):
         v2.run()
+
+
+# --- Cloud totals, strays, exact comments --------------------------------------------
+
+
+def test_extra_cloud_item_fails_count_and_is_reported_unmapped(tmp_path):
+    cloud = FakeCloud()
+    cloud.items["stray"] = {"id": "stray", "sequence_id": 99, "archived_at": None}
+    v, *_ = make(tmp_path, cloud)
+    res = v.run()
+    assert not res.ok
+    assert {"count", "unmapped_cloud_item"} <= set(kinds(res))
+    stray = [m for m in res.mismatches if m.kind == "unmapped_cloud_item"]
+    assert [m.ref for m in stray] == ["stray"] and "Cloud item is not in the mapping" in stray[
+        0
+    ].detail
+
+
+def test_matching_totals_recorded_and_pass(tmp_path):
+    v, *_ = make(tmp_path)
+    res = v.run()
+    assert res.ok
+    c = res.by_project["AAA"]
+    assert c["cloud_items.active.expected"] == c["cloud_items.active.found"]
+    assert c["cloud_items.archived.expected"] == c["cloud_items.archived.found"] == 2
+
+
+def test_missing_cloud_archived_item_fails_count(tmp_path):
+    v, cloud, *_ = make(tmp_path)
+    cloud.items["cw3"]["archived_at"] = None
+    res = v.run()
+    assert "count" in kinds(res)
+
+
+def test_duplicate_comments_fail(tmp_path):
+    v, cloud, *_ = make(tmp_path)
+    cloud.comments["cw1"] = cloud.comments["cw1"] * 2
+    assert "comments" in kinds(v.run())
+
+
+def test_extra_links_pass(tmp_path):
+    v, cloud, *_ = make(tmp_path)
+    cloud.links["cw1"] = cloud.links["cw1"] + [{"url": "https://extra.example.test"}]
+    assert v.run().ok

@@ -4,7 +4,7 @@ This tool moves one Plane Community Edition (CE) workspace to a Plane Cloud work
 
 Cloud's own CSV importer creates the work items. The tool never creates or deletes work items, and it never writes to CE.
 
-Every command is `python -m plane_toolchain.migrate <command>`, also exposed as `mise run migrate:<command>`. Pass arguments after `--`, for example `mise run migrate:verify -- --project PDM`. The examples below use `PDM` as a placeholder project identifier.
+Every command is `python -m plane_toolchain.migrate <command>`, also exposed as `mise run migrate:<command>`. Pass arguments after `--`, for example `mise run migrate:verify -- --project PROJ`. The examples below use `PROJ` as a placeholder project identifier.
 
 ## Configuration
 
@@ -42,7 +42,7 @@ Do this only after the cutover, because `state.json` is what makes `backfill` an
 Steps marked **owner** need the workspace owner or admin (UI access, or a decision). The rest run from this checkout.
 
 1. **Freeze CE writes and back up CE (owner).** Stop edits in CE and take a full backup. The snapshot is a point in time; later CE edits are not migrated.
-2. **`export`.** Reads the CE workspace into the snapshot, project by project. `export --project PDM` limits it to one project. A rerun refreshes the snapshot.
+2. **`export`.** Reads the CE workspace into the snapshot, project by project. `export --project PROJ` limits it to one project. A rerun refreshes the snapshot.
 
    ```sh
    mise run migrate:export
@@ -62,7 +62,7 @@ Steps marked **owner** need the workspace owner or admin (UI access, or a decisi
    ```
 
 5. **Invite missing members (owner).** `inventory` shows the CE members, and `setup` matches them to Cloud members by email. Invite every CE member who needs access to the Cloud workspace, using the same email address as in CE. People who are not invited cannot be assigned; their assignments are dropped and reported (accepted loss).
-6. **`setup`.** Creates in Cloud the projects, states, labels, cycles and modules, and matches members by email. It refuses to proceed when a project identifier already exists in Cloud. `setup --project PDM` limits it to one project.
+6. **`setup`.** Creates in Cloud the projects, states, labels, cycles and modules, and matches members by email. It refuses to proceed when a project identifier already exists in Cloud. `setup --project PROJ` limits it to one project.
 
    ```sh
    mise run migrate:setup
@@ -74,14 +74,14 @@ Steps marked **owner** need the workspace owner or admin (UI access, or a decisi
    mise run migrate:csv
    ```
 
-8. **Import each CSV in the Cloud UI (owner).** Import `PDM` first as a pilot, as one import per project, and never import a file twice. A second import creates duplicates, and `backfill` stops on a duplicate marker. Then check the pilot:
+8. **Import each CSV in the Cloud UI (owner).** Import `PROJ` first as a pilot, as one import per project, and never import a file twice. A second import creates duplicates, and `backfill` stops on a duplicate marker. Then check the pilot:
 
    ```sh
    mise run migrate:backfill -- --phase match
-   mise run migrate:verify -- --project PDM
+   mise run migrate:verify -- --project PROJ
    ```
 
-   `match` only reads Cloud and records which Cloud item belongs to which CE item; it reports unmatched items. At this point `verify` still shows description, comment, link, relation and Page differences, because `backfill` has not run. Name, state, labels, assignees, priority, dates and cycle and module membership should already match. If the pilot is wrong, fix the cause before importing the rest. After that, import the remaining CSVs.
+   `match` only reads Cloud and records which Cloud item belongs to which CE item; it reports unmatched items. At this point `verify` still shows description, comment, link, relation and Page differences, because `backfill` has not run. It also reports `ce_marker` mismatches, because the `[ce:]` marker is still in each description until the descriptions phase runs; this is expected at this stage. Name, state, labels, assignees, priority, dates and cycle and module membership should already match. If the pilot is wrong, fix the cause before importing the rest. After that, import the remaining CSVs.
 9. **`backfill`.** Restores through the Cloud API what the CSV cannot carry, in this order: match, descriptions (rewritten for Cloud), parents, archive, modules, comments, links, relations, Pages. `--project IDENT` limits it to one project and `--phase NAME` to one phase.
 
    ```sh
@@ -115,7 +115,7 @@ CE calls run at 60 requests a minute and Cloud calls at 600, with waits for `Ret
 
 Tolerances: dates compare the day; description and Page digests ignore markup and whitespace; unmapped people and labels are skips, not mismatches; extra Cloud comments, links and relations do not count against a match.
 
-`verify --project PDM` limits the check to one project. The command prints only counts and a PASS or FAIL line, and exits non-zero on any mismatch.
+`verify --project PROJ` limits the check to one project. The command prints only counts and a PASS or FAIL line, and exits non-zero on any mismatch.
 
 It writes `report.md` and `report.json` to the data directory, with:
 
@@ -139,5 +139,5 @@ Accepted, not migrated:
 - activity history
 - reactions
 - subscribers
-
-Also changed: people without a Cloud account are dropped from assignees and created-by, and comment authors and times become a line of text in each comment.
+- people without a Cloud account: dropped from assignees and created-by
+- comment authors and times: kept as a line of text in each comment, not as metadata
