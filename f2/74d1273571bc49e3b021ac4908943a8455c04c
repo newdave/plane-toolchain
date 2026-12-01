@@ -1,0 +1,25 @@
+src/plane_toolchain/migrate/backfill.py
+  s_30b2c5dc5373be::t_b649a4f23fdf14 199,201-204
+src/plane_toolchain/migrate/http.py
+  s_30b2c5dc5373be::t_1eead1f69658d3 51-58,62-64,215-218,220,223
+tests/test_migrate_backfill.py
+  s_30b2c5dc5373be::t_eb212da80ff9c8 71-74,455-463
+tests/test_migrate_core.py
+  s_30b2c5dc5373be::t_72ab9a2db14b3a 624-637
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "f274d1273571bc49e3b021ac4908943a8455c04c",
+  "prompts": {},
+  "sessions": {
+    "s_30b2c5dc5373be": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74b13c1b-ede3-4afe-bdee-a998cba76ba1",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
