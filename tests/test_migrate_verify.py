@@ -30,6 +30,8 @@ EXT = EXTERNAL_SOURCE
 class FakeCloud:
     def __init__(self):
         self.requests: list[tuple[str, str]] = []
+        self.archived_404 = False
+        self.stray_archived: list[dict] = []
         self.items = {
             "cw1": {
                 "id": "cw1",
@@ -98,6 +100,11 @@ class FakeCloud:
         path = request.url.path.removeprefix("/api/v1/workspaces/ws/")
         self.requests.append((request.method, path))
         page = {"next_page_results": False}
+        if path == "projects/cloud-p/archived-work-items":
+            if self.archived_404:
+                return httpx2.Response(404, json={})
+            rows = [i for i in self.items.values() if i.get("archived_at")] + self.stray_archived
+            return httpx2.Response(200, json={"results": rows, **page})
         if path == "projects/cloud-p/work-items/":
             return httpx2.Response(200, json={"results": list(self.items.values()), **page})
         m = re.fullmatch(r"projects/cloud-p/work-items/(\w+)/", path)
@@ -677,3 +684,21 @@ def test_extra_links_pass(tmp_path):
     v, cloud, *_ = make(tmp_path)
     cloud.links["cw1"] = cloud.links["cw1"] + [{"url": "https://extra.example.test"}]
     assert v.run().ok
+
+
+def test_stray_archived_cloud_item_fails(tmp_path):
+    cloud = FakeCloud()
+    cloud.stray_archived.append({"id": "sa", "sequence_id": 98, "archived_at": "2026-01-01"})
+    v, *_ = make(tmp_path, cloud)
+    res = v.run()
+    assert {"count", "unmapped_cloud_item"} <= set(kinds(res))
+    assert any(m.ref == "sa" for m in res.mismatches)
+
+
+def test_archived_route_404_is_skip_not_failure(tmp_path):
+    cloud = FakeCloud()
+    cloud.archived_404 = True
+    v, *_ = make(tmp_path, cloud)
+    res = v.run()
+    assert res.ok
+    assert any("archived totals came only from mapped items" in s.reason for s in res.skips)

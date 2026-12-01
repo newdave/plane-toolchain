@@ -192,8 +192,9 @@ class Verify:
     def _totals(self, ident: str, cloud_pid: str, rows: list[dict]) -> None:
         """Cloud active and archived totals against CE; Cloud items outside the mapping.
 
-        Cloud items are the project list plus every mapped item read by retrieve, because a
-        list may leave archived items out.
+        Cloud items are the project list, the `archived-work-items` list and every mapped item
+        read by retrieve. If the archived route answers 404, archived totals come only from the
+        mapped items and a skip says so.
         """
         ok, listed = self._try(lambda: self.c.get_all(f"projects/{cloud_pid}/work-items/"))
         if not ok:
@@ -203,6 +204,22 @@ class Verify:
         for r in listed:
             if r.get("id"):
                 cloud.setdefault(r["id"], r)
+        ok, arch = self._try(lambda: self.c.get_all(f"projects/{cloud_pid}/archived-work-items"))
+        if ok:
+            for r in arch:
+                if r.get("id"):
+                    cloud[r["id"]] = {
+                        **cloud.get(r["id"], r),
+                        "archived_at": r.get("archived_at") or "archived",
+                    }
+        elif arch == 404:
+            self._skip(
+                ident,
+                "-",
+                "archived-work-items route not found; archived totals came only from mapped items",
+            )
+        else:
+            self._bad(ident, "-", "count", f"Cloud archived list unreadable (HTTP {arch})")
         mapped = set(self.state.items("workitem").values())
         for cid in sorted(set(cloud) - mapped):
             self._bad(ident, cid, "unmapped_cloud_item", "Cloud item is not in the mapping")
