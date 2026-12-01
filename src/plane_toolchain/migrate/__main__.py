@@ -95,6 +95,9 @@ def _csv(project: str | None) -> int:
         print(f"{r.project}: {r.rows} row(s) -> {r.path}")
         if r.dropped_people:
             print(f"  dropped people (no Cloud match): {', '.join(r.dropped_people)}")
+        for kind, names in r.comma_names.items():
+            quoted = ", ".join(f"{kind} {n!r}" for n in names)
+            print(f"  names containing a comma (rename before import): {quoted}")
         for n in r.notes:
             print(f"  note: {n}")
     return 0

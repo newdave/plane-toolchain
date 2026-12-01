@@ -17,7 +17,7 @@ from plane_toolchain.migrate.csv_export import (
     marker,
     parse_marker,
 )
-from plane_toolchain.migrate.snapshot import WORKSPACE, Snapshot
+from plane_toolchain.migrate.snapshot import WORKSPACE, Snapshot, write_private_text
 from plane_toolchain.migrate.state import State
 
 PID = "11111111-1111-1111-1111-111111111111"
@@ -215,6 +215,40 @@ def test_cli_prints_counts_and_names_not_emails(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr()
     assert "AAA: 2 row(s)" in out.out and "Three" in out.out
     assert "@example.com" not in out.out + out.err
+
+
+def test_comma_names_collected_and_csv_still_written(tmp_path):
+    snap, state = build(tmp_path)
+    snap.write("AAA", "modules", [{"id": "m1", "name": "A,B", "issue_ids": [W1]}], count=1)
+    snap.write("AAA", "cycles", [{"id": "c1", "name": "S, 1", "issue_ids": [W2]}], count=1)
+    res = export_project(snap, state, "AAA")
+    assert res.comma_names == {"cycle": ["S, 1"], "label": ["ui, wide"], "module": ["A,B"]}
+    assert res.path.exists()
+
+
+def test_no_comma_names_when_clean(tmp_path):
+    items = [{"id": W1, "sequence_id": 1, "name": "x", "labels": ["l1"]}]
+    snap, state = build(tmp_path, items=items)
+    snap.write("AAA", "modules", [], count=0)
+    snap.write("AAA", "cycles", [], count=0)
+    assert export_project(snap, state, "AAA").comma_names == {}
+
+
+def test_cli_warns_about_comma_names(tmp_path, monkeypatch, capsys):
+    build(tmp_path)
+    monkeypatch.setenv("PLANE_MIGRATION_DIR", str(tmp_path))
+    assert main(["csv", "--project", "AAA"]) == 0
+    out = capsys.readouterr().out
+    assert "names containing a comma (rename before import): label 'ui, wide'" in out
+
+
+def test_write_private_text_is_utf8(tmp_path, monkeypatch):
+    import locale
+
+    monkeypatch.setattr(locale, "getpreferredencoding", lambda *a, **k: "ascii")
+    p = tmp_path / "d" / "t.txt"
+    write_private_text(p, "naïve ✓ 日本\n")
+    assert p.read_bytes().decode("utf-8") == "naïve ✓ 日本\n"
 
 
 def test_cli_refuses_unmapped(tmp_path, monkeypatch, capsys):

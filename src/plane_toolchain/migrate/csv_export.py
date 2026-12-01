@@ -45,6 +45,8 @@ class CsvResult:
     path: Path
     dropped_people: list[str] = field(default_factory=list)  # display names only
     notes: list[str] = field(default_factory=list)
+    # kind ("label", "cycle", "module") -> emitted names containing a comma
+    comma_names: dict[str, list[str]] = field(default_factory=dict)
 
 
 def marker(ce_id: str) -> str:
@@ -93,6 +95,12 @@ class RowBuilder:
             for i in m.get("issue_ids") or []:
                 self.module_of.setdefault(i, m.get("name", ""))
         self.dropped: dict[str, str] = {}  # ce user id -> display name
+        self.comma_names: dict[str, set[str]] = {}
+
+    def _name(self, kind: str, name: str) -> str:
+        if "," in name:
+            self.comma_names.setdefault(kind, set()).add(name)
+        return name
 
     def _email(self, user_id) -> str | None:
         if not user_id:
@@ -112,7 +120,13 @@ class RowBuilder:
         if priority not in PRIORITIES:
             priority = "none"
         assignees = [e for e in map(self._email, item.get("assignees") or []) if e]
-        labels = [self.labels[i]["name"] for i in item.get("labels") or [] if i in self.labels]
+        labels = [
+            self._name("label", self.labels[i]["name"])
+            for i in item.get("labels") or []
+            if i in self.labels
+        ]
+        cycle = self._name("cycle", self.cycle_of.get(item["id"], ""))
+        module = self._name("module", self.module_of.get(item["id"], ""))
         return [
             item.get("name") or "",
             description,
@@ -122,8 +136,8 @@ class RowBuilder:
             ",".join(labels),
             _date(item.get("start_date")),
             _date(item.get("target_date")),
-            self.cycle_of.get(item["id"], ""),
-            self.module_of.get(item["id"], ""),
+            cycle,
+            module,
             self._email(item.get("created_by")) or "",
             _date(item.get("created_at")),
         ]
@@ -189,7 +203,10 @@ def export_project(
     rows = build_rows(items, builder)
     path = snap.data_dir / "csv" / f"{ident}.csv"
     write_private_text(path, render_csv(rows))
-    return CsvResult(ident, len(rows), path, sorted(set(builder.dropped.values())), notes)
+    comma_names = {k: sorted(v) for k, v in sorted(builder.comma_names.items())}
+    return CsvResult(
+        ident, len(rows), path, sorted(set(builder.dropped.values())), notes, comma_names
+    )
 
 
 def export_all(snap: Snapshot, state: State, only_project: str | None = None) -> list[CsvResult]:
