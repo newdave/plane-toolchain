@@ -48,6 +48,9 @@ class FakeCloud:
         self.links: dict[str, list] = {}
         self.relations: dict[str, dict] = {}
         self.pages: list[dict] = []
+        self.archived_cycles: set[str] = set()
+        self.archived_modules: set[str] = set()
+        self.archived_pages: set[str] = set()
         self.fail: dict[tuple[str, str], int] = {}  # (method, path regex) -> status
         self.n = 0
 
@@ -77,6 +80,18 @@ class FakeCloud:
         if m and method == "PATCH":
             self.items[m[1]].update(body)
             return httpx2.Response(200, json=self.items[m[1]])
+        for kind, ids in (("cycles", self.archived_cycles), ("modules", self.archived_modules)):
+            if method == "GET" and path == f"projects/cloud-p/archived-{kind}/":
+                rows = [{"id": i} for i in sorted(ids)]
+                return httpx2.Response(200, json={"results": rows, **page})
+        m = re.fullmatch(r"projects/cloud-p/pages/([\w-]+)/", path)
+        if m and method == "GET":
+            row = next(p for p in self.pages if p["id"] == m[1])
+            at = "2024-01-01" if m[1] in self.archived_pages else None
+            return httpx2.Response(200, json={**row, "archived_at": at})
+        if m and method == "PUT":
+            next(p for p in self.pages if p["id"] == m[1]).update(body)
+            return httpx2.Response(200, json={})
         if method == "GET" and path == "projects/cloud-p/states/":
             return httpx2.Response(200, json={"results": self.states, **page})
         if method == "POST" and re.fullmatch(r"projects/cloud-p/work-items/\w+/archive/", path):
@@ -455,6 +470,123 @@ def test_archive_resume_and_unmatched_item_skipped(tmp_path):
     n = len(cloud.writes())
     b.run(["archive"])
     assert len(cloud.writes()) == n
+
+
+def test_already_archived_item_cycle_module_adopted_without_post(tmp_path):
+    b, cloud, state, snap = make(tmp_path)
+    cloud.items["cw3"]["archived_at"] = "2024-01-01"
+    cloud.archived_cycles.add("cc-c2")
+    cloud.archived_modules.add("cm-m3")
+    state.put("module_member", f"m1/{W3}", "x")  # nothing pending for m3
+    snap.write(
+        "AAA",
+        "modules",
+        [{"id": "m3", "name": "Old", "issue_ids": [], "archived_at": "2024-02-02T00:00:00Z"}],
+        count=1,
+    )
+    res = b.run(["match", "archive"])
+    assert not [w for w in cloud.writes() if w[1].endswith("/archive/")]
+    assert res.errors == []
+    assert state.get("archive", W3) == "cw3"
+    assert state.get("cycle_archive", "c2") == "cc-c2"
+    assert state.get("module_archive", "m3") == "cm-m3"
+
+
+def test_archive_400_on_archived_object_is_adopted(tmp_path):
+    b, cloud, state, snap = make(tmp_path)
+    cloud.fail[("POST", "cycles/cc-c2/archive/")] = 400
+    cloud.archived_cycles.clear()
+    orig = cloud.route
+    calls = {"n": 0}
+
+    def route(method, path, body):
+        if method == "GET" and path.endswith("archived-cycles/"):
+            calls["n"] += 1
+            ids = [{"id": "cc-c2"}] if calls["n"] > 1 else []
+            return httpx2.Response(200, json={"results": ids, "next_page_results": False})
+        return orig(method, path, body)
+
+    cloud.route = route
+    res = b.run(["match", "archive"])
+    assert state.get("cycle_archive", "c2") == "cc-c2"
+    assert not [e for e in res.errors if "cycle" in e]
+
+
+def test_archive_400_when_not_archived_is_error(tmp_path):
+    b, cloud, state, snap = make(tmp_path)
+    cloud.fail[("POST", "cycles/cc-c2/archive/")] = 400
+    res = b.run(["match", "archive"])
+    assert any("400" in e and "cycle" in e for e in res.errors)
+    assert state.get("cycle_archive", "c2") is None
+
+
+def test_already_archived_page_adopted_without_post(tmp_path):
+    b, cloud, state, snap = make(tmp_path)
+    cloud.pages.append(
+        {"id": "pre", "external_id": "pg-root", "external_source": "plane-ce-migration"}
+    )
+    cloud.archived_pages.add("pre")
+    res = b.run(["match", "pages"])
+    assert not cloud.of("POST", "pages/pre/archive/")
+    assert state.get("page_archive", "pg-root") == "pre"
+    assert res.errors == []
+
+
+def test_page_list_failure_creates_no_pages(tmp_path):
+    b, cloud, state, snap = make(tmp_path)
+    cloud.fail[("GET", r"pages/$")] = 400
+    res = b.run(["match", "pages"])
+    assert cloud.of("POST", r"pages/$") == []
+    assert state.items("page") == {}
+    assert any("pages" in e for e in res.errors)
+    assert len(res.reports["page_create_skipped"]) == 3
+    cloud.fail.clear()
+    b.run(["pages"])
+    assert len(cloud.of("POST", r"pages/$")) == 3
+
+
+def test_page_links_refreshed_both_ways_and_once(tmp_path):
+    b, cloud, state, snap = make(tmp_path)
+    ce = "https://ce.example.test/cews/projects/" + PID + "/pages/"
+    snap.write(
+        "AAA",
+        "pages",
+        [
+            {"id": "pa", "name": "A", "description_html": f'<p><a href="{ce}pb">to b</a></p>'},
+            {
+                "id": "pb",
+                "name": "B",
+                "description_html": f'<p><a href="{ce}pa">to a</a></p>',
+                "parent": "pa",
+            },
+        ],
+        count=2,
+    )
+    res = b.run(["match", "pages"])
+    ids = state.items("page")
+    by_id = {p["id"]: p for p in cloud.pages}
+    assert f"/pages/{ids['pb']}" in by_id[ids["pa"]]["description_html"]
+    assert f"/pages/{ids['pa']}" in by_id[ids["pb"]]["description_html"]
+    assert all("ce.example.test" not in p["description_html"] for p in cloud.pages)
+    assert len(cloud.of("PUT", "pages/")) == 1  # only A changed; B was complete at create
+    assert "page_link_unresolved" not in res.reports
+    n = len(cloud.writes())
+    b.run(["pages"])
+    assert len(cloud.writes()) == n
+
+
+def test_page_link_unresolved_reported(tmp_path):
+    b, cloud, state, snap = make(tmp_path)
+    ce = "https://ce.example.test/cews/projects/" + PID + "/pages/"
+    snap.write(
+        "AAA",
+        "pages",
+        [{"id": "pa", "name": "A", "description_html": f'<p><a href="{ce}nope">x</a></p>'}],
+        count=1,
+    )
+    res = b.run(["match", "pages"])
+    assert res.reports["page_link_unresolved"] == ["AAA pa page:nope"]
+    assert not cloud.of("PUT", "pages/")
 
 
 # --- modules -------------------------------------------------------------------

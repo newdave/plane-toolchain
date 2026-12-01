@@ -127,6 +127,7 @@ class Backfill:
         self.log = log
         self.res = BackfillResult()
         self._members: dict[str, str] | None = None
+        self._page_bodies: dict[str, str] = {}
 
     # ---- plumbing ---------------------------------------------------------------
     def _read(self, scope: str, kind: str) -> list:
@@ -286,6 +287,24 @@ class Backfill:
                 self._guard("parents", ident, ce_id, patch)
 
     # ---- archive ----------------------------------------------------------------
+    def _archived_ids(self, cloud_pid: str, route: str) -> set[str]:
+        """Ids of archived objects, from an `archived-*` list route."""
+        return {r["id"] for r in self.c.get_all(f"projects/{cloud_pid}/{route}/") if r.get("id")}
+
+    def _archive_once(self, post_path: str, is_archived: Callable[[], bool]) -> bool:
+        """POST an archive. Return True if the object is archived afterwards.
+
+        A 400 or 409 on an object that re-reads as archived counts as done (a crash after the
+        POST but before State was saved); any other failure is raised.
+        """
+        try:
+            self.c.post(post_path, {})
+        except ApiError as exc:
+            if exc.status in (400, 409) and is_archived():
+                return False
+            raise
+        return True
+
     def _state_groups(self, cloud_pid: str) -> dict[str, str]:
         return {
             s["id"]: s.get("group") or ""
@@ -306,7 +325,12 @@ class Backfill:
                     nonlocal groups
                     if groups is None:
                         groups = self._state_groups(cloud_pid)
-                    item = self.c.get(f"projects/{cloud_pid}/work-items/{cid}/")
+                    path = f"projects/{cloud_pid}/work-items/{cid}/"
+                    item = self.c.get(path)
+                    if item.get("archived_at"):
+                        self.state.put("archive", ce_id, cid)
+                        self.res.count("archive.already")
+                        return
                     sid = item.get("state")
                     sid = sid.get("id") if isinstance(sid, dict) else sid
                     group = groups.get(sid or "", "")
@@ -315,15 +339,18 @@ class Backfill:
                             "archive_not_done", f"{ident} {ce_id} state group {group or 'unknown'}"
                         )
                         return
-                    self.c.post(f"projects/{cloud_pid}/work-items/{cid}/archive/", {})
+                    done = self._archive_once(
+                        f"{path}archive/", lambda: bool(self.c.get(path).get("archived_at"))
+                    )
                     self.state.put("archive", ce_id, cid)
-                    self.res.count("archive.items")
+                    self.res.count("archive.items" if done else "archive.already")
 
                 self._guard("archive", ident, ce_id, archive)
             self._archive_group(ident, cloud_pid, "cycle", "cycles")
             self._archive_modules(ident, cloud_pid)
 
     def _archive_group(self, ident: str, cloud_pid: str, kind: str, snap_kind: str) -> None:
+        archived: set[str] | None = None
         for row in self._read(ident, snap_kind):
             ce_id = row.get("id")
             cid = self.state.get(kind, ce_id) if ce_id else None
@@ -331,9 +358,16 @@ class Backfill:
                 continue
 
             def archive(cid=cid, ce_id=ce_id):
-                self.c.post(f"projects/{cloud_pid}/{snap_kind}/{cid}/archive/", {})
+                nonlocal archived
+                route = f"archived-{snap_kind}"
+                if archived is None:
+                    archived = self._archived_ids(cloud_pid, route)
+                done = cid not in archived and self._archive_once(
+                    f"projects/{cloud_pid}/{snap_kind}/{cid}/archive/",
+                    lambda: cid in self._archived_ids(cloud_pid, route),
+                )
                 self.state.put(f"{kind}_archive", ce_id, cid)
-                self.res.count(f"archive.{snap_kind}")
+                self.res.count(f"archive.{snap_kind}" if done else "archive.already")
 
             self._guard("archive", ident, f"{kind} {ce_id}", archive)
 
@@ -357,6 +391,7 @@ class Backfill:
 
     def _archive_modules(self, ident: str, cloud_pid: str) -> None:
         pending = self._pending_modules(ident)
+        archived: set[str] | None = None
         for row in self._read(ident, "modules"):
             ce_id = row.get("id")
             cid = self.state.get("module", ce_id) if ce_id else None
@@ -367,9 +402,15 @@ class Backfill:
                 continue
 
             def archive(cid=cid, ce_id=ce_id):
-                self.c.post(f"projects/{cloud_pid}/modules/{cid}/archive/", {})
+                nonlocal archived
+                if archived is None:
+                    archived = self._archived_ids(cloud_pid, "archived-modules")
+                done = cid not in archived and self._archive_once(
+                    f"projects/{cloud_pid}/modules/{cid}/archive/",
+                    lambda: cid in self._archived_ids(cloud_pid, "archived-modules"),
+                )
                 self.state.put("module_archive", ce_id, cid)
-                self.res.count("archive.modules")
+                self.res.count("archive.modules" if done else "archive.already")
 
             self._guard("archive", ident, f"module {ce_id}", archive)
 
@@ -602,17 +643,26 @@ class Backfill:
         return out
 
     def _phase_pages(self, projects) -> None:
+        # Create all Pages first, then refresh links between them (a locked or archived Page
+        # refuses edits), then archive.
         for ident, _ce_pid, cloud_pid in projects:
-            pages = self._ordered_pages(ident)
-            existing: dict | None = None
             path = f"projects/{cloud_pid}/pages/"
-            for p in pages:
-                ce_id = p["id"]
-                if not self.state.get("page", ce_id):
-                    if existing is None:
-                        existing = self._existing(ident, "pages", path, "external_id") or {}
-                    self._one_page(ident, path, p, existing)
-                cid = self.state.get("page", ce_id)
+            existing: dict | None = None
+            for p in self._ordered_pages(ident):
+                if self.state.get("page", p["id"]):
+                    continue
+                if existing is None:
+                    existing = self._existing(ident, "pages", path, "external_id")
+                if existing is None:
+                    self.res.report("page_create_skipped", f"{ident} {p['id']} page list failed")
+                    continue
+                self._one_page(ident, path, p, existing)
+        for ident, _ce_pid, cloud_pid in projects:
+            self._refresh_pages(ident, f"projects/{cloud_pid}/pages/")
+        for ident, _ce_pid, cloud_pid in projects:
+            path = f"projects/{cloud_pid}/pages/"
+            for p in self._ordered_pages(ident):
+                ce_id, cid = p["id"], self.state.get("page", p["id"])
                 if cid and p.get("archived_at") and not self.state.get("page_archive", ce_id):
                     self._guard(
                         "pages", ident, ce_id, lambda c=cid, e=ce_id: self._archive_page(path, c, e)
@@ -620,9 +670,40 @@ class Backfill:
         self._refresh_page_links(projects)
 
     def _archive_page(self, path: str, cid: str, ce_id: str) -> None:
-        self.c.post(f"{path}{cid}/archive/")
+        obj = f"{path}{cid}/"
+        if self.c.get(obj).get("archived_at"):
+            done = False
+        else:
+            done = self._archive_once(
+                f"{obj}archive/", lambda: bool(self.c.get(obj).get("archived_at"))
+            )
         self.state.put("page_archive", ce_id, cid)
-        self.res.count("pages.archived")
+        self.res.count("pages.archived" if done else "archive.already")
+
+    def _refresh_pages(self, ident: str, path: str) -> None:
+        """Re-rewrite Page bodies with the complete page map; PUT only a body that changed."""
+        for p in self._ordered_pages(ident):
+            ce_id, cid = p["id"], self.state.get("page", p["id"])
+            raw = p.get("description_html") or ""
+            if not cid or "/pages/" not in raw or self.state.get("page_refresh", ce_id):
+                continue
+            r = rewrite_html(raw, self.ctx)
+            for u in r.unmapped_links:
+                if u.startswith("page:"):
+                    self.res.report("page_link_unresolved", f"{ident} {ce_id} {u}")
+            if r.html == self._page_bodies.get(ce_id):
+                self.state.put("page_refresh", ce_id, cid)
+                continue
+            if p.get("is_locked"):
+                self.res.report("page_locked_not_refreshed", f"{ident} {ce_id}")
+                continue
+
+            def put(cid=cid, body=r.html, ce_id=ce_id):
+                self.c.put(f"{path}{cid}/", {"description_html": body})
+                self.state.put("page_refresh", ce_id, cid)
+                self.res.count("pages.refreshed")
+
+            self._guard("pages", ident, ce_id, put)
 
     def _one_page(self, ident: str, path: str, p: dict, existing: dict) -> None:
         ce_id = p["id"]
@@ -630,11 +711,10 @@ class Backfill:
             self.state.put("page", ce_id, existing[ce_id])
             self.res.count("pages.adopted")
             return
+        html_body = self._rewrite("pages", ident, ce_id, p.get("description_html") or "<p></p>")
         body: dict = {
             "name": p.get("name") or "Untitled",
-            "description_html": self._rewrite(
-                "pages", ident, ce_id, p.get("description_html") or "<p></p>"
-            ),
+            "description_html": html_body,
             "external_source": EXTERNAL_SOURCE,
             "external_id": ce_id,
         }
@@ -654,6 +734,7 @@ class Backfill:
             if not row.get("id"):
                 raise ApiError("no id in create response")
             self.state.put("page", ce_id, row["id"])
+            self._page_bodies[ce_id] = html_body
             self.res.count("pages.created")
 
         self._guard("pages", ident, ce_id, post)

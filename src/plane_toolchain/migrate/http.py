@@ -203,6 +203,9 @@ class WriteClient(ReadClient):
     def post(self, path: str, json=None):
         return _body(self._request("POST", self._url(path), retry_5xx=False, json=json))
 
+    def put(self, path: str, json=None):
+        return _body(self._request("PUT", self._url(path), retry_5xx=False, json=json))
+
     def patch(self, path: str, json=None):
         return _body(self._request("PATCH", self._url(path), retry_5xx=False, json=json))
 
