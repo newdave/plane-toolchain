@@ -217,13 +217,23 @@ class ReadClient:
     def get_all(self, path: str, params: dict | None = None) -> list:
         """All results of a list endpoint, following cursor pagination."""
         query = {**(params or {}), "per_page": PER_PAGE}
+        # The default ordering is not unique for bulk-imported rows, so pages overlap and
+        # skip rows. Work items have a unique sequence id: page by it.
+        if path.rstrip("/").endswith("work-items"):
+            query.setdefault("order_by", "sequence_id")
         out: list = []
+        ids: set = set()
         seen: set[str] = set()
         for _ in range(MAX_PAGES):
             data = self.get(path, query)
             if isinstance(data, list):
                 return data
-            out.extend(data.get("results", []))
+            for row in data.get("results", []):
+                rid = row.get("id") if isinstance(row, dict) else None
+                if rid is not None and rid in ids:
+                    raise ApiError(f"GET {path}: unstable pagination (row repeated), aborting")
+                ids.add(rid)
+                out.append(row)
             cursor = data.get("next_cursor")
             if not data.get("next_page_results") or not cursor:
                 return out

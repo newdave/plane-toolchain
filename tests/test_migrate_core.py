@@ -621,6 +621,37 @@ def test_api_error_status_and_body_not_in_message():
     assert http.ApiError("x").status is None
 
 
+# --- stable pagination ---
+
+
+def test_get_all_orders_work_items_by_sequence():
+    seen = []
+
+    def handler(req):
+        seen.append(dict(req.url.params))
+        return ok({"results": [{"id": "a"}], "next_page_results": False})
+
+    c, _ = make(handler, rpm=6000)
+    c.get_all("projects/p/work-items/")
+    c.get_all("projects/p/archived-work-items/")
+    c.get_all("projects/p/labels/")
+    assert seen[0]["order_by"] == "sequence_id"
+    assert seen[1]["order_by"] == "sequence_id"
+    assert "order_by" not in seen[2]
+
+
+def test_get_all_refuses_unstable_pages():
+    pages = iter(
+        [
+            {"results": [{"id": "a"}, {"id": "b"}], "next_page_results": True, "next_cursor": "1"},
+            {"results": [{"id": "b"}], "next_page_results": False},
+        ]
+    )
+    c, _ = make(lambda r: ok(next(pages)), rpm=6000)
+    with pytest.raises(http.ApiError, match="unstable"):
+        c.get_all("projects/p/labels/")
+
+
 # --- concurrent State writers and WAF-safe HTML ---
 
 
