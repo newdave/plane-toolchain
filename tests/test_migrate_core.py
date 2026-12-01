@@ -375,7 +375,7 @@ def test_config_rejects_non_https_and_blank_slug():
 def test_config_partial_and_environ(monkeypatch):
     cfg = load_config({}, need_ce=False, need_cloud=False)
     assert cfg.ce_key == "" and cfg.cloud_keys == ()
-    monkeypatch.setenv("PLANE_MIGRATE_DATA_DIR", "relative-data")
+    monkeypatch.setenv("PLANE_MIGRATION_DIR", "relative-data")
     assert str(load_config(need_ce=False, need_cloud=False).data_dir) == "relative-data"
 
 
@@ -419,7 +419,7 @@ def test_state_save_is_atomic_on_failure(tmp_path, monkeypatch):
 
 
 def test_cli_status(tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv("PLANE_MIGRATE_DATA_DIR", str(tmp_path / "d"))
+    monkeypatch.setenv("PLANE_MIGRATION_DIR", str(tmp_path / "d"))
     assert cli.main(["status"]) == 0
     assert "no state" in capsys.readouterr().out
     State(tmp_path / "d" / "state.json").put("issue", "1", "c")
@@ -440,3 +440,123 @@ def test_cli_status_config_error(monkeypatch, capsys):
     monkeypatch.setattr(cli, "load_config", bad)
     assert cli.main(["status"]) == 2
     assert "PLANE_X" in capsys.readouterr().err
+
+
+# --- fix round 1 ---
+
+
+def test_default_data_dir_is_checkout_state_dir(monkeypatch):
+    from plane_toolchain.migrate import config as cfgmod
+
+    monkeypatch.delenv("PLANE_MIGRATION_DIR", raising=False)
+    d = load_config(need_ce=False, need_cloud=False).data_dir
+    assert d.is_absolute()
+    assert d.parts[-3:] == (".agent-state", "plane-toolchain", "migration")
+    assert (d.parents[2] / "pyproject.toml").exists()
+    assert d == cfgmod.DEFAULT_DATA_DIR
+
+
+def test_no_keys_in_logs(caplog):
+    import logging
+
+    caplog.set_level(logging.DEBUG)
+    logging.getLogger().setLevel(logging.DEBUG)
+    calls = []
+
+    def handler(req):
+        calls.append(1)
+        n = len(calls)
+        if n == 1:
+            return httpx2.Response(429, headers={"retry-after": "1"})
+        if n == 2:
+            return httpx2.Response(503)
+        if n == 3:
+            raise httpx2.ReadTimeout("slow", request=req)
+        return ok({"a": 1})
+
+    for cls in (http.ReadClient, http.WriteClient):
+        calls.clear()
+        c, _ = make(handler, cls=cls, keys=(KEY, KEY2), rpm=6000)
+        assert c.get("x/") == {"a": 1}
+    w, _ = make(lambda r: ok({}), keys=(KEY, KEY2))
+    w.post("x/", json={})
+    assert KEY not in caplog.text and KEY2 not in caplog.text
+
+
+def test_state_fsyncs_parent_dir(tmp_path, monkeypatch):
+    synced = []
+    real = os.fsync
+    monkeypatch.setattr(os, "fsync", lambda fd: synced.append(os.fstat(fd).st_mode) or real(fd))
+    State(tmp_path / "s.json").put("a", "1", "x")
+    assert any(stat.S_ISDIR(m) for m in synced)
+
+
+def test_state_dir_fsync_failure_tolerated(tmp_path, monkeypatch):
+    from plane_toolchain.migrate import state as st
+
+    real = os.fsync
+
+    def fs(fd):
+        if stat.S_ISDIR(os.fstat(fd).st_mode):
+            raise OSError("unsupported")
+        real(fd)
+
+    monkeypatch.setattr(os, "fsync", fs)
+    State(tmp_path / "s.json").put("a", "1", "x")
+    assert State(tmp_path / "s.json").get("a", "1") == "x"
+    monkeypatch.undo()
+    real_open = os.open
+
+    def deny(path, flags, *a, **k):
+        if flags == os.O_RDONLY:
+            raise OSError("no")
+        return real_open(path, flags, *a, **k)
+
+    monkeypatch.setattr(os, "open", deny)
+    st._fsync_dir(tmp_path)
+
+
+@pytest.mark.parametrize("bad", ["a/b", "..", "", "a b", "x\ny"])
+@pytest.mark.parametrize("var", ["PLANE_CE_WORKSPACE", "PLANE_CLOUD_WORKSPACE"])
+def test_workspace_slug_restricted(var, bad):
+    with pytest.raises(ValueError, match=var) as err:
+        load_config({**ENV, var: bad})
+    assert KEY not in str(err.value)
+
+
+def test_workspace_slug_valid():
+    cfg = load_config({**ENV, "PLANE_CE_WORKSPACE": "My_ws-1"})
+    assert cfg.ce_workspace == "My_ws-1"
+
+
+@pytest.mark.parametrize("bad", ["inf", "nan", "999999", "-inf"])
+def test_retry_after_unreasonable_refused(bad):
+    c, clock = make(lambda r: httpx2.Response(429, headers={"retry-after": bad}))
+    with pytest.raises(http.ApiError, match="wait refused"):
+        c.get("x/")
+    assert clock.sleeps == []
+
+
+def test_retry_after_valid_accepted():
+    n = []
+
+    def handler(req):
+        n.append(1)
+        return httpx2.Response(429, headers={"retry-after": "5"}) if len(n) == 1 else ok({})
+
+    c, clock = make(handler)
+    c.get("x/")
+    assert 5.0 in clock.sleeps
+
+
+@pytest.mark.parametrize("reset", ["inf", "nan", "99999999999"])
+def test_ratelimit_reset_unreasonable_refused(reset):
+    c, _ = make(lambda r: ok({}, **{"x-ratelimit-remaining": "0", "x-ratelimit-reset": reset}))
+    with pytest.raises(http.ApiError, match="wait refused"):
+        c.get("x/")
+
+
+def test_duplicate_cloud_key_used_once():
+    cfg = load_config({**ENV, "PLANE_CLOUD_API_KEY_2": KEY2})
+    assert cfg.cloud_keys == (KEY2,)
+    assert load_config({**ENV, "PLANE_CLOUD_API_KEY_2": ""}).cloud_keys == (KEY2,)

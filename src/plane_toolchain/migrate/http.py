@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import time
 from collections.abc import Callable, Sequence
 from urllib.parse import urlsplit
@@ -13,6 +14,7 @@ MAX_PAGES = 1000
 MAX_RETRIES = 5
 BACKOFF_BASE = 1.0
 BACKOFF_CAP = 30.0
+MAX_WAIT = 300.0
 # Errors raised before any request bytes are sent: safe to retry for writes.
 _PRE_SEND = (httpx2.ConnectError, httpx2.ConnectTimeout)
 
@@ -45,6 +47,8 @@ class Limiter:
         self._next = max(self._next, self.clock()) + self.interval
 
     def block_for(self, seconds: float) -> None:
+        if not math.isfinite(seconds) or seconds > MAX_WAIT:
+            raise ApiError(f"server-requested wait refused (over {MAX_WAIT:.0f}s or invalid)")
         self._next = max(self._next, self.clock() + max(0.0, seconds))
 
     def observe(self, headers) -> None:

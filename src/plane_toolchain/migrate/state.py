@@ -17,6 +17,20 @@ def ensure_data_dir(path: Path) -> Path:
     return path
 
 
+def _fsync_dir(path: Path) -> None:
+    """Make a rename durable. Skipped only where directories cannot be fsynced."""
+    try:
+        fd = os.open(path, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
 class State:
     def __init__(self, path: Path):
         self.path = Path(path)
@@ -50,6 +64,7 @@ class State:
                 os.fsync(fh.fileno())
             os.chmod(tmp, 0o600)
             os.replace(tmp, self.path)
+            _fsync_dir(self.path.parent)
         except BaseException:
             Path(tmp).unlink(missing_ok=True)
             raise
