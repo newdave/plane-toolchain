@@ -1,0 +1,25 @@
+src/plane_toolchain/migrate/__main__.py
+  s_933dc09799a631::t_46068fcd5b5195 98-100
+src/plane_toolchain/migrate/csv_export.py
+  s_933dc09799a631::t_786b1c79d5859a 48-49,98-103,123-129,139-140,206-209
+src/plane_toolchain/migrate/snapshot.py
+  s_933dc09799a631::t_0b156fbee9f0ec 25
+tests/test_migrate_csv.py
+  s_933dc09799a631::t_4aca413c4e7a6d 20,220-253
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "2c250f01dc864adcb9a84efc46b3f4ed389bf34d",
+  "prompts": {},
+  "sessions": {
+    "s_933dc09799a631": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a01caa79b6f9d9ded",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
