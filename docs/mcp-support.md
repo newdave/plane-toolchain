@@ -1,6 +1,19 @@
-# Official MCP support on Plane CE
+# Official MCP support
 
-Which actions of the official plane-mcp-server work on a Plane Community Edition server, and what an agent should do when one does not. Every row is **from source, not probed**: no live Plane CE instance was called. Live probing against a scratch instance is still open (PTC-166).
+Plane Cloud is the target. Its hosted MCP server serves the official tools, and no `ce_*` tools are needed. The matrix further down describes the legacy self-hosted Plane CE instance only.
+
+## Plane Cloud
+
+- Endpoint for API-key auth: `https://mcp.plane.so/http/api-key/mcp`. The bridge `scripts/plane-mcp.sh` works against it unchanged (see [configuration](configuration.md)). The OAuth endpoint `https://mcp.plane.so/http/mcp` is not adopted yet.
+- `page`: list (paginated), retrieve, create, update, archive, delete, `attach_to_workitem`, `list_workitem_pages` and the rest.
+- `workitem_relation`: `list`, `create`, `delete`. `relation_type` is `blocking`, `blocked_by`, `start_before`, `start_after`, `finish_before` or `finish_after`. `list` returns `{"dependencies": {...}, "custom": {...}}`. Agents do not delete relations unless the task explicitly asks.
+- `intake` `update` with `status`: `-2` pending, `-1` declined, `0` snoozed (needs `snoozed_till`), `1` accepted, `2` duplicate (needs `duplicate_to`). `workitem_id` is the intake record's `issue` field.
+- `workitem_type` works, including the `Epic` type. PQL filters on `workitem list` work, for example `childOf("PROJ-12")`.
+- The `plane` CLI calls `page` and `workitem_relation`, and exits 4 when a server does not advertise them. See [CLI](cli.md).
+
+## Legacy CE instance
+
+The rest of this page records what works on a Plane Community Edition server. It is kept until the CE instance is decommissioned (PTC-188). Every row is **from source, not probed**: no live Plane CE instance was called. Live probing against a scratch instance is still open (PTC-166).
 
 Versions read, on 29 November 2026:
 
@@ -8,7 +21,7 @@ Versions read, on 29 November 2026:
 - SDK: `makeplane/plane-python-sdk@v0.3.3`, `plane/api/**`. It gives the HTTP path each action calls. v1 resources use `/api/v1/`; resources under `client.v2` use `/api/v2/`.
 - CE: `makeplane/plane@v1.5.1`. `apps/api/plane/urls.py` mounts only `api/v1/` for the key-authenticated API. The v1 routes and their HTTP methods are in `apps/api/plane/api/urls/*.py`.
 
-## How to read the table
+### How to read the table
 
 - **works**: the SDK path and method are routed by CE v1.5.1.
 - **404**: the path is not routed. CE serves nothing there, so the call fails with 404. The MCP server's plan-gate handling (`plan_gated`, 402) never fires on CE: CE API views contain no plan or feature-flag check, the routes are simply absent.
@@ -18,7 +31,7 @@ Versions read, on 29 November 2026:
 
 The status holds only when the call reaches that path. Details a route does not show (permissions, validation) were not checked.
 
-## Matrix
+### Matrix
 
 | Tool | Actions | CE v1.5.1 | Evidence |
 | --- | --- | --- | --- |
@@ -71,13 +84,13 @@ The status holds only when the call reaches that path. Details a route does not 
 | `template` | `list`, `create`, `update`, `delete` | 404 | SDK `workitems/templates/`, `pages/templates/`, `projects/templates/`; not routed |
 | `get_pql_reference` | `read` | works, no API call (static text) | MCP `get_pql_reference.py`. The syntax it describes does not work on CE |
 
-## Notes
+### Notes
 
 - **PQL does not work on CE.** `GET .../work-items/?pql=...` returns 400 with `PQL and structured filters are not supported on this Plane edition` (CE `views/issue.py`, `IssueListCreateAPIEndpoint.get`; `filters` is refused too). `workitem count` has no route at all. This confirms the note in [CLI](cli.md). Filter client-side after listing.
 - **Where the matrix could be wrong.** It was derived from route tables and call sites. Check with a probe before relying on a row: 405 versus 404 on `change_workspace_role`, method handling on archived-cycle and archived-module routes, and anything where CE returns 403 for permission reasons (intake updates need the creator or an admin in v1.5.1), and the SDK v1 relations path (`work-item-relations/`) against the CE `relations/` route.
 - **Review again** when CE, plane-mcp-server or plane-sdk changes. The key-auth route files `urls/work_item.py` (blob `1a1704f2…`) and `urls/intake.py` (blob `6a548045…`) are identical at v1.4.3 and v1.5.1, so `relations/` and the `work-items/` paths were already routed at v1.4.3. Run the read-only probes in PTC-166 on a scratch CE instance, never the live host, and record the tag tested.
 
-## Epics and sub-issues (PTC-170)
+### Epics and sub-issues on CE (PTC-170)
 
 The server's instructions describe epics as work items of type `Epic`: resolve the type with `workitem_type resolve`, create with `type_id`, and list children with `pql='childOf("PROJ-12")'`. On CE v1.5.1 only part of that exists.
 

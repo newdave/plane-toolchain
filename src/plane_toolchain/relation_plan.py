@@ -2,7 +2,7 @@
 
 A plan is JSON: a list of {"blocked": "ABC-12", "blocker": "ABC-7"} pairs, or an object
 with that list under "pairs". The applier only ever adds `blocked_by` relations through
-`ce_workitem_relation`. It never deletes a relation, even to break a cycle.
+the official `workitem_relation` tool. It never deletes a relation, even to break a cycle.
 """
 
 import asyncio
@@ -151,7 +151,7 @@ async def inspect_remote(
             raise UsageError(f"Cycle check reached more than {MAX_ITEMS} items; split the plan")
         fetched.add(uuid)
         listing = await call(
-            "ce_workitem_relation",
+            "workitem_relation",
             {"action": "list", "project_id": canonical(project), "workitem_id": uuid},
         )
         blocker_rows = rows(listing, "blocked_by")
@@ -201,10 +201,10 @@ async def apply(
                 await waited
         ids = {"project_id": canonical(project), "workitem_id": blocked}
         await call(
-            "ce_workitem_relation",
+            "workitem_relation",
             {"action": "create", **ids, "workitem_ids": blockers, "relation_type": "blocked_by"},
         )
-        listing = await call("ce_workitem_relation", {"action": "list", **ids})
+        listing = await call("workitem_relation", {"action": "list", **ids})
         if not set(blockers) <= {i for i, _ in rows(listing, "blocked_by")}:
             raise ReadbackError
         added += len(blockers)

@@ -6,6 +6,11 @@ from urllib.parse import urlsplit
 
 from plane_toolchain.ids import is_uuid
 
+# Plane Cloud: the hosted MCP server and the web app are on different hosts.
+CLOUD_MCP_URL = "https://mcp.plane.so/http/api-key/mcp"
+CLOUD_MCP_HOST = "mcp.plane.so"
+CLOUD_WEB_ORIGIN = "https://app.plane.so"
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -56,10 +61,16 @@ class Settings:
 
 
 def web_origin(env, mcp_url: str) -> str:
-    """Return the web app origin: optional PLANE_WEB_URL, else the MCP URL's origin."""
+    """Return the web app origin: optional PLANE_WEB_URL, else derived from the MCP URL.
+
+    The hosted MCP server lives on its own host, so Plane Cloud maps to its web app.
+    A self-hosted MCP server shares the web app's origin.
+    """
     web = env.get("PLANE_WEB_URL")
     if not web:
         parts = urlsplit(mcp_url)
+        if (parts.hostname or "").lower() == CLOUD_MCP_HOST:
+            return CLOUD_WEB_ORIGIN
         return f"{parts.scheme}://{parts.netloc}"
     try:
         parsed = urlsplit(web)

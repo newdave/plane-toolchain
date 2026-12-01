@@ -22,11 +22,11 @@ Inject these values into the process environment using your secret manager or CI
 | Variable | Purpose |
 | --- | --- |
 | `PLANE_ENABLED` | Literal `true` to permit remote access; default is disabled |
-| `PLANE_MCP_URL` | HTTPS streamable HTTP endpoint, typically `/http/api-key/mcp` |
+| `PLANE_MCP_URL` | HTTPS streamable HTTP endpoint. Plane Cloud: `https://mcp.plane.so/http/api-key/mcp` |
 | `PLANE_WORKSPACE` | Existing workspace slug |
 | `PLANE_PROJECT` | Project UUID; resolve it with the authenticated MCP project tool |
-| `PLANE_WEB_URL` | Optional. HTTPS origin of the Plane web app, used by `page link`; default is the origin of `PLANE_MCP_URL`. Read from the environment only |
-| `PLANE_API_KEY` | Secret API key for a user with the required project access |
+| `PLANE_WEB_URL` | Optional. HTTPS origin of the Plane web app, used by `page link`; default is `https://app.plane.so` when `PLANE_MCP_URL` is on `mcp.plane.so`, otherwise the origin of `PLANE_MCP_URL`. Read from the environment only |
+| `PLANE_API_KEY` | Secret API key for a user with the required project access. Plane Cloud keys go in `config/plane.enc.env` as `PLANE_API_KEY` |
 
 The client needs the hosted MCP endpoint, not the Plane web URL. HTTP is allowed only for loopback development. Keys are never accepted in URL query strings or command arguments.
 
@@ -64,4 +64,4 @@ An agent blocked on a human decision posts a comment with the exact question and
 
 ## Local project data
 
-Keep real endpoints and resource identities in ignored local configuration or your secret manager. The public repository contains no deployment destinations, real task IDs or credentials. Plane holds planning and task scope; the public code is usable with any compatible CE instance.
+Keep real endpoints and resource identities in ignored local configuration or your secret manager. The public repository contains no deployment destinations, real task IDs or credentials. Plane holds planning and task scope; the public code is usable with any compatible Plane server, Plane Cloud or a self-hosted instance.

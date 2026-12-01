@@ -33,19 +33,19 @@ Why the work exists.
 
 `Files`, `Dependencies` and `Notes` are optional sections. Every new task gets a priority (`urgent`, `high`, `medium` or `low`), never `none`; when the owner gave none, choose one from the impact and urgency, and report it. Review the whole remote description before you replace it, and never rewrite it for a state-only change.
 
-## What the official tools support on CE
+## What the official tools support on Plane Cloud
 
-Many official actions have no route on Plane CE and fail with 404, for example Pages, work item types and properties, work logs, milestones, initiatives, views, releases, templates and dashboards. [Official MCP support on Plane CE](mcp-support.md) lists every action and its status, from source. Check it before you plan around a tool, and report an unavailable action instead of retrying.
+The target is Plane Cloud and its hosted MCP server, which serves the official tools. There are no `ce_*` tools. [Official MCP support](mcp-support.md) lists the setup and the limits of the legacy CE instance. Discover the server's tool schemas first, and report an unavailable action instead of retrying.
 
-CE rejects PQL: a `pql` or `filters` parameter on `workitem list` returns 400. Filter listed items client-side.
+PQL works on Cloud: pass a `pql` filter to `workitem list`, for example `childOf("PROJ-12")`. Call `get_pql_reference` for the syntax.
 
 ## Epics and sub-issues
 
-CE has no work item type routes, so `workitem_type resolve` and the Epic type do not work, and `childOf()` is PQL. Use the `parent` field instead:
+An epic is a work item of the `Epic` type, and Cloud serves the work item type routes:
 
+- Resolve the type with `workitem_type resolve` (project and name `Epic`), then create the epic with `workitem create` and `type_id`.
 - Create a child with `workitem create` and `parent=<parent work item UUID>`. Nest an existing item with `workitem update` and `parent`. The parent must be in the same project.
-- To list children, run `workitem list` for the project without `pql`, follow pagination, and keep the items whose `parent` equals the parent's UUID. `sub_issues_count` on the parent says how many to expect.
-- Do not call `workitem_type` or send `pql`. CE cannot mark a work item as an Epic, so say that in the plan if one is wanted.
+- List an epic's children with `workitem list` and `pql='childOf("PROJ-12")'`, using the epic's identifier from `workitem retrieve`. Follow pagination.
 
 ## Task lifecycle
 
@@ -65,14 +65,14 @@ A full-task prerequisite is a Plane blocked-by relation from the dependent task 
 - Read existing relations, add only the missing links, then reread to verify direction.
 - Check task identities, self-links and cycles first. `mise run plane:cli -- relation plan` (see [CLI](cli.md)) validates a bulk plan before it adds anything.
 - Keep partial-work gates, alternative prerequisites and approval gates in the scope text.
-- Where the installed backend lacks the newer routes, use `ce_workitem_relation`. It supports additive dependency creation and reads.
-- Relation deletion is unsupported. Do not delete an owner link to make a plan pass.
+- Use the official `workitem_relation` tool. `list` returns `{"dependencies": {...}, "custom": {...}}`. `create` takes a `relation_type`: `blocking`, `blocked_by`, `start_before`, `start_after`, `finish_before` or `finish_after`.
+- Do not delete relations unless the task explicitly asks. Never delete an owner link to make a plan pass.
 
 ## Intake
 
 Unapproved requests and discovered scope go to Intake after a duplicate check. Record the problem, the evidence, the proposed outcome and any affected tasks. An intake record is not a start signal. Owner-approved work goes straight to Backlog.
 
-Decide with `ce_intake` action `decide`. The official intake update sends decisions to a route Plane CE does not have and returns 404. Pass the record's `issue` ID, not its record ID. Statuses: `-1` rejected, `0` snoozed (needs `snoozed_till`), `1` accepted, `2` duplicate (needs `duplicate_to`, the canonical work item's UUID). Only a project admin's key can decide. Reread to verify the decision and the resulting work item.
+Decide with the official `intake` tool, action `update` with `status`. Pass the record's `issue` ID as `workitem_id`, not its record ID. Statuses: `-2` pending, `-1` declined, `0` snoozed (needs `snoozed_till`), `1` accepted, `2` duplicate (needs `duplicate_to`, the canonical work item's UUID). Only a project admin's key can decide. Reread to verify the decision and the resulting work item.
 
 ## Planning destinations
 
@@ -83,22 +83,20 @@ One source per kind of planning information:
 - Module: one bounded feature outcome and its member tasks. A Module does not start or complete tasks.
 - Repository: code and shared technical contracts only. Do not keep an active backlog, spec or plan in repository files.
 
-A Page may explain sequencing and link to work items. Do not copy mutable checklists, dependencies or status into Pages or Git. Link Pages, Module and work items to each other with verified links, and reread after each write. A Page links to a work item by convention: the work item carries a link to the Page's web URL. Run `mise run plane:cli -- page link <PAGE-ID> --task <ID>` (see [CLI](cli.md)). It creates the link once, rereads the links and fails if the URL is missing. `ce_page` has no link action and the Page itself is not edited.
+A Page may explain sequencing and link to work items. Do not copy mutable checklists, dependencies or status into Pages or Git. Link Pages, Module and work items to each other with verified links, and reread after each write. A Page links to a work item by convention: the work item carries a link to the Page's web URL. Run `mise run plane:cli -- page link <PAGE-ID> --task <ID>` (see [CLI](cli.md)). It creates the link once, rereads the links and fails if the URL is missing. The CLI does not edit the Page. Cloud also has a native `page` `attach_to_workitem` action.
 
 An agent skill or plugin that defaults to writing specs or plans into the repository is overridden by this policy. Do not edit installed plugins or user-level settings.
 
-## The ce_page tool
+## Editing Pages
 
-`ce_page` supports project Pages: list, retrieve, create and update.
+The official `page` tool supports list, retrieve, create, update, archive, delete, `attach_to_workitem` and `list_workitem_pages`.
 
-- Update replaces the whole body. Retrieve first and send the complete new body.
-- `expected_updated_at` is required and must be the `updated_at` the retrieve returned. A page that changed since is refused (409): retrieve and redo the edit.
-- `force=true` is required, because an update disconnects open editors. Live can still store a late edit after the update. The tool waits, rereads and fails when the page changed after the update (usually an open editor's late save), so check its result. On that failure, retrieve the Page and compare the content before retrying. Update cannot change `name` or `access`; the tool refuses them before any request.
-- Locked and archived Pages are refused. The previous body stays in the page's version history (the newest 20 versions are kept).
-- Existing Pages may be edited only through `ce_page` update. Never overwrite a Page through the database, a session cookie or REST, and never duplicate a Page to avoid the limits. Deletion, archival and workspace Pages are unsupported.
+- `update` replaces the whole body. Retrieve first and send the complete new body.
+- Locked and archived Pages are refused.
+- Do not delete or archive a Page unless the task explicitly asks. Never duplicate a Page to avoid an edit.
 - If a Page action is unavailable, report it and keep the pending text. Do not claim the Page changed and do not fall back to a repository file.
 
-See [extensions](extensions.md) for the full contract and the risks of an update.
+On the legacy CE instance Pages use the `ce_page` extension instead. See [extensions](extensions.md).
 
 ## Pull requests and delivery evidence
 

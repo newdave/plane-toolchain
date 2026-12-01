@@ -238,19 +238,19 @@ async def comment_add(call: Call, project: str, namespace: argparse.Namespace) -
 
 
 async def page_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:
-    return await call("ce_page", {"action": "list", "project_id": project})
+    return await paginated(call, "page", {"action": "list", "project_id": project})
 
 
 async def page_show(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     return await call(
-        "ce_page", {"action": "retrieve", "project_id": project, "page_id": namespace.page_id}
+        "page", {"action": "retrieve", "project_id": project, "page_id": namespace.page_id}
     )
 
 
 async def page_create(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     access = 0 if namespace.public else 1
     created = await call(
-        "ce_page",
+        "page",
         {
             "action": "create",
             "project_id": project,
@@ -262,7 +262,7 @@ async def page_create(call: Call, project: str, namespace: argparse.Namespace) -
     page_id = created.get("id") if isinstance(created, dict) else None
     if not page_id:
         raise ReadbackError
-    page = await call("ce_page", {"action": "retrieve", "project_id": project, "page_id": page_id})
+    page = await call("page", {"action": "retrieve", "project_id": project, "page_id": page_id})
     if not isinstance(page, dict) or str(page.get("name") or "").strip() != namespace.name.strip():
         raise ReadbackError
     if page.get("access") != access or not body_text(page.get("description_html")):
@@ -285,9 +285,7 @@ async def page_link(call: Call, project: str, namespace: argparse.Namespace) -> 
         call, project, namespace.task, getattr(namespace, "project", None)
     )
     page_id = canonical(namespace.page_id)
-    page = await call(
-        "ce_page", {"action": "retrieve", "project_id": project_id, "page_id": page_id}
-    )
+    page = await call("page", {"action": "retrieve", "project_id": project_id, "page_id": page_id})
     if not isinstance(page, dict):
         raise UsageError("Page not found")
     # An untitled Page still links; the title is only a label.
@@ -308,7 +306,7 @@ async def relation_list(call: Call, project: str, namespace: argparse.Namespace)
         call, project, namespace.ref, getattr(namespace, "project", None)
     )
     return await call(
-        "ce_workitem_relation",
+        "workitem_relation",
         {"action": "list", "project_id": project_id, "workitem_id": workitem_id},
     )
 
@@ -330,7 +328,7 @@ async def relation_add(call: Call, project: str, namespace: argparse.Namespace) 
         raise UsageError("Relation tasks must be in one project")
     ids = {"project_id": project_id, "workitem_id": workitem_id}
     await call(
-        "ce_workitem_relation",
+        "workitem_relation",
         {
             "action": "create",
             **ids,
@@ -338,7 +336,7 @@ async def relation_add(call: Call, project: str, namespace: argparse.Namespace) 
             "relation_type": namespace.type,
         },
     )
-    listing = await call("ce_workitem_relation", {"action": "list", **ids})
+    listing = await call("workitem_relation", {"action": "list", **ids})
     rows = []
     if isinstance(listing, dict):
         rows = (listing.get("dependencies") or {}).get(namespace.type) or []
