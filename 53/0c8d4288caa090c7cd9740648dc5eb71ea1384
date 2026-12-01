@@ -1,0 +1,31 @@
+src/plane_toolchain/migrate/__main__.py
+  s_1d25b74b0affa4::t_a241970a4c72ae 10-14,17,30-58,63-65,70-73
+src/plane_toolchain/migrate/export.py
+  s_1d25b74b0affa4::t_39c83910033987 1-139
+src/plane_toolchain/migrate/inventory.py
+  s_1d25b74b0affa4::t_788f44b1f39c0e 1-136
+src/plane_toolchain/migrate/snapshot.py
+  s_1d25b74b0affa4::t_a74166c5d4e2d9 1-80
+tests/test_migrate_core.py
+  s_1d25b74b0affa4::t_cb38a2ae4b6a21 430
+tests/test_migrate_export.py
+  s_1d25b74b0affa4::t_6fbb33d22e9bbd 1-351
+tests/test_migrate_inventory.py
+  s_1d25b74b0affa4::t_8ecedaad7fc238 1-146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "530c8d4288caa090c7cd9740648dc5eb71ea1384",
+  "prompts": {},
+  "sessions": {
+    "s_1d25b74b0affa4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a6214dba39b2361ad",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
