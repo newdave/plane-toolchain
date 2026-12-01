@@ -1,0 +1,21 @@
+src/plane_toolchain/migrate/rewrite.py
+  s_b54406c96edfb5::t_47b80c05ab0fc2 1-200
+tests/test_migrate_rewrite.py
+  s_b54406c96edfb5::t_80b7676a49f716 1-138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "970011be99326053b38a07f85d2a2b9ebbf13525",
+  "prompts": {},
+  "sessions": {
+    "s_b54406c96edfb5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-aa38a1876b4715d7d",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
