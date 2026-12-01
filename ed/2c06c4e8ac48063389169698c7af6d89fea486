@@ -1,0 +1,27 @@
+scripts/install_project.py
+  s_68d2016de8d04a::t_58f624708df830 63-67
+templates/project/skills/plane-tasks/SKILL.md
+  s_68d2016de8d04a::t_d288622cb30aaa 44-45,51,53,55,59,61,74,76,78,80
+tests/fixtures/plane-tasks-SKILL.md.v2
+  s_68d2016de8d04a::t_a29ce0295166db 1-99
+tests/test_project_install.py
+  s_68d2016de8d04a::t_a0358311db12f6 635
+tests/test_project_skill.py
+  s_68d2016de8d04a::t_f4fd406cdb985f 175,177-179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "ed2c06c4e8ac48063389169698c7af6d89fea486",
+  "prompts": {},
+  "sessions": {
+    "s_68d2016de8d04a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f68bc463-2d21-4104-8979-932a8bffa84b",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
