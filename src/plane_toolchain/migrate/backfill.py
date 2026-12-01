@@ -39,12 +39,12 @@ PHASES = (
     "match",
     "descriptions",
     "parents",
-    "archive",
     "modules",
     "comments",
     "links",
     "relations",
     "pages",
+    "archive",  # last: Cloud hides an archived item from every item route, so nothing may write to it after
 )
 FATAL_STATUS = (401, 403)
 MODULE_BATCH = 50
@@ -143,6 +143,7 @@ class Backfill:
         self._members: dict[str, str] | None = None
         self._page_bodies: dict[str, str] = {}
         self._refs: dict[str, str] | None = None
+        self._archived_items: dict[str, set[str]] = {}
 
     # ---- plumbing ---------------------------------------------------------------
     def _read(self, scope: str, kind: str) -> list:
@@ -353,6 +354,20 @@ class Backfill:
         """Ids of archived objects, from an `archived-*` list route."""
         return {r["id"] for r in self.c.get_all(f"projects/{cloud_pid}/{route}/") if r.get("id")}
 
+    def _archived_item_ids(self, cloud_pid: str, fresh: bool = False) -> set[str]:
+        """Archived work items of a project, read once and cached (the item routes 404)."""
+        if fresh or cloud_pid not in self._archived_items:
+            self._archived_items[cloud_pid] = self._archived_ids(cloud_pid, "archived-work-items")
+        return self._archived_items[cloud_pid]
+
+    def _item_archived(self, cloud_pid: str, cid: str) -> bool:
+        try:
+            return bool(self.c.get(f"projects/{cloud_pid}/work-items/{cid}/").get("archived_at"))
+        except ApiError as exc:
+            if exc.status != 404:
+                raise
+            return cid in self._archived_item_ids(cloud_pid, fresh=True)
+
     def _archive_once(self, post_path: str, is_archived: Callable[[], bool]) -> bool:
         """POST an archive. Return True if the object is archived afterwards.
 
@@ -388,7 +403,15 @@ class Backfill:
                     if groups is None:
                         groups = self._state_groups(cloud_pid)
                     path = f"projects/{cloud_pid}/work-items/{cid}/"
-                    item = self.c.get(path)
+                    try:
+                        item = self.c.get(path)
+                    except ApiError as exc:
+                        # Cloud answers 404 for an archived item: adopt it from the archived list.
+                        if exc.status == 404 and cid in self._archived_item_ids(cloud_pid):
+                            self.state.put("archive", ce_id, cid)
+                            self.res.count("archive.already")
+                            return
+                        raise
                     if item.get("archived_at"):
                         self.state.put("archive", ce_id, cid)
                         self.res.count("archive.already")
@@ -402,8 +425,10 @@ class Backfill:
                         )
                         return
                     done = self._archive_once(
-                        f"{path}archive/", lambda: bool(self.c.get(path).get("archived_at"))
+                        f"{path}archive/",
+                        lambda: self._item_archived(cloud_pid, cid),
                     )
+                    self._archived_items.setdefault(cloud_pid, set()).add(cid)
                     self.state.put("archive", ce_id, cid)
                     self.res.count("archive.items" if done else "archive.already")
 

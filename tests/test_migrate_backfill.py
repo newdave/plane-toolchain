@@ -51,6 +51,7 @@ class FakeCloud:
         self.archived_cycles: set[str] = set()
         self.archived_modules: set[str] = set()
         self.archived_pages: set[str] = set()
+        self.archived_items: set[str] = set()  # Cloud hides these: 404 on every item route
         self.fail: dict[tuple[str, str], int] = {}  # (method, path regex) -> status
         self.n = 0
 
@@ -73,7 +74,14 @@ class FakeCloud:
     def route(self, method, path, body):
         page = {"next_page_results": False}
         if method == "GET" and path == "projects/cloud-p/work-items/":
-            return httpx2.Response(200, json={"results": list(self.items.values()), **page})
+            rows = [i for k, i in self.items.items() if k not in self.archived_items]
+            return httpx2.Response(200, json={"results": rows, **page})
+        if method == "GET" and path == "projects/cloud-p/archived-work-items/":
+            rows = [{**self.items[k], "archived_at": "2024-01-01"} for k in self.archived_items]
+            return httpx2.Response(200, json={"results": rows, **page})
+        m = re.fullmatch(r"projects/cloud-p/work-items/(\w+)(/.*)?", path)
+        if m and m[1] in self.archived_items:
+            return httpx2.Response(404, json={"error": "secret-body"})
         m = re.fullmatch(r"projects/cloud-p/work-items/(\w+)/", path)
         if m and method == "GET":
             return httpx2.Response(200, json=self.items[m[1]])
@@ -94,7 +102,9 @@ class FakeCloud:
             return httpx2.Response(200, json={})
         if method == "GET" and path == "projects/cloud-p/states/":
             return httpx2.Response(200, json={"results": self.states, **page})
-        if method == "POST" and re.fullmatch(r"projects/cloud-p/work-items/\w+/archive/", path):
+        m = re.fullmatch(r"projects/cloud-p/work-items/(\w+)/archive/", path)
+        if method == "POST" and m:
+            self.archived_items.add(m[1])
             return httpx2.Response(204)
         if re.fullmatch(r"projects/cloud-p/(cycles|modules)/[\w-]+/archive/", path):
             return httpx2.Response(204)
@@ -891,12 +901,12 @@ def test_default_runs_all_phases_in_order(tmp_path):
         "match",
         "descriptions",
         "parents",
-        "archive",
         "modules",
         "comments",
         "links",
         "relations",
         "pages",
+        "archive",
     ]
     assert state.counts()["workitem"] == 3
 
@@ -979,3 +989,45 @@ def test_mise_task_has_no_virtualenv_leak():
     text = pathlib.Path(__file__).resolve().parents[1].joinpath("mise.toml").read_text()
     block = text.split('[tasks."migrate:backfill"]')[1].split("[tasks.")[0]
     assert "VIRTUAL_ENV = false" in block and "migrate backfill" in block
+
+
+# --- archive runs last and adopts items that 404 (I1) ------------------------------
+
+
+def test_archive_is_the_last_phase_and_runs_after_all_other_writes(tmp_path):
+    assert bf.PHASES[-1] == "archive"
+    b, cloud, state, snap = make(tmp_path)
+    b.run()
+    idx = [
+        i
+        for i, (m, p, _b) in enumerate(cloud.requests)
+        if m == "POST" and p.endswith("/archive/") and "work-items" in p
+    ]
+    assert idx
+    first_archive = idx[0]
+    for i, (m, p, _b) in enumerate(cloud.requests):
+        if m != "GET" and "work-items" in p and "/archive/" not in p:
+            assert i < first_archive, (m, p)
+    # nothing but the archive POST (and its list/reads) touches an item after it archived
+    cw3 = [r for r in cloud.requests[first_archive:] if r[0] != "GET" and "/cw3/" in r[1]]
+    assert [r[1] for r in cw3] == ["projects/cloud-p/work-items/cw3/archive/"]
+
+
+def test_archive_crash_after_post_adopts_via_archived_list(tmp_path):
+    b, cloud, state, snap = make(tmp_path)
+    b.run(["match"])
+    cloud.archived_items.add("cw3")  # the POST landed, then the tool died before saving State
+    res = b.run(["archive"])
+    assert not [w for w in cloud.writes() if w[1].endswith("work-items/cw3/archive/")]
+    assert state.get("archive", W3) == "cw3"
+    assert res.errors == []
+    assert cloud.of("GET", "archived-work-items/")
+    # the archived list is read once per project, not once per item
+    assert len(cloud.of("GET", "archived-work-items/")) == 1
+
+
+def test_archive_post_then_404_reread_counts_as_archived(tmp_path):
+    b, res, cloud, state = run(tmp_path, "match", "archive")
+    assert "cw3" in cloud.archived_items
+    assert state.get("archive", W3) == "cw3"
+    assert res.errors == []

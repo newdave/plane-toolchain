@@ -183,6 +183,11 @@ class Verify:
         comments = self._expected(ident, "comments")
         links = self._expected(ident, "links")
         self._seen = {}
+        # Cloud answers 404 for an archived item on every item route: read those from the list.
+        self._arch = self._try(lambda: self.c.get_all(f"projects/{cloud_pid}/archived-work-items"))
+        self._arch_rows = (
+            {r["id"]: r for r in self._arch[1] if r.get("id")} if self._arch[0] else {}
+        )
         for row in rows:
             self._item(ident, cloud_pid, row, refs[row["id"]], cycles, modules, comments, links)
         self._totals(ident, cloud_pid, rows)
@@ -204,7 +209,7 @@ class Verify:
         for r in listed:
             if r.get("id"):
                 cloud.setdefault(r["id"], r)
-        ok, arch = self._try(lambda: self.c.get_all(f"projects/{cloud_pid}/archived-work-items"))
+        ok, arch = self._arch
         if ok:
             for r in arch:
                 if r.get("id"):
@@ -259,6 +264,10 @@ class Verify:
             return
         path = f"projects/{cloud_pid}/work-items/{cid}/"
         ok, cloud = self._try(lambda: self.c.get(path))
+        from_list = False
+        if not ok and cloud == 404 and cid in self._arch_rows:
+            ok, cloud, from_list = True, {**self._arch_rows[cid]}, True
+            cloud["archived_at"] = cloud.get("archived_at") or "archived"
         if not ok or not isinstance(cloud, dict):
             self._bad(ident, ref, "missing", f"Cloud item unreadable (HTTP {cloud})")
             return
@@ -275,7 +284,11 @@ class Verify:
         if _digest(desc) != _digest(want):
             self._bad(ident, ref, "description", f"digest {_digest(desc)} != {_digest(want)}")
         self._flags(ident, ref, desc)
-        self._children(ident, cloud_pid, ref, ce_id, cid, comments, links)
+        if from_list:
+            if comments.get(ce_id) or links.get(ce_id):
+                self._skip(ident, ref, "archived item: comments and links routes not readable")
+        else:
+            self._children(ident, cloud_pid, ref, ce_id, cid, comments, links)
         self._membership(ident, cloud_pid, ref, row, cid, cycles, modules)
 
     def _fields(self, ident: str, ref: str, row: dict, cloud: dict) -> None:
@@ -330,7 +343,7 @@ class Verify:
         if row.get("parent"):
             want = self.state.get("workitem", self.bf._resolve(row["parent"]) or "")
             if not want:
-                self._skip(ident, ref, "parent has no Cloud match")
+                self._bad(ident, ref, "parent", "CE parent has no Cloud match")
                 return
         have = _ref_id(cloud.get("parent")) if cloud.get("parent") else None
         if have != want:

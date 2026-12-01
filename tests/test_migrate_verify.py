@@ -31,6 +31,7 @@ class FakeCloud:
     def __init__(self):
         self.requests: list[tuple[str, str]] = []
         self.archived_404 = False
+        self.hide_archived = False  # real Cloud: archived items 404 on every item route
         self.stray_archived: list[dict] = []
         self.items = {
             "cw1": {
@@ -103,8 +104,13 @@ class FakeCloud:
         if path == "projects/cloud-p/archived-work-items":
             if self.archived_404:
                 return httpx2.Response(404, json={})
-            rows = [i for i in self.items.values() if i.get("archived_at")] + self.stray_archived
+            rows = [
+                i for k, i in self.items.items() if i.get("archived_at") and k not in self.missing
+            ] + self.stray_archived
             return httpx2.Response(200, json={"results": rows, **page})
+        m = re.fullmatch(r"projects/cloud-p/work-items/(\w+)(/.*)?", path)
+        if self.hide_archived and m and (self.items.get(m[1]) or {}).get("archived_at"):
+            return httpx2.Response(404, json={"error": "secret-body"})
         if path == "projects/cloud-p/work-items/":
             return httpx2.Response(200, json={"results": list(self.items.values()), **page})
         m = re.fullmatch(r"projects/cloud-p/work-items/(\w+)/", path)
@@ -587,11 +593,12 @@ def test_unmapped_state_parent_cycle_and_module_are_skips(tmp_path):
     reasons = " ".join(s.reason for s in res.skips)
     for text in (
         "state has no Cloud mapping",
-        "parent has no Cloud match",
         "module has no Cloud mapping",
         "relation endpoint",
     ):
         assert text in reasons
+    # a CE parent with no Cloud mapping is a mismatch, never a skip
+    assert any(m.kind == "parent" and "no Cloud match" in m.detail for m in res.mismatches)
 
 
 def test_unmapped_cycle_is_skip(tmp_path):
@@ -702,3 +709,34 @@ def test_archived_route_404_is_skip_not_failure(tmp_path):
     res = v.run()
     assert res.ok
     assert any("archived totals came only from mapped items" in s.reason for s in res.skips)
+
+
+def test_archived_items_that_404_on_the_item_route_are_read_from_the_archived_list(tmp_path):
+    v, cloud, *_ = make(tmp_path)
+    cloud.hide_archived = True
+    res = v.run()
+    assert "missing" not in kinds(res)
+    assert res.mismatches == []
+    assert res.counts["items.checked"] == 3
+    assert res.idmap["AAA"]["AAA-3"] == "AAA-13"  # sequence id came from the archived list
+    assert {r[0] for r in cloud.requests} == {"GET"}
+    # archived-only children are not readable: reported as skips, not as mismatches
+    assert any("archived item" in s.reason for s in res.skips)
+
+
+def test_archived_item_missing_from_both_routes_is_still_missing(tmp_path):
+    v, cloud, *_ = make(tmp_path)
+    cloud.hide_archived = True
+    cloud.missing.add("cw3")  # 404 on the item route and absent from the archived list
+    res = v.run()
+    assert "missing" in kinds(res)
+
+
+def test_ce_parent_without_cloud_mapping_is_a_mismatch(tmp_path):
+    v, cloud, snap, state = make(tmp_path)
+    rows = snap.read("AAA", "work_items")
+    child = next(r for r in rows if r.get("parent"))
+    parent_ce = child["parent"]
+    state.drop("workitem", parent_ce)
+    res = v.run()
+    assert any(m.kind == "parent" and "no Cloud match" in m.detail for m in res.mismatches)
