@@ -66,6 +66,42 @@ def test_limiter_header_pacing_waits_for_reset():
     assert clock.sleeps == [30.0]
 
 
+def test_limiter_halves_on_throttle_down_to_floor():
+    clock = Clock()
+    lim = http.Limiter(400, clock.time, clock.sleep, clock.time)
+    assert lim.rpm == 400
+    lim.throttled()
+    assert lim.rpm == 200
+    for _ in range(20):
+        lim.throttled()
+    assert lim.rpm == http.MIN_RPM
+
+
+def test_limiter_recovers_gradually_to_target_only():
+    clock = Clock()
+    lim = http.Limiter(400, clock.time, clock.sleep, clock.time)
+    lim.throttled()
+    lim.succeeded()
+    assert 200 < lim.rpm < 210
+    for _ in range(1000):
+        lim.succeeded()
+    assert lim.rpm == 400
+
+
+def test_client_slows_after_429_and_retries_more_than_5xx_budget():
+    calls = []
+
+    def handler(req):
+        calls.append(1)
+        if len(calls) <= http.MAX_RETRIES + 2:
+            return httpx2.Response(429)
+        return ok({"id": "z"})
+
+    c, clock = make(handler, rpm=400)
+    assert c.get("x/") == {"id": "z"}
+    assert c._limiters[0].rpm < 400
+
+
 def test_limiter_ignores_bad_or_positive_headers():
     clock = Clock()
     lim = http.Limiter(6000, clock.time, clock.sleep, clock.time)

@@ -15,6 +15,11 @@ MAX_RETRIES = 5
 BACKOFF_BASE = 1.0
 BACKOFF_CAP = 30.0
 MAX_WAIT = 300.0
+# Adaptive pacing: start at the target rate, halve on each 429, recover a little on
+# each success. 429s get a larger retry budget than other failures.
+MIN_RPM = 10.0
+RECOVER_STEP = 0.02  # fraction of the gap to target regained per success
+MAX_429_RETRIES = 12
 # Errors raised before any request bytes are sent: safe to retry for writes.
 _PRE_SEND = (httpx2.ConnectError, httpx2.ConnectTimeout)
 
@@ -30,7 +35,8 @@ class ApiError(RuntimeError):
 
 
 class Limiter:
-    """Paces one key: a fixed rpm interval plus server-reported remaining/reset."""
+    """Paces one key: an adaptive rpm (halves on 429, recovers toward the target on
+    success) plus server-reported remaining/reset."""
 
     def __init__(
         self,
@@ -39,9 +45,21 @@ class Limiter:
         sleep: Callable[[float], None] = time.sleep,
         wall: Callable[[], float] = time.time,
     ):
-        self.interval = 60.0 / rpm
+        self.target = float(rpm)
+        self.rpm = float(rpm)
         self.clock, self.sleep, self.wall = clock, sleep, wall
         self._next = 0.0  # monotonic time before which no request may start
+
+    @property
+    def interval(self) -> float:
+        return 60.0 / self.rpm
+
+    def throttled(self) -> None:
+        self.rpm = max(MIN_RPM, self.rpm / 2)
+
+    def succeeded(self) -> None:
+        if self.rpm < self.target:
+            self.rpm = min(self.target, self.rpm + (self.target - self.rpm) * RECOVER_STEP + 1)
 
     def wait_time(self) -> float:
         return max(0.0, self._next - self.clock())
@@ -122,7 +140,8 @@ class ReadClient:
 
     def _request(self, method: str, url: str, *, retry_5xx: bool, auth: bool = True, **kw):
         label = f"{method} {urlsplit(url).path}"
-        for attempt in range(MAX_RETRIES + 1):
+        attempt = throttles = 0
+        while True:
             idx = self._pick()
             limiter = self._limiters[idx]
             limiter.acquire()
@@ -134,24 +153,29 @@ class ReadClient:
                 if last:
                     raise ApiError(f"{label} failed: {type(exc).__name__}") from None
                 self._sleep(self._backoff(attempt))
+                attempt += 1
                 continue
             except httpx2.TransportError as exc:
                 if not retry_5xx or last:
                     raise ApiError(f"{label} failed: {type(exc).__name__}") from None
                 self._sleep(self._backoff(attempt))
+                attempt += 1
                 continue
             limiter.observe(resp.headers)
             if resp.status_code == 429:
-                if last:
+                limiter.throttled()
+                if throttles >= MAX_429_RETRIES:
                     raise ApiError(f"{label} rate limited (429)", status=429)
                 try:
                     wait = float(resp.headers.get("retry-after"))
                 except (TypeError, ValueError):
-                    wait = self._backoff(attempt)
+                    wait = self._backoff(throttles)
                 limiter.block_for(wait)
+                throttles += 1
                 continue
             if resp.status_code >= 500 and retry_5xx and not last:
                 self._sleep(self._backoff(attempt))
+                attempt += 1
                 continue
             if 300 <= resp.status_code < 400:
                 raise ApiError(
@@ -163,6 +187,7 @@ class ReadClient:
                     status=resp.status_code,
                     body=resp.text[:200],
                 )
+            limiter.succeeded()
             return resp
         raise ApiError(f"{label} failed")  # pragma: no cover
 

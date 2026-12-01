@@ -31,7 +31,7 @@ COMMANDS = (
     "verify",
     "status",
 )
-CE_RPM = 60  # CE API_KEY_RATE_LIMIT default
+CE_RPM = 400  # target; the limiter halves on each 429 and recovers gradually
 CLOUD_RPM = 600  # Cloud measured about 1000 per minute per key; stay under
 
 
