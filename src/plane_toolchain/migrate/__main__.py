@@ -7,6 +7,7 @@ import os
 import sys
 from collections.abc import Sequence
 
+from plane_toolchain.migrate.archived import ArchivedError, import_archived
 from plane_toolchain.migrate.backfill import PHASES, Backfill, BackfillError
 from plane_toolchain.migrate.config import ConfigError, _https, _slug, load_config
 from plane_toolchain.migrate.csv_export import CsvError, export_all
@@ -18,7 +19,17 @@ from plane_toolchain.migrate.setup import Setup, SetupError
 from plane_toolchain.migrate.snapshot import Snapshot
 from plane_toolchain.migrate.state import State, ensure_data_dir
 
-COMMANDS = ("export", "inventory", "setup", "csv", "backfill", "import", "verify", "status")
+COMMANDS = (
+    "export",
+    "import-archived",
+    "inventory",
+    "setup",
+    "csv",
+    "backfill",
+    "import",
+    "verify",
+    "status",
+)
 CE_RPM = 60  # CE API_KEY_RATE_LIMIT default
 CLOUD_RPM = 600  # Cloud measured about 1000 per minute per key; stay under
 
@@ -50,6 +61,26 @@ def _export(project: str | None) -> int:
     for key, reasons in result["partial_unavailable"].items():
         for reason in reasons:
             print(f"partially unavailable: {key}: {reason}")
+    return 0
+
+
+def _import_archived(zip_path: str) -> int:
+    cfg = load_config(need_ce=False, need_cloud=False)
+    try:
+        with open(zip_path, "rb") as fh:
+            data = fh.read()
+        res = import_archived(Snapshot(cfg.data_dir), data)
+    except (OSError, ArchivedError) as exc:
+        reason = exc.strerror if isinstance(exc, OSError) else exc
+        print(f"error: {reason}", file=sys.stderr)
+        return 1
+    for ident, n in res.imported.items():
+        skipped = res.skipped_active.get(ident, 0)
+        print(f"{ident}: {n} archived work item(s) stored; {skipped} already in the API snapshot")
+    if res.unmatched_people:
+        print(f"unmatched people (dropped from rows): {', '.join(res.unmatched_people)}")
+    for n in res.notes:
+        print(f"note: {n}")
     return 0
 
 
@@ -151,6 +182,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         p = sub.add_parser(name)
         if name == "export":
             p.add_argument("--project", metavar="IDENT", help="export only this project identifier")
+        if name == "import-archived":
+            p.add_argument("--zip", required=True, metavar="PATH", help="CE workspace export zip")
         if name in ("setup", "csv", "backfill"):
             p.add_argument("--project", metavar="IDENT", help="only this project identifier")
         if name == "backfill":
@@ -161,6 +194,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _status()
         if args.command == "export":
             return _export(args.project)
+        if args.command == "import-archived":
+            return _import_archived(args.zip)
         if args.command == "setup":
             return _setup(args.project)
         if args.command == "csv":

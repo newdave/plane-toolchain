@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from plane_toolchain.migrate.archived import ARCHIVED_KIND
 from plane_toolchain.migrate.snapshot import (
     WORKSPACE,
     Snapshot,
@@ -16,6 +17,7 @@ _IMG = re.compile(r"<img\b", re.IGNORECASE)
 COLUMNS = (
     "work_items_active",
     "work_items_archived",
+    "archived_export",
     "comments",
     "links",
     "relations",
@@ -68,6 +70,12 @@ def _project(snap: Snapshot, ident: str) -> dict:
         row["work_items_archived"] = len(flagged)
     if archived is not None:
         row["work_items_archived"] = (row["work_items_archived"] or 0) + len(archived)
+    if snap.is_complete(ident, ARCHIVED_KIND):
+        exported = snap.read(ident, ARCHIVED_KIND) or []
+        row["archived_export"] = len(exported)
+        row["work_items_archived"] = (row["work_items_archived"] or 0) + len(exported)
+    else:
+        row["archived_export"] = "not imported"
     for kind in ("cycles", "modules", "pages", "states", "labels"):
         if data[kind] is not None:
             row[kind] = len(data[kind])
@@ -103,7 +111,7 @@ def _project(snap: Snapshot, ident: str) -> dict:
 
 def build_inventory(snap: Snapshot) -> dict:
     projects = {ident: _project(snap, ident) for ident in sorted(snap.manifest["projects"])}
-    totals = {c: sum(p[c] or 0 for p in projects.values()) for c in COLUMNS}
+    totals = {c: sum(p[c] for p in projects.values() if isinstance(p[c], int)) for c in COLUMNS}
     members = snap.read(WORKSPACE, "members")
     return {
         "started_at": snap.manifest.get("started_at"),

@@ -12,6 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from plane_toolchain.migrate.archived import ARCHIVED_KIND
 from plane_toolchain.migrate.snapshot import WORKSPACE, Snapshot, write_private_text
 from plane_toolchain.migrate.state import State
 
@@ -31,7 +32,8 @@ COLUMNS = (
 )
 PRIORITIES = ("urgent", "high", "medium", "low", "none")
 MARKER_FORMAT = "[ce:{}]"
-MARKER_RE = re.compile(r"\[ce:([0-9a-fA-F-]{36})\]")
+# A CE work item UUID (API) or `PROJ-n` (rows from the UI export, which carries no UUIDs).
+MARKER_RE = re.compile(r"\[ce:([0-9a-fA-F-]{36}|[A-Za-z][A-Za-z0-9_]*-\d+)\]")
 
 
 class CsvError(RuntimeError):
@@ -125,8 +127,10 @@ class RowBuilder:
             for i in item.get("labels") or []
             if i in self.labels
         ]
-        cycle = self._name("cycle", self.cycle_of.get(item["id"], ""))
-        module = self._name("module", self.module_of.get(item["id"], ""))
+        cycle = self._name("cycle", self.cycle_of.get(item["id"]) or item.get("cycle_name") or "")
+        module = self._name(
+            "module", self.module_of.get(item["id"]) or item.get("module_name") or ""
+        )
         return [
             item.get("name") or "",
             description,
@@ -189,6 +193,15 @@ def export_project(
         notes.append("archived work items unavailable from CE; none included")
     seen = {i.get("id") for i in items}
     items += [i for i in archived if i.get("id") not in seen]
+    exported = _list(snap, ident, ARCHIVED_KIND)
+    if snap.is_complete(ident, ARCHIVED_KIND):
+        seen = {i.get("id") for i in items}
+        items += [i for i in exported if i.get("id") not in seen]
+    else:
+        notes.append(
+            "archived work items not imported; run `import-archived --zip PATH` "
+            "to include them (active items only)"
+        )
     if extra_items:
         seen = {i.get("id") for i in items}
         items += [i for i in extra_items() if i.get("id") not in seen]
@@ -204,9 +217,9 @@ def export_project(
     path = snap.data_dir / "csv" / f"{ident}.csv"
     write_private_text(path, render_csv(rows))
     comma_names = {k: sorted(v) for k, v in sorted(builder.comma_names.items())}
-    return CsvResult(
-        ident, len(rows), path, sorted(set(builder.dropped.values())), notes, comma_names
-    )
+    dropped = set(builder.dropped.values())
+    dropped.update(n for i in exported for n in i.get("dropped_names") or [])
+    return CsvResult(ident, len(rows), path, sorted(dropped), notes, comma_names)
 
 
 def export_all(snap: Snapshot, state: State, only_project: str | None = None) -> list[CsvResult]:

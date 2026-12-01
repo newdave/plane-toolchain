@@ -26,6 +26,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from plane_toolchain.migrate.archived import ARCHIVED_KIND
 from plane_toolchain.migrate.csv_export import MARKER_RE
 from plane_toolchain.migrate.http import ApiError, WriteClient
 from plane_toolchain.migrate.rewrite import RewriteContext, rewrite_html
@@ -93,6 +94,14 @@ def find_marker(row: dict) -> str | None:
     return None
 
 
+def _plain_html(text: str) -> str:
+    """Plain text as HTML: blank-line separated paragraphs, single newlines as <br>."""
+    paras = [p for p in re.split(r"\n\s*\n", text.replace("\r\n", "\n").strip()) if p.strip()]
+    if not paras:
+        return "<p></p>"
+    return "".join(f"<p>{htmllib.escape(p.strip()).replace(chr(10), '<br>')}</p>" for p in paras)
+
+
 def canonical_relation(kind: str, a: str, b: str) -> tuple[str, str, str]:
     """`a <kind> b` as (canonical Cloud kind, x, y) meaning `x <canonical> y`."""
     canon, swap = RELATION_CANON[kind]
@@ -128,6 +137,7 @@ class Backfill:
         self.res = BackfillResult()
         self._members: dict[str, str] | None = None
         self._page_bodies: dict[str, str] = {}
+        self._refs: dict[str, str] | None = None
 
     # ---- plumbing ---------------------------------------------------------------
     def _read(self, scope: str, kind: str) -> list:
@@ -152,11 +162,28 @@ class Backfill:
         return out
 
     def _items(self, ident: str) -> list[dict]:
+        """Snapshot work items, then archived-export rows (their id is the `PROJ-n` marker)."""
         rows = {r["id"]: r for r in self._read(ident, "work_items") if r.get("id")}
-        for r in self._read(ident, "archived_work_items"):
-            if r.get("id"):
-                rows.setdefault(r["id"], r)
+        for kind in ("archived_work_items", ARCHIVED_KIND):
+            for r in self._read(ident, kind):
+                if r.get("id"):
+                    rows.setdefault(r["id"], r)
         return list(rows.values())
+
+    def _exported(self, ident: str) -> list[dict]:
+        return [r for r in self._read(ident, ARCHIVED_KIND) if r.get("id")]
+
+    def _resolve(self, ref: str | None) -> str | None:
+        """A `PROJ-n` reference as the key State uses: the CE UUID of an active item, else the
+        reference itself (archived export rows are keyed by `PROJ-n`)."""
+        if self._refs is None:
+            self._refs = {}
+            for ident in self.snap.manifest.get("projects") or {}:
+                for kind in ("work_items", "archived_work_items"):
+                    for r in self._read(ident, kind):
+                        if r.get("id") and isinstance(r.get("sequence_id"), int):
+                            self._refs[f"{ident}-{r['sequence_id']}"] = r["id"]
+        return self._refs.get(ref, ref) if ref else None
 
     def _guard(self, phase: str, ident: str, ref: str, fn: Callable[[], None]) -> bool:
         """Run one object's writes; record a failure and carry on, except 401/403."""
@@ -198,6 +225,9 @@ class Backfill:
                 raise BackfillError(f"unknown phase '{p}'; phases: {', '.join(PHASES)}")
         projects = self._projects(only_project)
         self.res = BackfillResult()
+        for ident, _ce_pid, _cloud_pid in projects:
+            if not self.snap.is_complete(ident, ARCHIVED_KIND):
+                self.res.report("archived_not_imported", ident)
         for phase in (p for p in PHASES if p in chosen):
             self.log(f"phase {phase}")
             getattr(self, f"_phase_{phase}")(projects)
@@ -246,8 +276,7 @@ class Backfill:
         text = row.get("description_html")
         if text and text.strip():
             return text
-        plain = (row.get("description_stripped") or "").strip()
-        return f"<p>{htmllib.escape(plain)}</p>" if plain else "<p></p>"
+        return _plain_html(row.get("description_stripped") or "")
 
     def _phase_descriptions(self, projects) -> None:
         for ident, _ce_pid, cloud_pid in projects:
@@ -270,7 +299,7 @@ class Backfill:
     def _phase_parents(self, projects) -> None:
         for ident, _ce_pid, cloud_pid in projects:
             for row in self._items(ident):
-                ce_id, parent = row["id"], row.get("parent")
+                ce_id, parent = row["id"], self._resolve(row.get("parent"))
                 cid = self.state.get("workitem", ce_id)
                 if not parent or not cid or self.state.get("parent", ce_id):
                     continue
@@ -437,8 +466,32 @@ class Backfill:
             self._archive_modules(ident, cloud_pid)
 
     # ---- comments ---------------------------------------------------------------
+    def _entries(self, ident: str, kind: str) -> list[dict]:
+        """Per-work-item entries from the API snapshot plus ones built from archived rows."""
+        out = list(self._read(ident, kind))
+        for r in self._exported(ident):
+            a = r["id"]
+            if kind == "comments" and r.get("comments"):
+                items = [
+                    {
+                        "id": f"{a}#c{n}",
+                        "comment_html": _plain_html(c["comment"]),
+                        "created_at": c.get("created_at") or "",
+                        "author_name": c.get("created_by") or "",
+                    }
+                    for n, c in enumerate(r["comments"])
+                ]
+                out.append({"issue_id": a, "items": items})
+            elif kind == "links" and r.get("links"):
+                items = [{"id": f"{a}#l{n}", "url": u} for n, u in enumerate(r["links"])]
+                out.append({"issue_id": a, "items": items})
+            elif kind == "relations" and r.get("relations"):
+                rel = {k: [self._resolve(v) for v in vs] for k, vs in r["relations"].items()}
+                out.append({"issue_id": a, "items": rel})
+        return out
+
     def _per_issue(self, ident: str, kind: str):
-        for entry in self._read(ident, kind):
+        for entry in self._entries(ident, kind):
             ce_issue = entry.get("issue_id")
             if entry.get("error") or not isinstance(entry.get("items"), list):
                 self.res.report(
@@ -484,7 +537,8 @@ class Backfill:
             self.state.put("comment", ce_id, existing[ce_id])
             self.res.count("comments.adopted")
             return
-        name = htmllib.escape(self._author(c.get("actor") or c.get("created_by")))
+        author = c.get("author_name") or self._author(c.get("actor") or c.get("created_by"))
+        name = htmllib.escape(author)
         prefix = f"<p><em>Originally by {name} on {htmllib.escape(c.get('created_at') or 'unknown time')} (CE)</em></p>"
         body = {
             "comment_html": prefix
@@ -554,7 +608,7 @@ class Backfill:
                     owner[r["id"]] = (ident, cloud_pid)
         wanted: dict[tuple[str, str, str], str] = {}
         for ident, _ce_pid, _cloud_pid in projects:
-            for entry in self._read(ident, "relations"):
+            for entry in self._entries(ident, "relations"):
                 a = entry.get("issue_id")
                 items = entry.get("items")
                 if entry.get("error") or not isinstance(items, dict):
