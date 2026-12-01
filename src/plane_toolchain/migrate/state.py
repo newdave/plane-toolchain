@@ -48,6 +48,11 @@ class State:
         self._ids.setdefault(kind, {})[ce_id] = cloud_id
         self.save()
 
+    def drop(self, kind: str, ce_id: str) -> None:
+        if ce_id in self._ids.get(kind, {}):
+            del self._ids[kind][ce_id]
+            self.save()
+
     def items(self, kind: str) -> dict[str, str]:
         return dict(self._ids.get(kind, {}))
 

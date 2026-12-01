@@ -108,6 +108,11 @@ class FakeCloud:
             row = {"id": f"cc{self.n}", **body}
             self.comments.setdefault(m[1], []).append(row)
             return httpx2.Response(201, json=row)
+        m = re.fullmatch(r"projects/cloud-p/work-items/(\w+)/comments/(\w+)/", path)
+        if m and method == "PATCH":
+            row = next(c for c in self.comments[m[1]] if c["id"] == m[2])
+            row.update(body)
+            return httpx2.Response(200, json=row)
         m = re.fullmatch(r"projects/cloud-p/work-items/(\w+)/links/", path)
         if m:
             if method == "GET":
@@ -777,6 +782,103 @@ def test_page_links_in_work_items_refreshed_after_pages(tmp_path):
     b.run()
     body = cloud.items["cw1"]["description_html"]
     assert "cloudws/projects/cloud-p/pages/" in body and "ce.example.test" not in body
+
+
+# --- rewrites retried once their targets are mapped (I3/M4) -----------------------
+
+
+OTHER = "https://ce.example.test/cews/projects/other-p/issues/other-w"
+
+
+def _map_other(state):
+    state.put("project", "other-p", "cloud-q")
+    state.put("workitem", "other-w", "cwo")
+
+
+def _count_writes(cloud):
+    return len(cloud.writes())
+
+
+def test_description_with_unmapped_link_is_retried_after_mapping(tmp_path):
+    b, cloud, state, snap = make(tmp_path)
+    snap.write(
+        "AAA",
+        "work_items",
+        [item(W1, description_html=f'<p><a href="{OTHER}">o</a></p>'), item(W2), item(W3)],
+        count=3,
+    )
+    res = b.run(["match", "descriptions"])
+    assert res.reports["unmapped_link"] == [f"AAA {W1} issue:other-w"]
+    assert OTHER in cloud.items["cw1"]["description_html"]
+    n = _count_writes(cloud)
+    b.run(["descriptions"])  # still unmapped: same body, no write
+    assert _count_writes(cloud) == n
+    _map_other(state)
+    b.run(["descriptions"])
+    assert "projects/cloud-q/issues/cwo" in cloud.items["cw1"]["description_html"]
+    assert OTHER not in cloud.items["cw1"]["description_html"]
+    n = _count_writes(cloud)
+    b.run(["descriptions"])
+    assert _count_writes(cloud) == n
+
+
+def test_comment_with_unmapped_link_is_retried_after_mapping(tmp_path):
+    b, cloud, state, snap = make(tmp_path)
+    snap.write(
+        "AAA",
+        "comments",
+        [
+            {
+                "issue_id": W1,
+                "items": [
+                    {
+                        "id": "k1",
+                        "comment_html": f'<p><a href="{OTHER}">o</a></p>',
+                        "actor": "u1",
+                        "created_at": "2024-03-01T00:00:00Z",
+                    }
+                ],
+            }
+        ],
+        count=1,
+    )
+    b.run(["match", "comments"])
+    assert len(cloud.of("POST", "comments/")) == 1
+    assert OTHER in cloud.comments["cw1"][0]["comment_html"]
+    n = _count_writes(cloud)
+    b.run(["comments"])
+    assert _count_writes(cloud) == n
+    _map_other(state)
+    b.run(["comments"])
+    assert len(cloud.of("POST", "comments/")) == 1  # patched, not re-created
+    row = cloud.comments["cw1"][0]
+    assert "projects/cloud-q/issues/cwo" in row["comment_html"]
+    assert row["comment_html"].startswith("<p><em>Originally by One")
+    n = _count_writes(cloud)
+    b.run(["comments"])
+    assert _count_writes(cloud) == n
+
+
+def test_page_with_unmapped_link_is_retried_after_mapping(tmp_path):
+    b, cloud, state, snap = make(tmp_path)
+    snap.write(
+        "AAA",
+        "pages",
+        [{"id": "pa", "name": "A", "description_html": f'<p><a href="{OTHER}">o</a></p>'}],
+        count=1,
+    )
+    b.run(["match", "pages"])
+    assert OTHER in cloud.pages[0]["description_html"]
+    n = _count_writes(cloud)
+    b.run(["pages"])
+    assert _count_writes(cloud) == n
+    _map_other(state)
+    b.run(["pages"])
+    assert "projects/cloud-q/issues/cwo" in cloud.pages[0]["description_html"]
+    assert len(cloud.of("POST", r"pages/$")) == 1
+    n = _count_writes(cloud)
+    b.run(["pages"])
+    assert _count_writes(cloud) == n
 
 
 # --- run / cli -----------------------------------------------------------------

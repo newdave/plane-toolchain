@@ -21,6 +21,7 @@ Cloud routes (SDK 0.3.3, relative to /api/v1/workspaces/<slug>/, trailing slash 
 
 from __future__ import annotations
 
+import hashlib
 import html as htmllib
 import re
 from collections.abc import Callable
@@ -202,6 +203,29 @@ class Backfill:
         return True
 
     def _rewrite(self, phase: str, ident: str, ref: str, text: str) -> str:
+        return self._rewrite_r(phase, ident, ref, text).html
+
+    @staticmethod
+    def _unresolved(r, pages: bool) -> bool:
+        """Unmapped mentions or work-item links. Page links count only where `pages` is set:
+        Pages do not exist yet when descriptions and new Pages are written, and the Page link
+        refresh fixes them later in the same run."""
+        links = [u for u in r.unmapped_links if pages or not u.startswith("page:")]
+        return bool(links or r.unmapped_mentions)
+
+    @staticmethod
+    def _digest(text: str) -> str:
+        return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+    def _track(self, kind: str, ce_id: str, r, pages: bool = False) -> None:
+        """Record that a written body still holds unmapped references (by body digest), so a
+        rerun retries it once the targets are mapped; clear the record when it is clean."""
+        if self._unresolved(r, pages):
+            self.state.put(kind, ce_id, self._digest(r.html))
+        else:
+            self.state.drop(kind, ce_id)
+
+    def _rewrite_r(self, phase: str, ident: str, ref: str, text: str):
         r = rewrite_html(text, self.ctx)
         self.res.count(f"{phase}.images", r.images)
         self.res.count(f"{phase}.mentions", r.mentions)
@@ -210,7 +234,7 @@ class Backfill:
             self.res.report("unmapped_mention", f"{ident} {ref} {m}")
         for ln in r.unmapped_links:
             self.res.report("unmapped_link", f"{ident} {ref} {ln}")
-        return r.html
+        return r
 
     def _author(self, user_id) -> str:
         if self._members is None:
@@ -286,15 +310,20 @@ class Backfill:
         for ident, _ce_pid, cloud_pid in projects:
             for row in self._items(ident):
                 ce_id, cid = row["id"], self.state.get("workitem", row["id"])
-                if not cid or self.state.get("description", ce_id):
+                done = self.state.get("description", ce_id)
+                pending = self.state.get("description_unresolved", ce_id)
+                if not cid or (done and pending is None):
                     continue
-                body = self._rewrite("descriptions", ident, ce_id, self._description_html(row))
+                r = self._rewrite_r("descriptions", ident, ce_id, self._description_html(row))
+                if done and pending == self._digest(r.html):
+                    continue  # still unresolved, same body: nothing new to write
 
-                def patch(cid=cid, body=body, ce_id=ce_id, cloud_pid=cloud_pid):
+                def patch(cid=cid, r=r, ce_id=ce_id, cloud_pid=cloud_pid):
                     self.c.patch(
-                        f"projects/{cloud_pid}/work-items/{cid}/", {"description_html": body}
+                        f"projects/{cloud_pid}/work-items/{cid}/", {"description_html": r.html}
                     )
                     self.state.put("description", ce_id, cid)
+                    self._track("description_unresolved", ce_id, r)
                     self.res.count("descriptions.patched")
 
                 self._guard("descriptions", ident, ce_id, patch)
@@ -536,14 +565,16 @@ class Backfill:
                     (c for c in items if c.get("id") and not self.state.get("comment", c["id"])),
                     key=lambda c: c.get("created_at") or "",
                 )
-                if not todo:
-                    continue
                 path = f"projects/{cloud_pid}/work-items/{cid}/comments/"
-                existing = self._existing(ident, ce_issue, path, "external_id")
-                if existing is None:
-                    continue
-                for c in todo:
-                    self._one_comment(ident, path, c, existing)
+                if todo:
+                    existing = self._existing(ident, ce_issue, path, "external_id")
+                    if existing is None:
+                        continue
+                    for c in todo:
+                        self._one_comment(ident, path, c, existing)
+                for c in items:
+                    if c.get("id") and self.state.get("comment_unresolved", c["id"]) is not None:
+                        self._retry_comment(ident, path, c)
 
     def _existing(self, ident: str, ref: str, path: str, key: str) -> dict | None:
         out: dict = {}
@@ -561,12 +592,9 @@ class Backfill:
             self.state.put("comment", ce_id, existing[ce_id])
             self.res.count("comments.adopted")
             return
-        author = c.get("author_name") or self._author(c.get("actor") or c.get("created_by"))
-        name = htmllib.escape(author)
-        prefix = f"<p><em>Originally by {name} on {htmllib.escape(c.get('created_at') or 'unknown time')} (CE)</em></p>"
+        r = self._comment_rewrite(ident, c)
         body = {
-            "comment_html": prefix
-            + self._rewrite("comments", ident, ce_id, c.get("comment_html") or ""),
+            "comment_html": r.html,
             "access": "EXTERNAL" if c.get("access") == "EXTERNAL" else "INTERNAL",
             "external_source": EXTERNAL_SOURCE,
             "external_id": ce_id,
@@ -580,9 +608,34 @@ class Backfill:
             if not row.get("id"):
                 raise ApiError("no id in create response")
             self.state.put("comment", ce_id, row["id"])
+            self._track("comment_unresolved", ce_id, r)
             self.res.count("comments.created")
 
         self._guard("comments", ident, ce_id, post)
+
+    def _comment_rewrite(self, ident: str, c: dict):
+        author = c.get("author_name") or self._author(c.get("actor") or c.get("created_by"))
+        name = htmllib.escape(author)
+        prefix = f"<p><em>Originally by {name} on {htmllib.escape(c.get('created_at') or 'unknown time')} (CE)</em></p>"
+        r = self._rewrite_r("comments", ident, c["id"], c.get("comment_html") or "")
+        r.html = prefix + r.html
+        return r
+
+    def _retry_comment(self, ident: str, path: str, c: dict) -> None:
+        """A created comment kept unmapped references: rewrite it again, PATCH only a new body."""
+        ce_id, ccid = c["id"], self.state.get("comment", c["id"])
+        if not ccid:
+            return
+        r = self._comment_rewrite(ident, c)
+        if self.state.get("comment_unresolved", ce_id) == self._digest(r.html):
+            return
+
+        def patch():
+            self.c.patch(f"{path}{ccid}/", {"comment_html": r.html})
+            self._track("comment_unresolved", ce_id, r)
+            self.res.count("comments.refreshed")
+
+        self._guard("comments", ident, ce_id, patch)
 
     # ---- links ------------------------------------------------------------------
     def _phase_links(self, projects) -> None:
@@ -763,22 +816,29 @@ class Backfill:
         for p in self._ordered_pages(ident):
             ce_id, cid = p["id"], self.state.get("page", p["id"])
             raw = p.get("description_html") or ""
-            if not cid or "/pages/" not in raw or self.state.get("page_refresh", ce_id):
+            pending = self.state.get("page_unresolved", ce_id)
+            if not cid or (
+                pending is None and ("/pages/" not in raw or self.state.get("page_refresh", ce_id))
+            ):
                 continue
             r = rewrite_html(raw, self.ctx)
             for u in r.unmapped_links:
                 if u.startswith("page:"):
                     self.res.report("page_link_unresolved", f"{ident} {ce_id} {u}")
+            if pending is not None and pending == self._digest(r.html):
+                continue  # still unresolved, same body: nothing new to write
             if r.html == self._page_bodies.get(ce_id):
                 self.state.put("page_refresh", ce_id, cid)
+                self._track("page_unresolved", ce_id, r, pages=True)
                 continue
             if p.get("is_locked"):
                 self.res.report("page_locked_not_refreshed", f"{ident} {ce_id}")
                 continue
 
-            def put(cid=cid, body=r.html, ce_id=ce_id):
+            def put(cid=cid, body=r.html, ce_id=ce_id, r=r):
                 self.c.put(f"{path}{cid}/", {"description_html": body})
                 self.state.put("page_refresh", ce_id, cid)
+                self._track("page_unresolved", ce_id, r, pages=True)
                 self.res.count("pages.refreshed")
 
             self._guard("pages", ident, ce_id, put)
@@ -789,7 +849,8 @@ class Backfill:
             self.state.put("page", ce_id, existing[ce_id])
             self.res.count("pages.adopted")
             return
-        html_body = self._rewrite("pages", ident, ce_id, p.get("description_html") or "<p></p>")
+        pr = self._rewrite_r("pages", ident, ce_id, p.get("description_html") or "<p></p>")
+        html_body = pr.html
         body: dict = {
             "name": p.get("name") or "Untitled",
             "description_html": html_body,
@@ -813,6 +874,7 @@ class Backfill:
                 raise ApiError("no id in create response")
             self.state.put("page", ce_id, row["id"])
             self._page_bodies[ce_id] = html_body
+            self._track("page_unresolved", ce_id, pr)
             self.res.count("pages.created")
 
         self._guard("pages", ident, ce_id, post)
@@ -839,6 +901,7 @@ class Backfill:
                         f"projects/{cloud_pid}/work-items/{cid}/", {"description_html": body}
                     )
                     self.state.put("desc_pagelinks", ce_id, cid)
+                    self._track("description_unresolved", ce_id, r, pages=True)
                     self.res.count("pages.description_refreshed")
 
                 self._guard("pages", ident, ce_id, patch)
