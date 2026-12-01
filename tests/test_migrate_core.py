@@ -1,0 +1,442 @@
+import json
+import os
+import stat
+
+import httpx2
+import pytest
+from plane_toolchain.migrate import __main__ as cli
+from plane_toolchain.migrate import http
+from plane_toolchain.migrate.config import ConfigError, MigrateConfig, load_config
+from plane_toolchain.migrate.state import State
+
+KEY = "secret-key-AAA"
+KEY2 = "secret-key-BBB"
+BASE = "https://plane.example.test"
+
+
+class Clock:
+    def __init__(self):
+        self.now = 1000.0
+        self.sleeps = []
+
+    def time(self):
+        return self.now
+
+    def sleep(self, s):
+        self.sleeps.append(s)
+        self.now += s
+
+
+def make(handler, cls=http.WriteClient, keys=(KEY,), rpm=60, clock=None):
+    clock = clock or Clock()
+    c = cls(
+        BASE,
+        "ws",
+        keys,
+        rpm,
+        transport=httpx2.MockTransport(handler),
+        clock=clock.time,
+        sleep=clock.sleep,
+        wall=clock.time,
+    )
+    return c, clock
+
+
+def ok(data, **headers):
+    return httpx2.Response(200, json=data, headers=headers)
+
+
+# --- limiter ---
+
+
+def test_limiter_interval_pacing():
+    clock = Clock()
+    lim = http.Limiter(60, clock.time, clock.sleep, clock.time)
+    lim.acquire()
+    lim.acquire()
+    lim.acquire()
+    assert clock.sleeps == [1.0, 1.0]
+
+
+def test_limiter_header_pacing_waits_for_reset():
+    clock = Clock()
+    lim = http.Limiter(6000, clock.time, clock.sleep, clock.time)
+    lim.observe({"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1030"})
+    lim.acquire()
+    assert clock.sleeps == [30.0]
+
+
+def test_limiter_ignores_bad_or_positive_headers():
+    clock = Clock()
+    lim = http.Limiter(6000, clock.time, clock.sleep, clock.time)
+    lim.observe({})
+    lim.observe({"x-ratelimit-remaining": "x", "x-ratelimit-reset": "y"})
+    lim.observe({"x-ratelimit-remaining": "5", "x-ratelimit-reset": "9999"})
+    assert lim.wait_time() == 0
+
+
+# --- pagination ---
+
+
+def test_get_all_follows_cursors():
+    pages = {
+        None: {"results": [1, 2], "next_cursor": "c1", "next_page_results": True},
+        "c1": {"results": [3], "next_cursor": "c2", "next_page_results": False},
+    }
+    seen = []
+
+    def handler(req):
+        seen.append(req.url.params.get("per_page"))
+        assert req.url.path == "/api/v1/workspaces/ws/projects/"
+        return ok(pages[req.url.params.get("cursor")])
+
+    c, _ = make(handler)
+    assert c.get_all("projects/") == [1, 2, 3]
+    assert seen == ["100", "100"]
+
+
+def test_get_all_refuses_repeated_cursor():
+    def handler(req):
+        return ok({"results": [1], "next_cursor": "same", "next_page_results": True})
+
+    c, _ = make(handler)
+    with pytest.raises(http.ApiError, match="repeated cursor"):
+        c.get_all("x/")
+
+
+def test_get_all_stops_at_page_limit(monkeypatch):
+    monkeypatch.setattr(http, "MAX_PAGES", 3)
+    n = iter(range(100))
+
+    def handler(req):
+        return ok({"results": [1], "next_cursor": f"c{next(n)}", "next_page_results": True})
+
+    c, _ = make(handler)
+    with pytest.raises(http.ApiError, match="more than 3 pages"):
+        c.get_all("x/")
+
+
+def test_get_all_plain_list_and_missing_cursor():
+    c, _ = make(lambda r: ok([1, 2]))
+    assert c.get_all("x/") == [1, 2]
+    c, _ = make(lambda r: ok({"results": [1], "next_page_results": True}))
+    assert c.get_all("x/") == [1]
+
+
+# --- retries ---
+
+
+def test_get_retried_on_503():
+    calls = []
+
+    def handler(req):
+        calls.append(1)
+        return httpx2.Response(503) if len(calls) < 3 else ok({"a": 1})
+
+    c, clock = make(handler)
+    assert c.get("x/") == {"a": 1}
+    assert len(calls) == 3
+    assert 1.0 in clock.sleeps and 2.0 in clock.sleeps
+
+
+def test_post_not_retried_on_503_or_read_timeout():
+    calls = []
+
+    def handler(req):
+        calls.append(1)
+        return httpx2.Response(503)
+
+    c, _ = make(handler)
+    with pytest.raises(http.ApiError, match="503"):
+        c.post("x/", json={})
+    assert len(calls) == 1
+
+    def timeout(req):
+        calls.append(1)
+        raise httpx2.ReadTimeout("slow", request=req)
+
+    calls.clear()
+    c, _ = make(timeout)
+    with pytest.raises(http.ApiError, match="ReadTimeout"):
+        c.post("x/", json={})
+    assert len(calls) == 1
+
+
+def test_get_retried_on_transport_error_then_gives_up():
+    calls = []
+
+    def handler(req):
+        calls.append(1)
+        raise httpx2.ReadTimeout("slow", request=req)
+
+    c, _ = make(handler)
+    with pytest.raises(http.ApiError):
+        c.get("x/")
+    assert len(calls) == http.MAX_RETRIES + 1
+
+
+def test_write_retried_on_connect_error_and_429_honours_retry_after():
+    calls = []
+
+    def handler(req):
+        calls.append(1)
+        if len(calls) == 1:
+            raise httpx2.ConnectError("no", request=req)
+        if len(calls) == 2:
+            return httpx2.Response(429, headers={"retry-after": "7"})
+        return ok({"id": "z"})
+
+    c, clock = make(handler, rpm=6000)
+    assert c.post("x/", json={}) == {"id": "z"}
+    assert len(calls) == 3
+    assert 7.0 in clock.sleeps
+
+
+def test_429_without_retry_after_backs_off_and_exhausts():
+    c, clock = make(lambda r: httpx2.Response(429))
+    with pytest.raises(http.ApiError, match="429"):
+        c.get("x/")
+    assert clock.sleeps[:2] == [1.0, 2.0]
+
+
+def test_connect_error_exhausts():
+    def handler(req):
+        raise httpx2.ConnectError("no", request=req)
+
+    c, _ = make(handler)
+    with pytest.raises(http.ApiError, match="ConnectError"):
+        c.post("x/", json={})
+
+
+def test_client_error_and_backoff_cap():
+    c, _ = make(lambda r: httpx2.Response(404, text="nope"))
+    with pytest.raises(http.ApiError, match="404"):
+        c.get("x/")
+    assert c._backoff(20) == http.BACKOFF_CAP
+
+
+# --- redirects, urls, download ---
+
+
+def test_redirect_refused():
+    calls = []
+
+    def handler(req):
+        calls.append(req.url)
+        return httpx2.Response(302, headers={"location": "https://evil.test/"})
+
+    c, _ = make(handler)
+    with pytest.raises(http.ApiError, match="redirect refused"):
+        c.get("x/")
+    assert len(calls) == 1
+
+
+def test_absolute_path_and_auth_header():
+    seen = []
+
+    def handler(req):
+        seen.append((req.url.path, req.headers["x-api-key"]))
+        return ok({})
+
+    c, _ = make(handler)
+    c.get("/api/v1/users/me/")
+    assert seen == [("/api/v1/users/me/", KEY)]
+
+
+def test_download_sends_key_only_to_own_host():
+    seen = []
+
+    def handler(req):
+        seen.append((req.url.host, req.headers.get("x-api-key")))
+        return httpx2.Response(200, content=b"bytes")
+
+    c, _ = make(handler)
+    assert c.download(f"{BASE}/a") == b"bytes"
+    assert c.download("https://bucket.example.test/a?sig=1") == b"bytes"
+    assert seen == [("plane.example.test", KEY), ("bucket.example.test", None)]
+    with pytest.raises(http.ApiError, match="https"):
+        c.download("http://plane.example.test/a")
+
+
+# --- keys ---
+
+
+def test_construction_refusals():
+    with pytest.raises(ValueError, match="https"):
+        http.ReadClient("http://x.test", "ws", [KEY])
+    with pytest.raises(ValueError, match="key"):
+        http.ReadClient(BASE, "ws", ["", ""])
+
+
+def test_key_rotation_prefers_key_with_budget():
+    used = []
+
+    def handler(req):
+        used.append(req.headers["x-api-key"])
+        return (
+            ok({}, **{"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1060"})
+            if (len(used) == 1)
+            else ok({})
+        )
+
+    c, clock = make(handler, keys=(KEY, KEY2), rpm=6000)
+    c.get("a/")
+    c.get("a/")
+    c.get("a/")
+    assert used[0] == KEY and used[1] == KEY2 and used[2] == KEY2
+    assert max(clock.sleeps) < 0.1  # never waits for the exhausted key
+
+
+def test_keys_not_in_repr_or_errors():
+    c, _ = make(lambda r: httpx2.Response(500), keys=(KEY, KEY2))
+    for text in (repr(c), str(c)):
+        assert KEY not in text and KEY2 not in text
+    with pytest.raises(http.ApiError) as err:
+        c.get("x/")
+    assert KEY not in str(err.value) and KEY not in repr(err.value)
+    assert err.value.__cause__ is None
+
+
+def test_transport_error_message_hides_key():
+    def handler(req):
+        raise httpx2.ConnectError(f"fail with {req.headers['x-api-key']}", request=req)
+
+    c, _ = make(handler)
+    with pytest.raises(http.ApiError) as err:
+        c.post("x/", json={})
+    assert KEY not in str(err.value)
+    assert err.value.__suppress_context__
+
+
+# --- read-only ---
+
+
+def test_read_client_has_no_write_methods_and_never_sends_one():
+    sent = []
+    c, _ = make(lambda r: sent.append(r) or ok({}), cls=http.ReadClient)
+    for name in ("post", "patch", "delete", "put"):
+        assert not hasattr(c, name)
+        with pytest.raises(AttributeError):
+            getattr(c, name)("x/")
+    assert sent == []
+    assert isinstance(make(lambda r: ok({}))[0], http.ReadClient)
+
+
+# --- config ---
+
+ENV = {
+    "PLANE_CE_URL": "https://ce.example.test/",
+    "PLANE_CE_WORKSPACE": "src",
+    "PLANE_API_KEY": KEY,
+    "PLANE_CLOUD_WORKSPACE": "dst",
+    "PLANE_CLOUD_API_KEY": KEY2,
+}
+
+
+def test_config_loads_and_redacts():
+    cfg = load_config({**ENV, "PLANE_CLOUD_API_KEY_2": "third-key"})
+    assert cfg.ce_url == "https://ce.example.test"
+    assert cfg.cloud_url == "https://api.plane.so"
+    assert cfg.cloud_keys == (KEY2, "third-key")
+    for text in (repr(cfg), str(cfg), cfg.redacted()):
+        for k in (KEY, KEY2, "third-key"):
+            assert k not in text
+    assert "cloud_keys=2" in cfg.redacted()
+    assert isinstance(cfg, MigrateConfig)
+    with pytest.raises(Exception):
+        cfg.ce_url = "x"
+
+
+@pytest.mark.parametrize(
+    "drop",
+    [
+        "PLANE_CE_URL",
+        "PLANE_CE_WORKSPACE",
+        "PLANE_API_KEY",
+        "PLANE_CLOUD_WORKSPACE",
+        "PLANE_CLOUD_API_KEY",
+    ],
+)
+def test_config_missing_refused(drop):
+    env = {k: v for k, v in ENV.items() if k != drop}
+    with pytest.raises(ConfigError, match=drop):
+        load_config(env)
+
+
+def test_config_rejects_non_https_and_blank_slug():
+    with pytest.raises(ConfigError, match="https"):
+        load_config({**ENV, "PLANE_CE_URL": "http://ce.example.test"})
+    with pytest.raises(ConfigError, match="https"):
+        load_config({**ENV, "PLANE_CLOUD_URL": "ftp://x"})
+    with pytest.raises(ConfigError, match="PLANE_CE_WORKSPACE"):
+        load_config({**ENV, "PLANE_CE_WORKSPACE": "  "})
+
+
+def test_config_partial_and_environ(monkeypatch):
+    cfg = load_config({}, need_ce=False, need_cloud=False)
+    assert cfg.ce_key == "" and cfg.cloud_keys == ()
+    monkeypatch.setenv("PLANE_MIGRATE_DATA_DIR", "relative-data")
+    assert str(load_config(need_ce=False, need_cloud=False).data_dir) == "relative-data"
+
+
+# --- state ---
+
+
+def test_state_roundtrip_permissions_and_gitignore(tmp_path):
+    d = tmp_path / "data"
+    s = State(d / "state.json")
+    assert s.get("issue", "1") is None
+    s.put("issue", "1", "c1")
+    s.meta["note"] = "x"
+    s.save()
+    assert stat.S_IMODE(d.stat().st_mode) == 0o700
+    assert stat.S_IMODE((d / "state.json").stat().st_mode) == 0o600
+    assert (d / ".gitignore").read_text() == "*\n"
+    s2 = State(d / "state.json")
+    assert s2.get("issue", "1") == "c1"
+    assert s2.items("issue") == {"1": "c1"} and s2.items("none") == {}
+    assert s2.meta == {"note": "x"} and s2.counts() == {"issue": 1}
+    assert [p.name for p in d.iterdir() if p.name.endswith(".tmp")] == []
+
+
+def test_state_save_is_atomic_on_failure(tmp_path, monkeypatch):
+    s = State(tmp_path / "state.json")
+    s.put("a", "1", "x")
+    before = (tmp_path / "state.json").read_text()
+
+    def boom(*a):
+        raise OSError("disk")
+
+    monkeypatch.setattr(os, "replace", boom)
+    with pytest.raises(OSError):
+        s.put("a", "2", "y")
+    assert (tmp_path / "state.json").read_text() == before
+    assert json.loads(before)["ids"] == {"a": {"1": "x"}}
+    assert [p.name for p in tmp_path.iterdir() if p.name.endswith(".tmp")] == []
+
+
+# --- cli ---
+
+
+def test_cli_status(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("PLANE_MIGRATE_DATA_DIR", str(tmp_path / "d"))
+    assert cli.main(["status"]) == 0
+    assert "no state" in capsys.readouterr().out
+    State(tmp_path / "d" / "state.json").put("issue", "1", "c")
+    assert cli.main(["status"]) == 0
+    assert "issue: 1" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("cmd", ["export", "inventory", "import", "verify"])
+def test_cli_unimplemented_exits_2(cmd, capsys):
+    assert cli.main([cmd]) == 2
+    assert "not implemented" in capsys.readouterr().err
+
+
+def test_cli_status_config_error(monkeypatch, capsys):
+    def bad(**kw):
+        raise ConfigError("PLANE_X is required")
+
+    monkeypatch.setattr(cli, "load_config", bad)
+    assert cli.main(["status"]) == 2
+    assert "PLANE_X" in capsys.readouterr().err

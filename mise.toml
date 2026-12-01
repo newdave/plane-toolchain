@@ -118,3 +118,18 @@ env = { VIRTUAL_ENV = false }
 [tasks."owner:project:revert"]
 run = "uv run --locked python scripts/install_project.py revert"
 env = { VIRTUAL_ENV = false }
+[tasks."migrate:export"]
+run = "uv run --locked python -m plane_toolchain.migrate export"
+env = { VIRTUAL_ENV = false }
+[tasks."migrate:inventory"]
+run = "uv run --locked python -m plane_toolchain.migrate inventory"
+env = { VIRTUAL_ENV = false }
+[tasks."migrate:import"]
+run = "uv run --locked python -m plane_toolchain.migrate import"
+env = { VIRTUAL_ENV = false }
+[tasks."migrate:verify"]
+run = "uv run --locked python -m plane_toolchain.migrate verify"
+env = { VIRTUAL_ENV = false }
+[tasks."migrate:status"]
+run = "uv run --locked python -m plane_toolchain.migrate status"
+env = { VIRTUAL_ENV = false }

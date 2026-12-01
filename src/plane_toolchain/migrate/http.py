@@ -1,0 +1,192 @@
+"""Rate-limited Plane API clients. Keys are sent as X-API-Key and never surfaced."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable, Sequence
+from urllib.parse import urlsplit
+
+import httpx2
+
+PER_PAGE = 100
+MAX_PAGES = 1000
+MAX_RETRIES = 5
+BACKOFF_BASE = 1.0
+BACKOFF_CAP = 30.0
+# Errors raised before any request bytes are sent: safe to retry for writes.
+_PRE_SEND = (httpx2.ConnectError, httpx2.ConnectTimeout)
+
+
+class ApiError(RuntimeError):
+    """Request failed. Never carries credentials."""
+
+
+class Limiter:
+    """Paces one key: a fixed rpm interval plus server-reported remaining/reset."""
+
+    def __init__(
+        self,
+        rpm: float,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+        wall: Callable[[], float] = time.time,
+    ):
+        self.interval = 60.0 / rpm
+        self.clock, self.sleep, self.wall = clock, sleep, wall
+        self._next = 0.0  # monotonic time before which no request may start
+
+    def wait_time(self) -> float:
+        return max(0.0, self._next - self.clock())
+
+    def acquire(self) -> None:
+        delay = self.wait_time()
+        if delay > 0:
+            self.sleep(delay)
+        self._next = max(self._next, self.clock()) + self.interval
+
+    def block_for(self, seconds: float) -> None:
+        self._next = max(self._next, self.clock() + max(0.0, seconds))
+
+    def observe(self, headers) -> None:
+        """Header-driven pacing: when the budget is spent, wait for the reset time."""
+        try:
+            remaining = int(headers.get("x-ratelimit-remaining"))
+            reset = float(headers.get("x-ratelimit-reset"))
+        except (TypeError, ValueError):
+            return
+        if remaining <= 0:
+            self.block_for(reset - self.wall())
+
+
+class ReadClient:
+    """GET-only client. It has no write methods, so writes cannot be attempted."""
+
+    def __init__(
+        self,
+        base_url: str,
+        workspace: str,
+        keys: Sequence[str],
+        rpm: float = 60,
+        *,
+        transport: httpx2.BaseTransport | None = None,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+        wall: Callable[[], float] = time.time,
+    ):
+        if urlsplit(base_url).scheme != "https":
+            raise ValueError("base_url must be https")
+        keys = [k for k in keys if k]
+        if not keys:
+            raise ValueError("at least one API key is required")
+        self.base_url = base_url.rstrip("/")
+        self.workspace = workspace
+        self._keys = keys
+        self._limiters = [Limiter(rpm, clock, sleep, wall) for _ in keys]
+        self._last = -1
+        self._sleep = sleep
+        self._http = httpx2.Client(transport=transport, timeout=30.0, follow_redirects=False)
+
+    def __repr__(self) -> str:
+        return (
+            f"{type(self).__name__}(base_url={self.base_url!r}, "
+            f"workspace={self.workspace!r}, keys={len(self._keys)})"
+        )
+
+    def _url(self, path: str) -> str:
+        if path.startswith("/"):
+            return f"{self.base_url}{path}"
+        return f"{self.base_url}/api/v1/workspaces/{self.workspace}/{path}"
+
+    def _pick(self) -> int:
+        n = len(self._keys)
+        order = [(self._last + 1 + i) % n for i in range(n)]
+        best = min(order, key=lambda i: self._limiters[i].wait_time())
+        self._last = best
+        return best
+
+    def _backoff(self, attempt: int) -> float:
+        return min(BACKOFF_CAP, BACKOFF_BASE * 2**attempt)
+
+    def _request(self, method: str, url: str, *, retry_5xx: bool, auth: bool = True, **kw):
+        label = f"{method} {urlsplit(url).path}"
+        for attempt in range(MAX_RETRIES + 1):
+            idx = self._pick()
+            limiter = self._limiters[idx]
+            limiter.acquire()
+            headers = {"X-API-Key": self._keys[idx]} if auth else {}
+            last = attempt == MAX_RETRIES
+            try:
+                resp = self._http.request(method, url, headers=headers, **kw)
+            except _PRE_SEND as exc:
+                if last:
+                    raise ApiError(f"{label} failed: {type(exc).__name__}") from None
+                self._sleep(self._backoff(attempt))
+                continue
+            except httpx2.TransportError as exc:
+                if not retry_5xx or last:
+                    raise ApiError(f"{label} failed: {type(exc).__name__}") from None
+                self._sleep(self._backoff(attempt))
+                continue
+            limiter.observe(resp.headers)
+            if resp.status_code == 429:
+                if last:
+                    raise ApiError(f"{label} rate limited (429)")
+                try:
+                    wait = float(resp.headers.get("retry-after"))
+                except (TypeError, ValueError):
+                    wait = self._backoff(attempt)
+                limiter.block_for(wait)
+                continue
+            if resp.status_code >= 500 and retry_5xx and not last:
+                self._sleep(self._backoff(attempt))
+                continue
+            if 300 <= resp.status_code < 400:
+                raise ApiError(f"{label} redirect refused ({resp.status_code})")
+            if resp.status_code >= 400:
+                raise ApiError(f"{label} failed ({resp.status_code}): {resp.text[:200]}")
+            return resp
+        raise ApiError(f"{label} failed")  # pragma: no cover
+
+    def get(self, path: str, params: dict | None = None):
+        return self._request("GET", self._url(path), retry_5xx=True, params=params).json()
+
+    def get_all(self, path: str, params: dict | None = None) -> list:
+        """All results of a list endpoint, following cursor pagination."""
+        query = {**(params or {}), "per_page": PER_PAGE}
+        out: list = []
+        seen: set[str] = set()
+        for _ in range(MAX_PAGES):
+            data = self.get(path, query)
+            if isinstance(data, list):
+                return data
+            out.extend(data.get("results", []))
+            cursor = data.get("next_cursor")
+            if not data.get("next_page_results") or not cursor:
+                return out
+            if cursor in seen:
+                raise ApiError(f"GET {path}: repeated cursor, aborting")
+            seen.add(cursor)
+            query["cursor"] = cursor
+        raise ApiError(f"GET {path}: more than {MAX_PAGES} pages, aborting")
+
+    def download(self, url: str) -> bytes:
+        """Fetch an absolute https URL. The key is sent only to this client's own host."""
+        parts = urlsplit(url)
+        if parts.scheme != "https":
+            raise ApiError("download URL must be https")
+        own = urlsplit(self.base_url).netloc == parts.netloc
+        return self._request("GET", url, retry_5xx=True, auth=own).content
+
+
+class WriteClient(ReadClient):
+    def post(self, path: str, json=None):
+        return self._request("POST", self._url(path), retry_5xx=False, json=json).json()
+
+    def patch(self, path: str, json=None):
+        return self._request("PATCH", self._url(path), retry_5xx=False, json=json).json()
+
+    def delete(self, path: str) -> None:
+        self._request("DELETE", self._url(path), retry_5xx=False)
+
+
+ApiClient = WriteClient
