@@ -7,9 +7,14 @@ import sys
 from collections.abc import Sequence
 
 from plane_toolchain.migrate.config import ConfigError, load_config
-from plane_toolchain.migrate.state import State
+from plane_toolchain.migrate.export import ExportError, Exporter
+from plane_toolchain.migrate.http import ApiError, ReadClient
+from plane_toolchain.migrate.inventory import build_inventory, render_table, write_inventory
+from plane_toolchain.migrate.snapshot import Snapshot
+from plane_toolchain.migrate.state import State, ensure_data_dir
 
 COMMANDS = ("export", "inventory", "import", "verify", "status")
+CE_RPM = 60  # CE API_KEY_RATE_LIMIT default
 
 
 def _status() -> int:
@@ -22,15 +27,50 @@ def _status() -> int:
     return 0
 
 
+def _export(project: str | None) -> int:
+    cfg = load_config(need_cloud=False)
+    ensure_data_dir(cfg.data_dir)
+    client = ReadClient(cfg.ce_url, cfg.ce_workspace, [cfg.ce_key], CE_RPM)
+    try:
+        result = Exporter(client, Snapshot(cfg.data_dir)).run(project)
+    except (ApiError, ExportError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(
+        f"export complete: {len(result['projects'])} project(s), snapshot in {cfg.data_dir / 'snapshot'}"
+    )
+    for key, reason in result["unavailable"].items():
+        print(f"unavailable: {key}: {reason}")
+    return 0
+
+
+def _inventory() -> int:
+    cfg = load_config(need_ce=False, need_cloud=False)
+    snap = Snapshot(cfg.data_dir)
+    if not snap.manifest["projects"]:
+        print("error: no snapshot found; run export first", file=sys.stderr)
+        return 1
+    inv = build_inventory(snap)
+    write_inventory(cfg.data_dir, inv)
+    print(render_table(inv))
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="plane_toolchain.migrate")
     sub = parser.add_subparsers(dest="command", required=True)
     for name in COMMANDS:
-        sub.add_parser(name)
+        p = sub.add_parser(name)
+        if name == "export":
+            p.add_argument("--project", metavar="IDENT", help="export only this project identifier")
     args = parser.parse_args(argv)
     try:
         if args.command == "status":
             return _status()
+        if args.command == "export":
+            return _export(args.project)
+        if args.command == "inventory":
+            return _inventory()
     except ConfigError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
