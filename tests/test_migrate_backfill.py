@@ -68,6 +68,10 @@ class FakeCloud:
         self.requests.append((request.method, path, body))
         for (method, pattern), status in self.fail.items():
             if method == request.method and re.search(pattern, path):
+                if status == "waf":  # edge firewall: an HTML 403 page
+                    return httpx2.Response(
+                        403, text="<!DOCTYPE html>", headers={"content-type": "text/html"}
+                    )
                 return httpx2.Response(status, json={"error": "secret-body"})
         return self.route(request.method, path, body)
 
@@ -446,6 +450,15 @@ def test_auth_failure_is_fatal(tmp_path):
     cloud.fail[("PATCH", "work-items/")] = 401
     with pytest.raises(ApiError):
         b.run(["match", "descriptions"])
+
+
+def test_firewall_block_is_recorded_and_run_continues(tmp_path):
+    b, cloud, state, snap = make(tmp_path)
+    cloud.fail[("PATCH", "work-items/cw2/")] = "waf"
+    res = b.run(["match", "descriptions"])
+    assert any("firewall" in e and W2 in e for e in res.errors)
+    assert state.get("description", W2) is None
+    assert state.get("description", W1)
 
 
 # --- parents / archive ---------------------------------------------------------

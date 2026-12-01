@@ -48,10 +48,20 @@ class ApiError(RuntimeError):
     """Request failed. Never carries credentials. `body` is for debugging only: it is
     never part of the message and callers must not print or persist it."""
 
-    def __init__(self, message: str = "", *, status: int | None = None, body: str | None = None):
+    def __init__(
+        self,
+        message: str = "",
+        *,
+        status: int | None = None,
+        body: str | None = None,
+        blocked: bool = False,
+    ):
         super().__init__(message)
         self.status = status
         self.body = body
+        # True when the edge firewall (an HTML 403 page) refused the request content,
+        # as opposed to Plane refusing the credentials (a JSON 403).
+        self.blocked = blocked
 
 
 class Limiter:
@@ -202,10 +212,15 @@ class ReadClient:
                     f"{label} redirect refused ({resp.status_code})", status=resp.status_code
                 )
             if resp.status_code >= 400:
+                blocked = resp.status_code == 403 and "text/html" in resp.headers.get(
+                    "content-type", ""
+                )
+                why = " blocked by firewall" if blocked else ""
                 raise ApiError(
-                    f"{label} failed ({resp.status_code})",
+                    f"{label} failed ({resp.status_code}){why}",
                     status=resp.status_code,
                     body=resp.text[:200],
+                    blocked=blocked,
                 )
             limiter.succeeded()
             return resp

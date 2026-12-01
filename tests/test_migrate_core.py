@@ -621,6 +621,20 @@ def test_api_error_status_and_body_not_in_message():
     assert http.ApiError("x").status is None
 
 
+# --- firewall blocks ---
+
+
+def test_html_403_is_a_firewall_block_json_403_is_not():
+    waf = httpx2.Response(403, text="<!DOCTYPE html>", headers={"content-type": "text/html"})
+    auth = httpx2.Response(403, json={"detail": "Given API token is not valid"})
+    for resp, blocked in ((waf, True), (auth, False)):
+        c, _ = make(lambda r, resp=resp: resp, rpm=6000)
+        with pytest.raises(http.ApiError) as ei:
+            c.patch("x/", json={"description_html": "<p>x</p>"})
+        assert ei.value.status == 403 and ei.value.blocked is blocked
+        assert "firewall" in str(ei.value) if blocked else "firewall" not in str(ei.value)
+
+
 # --- stable pagination ---
 
 

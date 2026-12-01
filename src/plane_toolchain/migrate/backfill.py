@@ -196,9 +196,12 @@ class Backfill:
         try:
             fn()
         except ApiError as exc:
-            if exc.status in FATAL_STATUS:
+            if exc.status in FATAL_STATUS and not exc.blocked:
                 raise
-            what = f"HTTP {exc.status}" if exc.status else "request failed"
+            if exc.blocked:
+                what = "blocked by Cloud firewall (content); fix by hand"
+            else:
+                what = f"HTTP {exc.status}" if exc.status else "request failed"
             self.res.errors.append(f"{phase} {ident} {ref}: {what}")
             return False
         return True
