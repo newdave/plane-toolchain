@@ -1,0 +1,29 @@
+src/plane_toolchain/cli_commands.py
+  s_68d2016de8d04a::t_89409ac41ab281 241,246,253,265,288,309,331,339
+src/plane_toolchain/relation_plan.py
+  s_68d2016de8d04a::t_f6ba78729c165a 5,154,204,207
+src/plane_toolchain/settings.py
+  s_68d2016de8d04a::t_8b78dfb7d3011c 9-13,64-68,72-73
+tests/test_cli.py
+  s_68d2016de8d04a::t_00d60164d95889 444,453,491-492,515,559,570,689,761
+tests/test_relation_plan.py
+  s_68d2016de8d04a::t_ef1945b214968c 45
+tests/test_settings.py
+  s_68d2016de8d04a::t_32c4f3dc2a06c6 7,46-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d972fd753ac3ac8754f58bae5011105695a73e8a",
+  "prompts": {},
+  "sessions": {
+    "s_68d2016de8d04a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f68bc463-2d21-4104-8979-932a8bffa84b",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
