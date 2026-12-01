@@ -23,6 +23,10 @@ ARCHIVED_KIND = "archived_export"
 MAX_TOTAL_BYTES = 200 * 1024 * 1024
 _ID = re.compile(r"(.+)-(\d+)")
 _DRIVE = re.compile(r"[A-Za-z]:")
+ARCHIVED_UNKNOWN = "unknown"  # Archived At was present but unreadable; still archived
+# CE v1.5.1 exporters: dates "%a, %d %b %Y", timestamps "%a, %d %b %Y %I:%M:%S %Z%z" (12-hour
+# clock without AM/PM, so only the date part is trusted).
+_CE_DATE = re.compile(r"[A-Za-z]{3}, (\d{1,2} [A-Za-z]{3} \d{4})(?!\d)")
 _DATE_FORMATS = (
     "%Y-%m-%d %H:%M:%S",
     "%Y-%m-%d %H:%M",
@@ -105,6 +109,12 @@ def parse_date(value) -> str | None:
     text = str(value).strip() if value is not None else ""
     if not text:
         return ""
+    m = _CE_DATE.match(text)
+    if m:
+        try:
+            return datetime.strptime(m.group(1), "%d %b %Y").date().isoformat()
+        except ValueError:
+            pass
     try:
         return datetime.fromisoformat(text).isoformat()
     except ValueError:
@@ -205,8 +215,6 @@ def _normalise(raw: dict, ident: str, seq: int, res: _Resolver, out: ImportResul
     if state_name and not state:
         out.notes.append(f"{rid}: unknown state {state_name!r}; left empty")
     modules = [str(m) for m in _as_list(raw.get("Module Name"))]
-    if len(modules) > 1:
-        out.notes.append(f"{rid}: only the first module is carried ({len(modules)} listed)")
     cycle = _as_list(raw.get("Cycle Name"))
     comments = []
     for c in _as_list(raw.get("Comments")):
@@ -223,6 +231,11 @@ def _normalise(raw: dict, ident: str, seq: int, res: _Resolver, out: ImportResul
             }
         )
     archived_at = parse_date(raw.get("Archived At"))
+    if archived_at is None:
+        out.notes.append(
+            f"{rid}: unparseable Archived At {str(raw.get('Archived At'))!r}; still archived"
+        )
+        archived_at = ARCHIVED_UNKNOWN
     priority = str(raw.get("Priority") or "").strip().lower()
     return {
         "id": rid,
@@ -238,10 +251,11 @@ def _normalise(raw: dict, ident: str, seq: int, res: _Resolver, out: ImportResul
         "start_date": when("Start Date"),
         "target_date": when("Target Date"),
         "created_at": when("Created At"),
-        "archived_at": archived_at if archived_at else str(raw.get("Archived At")),
+        "archived_at": archived_at,
         "parent": str(raw.get("Parent") or "").strip() or None,
         "cycle_name": str(cycle[0]) if cycle else "",
         "module_name": modules[0] if modules else "",
+        "module_names": modules,
         "relations": _relations(raw.get("Relations")),
         "comments": comments,
         "links": [str(u) for u in _as_list(raw.get("Link")) if str(u).strip()],

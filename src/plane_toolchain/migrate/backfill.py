@@ -94,6 +94,10 @@ def find_marker(row: dict) -> str | None:
     return None
 
 
+def _norm_name(name) -> str:
+    return " ".join(str(name or "").split()).lower()
+
+
 def _plain_html(text: str) -> str:
     """Plain text as HTML: blank-line separated paragraphs, single newlines as <br>."""
     paras = [p for p in re.split(r"\n\s*\n", text.replace("\r\n", "\n").strip()) if p.strip()]
@@ -416,7 +420,27 @@ class Backfill:
                 and self.state.get("workitem", w)
                 and not self.state.get("module_member", f"{r['id']}/{w}")
             ]
+        self._pending_archived_modules(ident, rows, out)
         return out
+
+    def _pending_archived_modules(self, ident: str, rows: list[dict], out: dict) -> None:
+        """Archived export rows join every module they name; the CSV carried only the first."""
+        by_name: dict[str, str] = {}
+        for r in rows:
+            by_name.setdefault(_norm_name(r.get("name")), r["id"])
+        for a in self._exported(ident):
+            names = a.get("module_names") or ([a["module_name"]] if a.get("module_name") else [])
+            for n, name in enumerate(names):
+                mid = by_name.get(_norm_name(name))
+                if mid is None:
+                    self.res.report("archived_module_unmatched", f"{ident} {a['id']} {name}")
+                elif (
+                    n > 0
+                    and self.state.get("workitem", a["id"])
+                    and not self.state.get("module_member", f"{mid}/{a['id']}")
+                    and a["id"] not in out[mid]
+                ):
+                    out[mid].append(a["id"])
 
     def _archive_modules(self, ident: str, cloud_pid: str) -> None:
         pending = self._pending_modules(ident)

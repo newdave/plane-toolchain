@@ -169,7 +169,7 @@ def test_import_stores_normalised_rows(tmp_path):
     assert r7["comments"][0]["created_by"] == "Ann Lee"
     assert r7["links"] == ["https://x.example.test"]
     assert any("Mystery" in n for n in res.notes) and any("nolabel" in n for n in res.notes)
-    assert any("module" in n.lower() for n in res.notes)
+    assert r5["module_names"] == ["Core", "Other"]
     assert snap.is_complete("AAA", "archived_export")
 
 
@@ -182,6 +182,50 @@ def test_import_detects_content_not_names_and_combines(tmp_path):
         make_zip({"notes.txt": b"hello", "d/weird": [], "x.json": rows, "y.json": [row(5)]}),
     )
     assert res.imported == {"AAA": 1, "BBB": 1}
+
+
+def test_import_real_ce_date_formats(tmp_path):
+    snap, _ = build(tmp_path)
+    stamp = "Mon, 01 Dec 2026 07:35:39 UTC+0000"
+    rows = [
+        row(
+            5,
+            **{
+                "Start Date": "Mon, 01 Dec 2026",
+                "Target Date": "Fri, 05 Jan 2024",
+                "Created At": stamp,
+                "Archived At": "Tue, 02 Dec 2026 11:00:00 +0000",
+            },
+            Comments=[
+                {"comment": "a", "created_at": stamp, "created_by": "Ann Lee"},
+                {"comment": "b", "created_at": "Mon, 01 Dec 2026", "created_by": "Ann Lee"},
+            ],
+        ),
+        row(
+            6,
+            **{
+                "Created At": "Mon, 01 Dec 2026 07:35:39 ",
+                "Archived At": "Mon, 01 Dec 2026 07:35:39",
+            },
+        ),
+    ]
+    res = ar.import_archived(snap, make_zip({"a.json": rows}))
+    r5, r6 = snap.read("AAA", "archived_export")
+    assert (r5["start_date"], r5["target_date"]) == ("2026-12-01", "2024-01-05")
+    assert (r5["created_at"], r5["archived_at"]) == ("2026-12-01", "2026-12-02")
+    assert [c["created_at"] for c in r5["comments"]] == ["2026-12-01", "2026-12-01"]
+    assert r6["created_at"] == "2026-12-01" and r6["archived_at"] == "2026-12-01"
+    assert not any("unparseable" in n for n in res.notes)
+
+
+def test_import_unparseable_archived_at_is_sentinel_and_reported(tmp_path):
+    snap, _ = build(tmp_path)
+    res = ar.import_archived(
+        snap, make_zip({"a.json": [row(6, **{"Archived At": "Zzz, 99 Foo 2026"})]})
+    )
+    (r6,) = snap.read("AAA", "archived_export")
+    assert r6["archived_at"] == ar.ARCHIVED_UNKNOWN
+    assert any("AAA-6" in n and "Archived At" in n for n in res.notes)
 
 
 def test_import_empty_project_is_recorded(tmp_path):
@@ -217,7 +261,7 @@ def test_import_dates_lenient_and_unparseable_reported(tmp_path):
     r5, r6 = snap.read("AAA", "archived_export")
     assert r5["start_date"].startswith("2024-01-02") and r5["created_at"].startswith("2024-01-01")
     assert r5["target_date"] == ""
-    assert r6["archived_at"] == "sometime"
+    assert r6["archived_at"] == ar.ARCHIVED_UNKNOWN
     assert any("garbage" in n and "AAA-5" in n for n in res.notes)
 
 
@@ -478,6 +522,60 @@ def test_backfill_archived_rerun_makes_no_writes(tmp_path):
     before = len([r for r in cloud.requests if r[0] != "GET"])
     b.run()
     assert len([r for r in cloud.requests if r[0] != "GET"]) == before
+
+
+def test_backfill_archived_row_joins_every_named_module_once(tmp_path):
+    snap, state = build(tmp_path)
+    snap.write(
+        "AAA",
+        "modules",
+        [
+            {"id": "m1", "name": "Core", "issue_ids": []},
+            {"id": "m2", "name": "Extra", "issue_ids": []},
+        ],
+        count=2,
+    )
+    state.put("module", "m1", "cm1")
+    state.put("module", "m2", "cm2")
+    rows = [row(5, **{"Module Name": ["Core", "extra", "Ghost"]})]
+    ar.import_archived(snap, make_zip({"a.json": rows}))
+    cloud = Cloud()
+    cloud_route = cloud.__call__
+
+    def with_modules(request):
+        if request.url.path.endswith("/module-issues/"):
+            cloud.requests.append(
+                (
+                    request.method,
+                    request.url.path.removeprefix("/api/v1/workspaces/ws/"),
+                    json.loads(request.content),
+                )
+            )
+            return httpx2.Response(201, json={})
+        return cloud_route(request)
+
+    client = WriteClient(
+        "https://cloud.example.test",
+        "ws",
+        [KEY],
+        6000,
+        transport=httpx2.MockTransport(with_modules),
+        sleep=lambda s: None,
+    )
+    ctx = RewriteContext(
+        state=state,
+        ce_url="https://ce.example.test",
+        ce_workspace="cews",
+        app_url="https://app.example.test",
+        cloud_workspace="cloudws",
+    )
+    b = bf.Backfill(client, snap, state, ctx, log=lambda m: None)
+    res = b.run(["match", "modules"])
+    posts = cloud.of("POST", r"module-issues/")
+    assert posts == [("projects/cloud-p/modules/cm2/module-issues/", {"issues": ["cw5"]})]
+    assert res.reports["archived_module_unmatched"] == ["AAA AAA-5 Ghost"]
+    b.run(["match", "modules"])
+    assert len(cloud.of("POST", r"module-issues/")) == 1
 
 
 def test_backfill_unresolved_parent_reported(tmp_path):
