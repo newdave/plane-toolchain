@@ -1,0 +1,21 @@
+src/plane_toolchain/migrate/http.py
+  s_68d2016de8d04a::t_0577fed23935ec 24-31
+tests/test_migrate_core.py
+  s_68d2016de8d04a::t_41046858141e5d 701-706
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "163e8446593eeaa4954487b7ce2ee862e9a14526",
+  "prompts": {},
+  "sessions": {
+    "s_68d2016de8d04a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f68bc463-2d21-4104-8979-932a8bffa84b",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
