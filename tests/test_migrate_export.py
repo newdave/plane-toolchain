@@ -220,15 +220,16 @@ def test_resume_skips_finished_kinds(tmp_path):
     ce2, client, snap = make(tmp_path, ce)
     with pytest.raises(Exception, match="failed"):
         exp.Exporter(client, snap, lambda s: None).run()
-    assert snap.is_complete("AAA", "work_items")
+    assert snap.is_complete("AAA", "states")
     assert not snap.is_complete("AAA", "cycles")
     # Fresh process: new snapshot object from disk, healthy server.
     ce = FakeCE()
     ce_, snap2, result, logs = run(tmp_path, ce)
-    assert not any(p.endswith("work-items/") for p in ce.calls if p.startswith(f"projects/{P1}/"))
-    assert "skip AAA/work_items (complete)" in logs
+    assert not any(p.endswith("states/") for p in ce.calls if p.startswith(f"projects/{P1}/"))
+    assert "skip AAA/states (complete)" in logs
     assert snap2.is_complete("AAA", "cycles") and snap2.is_complete("BBB", "pages")
-    assert result["skipped_kinds"] >= 8
+    # workspace members + AAA project, states, labels, members finished before the crash
+    assert result["skipped_kinds"] == 5
     man = json.loads((tmp_path / "snapshot" / "manifest.json").read_text())
     assert man["finished_at"]
 
@@ -318,6 +319,60 @@ def test_cli_export(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "export complete" in out and KEY not in out
     assert (tmp_path / "snapshot" / "AAA" / "work_items.json").exists()
+
+
+def test_cli_export_stage_structure(tmp_path, monkeypatch, capsys):
+    ce = FakeCE()
+    real = ReadClient
+
+    def factory(base, ws, keys, rpm=60, **kw):
+        return real(base, ws, keys, 6000, transport=httpx2.MockTransport(ce), sleep=lambda s: None)
+
+    monkeypatch.setattr(cli, "ReadClient", factory)
+    for k, v in {
+        "PLANE_CE_URL": BASE,
+        "PLANE_CE_WORKSPACE": "ws",
+        "PLANE_API_KEY": KEY,
+        "PLANE_MIGRATION_DIR": str(tmp_path),
+    }.items():
+        monkeypatch.setenv(k, v)
+    assert cli.main(["export", "--stage", "structure"]) == 0
+    assert (tmp_path / "snapshot" / "AAA" / "states.json").exists()
+    assert not (tmp_path / "snapshot" / "AAA" / "work_items.json").exists()
+
+
+def test_structure_stage_skips_item_details(tmp_path):
+    ce, client, snap = make(tmp_path)
+    exp.Exporter(client, snap, lambda s: None).run(stage="structure")
+    for ident in ("AAA", "BBB"):
+        for kind in exp.STRUCTURE_KINDS:
+            assert snap.is_complete(ident, kind), (ident, kind)
+        for kind in exp.DETAIL_KINDS:
+            assert not snap.is_complete(ident, kind), (ident, kind)
+    assert not any(p.endswith(("/comments/", "/links/", "/relations/")) for p in ce.calls)
+    assert not any(p.endswith("work-items/") or "ce-pages" in p for p in ce.calls)
+
+
+def test_details_stage_after_structure_completes_everything(tmp_path):
+    ce, client, snap = make(tmp_path)
+    exp.Exporter(client, snap, lambda s: None).run(stage="structure")
+    exp.Exporter(client, snap, lambda s: None).run(stage="details")
+    for ident in ("AAA", "BBB"):
+        for kind in exp.STRUCTURE_KINDS + exp.DETAIL_KINDS:
+            assert snap.is_complete(ident, kind), (ident, kind)
+
+
+def test_full_export_does_structure_of_every_project_before_details(tmp_path):
+    _, _, _, logs = run(tmp_path)
+    first_detail = next(i for i, s in enumerate(logs) if "/work_items" in s)
+    last_structure = max(i for i, s in enumerate(logs) if "BBB/modules" in s)
+    assert last_structure < first_detail
+
+
+def test_unknown_stage_rejected(tmp_path):
+    _, client, snap = make(tmp_path)
+    with pytest.raises(ValueError):
+        exp.Exporter(client, snap, lambda s: None).run(stage="bogus")
 
 
 def test_cli_export_missing_key(monkeypatch, capsys):

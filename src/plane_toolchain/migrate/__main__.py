@@ -45,12 +45,12 @@ def _status() -> int:
     return 0
 
 
-def _export(project: str | None) -> int:
+def _export(project: str | None, stage: str | None = None) -> int:
     cfg = load_config(need_cloud=False)
     ensure_data_dir(cfg.data_dir)
     client = ReadClient(cfg.ce_url, cfg.ce_workspace, [cfg.ce_key], CE_RPM)
     try:
-        result = Exporter(client, Snapshot(cfg.data_dir)).run(project)
+        result = Exporter(client, Snapshot(cfg.data_dir)).run(project, stage)
     except (ApiError, ExportError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -214,6 +214,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         p = sub.add_parser(name)
         if name == "export":
             p.add_argument("--project", metavar="IDENT", help="export only this project identifier")
+            p.add_argument(
+                "--stage",
+                choices=("structure", "details"),
+                help="structure: what setup needs (fast); details: work items and the rest",
+            )
         if name == "import-archived":
             p.add_argument("--zip", required=True, metavar="PATH", help="CE workspace export zip")
         if name in ("setup", "csv", "backfill", "verify"):
@@ -225,7 +230,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "status":
             return _status()
         if args.command == "export":
-            return _export(args.project)
+            return _export(args.project, args.stage)
         if args.command == "import-archived":
             return _import_archived(args.zip)
         if args.command == "setup":

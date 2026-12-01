@@ -12,6 +12,10 @@ from plane_toolchain.migrate.http import ApiError, ReadClient
 from plane_toolchain.migrate.snapshot import WORKSPACE, Snapshot, now_iso
 
 PARTIAL_EVERY = 25
+# "structure" is what setup needs (quick); "details" is the per-item bulk (slow at 60 rpm).
+STAGES = ("structure", "details")
+STRUCTURE_KINDS = ("project", "states", "labels", "members", "cycles", "modules")
+DETAIL_KINDS = ("work_items", "archived_work_items", "comments", "links", "relations", "pages")
 
 
 class ExportError(RuntimeError):
@@ -52,7 +56,12 @@ class Exporter:
         self.snap.drop_partial(scope, kind)
         self.log(f"exported {scope}/{kind}: {len(data)}")
 
-    def run(self, only_project: str | None = None) -> dict:
+    def run(self, only_project: str | None = None, stage: str | None = None) -> dict:
+        """Export every project's structure first, then item details.
+
+        stage "structure" stops after the kinds setup needs; "details" fetches the rest."""
+        if stage not in (None, *STAGES):
+            raise ValueError(f"unknown export stage {stage!r}; use one of {', '.join(STAGES)}")
         m = self.snap.manifest
         if not m.get("started_at"):
             m["started_at"] = now_iso()
@@ -66,8 +75,10 @@ class Exporter:
         for p in wanted:
             m["projects"][p["identifier"]] = {"id": p["id"], "name": p.get("name", "")}
         self.snap.save_manifest()
-        for p in wanted:
-            self.project(p["identifier"], p["id"])
+        for want in STAGES:
+            if stage in (None, want):
+                for p in wanted:
+                    self.project(p["identifier"], p["id"], want)
         m["finished_at"] = now_iso()
         self.snap.save_manifest()
         return {
@@ -77,28 +88,34 @@ class Exporter:
             "skipped_kinds": self.skipped,
         }
 
-    def project(self, ident: str, pid: str) -> None:
+    def project(self, ident: str, pid: str, stage: str | None = None) -> None:
         c, base = self.c, f"projects/{pid}/"
         k = lambda kind, fetch, optional=False: self._kind(ident, kind, fetch, optional=optional)  # noqa: E731
-        self.log(f"project {ident}")
-        k("project", lambda: [c.get(base)])
-        k("states", lambda: c.get_all(base + "states/"))
-        k("labels", lambda: c.get_all(base + "labels/"))
-        k("members", lambda: c.get_all(base + "members/"))
-        k("work_items", lambda: c.get_all(base + "work-items/"))
-        # CE v1.5.1 does not route archived work items for API keys (docs/mcp-support.md), so
-        # this is expected to be recorded as unavailable on a real CE.
-        k("archived_work_items", lambda: c.get_all(base + "archived-work-items/"), True)
-        k("comments", lambda: self._per_item(ident, base, "comments"))
-        k("links", lambda: self._per_item(ident, base, "links"))
-        k("relations", lambda: self._per_item(ident, base, "relations", paged=False))
-        k("cycles", lambda: self._groups(base, "cycles", "cycle-issues", "archived-cycles"), True)
-        k(
-            "modules",
-            lambda: self._groups(base, "modules", "module-issues", "archived-modules"),
-            True,
-        )
-        k("pages", lambda: self._pages(base), True)
+        self.log(f"project {ident}" + (f" ({stage})" if stage else ""))
+        if stage in (None, "structure"):
+            k("project", lambda: [c.get(base)])
+            k("states", lambda: c.get_all(base + "states/"))
+            k("labels", lambda: c.get_all(base + "labels/"))
+            k("members", lambda: c.get_all(base + "members/"))
+            k(
+                "cycles",
+                lambda: self._groups(base, "cycles", "cycle-issues", "archived-cycles"),
+                True,
+            )
+            k(
+                "modules",
+                lambda: self._groups(base, "modules", "module-issues", "archived-modules"),
+                True,
+            )
+        if stage in (None, "details"):
+            k("work_items", lambda: c.get_all(base + "work-items/"))
+            # CE v1.5.1 does not route archived work items for API keys (docs/mcp-support.md), so
+            # this is expected to be recorded as unavailable on a real CE.
+            k("archived_work_items", lambda: c.get_all(base + "archived-work-items/"), True)
+            k("comments", lambda: self._per_item(ident, base, "comments"))
+            k("links", lambda: self._per_item(ident, base, "links"))
+            k("relations", lambda: self._per_item(ident, base, "relations", paged=False))
+            k("pages", lambda: self._pages(base), True)
 
     def _item_ids(self, ident: str) -> list[str]:
         ids = []
