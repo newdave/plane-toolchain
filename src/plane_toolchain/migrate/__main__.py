@@ -7,6 +7,7 @@ import sys
 from collections.abc import Sequence
 
 from plane_toolchain.migrate.config import ConfigError, load_config
+from plane_toolchain.migrate.csv_export import CsvError, export_all
 from plane_toolchain.migrate.export import ExportError, Exporter
 from plane_toolchain.migrate.http import ApiError, ReadClient, WriteClient
 from plane_toolchain.migrate.inventory import build_inventory, render_table, write_inventory
@@ -14,7 +15,7 @@ from plane_toolchain.migrate.setup import Setup, SetupError
 from plane_toolchain.migrate.snapshot import Snapshot
 from plane_toolchain.migrate.state import State, ensure_data_dir
 
-COMMANDS = ("export", "inventory", "setup", "import", "verify", "status")
+COMMANDS = ("export", "inventory", "setup", "csv", "import", "verify", "status")
 CE_RPM = 60  # CE API_KEY_RATE_LIMIT default
 CLOUD_RPM = 600  # Cloud measured about 1000 per minute per key; stay under
 
@@ -83,6 +84,22 @@ def _setup(project: str | None) -> int:
     return 0
 
 
+def _csv(project: str | None) -> int:
+    cfg = load_config(need_ce=False, need_cloud=False)
+    try:
+        results = export_all(Snapshot(cfg.data_dir), State(cfg.data_dir / "state.json"), project)
+    except CsvError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    for r in results:
+        print(f"{r.project}: {r.rows} row(s) -> {r.path}")
+        if r.dropped_people:
+            print(f"  dropped people (no Cloud match): {', '.join(r.dropped_people)}")
+        for n in r.notes:
+            print(f"  note: {n}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="plane_toolchain.migrate")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -90,8 +107,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         p = sub.add_parser(name)
         if name == "export":
             p.add_argument("--project", metavar="IDENT", help="export only this project identifier")
-        if name == "setup":
-            p.add_argument("--project", metavar="IDENT", help="set up only this project identifier")
+        if name in ("setup", "csv"):
+            p.add_argument("--project", metavar="IDENT", help="only this project identifier")
     args = parser.parse_args(argv)
     try:
         if args.command == "status":
@@ -100,6 +117,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _export(args.project)
         if args.command == "setup":
             return _setup(args.project)
+        if args.command == "csv":
+            return _csv(args.project)
         if args.command == "inventory":
             return _inventory()
     except ConfigError as exc:
