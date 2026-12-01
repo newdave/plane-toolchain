@@ -1,0 +1,33 @@
+CHANGELOG.md
+  s_68d2016de8d04a::t_2c53cf6aeef4a8 19-20
+README.md
+  s_68d2016de8d04a::t_fb23729004d38e 3,6,13,32-33
+docs/agent-workflow.md
+  s_68d2016de8d04a::t_1ea24e16a332da 36,38,40,44,46,48,68-69,75,86,90,92,94-96,99
+docs/cli.md
+  s_68d2016de8d04a::t_2dcfd359c17f5c 80,135,140
+docs/configuration.md
+  s_68d2016de8d04a::t_03f36ebc920706 25,28-29,67
+docs/extensions.md
+  s_68d2016de8d04a::t_25357e11d87e93 3-4
+docs/mcp-support.md
+  s_68d2016de8d04a::t_f039af3667d2f4 1,3-16,24,34,87,93
+docs/project-install.md
+  s_68d2016de8d04a::t_023491ab8aceb4 26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "75e91ee969094739b9bb8b65266d2da0a5b92922",
+  "prompts": {},
+  "sessions": {
+    "s_68d2016de8d04a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f68bc463-2d21-4104-8979-932a8bffa84b",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
