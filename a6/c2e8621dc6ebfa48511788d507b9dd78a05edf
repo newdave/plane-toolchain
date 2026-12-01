@@ -1,0 +1,21 @@
+AGENTS.md
+  s_68d2016de8d04a::t_2ed904a20ddfc7 9-11
+docs/decisions/0005-plane-cloud-cutover.md
+  s_68d2016de8d04a::t_8500635ad1a728 1-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "a6c2e8621dc6ebfa48511788d507b9dd78a05edf",
+  "prompts": {},
+  "sessions": {
+    "s_68d2016de8d04a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f68bc463-2d21-4104-8979-932a8bffa84b",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
