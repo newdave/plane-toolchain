@@ -1,0 +1,25 @@
+mise.toml
+  s_8a2b33830057a8::t_e6239ec32d657c 127-129
+src/plane_toolchain/migrate/__main__.py
+  s_8a2b33830057a8::t_046cfd7ac06fbc 11,13,17,19,64-85,93-94,101-102
+src/plane_toolchain/migrate/setup.py
+  s_8a2b33830057a8::t_b6db7996813faf 1-257
+tests/test_migrate_setup.py
+  s_8a2b33830057a8::t_a8f29dc8a30c1e 1-434
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "acd27047f7a5582e99355bb16e740521bcb5bbbd",
+  "prompts": {},
+  "sessions": {
+    "s_8a2b33830057a8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a5c06ab7a250e7802",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
