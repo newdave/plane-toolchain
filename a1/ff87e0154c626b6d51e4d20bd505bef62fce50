@@ -1,0 +1,23 @@
+docs/migration.md
+  s_fc2900a45973fe::t_25940e6bbb87e4 7,45,65,77,81,84,118,142-143
+src/plane_toolchain/migrate/verify.py
+  s_fc2900a45973fe::t_1cfc1eeb14a587 170,185,188,192-221,248,331
+tests/test_migrate_verify.py
+  s_fc2900a45973fe::t_301e0268de4333 636-679
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "a1ff87e0154c626b6d51e4d20bd505bef62fce50",
+  "prompts": {},
+  "sessions": {
+    "s_fc2900a45973fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a5da5530e2d0f4edb",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
