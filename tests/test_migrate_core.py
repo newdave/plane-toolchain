@@ -619,3 +619,48 @@ def test_api_error_status_and_body_not_in_message():
     assert str(ei.value).endswith("failed (404)")
     assert ei.value.body == "BODY-MARKER"
     assert http.ApiError("x").status is None
+
+
+# --- concurrent State writers and WAF-safe HTML ---
+
+
+def test_state_concurrent_writers_merge(tmp_path):
+    a = State(tmp_path / "state.json")
+    b = State(tmp_path / "state.json")
+    a.put("workitem", "ce-a", "cloud-a")
+    b.put("workitem", "ce-b", "cloud-b")
+    a.drop("workitem", "missing")
+    fresh = State(tmp_path / "state.json")
+    assert fresh.items("workitem") == {"ce-a": "cloud-a", "ce-b": "cloud-b"}
+    # A writer also sees the other's mappings after its own write.
+    assert a.get("workitem", "ce-b") == "cloud-b"
+
+
+def test_state_drop_keeps_other_writers_mappings(tmp_path):
+    a = State(tmp_path / "state.json")
+    a.put("workitem", "x", "1")
+    b = State(tmp_path / "state.json")
+    a.put("workitem", "y", "2")
+    b.drop("workitem", "x")
+    assert State(tmp_path / "state.json").items("workitem") == {"y": "2"}
+
+
+def test_waf_safe_escapes_system_paths_only():
+    html = '<p>edit <code>/etc/hosts</code> and ../x; see <a href="https://a.b/c/">l</a></p>'
+    out = http.waf_safe(html)
+    assert "/etc/" not in out and "../" not in out
+    assert "&#47;etc&#47;hosts" in out and "..&#47;x" in out
+    assert 'href="https://a.b/c/"' in out
+
+
+def test_write_client_escapes_html_fields_but_not_others():
+    seen = {}
+
+    def handler(req):
+        seen.update(json.loads(req.content))
+        return ok({"id": "z"})
+
+    c, _ = make(handler, rpm=6000)
+    c.patch("x/", json={"description_html": "<p>/etc/passwd</p>", "name": "/etc/"})
+    assert seen["description_html"] == "<p>&#47;etc&#47;passwd</p>"
+    assert seen["name"] == "/etc/"

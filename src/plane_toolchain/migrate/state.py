@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import json
 import os
 import tempfile
@@ -45,13 +47,32 @@ class State:
         return self._ids.get(kind, {}).get(ce_id)
 
     def put(self, kind: str, ce_id: str, cloud_id: str) -> None:
-        self._ids.setdefault(kind, {})[ce_id] = cloud_id
-        self.save()
+        with self._locked():
+            self._ids.setdefault(kind, {})[ce_id] = cloud_id
+            self.save()
 
     def drop(self, kind: str, ce_id: str) -> None:
-        if ce_id in self._ids.get(kind, {}):
-            del self._ids[kind][ce_id]
-            self.save()
+        with self._locked():
+            if ce_id in self._ids.get(kind, {}):
+                del self._ids[kind][ce_id]
+                self.save()
+
+    @contextlib.contextmanager
+    def _locked(self):
+        """Serialise writers across processes: take the lock, reload what other
+        processes saved, then let the caller apply one change and save."""
+        ensure_data_dir(self.path.parent)
+        fd = os.open(f"{self.path}.lock", os.O_RDWR | os.O_CREAT, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            if self.path.exists():
+                data = json.loads(self.path.read_text())
+                self._ids = data.get("ids", {})
+                self.meta = data.get("meta", {})
+            yield
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            os.close(fd)
 
     def items(self, kind: str) -> dict[str, str]:
         return dict(self._ids.get(kind, {}))
