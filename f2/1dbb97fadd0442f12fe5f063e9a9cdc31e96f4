@@ -1,0 +1,25 @@
+src/plane_toolchain/migrate/__main__.py
+  s_fc2900a45973fe::t_67a61b936a7027 21,179-209,219,237-238
+src/plane_toolchain/migrate/verify.py
+  s_fc2900a45973fe::t_ad1a11e159ea73 1-485
+tests/test_migrate_core.py
+  s_fc2900a45973fe::t_68dffda49251b9 430
+tests/test_migrate_verify.py
+  s_fc2900a45973fe::t_3845d2a68828f2 1-635
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "f21dbb97fadd0442f12fe5f063e9a9cdc31e96f4",
+  "prompts": {},
+  "sessions": {
+    "s_fc2900a45973fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a5da5530e2d0f4edb",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
