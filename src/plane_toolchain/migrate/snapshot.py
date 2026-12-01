@@ -17,13 +17,13 @@ def now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-def write_private_json(path: Path, data) -> None:
-    """Write JSON atomically: temp file, fsync, rename; directories 0700, file 0600."""
+def write_private_text(path: Path, text: str) -> None:
+    """Write text atomically: temp file (0600), fsync, rename; directories 0700."""
     ensure_data_dir(path.parent)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".snap-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w") as fh:
-            json.dump(data, fh, indent=1, sort_keys=True)
+            fh.write(text)
             fh.flush()
             os.fsync(fh.fileno())
         os.chmod(tmp, 0o600)
@@ -32,6 +32,10 @@ def write_private_json(path: Path, data) -> None:
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
+
+
+def write_private_json(path: Path, data) -> None:
+    write_private_text(path, json.dumps(data, indent=1, sort_keys=True))
 
 
 class Snapshot:
@@ -58,13 +62,23 @@ class Snapshot:
     def is_complete(self, scope: str, kind: str) -> bool:
         return bool(self.manifest["kinds"].get(f"{scope}/{kind}", {}).get("complete"))
 
-    def write(self, scope: str, kind: str, data, *, count: int, unavailable: str | None = None):
+    def write(
+        self,
+        scope: str,
+        kind: str,
+        data,
+        *,
+        count: int,
+        unavailable: str | None = None,
+        extra: dict | None = None,
+    ):
         """Store a kind and mark it complete in the manifest (file first, then manifest)."""
         ensure_data_dir(self.data_dir)
         write_private_json(self.path(scope, kind), data)
         entry: dict = {"complete": True, "count": count}
         if unavailable:
             entry["unavailable"] = unavailable
+        entry.update(extra or {})
         self.manifest["kinds"][f"{scope}/{kind}"] = entry
         self.save_manifest()
 
@@ -78,3 +92,23 @@ class Snapshot:
             for k, v in sorted(self.manifest["kinds"].items())
             if "unavailable" in v
         }
+
+    def partial_unavailable(self) -> dict[str, list[str]]:
+        return {
+            k: v["partial_unavailable"]
+            for k, v in sorted(self.manifest["kinds"].items())
+            if v.get("partial_unavailable")
+        }
+
+    def _partial_path(self, scope: str, kind: str) -> Path:
+        return self.path(scope, kind).with_suffix(".partial.json")
+
+    def read_partial(self, scope: str, kind: str) -> dict:
+        p = self._partial_path(scope, kind)
+        return json.loads(p.read_text()) if p.exists() else {}
+
+    def write_partial(self, scope: str, kind: str, data: dict) -> None:
+        write_private_json(self._partial_path(scope, kind), data)
+
+    def drop_partial(self, scope: str, kind: str) -> None:
+        self._partial_path(scope, kind).unlink(missing_ok=True)

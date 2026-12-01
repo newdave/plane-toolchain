@@ -41,6 +41,9 @@ def _export(project: str | None) -> int:
     )
     for key, reason in result["unavailable"].items():
         print(f"unavailable: {key}: {reason}")
+    for key, reasons in result["partial_unavailable"].items():
+        for reason in reasons:
+            print(f"partially unavailable: {key}: {reason}")
     return 0
 
 

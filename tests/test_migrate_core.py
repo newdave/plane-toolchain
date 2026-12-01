@@ -560,3 +560,14 @@ def test_duplicate_cloud_key_used_once():
     cfg = load_config({**ENV, "PLANE_CLOUD_API_KEY_2": KEY2})
     assert cfg.cloud_keys == (KEY2,)
     assert load_config({**ENV, "PLANE_CLOUD_API_KEY_2": ""}).cloud_keys == (KEY2,)
+
+
+def test_api_error_status_and_body_not_in_message():
+    c, _ = make(lambda r: httpx2.Response(404, text="BODY-MARKER"))
+    with pytest.raises(http.ApiError) as ei:
+        c.get("x/")
+    assert ei.value.status == 404
+    assert "BODY-MARKER" not in str(ei.value)
+    assert str(ei.value).endswith("failed (404)")
+    assert ei.value.body == "BODY-MARKER"
+    assert http.ApiError("x").status is None

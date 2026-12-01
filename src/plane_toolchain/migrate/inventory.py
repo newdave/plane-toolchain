@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
-import os
 import re
 from pathlib import Path
 
-from plane_toolchain.migrate.snapshot import WORKSPACE, Snapshot, write_private_json
+from plane_toolchain.migrate.snapshot import (
+    WORKSPACE,
+    Snapshot,
+    write_private_json,
+    write_private_text,
+)
 
 _IMG = re.compile(r"<img\b", re.IGNORECASE)
 COLUMNS = (
@@ -22,6 +26,7 @@ COLUMNS = (
     "labels",
     "attachments",
     "embedded_images",
+    "entry_errors",
 )
 KINDS = (
     "work_items",
@@ -35,6 +40,7 @@ KINDS = (
     "states",
     "labels",
 )
+ENTRY_KINDS = ("comments", "links", "relations", "cycles", "modules")
 
 
 def _images(*texts) -> int:
@@ -67,20 +73,29 @@ def _project(snap: Snapshot, ident: str) -> dict:
             row[kind] = len(data[kind])
     for kind in ("comments", "links"):
         if data[kind] is not None:
-            row[kind] = sum(len(e["items"]) for e in data[kind])
+            row[kind] = sum(len(e["items"]) for e in data[kind] if "error" not in e)
     if data["relations"] is not None:
-        row["relations"] = sum(len(v) for e in data["relations"] for v in e["items"].values())
+        row["relations"] = sum(
+            len(v) for e in data["relations"] if "error" not in e for v in e["items"].values()
+        )
     pool = (items or []) + (archived or [])
-    row["attachments"] = (
-        sum(int(w.get("attachment_count") or 0) for w in pool) if items is not None else None
-    )
     if items is not None:
+        counted = [w for w in pool if w.get("attachment_count") is not None]
+        row["attachments"] = sum(int(w["attachment_count"]) for w in counted) if counted else None
         images = _images(*(w.get("description_html") for w in pool))
         images += _images(
-            *(c.get("comment_html") for e in data["comments"] or [] for c in e["items"])
+            *(c.get("comment_html") for e in data["comments"] or [] for c in e.get("items", []))
         )
         images += _images(*(p.get("description_html") for p in data["pages"] or []))
         row["embedded_images"] = images
+    errors = [
+        {"kind": kind, "id": e.get("issue_id") or e.get("id"), "error": e["error"]}
+        for kind in ENTRY_KINDS
+        for e in data[kind] or []
+        if "error" in e
+    ]
+    row["entry_errors"] = len(errors)
+    row["errors"] = errors
     row["unavailable"] = na
     row["not_exported"] = missing
     return row
@@ -97,11 +112,21 @@ def build_inventory(snap: Snapshot) -> dict:
         "projects": projects,
         "totals": totals,
         "unavailable": snap.unavailable(),
+        "partial_unavailable": snap.partial_unavailable(),
     }
 
 
 def _cell(value) -> str:
     return "n/a" if value is None else str(value)
+
+
+def _notes(inv: dict) -> list[str]:
+    lines = [f"unavailable: {k}: {v}" for k, v in inv["unavailable"].items()]
+    for key, reasons in inv.get("partial_unavailable", {}).items():
+        lines += [f"partially unavailable: {key}: {r}" for r in reasons]
+    for ident, p in inv["projects"].items():
+        lines += [f"entry error: {ident}/{e['kind']} {e['id']}: {e['error']}" for e in p["errors"]]
+    return lines
 
 
 def render_table(inv: dict) -> str:
@@ -112,7 +137,7 @@ def render_table(inv: dict) -> str:
     fmt = lambda r: "  ".join(v.ljust(widths[i]) for i, v in enumerate(r)).rstrip()  # noqa: E731
     lines = [fmt(head), *(fmt(r) for r in rows)]
     lines.append(f"workspace members: {_cell(inv['workspace']['members'])}")
-    lines += [f"unavailable: {k}: {v}" for k, v in inv["unavailable"].items()]
+    lines += _notes(inv)
     return "\n".join(lines)
 
 
@@ -123,14 +148,10 @@ def render_markdown(inv: dict) -> str:
         lines.append("| " + " | ".join([ident, *(_cell(p[c]) for c in COLUMNS)]) + " |")
     lines.append("| TOTAL | " + " | ".join(str(inv["totals"][c]) for c in COLUMNS) + " |")
     lines += ["", f"Workspace members: {_cell(inv['workspace']['members'])}", ""]
-    lines += [f"- unavailable `{k}`: {v}" for k, v in inv["unavailable"].items()]
+    lines += [f"- {n}" for n in _notes(inv)]
     return "\n".join(lines) + "\n"
 
 
 def write_inventory(data_dir: Path, inv: dict) -> None:
     write_private_json(Path(data_dir) / "inventory.json", inv)
-    md = Path(data_dir) / "inventory.md"
-    fd = os.open(md, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as fh:
-        fh.write(render_markdown(inv))
-    md.chmod(0o600)
+    write_private_text(Path(data_dir) / "inventory.md", render_markdown(inv))

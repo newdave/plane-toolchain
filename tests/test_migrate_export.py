@@ -235,15 +235,14 @@ def test_resume_skips_finished_kinds(tmp_path):
 
 def test_optional_404_recorded_unavailable(tmp_path):
     ce = FakeCE()
-    ce.not_found = {"archived-work-items/", "ce-pages/", "relations/"}
+    ce.not_found = {"archived-work-items/", "ce-pages/"}
     ce, snap, result, logs = run(tmp_path, ce)
     assert snap.read("AAA", "archived_work_items")["unavailable"].startswith(
         "CE route not available (404)"
     )
     assert snap.read("BBB", "pages")["unavailable"]
-    assert snap.read("AAA", "relations")["unavailable"]
     assert set(result["unavailable"]) == {
-        f"{i}/{k}" for i in ("AAA", "BBB") for k in ("archived_work_items", "pages", "relations")
+        f"{i}/{k}" for i in ("AAA", "BBB") for k in ("archived_work_items", "pages")
     }
     assert any(line.startswith("unavailable AAA/pages") for line in logs)
     # Comments for archived items are absent, since the archived list is unavailable.
@@ -349,3 +348,150 @@ def test_cli_export_failure_exit_code(tmp_path, monkeypatch, capsys):
         monkeypatch.setenv(k, v)
     assert cli.main(["export"]) == 1
     assert KEY not in capsys.readouterr().err
+
+
+def test_per_item_resume_skips_fetched_ids(tmp_path):
+    ce = FakeCE()
+    ce.boom_on = f"projects/{P1}/work-items/{W2}/comments/"
+    _, client, snap = make(tmp_path, ce)
+    with pytest.raises(Exception, match="failed"):
+        exp.Exporter(client, snap, lambda s: None).run()
+    assert not snap.is_complete("AAA", "comments")
+    assert set(snap.read_partial("AAA", "comments")) == {W1}
+    assert (tmp_path / "snapshot" / "AAA" / "comments.partial.json").exists()
+    ce2 = FakeCE()
+    _, snap2, _, _ = run(tmp_path, ce2)
+    assert not any(p == f"projects/{P1}/work-items/{W1}/comments/" for p in ce2.calls)
+    assert any(p == f"projects/{P1}/work-items/{W2}/comments/" for p in ce2.calls)
+    assert snap2.is_complete("AAA", "comments")
+    assert {c["issue_id"] for c in snap2.read("AAA", "comments")} == {W1, W2, WA}
+    assert not (tmp_path / "snapshot" / "AAA" / "comments.partial.json").exists()
+
+
+def test_partial_saved_every_n(tmp_path, monkeypatch):
+    monkeypatch.setattr(exp, "PARTIAL_EVERY", 1)
+    ce = FakeCE()
+    ce.boom_on = f"projects/{P1}/work-items/{WA}/links/"
+    _, client, snap = make(tmp_path, ce)
+    with pytest.raises(Exception, match="failed"):
+        exp.Exporter(client, snap, lambda s: None).run()
+    assert set(snap.read_partial("AAA", "links")) == {W1, W2}
+
+
+def test_per_item_404_recorded_and_kind_kept(tmp_path):
+    ce = FakeCE()
+    ce.not_found = {f"work-items/{W2}/comments/", f"work-items/{W1}/relations/"}
+    _, snap, result, _ = run(tmp_path, ce)
+    comments = {c["issue_id"]: c for c in snap.read("AAA", "comments")}
+    assert comments[W2] == {"issue_id": W2, "error": "404"}
+    assert comments[W1]["items"]
+    rel = {c["issue_id"]: c for c in snap.read("AAA", "relations")}
+    assert rel[W1]["error"] == "404" and rel[W2]["items"]
+    assert result["unavailable"] == {}
+    assert snap.is_complete("AAA", "comments")
+
+
+def test_group_item_list_404_recorded_per_row(tmp_path):
+    ce = FakeCE()
+    ce.not_found = {"cycles/cyc/cycle-issues/"}
+    _, snap, result, _ = run(tmp_path, ce)
+    cycles = {c["id"]: c for c in snap.read("AAA", "cycles")}
+    assert cycles["cyc"]["error"] == "404" and cycles["cyc"]["issue_ids"] == []
+    assert cycles["cyc-arch"]["issue_ids"] == [W1, W2]
+    assert "AAA/cycles" not in result["unavailable"]
+
+
+def test_top_level_group_404_is_unavailable(tmp_path):
+    ce = FakeCE()
+    ce.not_found = {"/cycles/"}
+    _, snap, result, _ = run(tmp_path, ce)
+    assert "AAA/cycles" in result["unavailable"]
+
+
+def test_archived_group_404_is_durable_and_shown(tmp_path, monkeypatch, capsys):
+    ce = FakeCE()
+    ce.not_found = {"archived-cycles/", "archived-modules/"}
+    _, snap, result, _ = run(tmp_path, ce)
+    assert [c["id"] for c in snap.read("AAA", "cycles")] == ["cyc"]
+    assert set(result["partial_unavailable"]) == {
+        f"{i}/{k}" for i in ("AAA", "BBB") for k in ("cycles", "modules")
+    }
+    man = json.loads((tmp_path / "snapshot" / "manifest.json").read_text())
+    assert "archived-cycles/" in man["kinds"]["AAA/cycles"]["partial_unavailable"][0]
+    assert man["kinds"]["AAA/cycles"]["complete"] is True
+    assert "unavailable" not in man["kinds"]["AAA/cycles"]
+    # Durable across a fresh load, and visible in the CLI.
+    assert Snapshot(tmp_path).partial_unavailable() == result["partial_unavailable"]
+    real = ReadClient
+    monkeypatch.setattr(
+        cli,
+        "ReadClient",
+        lambda base, ws, keys, rpm=60, **kw: real(
+            base, ws, keys, 6000, transport=httpx2.MockTransport(FakeCE()), sleep=lambda s: None
+        ),
+    )
+    for key, val in {
+        "PLANE_CE_URL": BASE,
+        "PLANE_CE_WORKSPACE": "ws",
+        "PLANE_API_KEY": KEY,
+        "PLANE_MIGRATION_DIR": str(tmp_path / "other"),
+    }.items():
+        monkeypatch.setenv(key, val)
+    assert cli.main(["export"]) == 0
+    assert "partially unavailable" not in capsys.readouterr().out
+
+
+def test_cli_prints_partial_unavailable(tmp_path, monkeypatch, capsys):
+    ce = FakeCE()
+    ce.not_found = {"archived-modules/"}
+    real = ReadClient
+    monkeypatch.setattr(
+        cli,
+        "ReadClient",
+        lambda base, ws, keys, rpm=60, **kw: real(
+            base, ws, keys, 6000, transport=httpx2.MockTransport(ce), sleep=lambda s: None
+        ),
+    )
+    for key, val in {
+        "PLANE_CE_URL": BASE,
+        "PLANE_CE_WORKSPACE": "ws",
+        "PLANE_API_KEY": KEY,
+        "PLANE_MIGRATION_DIR": str(tmp_path),
+    }.items():
+        monkeypatch.setenv(key, val)
+    assert cli.main(["export"]) == 0
+    out = capsys.readouterr().out
+    assert "partially unavailable: AAA/modules: archived-modules/ not available (404)" in out
+
+
+def test_error_body_never_stored_or_printed(tmp_path, monkeypatch, capsys):
+    marker = "SECRET-BODY-MARKER"
+    inner = FakeCE()
+
+    def handler(request):
+        path = request.url.path
+        if path.endswith("/archived-work-items/"):
+            return httpx2.Response(404, text=marker)
+        return inner(request)
+
+    real = ReadClient
+    monkeypatch.setattr(
+        cli,
+        "ReadClient",
+        lambda base, ws, keys, rpm=60, **kw: real(
+            base, ws, keys, 6000, transport=httpx2.MockTransport(handler), sleep=lambda s: None
+        ),
+    )
+    for key, val in {
+        "PLANE_CE_URL": BASE,
+        "PLANE_CE_WORKSPACE": "ws",
+        "PLANE_API_KEY": KEY,
+        "PLANE_MIGRATION_DIR": str(tmp_path),
+    }.items():
+        monkeypatch.setenv(key, val)
+    assert cli.main(["export"]) == 0
+    captured = capsys.readouterr()
+    assert marker not in captured.out + captured.err
+    for f in (tmp_path / "snapshot").rglob("*.json"):
+        assert marker not in f.read_text()
+    assert "unavailable: AAA/archived_work_items" in captured.out

@@ -20,7 +20,13 @@ _PRE_SEND = (httpx2.ConnectError, httpx2.ConnectTimeout)
 
 
 class ApiError(RuntimeError):
-    """Request failed. Never carries credentials."""
+    """Request failed. Never carries credentials. `body` is for debugging only: it is
+    never part of the message and callers must not print or persist it."""
+
+    def __init__(self, message: str = "", *, status: int | None = None, body: str | None = None):
+        super().__init__(message)
+        self.status = status
+        self.body = body
 
 
 class Limiter:
@@ -134,7 +140,7 @@ class ReadClient:
             limiter.observe(resp.headers)
             if resp.status_code == 429:
                 if last:
-                    raise ApiError(f"{label} rate limited (429)")
+                    raise ApiError(f"{label} rate limited (429)", status=429)
                 try:
                     wait = float(resp.headers.get("retry-after"))
                 except (TypeError, ValueError):
@@ -145,9 +151,15 @@ class ReadClient:
                 self._sleep(self._backoff(attempt))
                 continue
             if 300 <= resp.status_code < 400:
-                raise ApiError(f"{label} redirect refused ({resp.status_code})")
+                raise ApiError(
+                    f"{label} redirect refused ({resp.status_code})", status=resp.status_code
+                )
             if resp.status_code >= 400:
-                raise ApiError(f"{label} failed ({resp.status_code}): {resp.text[:200]}")
+                raise ApiError(
+                    f"{label} failed ({resp.status_code})",
+                    status=resp.status_code,
+                    body=resp.text[:200],
+                )
             return resp
         raise ApiError(f"{label} failed")  # pragma: no cover
 
