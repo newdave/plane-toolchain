@@ -130,6 +130,9 @@ env = { VIRTUAL_ENV = false }
 [tasks."migrate:csv"]
 run = "uv run --locked python -m plane_toolchain.migrate csv"
 env = { VIRTUAL_ENV = false }
+[tasks."migrate:backfill"]
+run = "uv run --locked python -m plane_toolchain.migrate backfill"
+env = { VIRTUAL_ENV = false }
 [tasks."migrate:import"]
 run = "uv run --locked python -m plane_toolchain.migrate import"
 env = { VIRTUAL_ENV = false }

@@ -194,12 +194,17 @@ class ReadClient:
         return self._request("GET", url, retry_5xx=True, auth=own).content
 
 
+def _body(resp):
+    """Decoded JSON, or None for an empty body (HTTP 204 from archive routes)."""
+    return resp.json() if resp.content else None
+
+
 class WriteClient(ReadClient):
     def post(self, path: str, json=None):
-        return self._request("POST", self._url(path), retry_5xx=False, json=json).json()
+        return _body(self._request("POST", self._url(path), retry_5xx=False, json=json))
 
     def patch(self, path: str, json=None):
-        return self._request("PATCH", self._url(path), retry_5xx=False, json=json).json()
+        return _body(self._request("PATCH", self._url(path), retry_5xx=False, json=json))
 
     def delete(self, path: str) -> None:
         self._request("DELETE", self._url(path), retry_5xx=False)
