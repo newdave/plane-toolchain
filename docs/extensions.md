@@ -1,5 +1,7 @@
 # CE extension contract and deployment
 
+> **CE only.** These extensions serve the legacy self-hosted Plane CE instance. They are retained until that instance is decommissioned (PTC-188) and are not used with Plane Cloud, which serves the official `page`, `workitem_relation` and `intake` tools.
+
 The extensions augment the official Plane MCP server. They reuse its API-key authentication and workspace context. They do not replace the official tools or grant additional project access.
 
 ## Shipped capabilities

@@ -77,7 +77,7 @@ mise run plane:cli -- page link 00000000-0000-0000-0000-000000000001 --task PTC-
 
 Pages are private by default. `--public` makes a Page visible to the whole project.
 
-`page link PAGE_ID --task REF` links a Page to a work item. CE has no Page-to-work-item route, so the CLI adds a work item link (`workitem_link`) whose URL is the Page's web address and whose title is the Page name. It builds the address as `<origin>/<workspace>/projects/<project>/pages/<page id>`. The origin defaults to that of `PLANE_MCP_URL`, which assumes the web app is served there. If it is not, set the optional `PLANE_WEB_URL` (an HTTPS origin, no credentials or path; the command refuses anything else without printing the value). The Page must exist (a missing Page fails before any write); an untitled Page gets the title `Page <first 8 characters of its id>`. It reads the existing links first (all pages) and creates nothing when that exact URL string is already linked, so rerunning is safe. A hand-added link spelled differently (another host, a trailing slash) is not detected, and a second link is created. It then rereads the links and exits 5 if the URL is missing. It prints `created`, `title` and `url`. It never edits the Page and never deletes a link.
+`page link PAGE_ID --task REF` links a Page to a work item. Plane Cloud has a native `page` `attach_to_workitem` action, but the CLI keeps one behaviour on every server: it adds a work item link (`workitem_link`) whose URL is the Page's web address and whose title is the Page name. It builds the address as `<origin>/<workspace>/projects/<project>/pages/<page id>`. The origin defaults to `https://app.plane.so` when `PLANE_MCP_URL` is on `mcp.plane.so`, and otherwise to that of `PLANE_MCP_URL`, which assumes the web app is served there. If it is not, set the optional `PLANE_WEB_URL` (an HTTPS origin, no credentials or path; the command refuses anything else without printing the value). The Page must exist (a missing Page fails before any write); an untitled Page gets the title `Page <first 8 characters of its id>`. It reads the existing links first (all pages) and creates nothing when that exact URL string is already linked, so rerunning is safe. A hand-added link spelled differently (another host, a trailing slash) is not detected, and a second link is created. It then rereads the links and exits 5 if the URL is missing. It prints `created`, `title` and `url`. It never edits the Page and never deletes a link.
 
 Relations:
 
@@ -132,9 +132,9 @@ On success the CLI prints one JSON document to standard output, with sorted keys
 
 ## Limits
 
-- No Page editing. `ce_page` update is not exposed.
+- No Page editing. The official `page` `update` is not exposed.
 - No relation deletion.
 - Relation tasks must all be in one project.
 - No retries. After a failed or uncertain write, check the remote state first.
 - Task comments and Pages are written as HTML you supply. The CLI does not convert Markdown.
-- `page` and `relation` need the CE extensions deployed. If the server lacks them, the CLI exits 4 with `Required MCP tool unavailable`. See [extensions](extensions.md).
+- `page` and `relation` need a server that advertises the `page` and `workitem_relation` tools, as Plane Cloud does. If the server lacks them, the CLI exits 4 with `Required MCP tool unavailable`.
