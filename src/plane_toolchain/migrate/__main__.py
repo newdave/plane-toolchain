@@ -8,13 +8,15 @@ from collections.abc import Sequence
 
 from plane_toolchain.migrate.config import ConfigError, load_config
 from plane_toolchain.migrate.export import ExportError, Exporter
-from plane_toolchain.migrate.http import ApiError, ReadClient
+from plane_toolchain.migrate.http import ApiError, ReadClient, WriteClient
 from plane_toolchain.migrate.inventory import build_inventory, render_table, write_inventory
+from plane_toolchain.migrate.setup import Setup, SetupError
 from plane_toolchain.migrate.snapshot import Snapshot
 from plane_toolchain.migrate.state import State, ensure_data_dir
 
-COMMANDS = ("export", "inventory", "import", "verify", "status")
+COMMANDS = ("export", "inventory", "setup", "import", "verify", "status")
 CE_RPM = 60  # CE API_KEY_RATE_LIMIT default
+CLOUD_RPM = 600  # Cloud measured about 1000 per minute per key; stay under
 
 
 def _status() -> int:
@@ -59,6 +61,28 @@ def _inventory() -> int:
     return 0
 
 
+def _setup(project: str | None) -> int:
+    cfg = load_config(need_ce=False)
+    ensure_data_dir(cfg.data_dir)
+    client = WriteClient(cfg.cloud_url, cfg.cloud_workspace, list(cfg.cloud_keys), CLOUD_RPM)
+    setup = Setup(client, Snapshot(cfg.data_dir), State(cfg.data_dir / "state.json"))
+    try:
+        res = setup.run(project)
+    except (ApiError, SetupError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    for kind in sorted(set(res.created) | set(res.matched)):
+        print(f"{kind}: {res.created.get(kind, 0)} created, {res.matched.get(kind, 0)} matched")
+    if res.unmatched_members:
+        print(f"unmatched members (not invited): {', '.join(res.unmatched_members)}")
+    if res.cloud_only_states:
+        print(f"Cloud-only states (kept): {'; '.join(res.cloud_only_states)}")
+    for w in res.warnings:
+        print(f"warning: {w}")
+    print("setup complete")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="plane_toolchain.migrate")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -66,12 +90,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         p = sub.add_parser(name)
         if name == "export":
             p.add_argument("--project", metavar="IDENT", help="export only this project identifier")
+        if name == "setup":
+            p.add_argument("--project", metavar="IDENT", help="set up only this project identifier")
     args = parser.parse_args(argv)
     try:
         if args.command == "status":
             return _status()
         if args.command == "export":
             return _export(args.project)
+        if args.command == "setup":
+            return _setup(args.project)
         if args.command == "inventory":
             return _inventory()
     except ConfigError as exc:

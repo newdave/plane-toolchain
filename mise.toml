@@ -124,6 +124,9 @@ env = { VIRTUAL_ENV = false }
 [tasks."migrate:inventory"]
 run = "uv run --locked python -m plane_toolchain.migrate inventory"
 env = { VIRTUAL_ENV = false }
+[tasks."migrate:setup"]
+run = "uv run --locked python -m plane_toolchain.migrate setup"
+env = { VIRTUAL_ENV = false }
 [tasks."migrate:import"]
 run = "uv run --locked python -m plane_toolchain.migrate import"
 env = { VIRTUAL_ENV = false }
