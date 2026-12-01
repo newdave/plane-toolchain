@@ -441,7 +441,7 @@ def test_page_create_private_by_default_and_rereads(tmp_path):
     assert code == 0
     assert fake.calls == [
         (
-            "ce_page",
+            "page",
             {
                 "action": "create",
                 "project_id": PROJECT,
@@ -450,7 +450,7 @@ def test_page_create_private_by_default_and_rereads(tmp_path):
                 "access": 1,
             },
         ),
-        ("ce_page", {"action": "retrieve", "project_id": PROJECT, "page_id": PAGE}),
+        ("page", {"action": "retrieve", "project_id": PROJECT, "page_id": PAGE}),
     ]
     assert json.loads(out)["id"] == PAGE
 
@@ -488,8 +488,8 @@ def test_page_list_and_show(tmp_path):
     assert run(["page", "list"], fake, tmp_path)[0] == 0
     assert run(["page", "show", PAGE], fake, tmp_path)[0] == 0
     assert fake.calls == [
-        ("ce_page", {"action": "list", "project_id": PROJECT}),
-        ("ce_page", {"action": "retrieve", "project_id": PROJECT, "page_id": PAGE}),
+        ("page", {"action": "list", "project_id": PROJECT, "cursor": "", "per_page": 100}),
+        ("page", {"action": "retrieve", "project_id": PROJECT, "page_id": PAGE}),
     ]
 
 
@@ -512,7 +512,7 @@ def test_relation_add_resolves_identifiers_and_confirms(tmp_path):
     code, out, _ = run(["relation", "add", "ptc-1", "PTC-2"], fake, tmp_path)
     assert code == 0
     assert fake.calls[2] == (
-        "ce_workitem_relation",
+        "workitem_relation",
         {
             "action": "create",
             "project_id": OTHER,
@@ -556,7 +556,7 @@ def test_relation_list(tmp_path):
     fake = Fake([relations("blocked_by")])
     assert run(["relation", "list", W1], fake, tmp_path)[0] == 0
     assert fake.calls == [
-        ("ce_workitem_relation", {"action": "list", "project_id": PROJECT, "workitem_id": W1})
+        ("workitem_relation", {"action": "list", "project_id": PROJECT, "workitem_id": W1})
     ]
 
 
@@ -567,7 +567,7 @@ def test_relation_remove_is_not_a_command(tmp_path):
     assert fake.entered == 0
 
 
-def test_missing_ce_tool_exits_4(tmp_path):
+def test_missing_tool_exits_4(tmp_path):
     fake = Fake(error=ToolError("Required MCP tool unavailable"))
     code, _, err = run(["page", "list"], fake, tmp_path)
     assert code == 4
@@ -686,7 +686,7 @@ LINK_ARGV = ["page", "link", PAGE, "--task", OTHER]
 
 def link_calls(*actions):
     ids = {"project_id": PROJECT, "workitem_id": OTHER}
-    retrieve = ("ce_page", {"action": "retrieve", "project_id": PROJECT, "page_id": PAGE})
+    retrieve = ("page", {"action": "retrieve", "project_id": PROJECT, "page_id": PAGE})
     calls = [retrieve]
     for action in actions:
         if action == "create":
@@ -758,7 +758,7 @@ def test_page_link_missing_page_fails_before_any_link_call(tmp_path):
     fake = Fake(error=ToolError("not found"))
     code, _, _ = run(LINK_ARGV, fake, tmp_path)
     assert code != 0
-    assert [name for name, _ in fake.calls] == ["ce_page"]
+    assert [name for name, _ in fake.calls] == ["page"]
 
 
 def test_page_link_missing_on_reread_exits_5(tmp_path):

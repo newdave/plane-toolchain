@@ -42,7 +42,7 @@ class World:
                 return {}
             project = OTHER if ident in self.foreign else PROJECT
             return {"id": IDS[ident], "project": project}
-        assert name == "ce_workitem_relation"
+        assert name == "workitem_relation"
         item = args["workitem_id"]
         if args["action"] == "list":
             if self.fail_list == item:
