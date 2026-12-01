@@ -1,0 +1,21 @@
+README.md
+  s_fc2900a45973fe::t_b67d1f19789358 39
+docs/migration.md
+  s_fc2900a45973fe::t_45255ce8fb00c7 1-143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "f5afc85c1ccf4e0e5bc14ec84e507e0bd4d46753",
+  "prompts": {},
+  "sessions": {
+    "s_fc2900a45973fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a5da5530e2d0f4edb",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
