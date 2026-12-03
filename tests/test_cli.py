@@ -57,6 +57,22 @@ def test_task_list_calls_workitem_list_without_pql_and_prints_json(tmp_path):
     assert json.loads(out) == result
 
 
+def test_task_list_passes_pql_and_fields(tmp_path):
+    fake = Fake([{}])
+    run(["task", "list", "--pql", 'priority = "high"', "--fields", "id,name"], fake, tmp_path)
+    assert fake.calls == [
+        (
+            "workitem",
+            {
+                "action": "list",
+                "project_id": PROJECT,
+                "pql": 'priority = "high"',
+                "fields": "id,name",
+            },
+        )
+    ]
+
+
 def test_task_list_passes_paging(tmp_path):
     fake = Fake([{}])
     run(["task", "list", "--per-page", "5", "--cursor", "c"], fake, tmp_path)

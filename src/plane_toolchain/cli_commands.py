@@ -155,6 +155,9 @@ def paging(arguments: dict, namespace: argparse.Namespace) -> None:
 async def task_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     arguments: dict = {"action": "list", "project_id": project}
     paging(arguments, namespace)
+    for option in ("pql", "fields"):
+        if getattr(namespace, option) is not None:
+            arguments[option] = getattr(namespace, option)
     return await call("workitem", arguments)
 
 

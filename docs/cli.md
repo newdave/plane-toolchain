@@ -56,7 +56,7 @@ mise run plane:cli -- task update PTC-12 --state 00000000-0000-0000-0000-0000000
 mise run plane:cli -- task update PTC-12 --file description.html
 ```
 
-`task update` takes `--name`, `--state` (a state UUID), `--priority` (`urgent`, `high`, `medium`, `low`, `none`) and a body from `--html` or `--file`. It needs at least one. `--priority none` only clears a priority that is already set; agents must never use it to give a new task a priority, because every task needs one of `urgent`, `high`, `medium` or `low`. `task list` takes `--per-page` and `--cursor`. It never sends a PQL filter, because Plane CE rejects PQL.
+`task update` takes `--name`, `--state` (a state UUID), `--priority` (`urgent`, `high`, `medium`, `low`, `none`) and a body from `--html` or `--file`. It needs at least one. `--priority none` only clears a priority that is already set; agents must never use it to give a new task a priority, because every task needs one of `urgent`, `high`, `medium` or `low`. `task list` takes `--per-page` and `--cursor`, plus `--pql` (a server-side PQL filter, for example `--pql 'priority = "high"'`) and `--fields` (comma-separated fields to return, for example `--fields id,sequence_id,name,state`). Each is sent only when given.
 
 Comments (`comment list` takes `--per-page` and `--cursor`):
 

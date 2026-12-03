@@ -64,6 +64,8 @@ def parser() -> argparse.ArgumentParser:
     listing = task.add_parser("list", parents=[common], help="list tasks")
     listing.add_argument("--per-page", type=per_page, default=None)
     listing.add_argument("--cursor", default=None)
+    listing.add_argument("--pql", default=None, help="server-side PQL filter")
+    listing.add_argument("--fields", default=None, help="comma-separated fields to return")
     show = task.add_parser("show", parents=[common], help="show one task")
     show.add_argument("ref", help="task UUID or identifier such as PTC-12")
 
