@@ -42,9 +42,9 @@ def test_fresh_install_idempotent_and_clean_revert(tmp_path):
     apply(tmp_path, {"PLANE_WORKSPACE": "demo"})
     apply(tmp_path)
     mcp = json.loads((tmp_path / ".mcp.json").read_text())
-    assert mcp["mcpServers"]["plane"]["args"] == [".plane/plane.sh", "mcp"]
+    assert mcp["mcpServers"]["plane"]["url"] == "https://mcp.plane.so/http/mcp"
     codex = tomllib.loads((tmp_path / ".codex/config.toml").read_text())
-    assert codex["mcp_servers"]["plane"]["args"] == [".plane/plane.sh", "mcp"]
+    assert codex["mcp_servers"]["plane"]["url"] == "https://mcp.plane.so/http/mcp"
     for rel in (".claude/settings.json", ".codex/hooks.json"):
         hooks = json.loads((tmp_path / rel).read_text())["hooks"]["SessionStart"]
         assert "plane.sh" in hooks[0]["hooks"][0]["command"]
@@ -246,7 +246,6 @@ def test_installed_project_without_config_still_reads_and_switches_plane_directo
     (tmp_path / ".plane").mkdir(exist_ok=True)
     (tmp_path / "config/local.env").rename(tmp_path / ".plane/local.env")
     (tmp_path / "config").rmdir() if not list((tmp_path / "config").iterdir()) else None
-    assert plane_session.legacy_layout(tmp_path)
     assert plane_session.connection(tmp_path, {}) == {"PLANE_WORKSPACE": "demo"}
     env = {**os.environ, "PLANE_CONFIG_ROOT": str(tmp_path)}
     run = [shutil.which("python3") or "python3", "-m", "plane_toolchain.config", "enable"]
@@ -259,7 +258,6 @@ def test_installed_project_config_wins_over_plane_directory_and_is_not_merged(tm
     apply(tmp_path, {"PLANE_WORKSPACE": "demo"})
     (tmp_path / ".plane/local.env").write_text("PLANE_WORKSPACE=old\nPLANE_PROJECT=old-project\n")
     assert plane_session.connection(tmp_path, {}) == {"PLANE_WORKSPACE": "demo"}
-    assert not plane_session.legacy_layout(tmp_path)
 
 
 def test_apply_keeps_existing_config_files_and_revert_restores_them(tmp_path):
@@ -297,12 +295,12 @@ def test_shim_reports_status_and_tolerates_missing_toolchain(tmp_path):
     missing = run("session", PLANE_TOOLCHAIN=str(tmp_path / "absent"))
     assert missing.returncode == 0
     assert "invalid" in json.loads(missing.stdout)["systemMessage"]
-    assert run("mcp", PLANE_TOOLCHAIN=str(tmp_path / "absent")).returncode == 1
+    assert run("mcp").returncode == 2
     assert run("bogus").returncode == 2
 
 
 @pytest.mark.parametrize("quote", ['"', "'", ""])
-def test_shim_strips_quotes_around_plane_toolchain_like_the_bridge(tmp_path, quote):
+def test_shim_strips_quotes_around_plane_toolchain(tmp_path, quote):
     apply(tmp_path)
     toolchain = tmp_path / "tool chain"
     (toolchain / "src/plane_toolchain").mkdir(parents=True)
@@ -633,6 +631,7 @@ SKILL_FIXTURES = [
     "tests/fixtures/plane-tasks-SKILL.md.v0",
     "tests/fixtures/plane-tasks-SKILL.md.v1",
     "tests/fixtures/plane-tasks-SKILL.md.v2",
+    "tests/fixtures/plane-tasks-SKILL.md.v3",
 ]
 SKILL_PATH = ".claude/skills/plane-tasks/SKILL.md"
 
@@ -725,7 +724,7 @@ def test_revert_refuses_one_word_edit_of_the_shim_in_every_style(tmp_path, style
 
 def test_known_shim_digests_are_earlier_versions_only():
     known = installer["KNOWN_SHIM_SHA256"]
-    assert len(known) == 7
+    assert len(known) == 8
     assert installer["shim_digest"](installer["SHIM"]) not in known
     assert installer["shim_digest"](installer["SHIM"]) in installer["SHIM_DIGESTS"]
     assert known <= installer["SHIM_DIGESTS"]
@@ -971,9 +970,6 @@ def test_every_uv_command_clears_virtual_env():
             if "uv run" in command or "uv sync" in command:
                 unset = task.get("env", {}).get("VIRTUAL_ENV") is False
                 assert unset or "env -u VIRTUAL_ENV uv " in command, name
-    for line in (ROOT / "scripts/plane-mcp.sh").read_text().splitlines():
-        if "uv run" in line:
-            assert "env -u VIRTUAL_ENV uv run" in line
 
 
 def test_mise_has_no_global_virtual_env_unset():
@@ -1206,7 +1202,9 @@ def test_revert_still_refuses_an_edit_made_after_a_crashed_revert(tmp_path, monk
         with pytest.raises(OSError, match="injected"):
             revert(tmp_path)
     mcp = tmp_path / ".mcp.json"
-    mcp.write_text(mcp.read_text().replace("plane.sh", "mine.sh"))
+    mcp.write_text(
+        mcp.read_text().replace("https://mcp.plane.so/http/mcp", "https://example.org/mcp")
+    )
     with pytest.raises(ValueError, match=r"\.mcp\.json"):
         revert(tmp_path)
 
