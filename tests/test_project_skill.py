@@ -218,6 +218,9 @@ def test_skill_lean_reads_rules():
         "99%",
         "97%",
         "84%",
+        # The examples beside each figure are the measured calls.
+        '`fields="name,state"`',
+        "`id,external_source,external_id`",
     ):
         assert needed in section, needed
     assert "synced" not in text.lower()
