@@ -35,7 +35,7 @@ Why the work exists.
 
 ## What the official tools support on Plane Cloud
 
-The target is Plane Cloud and its hosted MCP server, which serves the official tools. There are no `ce_*` tools. [Official MCP support](mcp-support.md) lists the setup and the limits of the legacy CE instance. Discover the server's tool schemas first, and report an unavailable action instead of retrying.
+The target is Plane Cloud and its hosted MCP server, which serves the official tools. Discover the server's tool schemas first, and report an unavailable action instead of retrying.
 
 PQL works on Cloud: pass a `pql` filter to `workitem list`, for example `childOf("PROJ-12")`. Call `get_pql_reference` for the syntax.
 
@@ -96,7 +96,6 @@ The official `page` tool supports list, retrieve, create, update, archive, delet
 - Do not delete or archive a Page unless the task explicitly asks. Never duplicate a Page to avoid an edit.
 - If a Page action is unavailable, report it and keep the pending text. Do not claim the Page changed and do not fall back to a repository file.
 
-On the legacy CE instance Pages use the `ce_page` extension instead. See [extensions](extensions.md).
 
 ## Pull requests and delivery evidence
 

@@ -1,6 +1,6 @@
 # 0003: Bounded `PageVersion` deletion in Pages update
 
-- **Status:** Accepted
+- **Status:** Accepted; superseded by 0006 (the CE Pages backend is removed)
 - **Date:** 2026-11-14
 - **Follow-up tasks:** PTC-108 (this record), PTC-86 (parent review item)
 
