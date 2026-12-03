@@ -72,6 +72,10 @@ KNOWN_SKILL_SHA256 = {
     "99d85ad66741ab203e914781c8f8cdbff905574489d923d066234669f8e827d4",
     # Earlier released skill, CRLF.
     "9714c20986a5d2ec4c91772619dae8cfbf91ef9df2ceed3bf15e314ee8389e0b",
+    # First Cloud skill (ad8644d), LF.
+    "248a0feff78a70394e99b6f6da1fefb8fdae833f1f41ab5bf3fe03692050e181",
+    # First Cloud skill, CRLF.
+    "7131abc289f8668a908d0c2db068b412ecd40d8577103d9c0d6c924f2df7ef8e",
 }
 # SHA-256 of `shim_digest` (shim text with line endings, indentation and trailing blanks
 # normalised) for every earlier shim version revert and the outdated notice accept. A target
@@ -98,6 +102,8 @@ KNOWN_SHIM_SHA256 = {
     "bd2e746a754eb1a714b48135e8762dac31944cbe377a5ee781f24ebaf29b3eb6",
     # Shim before the prompt subcommand (PTC-126).
     "3a8d45936fdf925b083c0d6ca38830f967e44c096fb56cee93435a1ecfccbc4a",
+    # Shim before the mcp subcommand was removed (Plane Cloud OAuth, PTC-75).
+    "7c875112fca2ff9df21d9b61689d338b3c4e044f91cd65de76d4465cf295b996",
 }
 SETTING_NAMES = ("PLANE_MCP_URL", "PLANE_WORKSPACE", "PLANE_PROJECT")
 # Installs before the move kept the values in .plane/ behind this file; revert still removes it.
@@ -114,7 +120,8 @@ CONFIG_IGNORE = (
 )
 # Ignored files the installer never creates but leaves behind on revert.
 LOCAL_FILES = ("local.env", "plane.enc.env", "enable-backup.json")
-MCP_ENTRY = {"command": "bash", "args": [".plane/plane.sh", "mcp"]}
+MCP_ENTRY = {"type": "http", "url": "https://mcp.plane.so/http/mcp"}
+LEGACY_MCP_ENTRY = {"command": "bash", "args": [".plane/plane.sh", "mcp"]}
 HOOK_GROUP = {
     "hooks": [
         {
@@ -125,11 +132,17 @@ HOOK_GROUP = {
         }
     ]
 }
-CODEX_BLOCK = (
+LEGACY_CODEX_BLOCK = (
     "# plane-toolchain:begin\n"
     "[mcp_servers.plane]\n"
     'command = "bash"\n'
     'args = [".plane/plane.sh", "mcp"]\n'
+    "# plane-toolchain:end\n"
+)
+CODEX_BLOCK = (
+    "# plane-toolchain:begin\n"
+    "[mcp_servers.plane]\n"
+    'url = "https://mcp.plane.so/http/mcp"\n'
     "# plane-toolchain:end\n"
 )
 # Must match the awaiting-decision label definition used in the toolchain's own project.
@@ -342,7 +355,7 @@ def insert_server(old):
 def remove_server(text, created):
     data = load(text)
     servers = data.get("mcpServers", {})
-    if not isinstance(servers, dict) or servers.get("plane") != MCP_ENTRY:
+    if not isinstance(servers, dict) or servers.get("plane") not in (MCP_ENTRY, LEGACY_MCP_ENTRY):
         raise Changed("plane MCP server changed since installation")
     del servers["plane"]
     if not servers:
@@ -408,9 +421,10 @@ def insert_codex(old):
 
 
 def remove_codex(text, created):
-    if not any(found in text for found in variants(CODEX_BLOCK)):
-        raise Changed("plane MCP server changed since installation")
-    return strip(text, CODEX_BLOCK, created)
+    for block in (CODEX_BLOCK, LEGACY_CODEX_BLOCK):
+        if any(found in text for found in variants(block)):
+            return strip(text, block, created)
+    raise Changed("plane MCP server changed since installation")
 
 
 def insert_ignore(old):
@@ -738,7 +752,7 @@ def settings(target, env):
         match = re.fullmatch(r"\s*(?:export\s+)?(PLANE_[A-Z_]+)=(.*?)\s*", line)
         if match:
             values[match[1]] = match[2].split(" #", 1)[0].strip().strip("\"'")
-    # Exported values win, as they do for the MCP bridge. The key is never read from files.
+    # Exported values win. The key is never read from files.
     for name in ("PLANE_ENABLED", "PLANE_WORKSPACE", "PLANE_PROJECT", "PLANE_API_URL"):
         if env.get(name):
             values[name] = env[name]

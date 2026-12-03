@@ -89,13 +89,6 @@ def installed_layers(root: Path) -> list[Path]:
     return [*shared_file(main, ".plane/local.env"), root / ".plane/local.env"]
 
 
-def legacy_layout(root: Path) -> bool:
-    """True for an installed project that still keeps its values under .plane/."""
-    return (root / ".plane/plane.sh").is_file() and installed_layers(root)[
-        -1
-    ].parent.name == ".plane"
-
-
 def in_checkout(path: Path) -> bool:
     """True when the (resolved) file sits in a git checkout.
 
@@ -187,23 +180,6 @@ def status(root: Path, env: Mapping[str, str]) -> str:
 def main() -> None:
     if sys.argv[1:] == ["status"]:
         print(switch(ROOT, os.environ))
-        return
-    if sys.argv[1:] == ["connection"]:
-        if legacy_layout(ROOT):
-            print(
-                "plane: .plane/local.env is deprecated; move it to config/local.env",
-                file=sys.stderr,
-            )
-        # NUL-separated so the bridge can export values without evaluating them.
-        for name, value in connection(ROOT, os.environ).items():
-            sys.stdout.write(f"{name}={value}\0")
-        return
-    if len(sys.argv) == 3 and sys.argv[1] == "main":
-        # Prints the main checkout path only, for the bridge; exits 1 when there is none.
-        found = main_checkout(Path(sys.argv[2]))
-        if found is None:
-            sys.exit(1)
-        print(found)
         return
     message = status(ROOT, os.environ)
     print(

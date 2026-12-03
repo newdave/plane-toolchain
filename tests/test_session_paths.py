@@ -1,9 +1,8 @@
-"""session.py: the main_checkout error path, shared_file containment and the main subcommands."""
+"""session.py: the main_checkout error path, shared_file containment and the entry point."""
 
 import json
 import runpy
 import subprocess
-from pathlib import Path
 
 import pytest
 from plane_toolchain import session as plane_session
@@ -72,34 +71,6 @@ def checkout(tmp_path):
 def test_main_status_prints_the_switch(tmp_path, monkeypatch, capsys):
     run_main(monkeypatch, checkout(tmp_path), "status")
     assert capsys.readouterr().out == "enabled\n"
-
-
-def test_main_connection_prints_nul_separated_values(tmp_path, monkeypatch, capsys):
-    run_main(monkeypatch, checkout(tmp_path), "connection")
-    out = capsys.readouterr()
-    assert out.out == "PLANE_WORKSPACE=acme\0PLANE_PROJECT=p1\0"
-    assert out.err == ""
-
-
-def test_main_connection_warns_about_the_legacy_layout(tmp_path, monkeypatch, capsys):
-    (tmp_path / ".plane").mkdir()
-    (tmp_path / ".plane/local.env").write_text("PLANE_WORKSPACE=old\n")
-    (tmp_path / ".plane/plane.sh").write_text("#!/bin/sh\n")
-    run_main(monkeypatch, tmp_path, "connection")
-    assert "deprecated" in capsys.readouterr().err
-
-
-def test_main_main_prints_the_main_checkout_of_a_worktree(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(plane_session, "main_checkout", lambda root: Path("/main/checkout"))
-    run_main(monkeypatch, tmp_path, "main", str(tmp_path))
-    assert capsys.readouterr().out == "/main/checkout\n"
-
-
-def test_main_main_exits_1_without_a_main_checkout(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(plane_session, "main_checkout", lambda root: None)
-    with pytest.raises(SystemExit) as stop:
-        run_main(monkeypatch, tmp_path, "main", str(tmp_path))
-    assert stop.value.code == 1 and capsys.readouterr().out == ""
 
 
 def test_main_without_arguments_emits_the_session_start_hook_json(tmp_path, monkeypatch, capsys):
