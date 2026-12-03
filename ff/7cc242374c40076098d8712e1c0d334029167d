@@ -1,0 +1,29 @@
+tests/test_project_skill.py
+  s_246a640c118d09::t_24960e84e0fb7d 229-264
+tests/test_project_install.py
+  s_246a640c118d09::t_24960e84e0fb7d 636
+scripts/install_project.py
+  s_246a640c118d09::t_24960e84e0fb7d 63-66
+tests/fixtures/plane-tasks-SKILL.md.v5
+  s_246a640c118d09::t_24960e84e0fb7d 1-138
+templates/project/skills/plane-tasks/SKILL.md
+  s_246a640c118d09::t_ee33773e1cfdc0 27,46-47,63-64,67-70,75-76,78-84
+  s_246a640c118d09::t_59ca0dc5929ded 152-153
+  s_246a640c118d09::t_7846f26f291bba 66,77,85-97,151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ff7cc242374c40076098d8712e1c0d334029167d",
+  "prompts": {},
+  "sessions": {
+    "s_246a640c118d09": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "42768538-132d-4d88-9fdd-82363757d087",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
