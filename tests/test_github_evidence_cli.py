@@ -909,6 +909,22 @@ def test_preflight_retries_through_resolve_composition():
     assert sleeps == [2, 4]
 
 
+def test_resolve_lists_tasks_with_only_the_fields_it_reads():
+    server = Server()
+    seen = []
+
+    async def spy(name, arguments):
+        if name == "workitem" and "fields" in arguments:
+            seen.append(arguments)
+        return await server.call(name, arguments)
+
+    config, _, _ = configure(
+        pathlib.Path(tempfile.mkdtemp()), gate_event(), "gate", GITHUB_EVENT_NAME="pull_request"
+    )
+    run(cli._resolve(config, spy, []))
+    assert [a["fields"] for a in seen] == ["id,external_id,external_source"]
+
+
 class CreateDown(Server):
     async def call(self, name, arguments):
         if name == "workitem_comment" and arguments.get("action") == "create":

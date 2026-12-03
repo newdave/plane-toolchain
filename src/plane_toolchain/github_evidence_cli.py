@@ -402,10 +402,16 @@ async def _connected(connect, *, sleep=asyncio.sleep, attempts: int = 3):
         yield raw
 
 
+# Exactly what directory_entries and resolved_updates read from each row.
+TASK_FIELDS = "id,external_id,external_source"
+
+
 async def _resolve(config: Inputs, call, selected: list[tuple[ge.Update, list[str]]]):
     """Preflight, then resolve every reference before anything is written."""
     await preflight(call, config.project)
-    rows = await ge.paginated(call, "workitem", {"action": "list", "project_id": config.project})
+    # Full rows (descriptions) overflow the MCP client's 1 MB event limit at 100 per page.
+    arguments = {"action": "list", "project_id": config.project, "fields": TASK_FIELDS}
+    rows = await ge.paginated(call, "workitem", arguments)
     tasks = ge.directory_entries(rows, config.task_source, config.refs.pattern)
     return ge.resolved_updates(selected, tasks)
 
