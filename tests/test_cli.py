@@ -57,6 +57,43 @@ def test_task_list_calls_workitem_list_and_prints_json(tmp_path):
     assert json.loads(out) == result
 
 
+def test_task_list_passes_pql_and_fields(tmp_path):
+    fake = Fake([{}])
+    run(["task", "list", "--pql", 'priority = "high"', "--fields", "id,name"], fake, tmp_path)
+    assert fake.calls == [
+        (
+            "workitem",
+            {
+                "action": "list",
+                "project_id": PROJECT,
+                "pql": 'priority = "high"',
+                "fields": "id,name",
+            },
+        )
+    ]
+
+
+def test_measure_requires_explicit_project(tmp_path):
+    fake = Fake()
+    code, _, err = run(["measure", "--task", "PTC-7"], fake, tmp_path)
+    assert (code, fake.entered) == (2, 0)
+    assert "--project" in err
+
+
+def test_measure_rejects_one_page_option(tmp_path):
+    fake = Fake()
+    argv = ["measure", "--project", PROJECT, "--task", "PTC-7", "--page", PROJECT]
+    code, _, err = run(argv, fake, tmp_path)
+    assert (code, fake.entered) == (2, 0)
+    assert "--page and --child-page" in err
+
+
+def test_measure_rejects_non_identifier_task(tmp_path):
+    fake = Fake()
+    code, _, _ = run(["measure", "--project", PROJECT, "--task", PROJECT], fake, tmp_path)
+    assert (code, fake.entered) == (2, 0)
+
+
 def test_task_list_passes_paging(tmp_path):
     fake = Fake([{}])
     run(["task", "list", "--per-page", "5", "--cursor", "c"], fake, tmp_path)

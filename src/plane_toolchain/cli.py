@@ -64,7 +64,8 @@ def parser() -> argparse.ArgumentParser:
     listing = task.add_parser("list", parents=[common], help="list tasks")
     listing.add_argument("--per-page", type=per_page, default=None)
     listing.add_argument("--cursor", default=None)
-    listing.add_argument("--pql", default=None, help="Plane Query Language filter")
+    listing.add_argument("--pql", default=None, help="server-side PQL filter")
+    listing.add_argument("--fields", default=None, help="comma-separated fields to return")
     show = task.add_parser("show", parents=[common], help="show one task")
     show.add_argument("ref", help="task UUID or identifier such as PTC-12")
 
@@ -108,6 +109,14 @@ def parser() -> argparse.ArgumentParser:
     )
     page_link.add_argument("page_id", help="Page UUID")
     page_link.add_argument("--task", required=True, help="task UUID or identifier such as PTC-12")
+
+    measuring = groups.add_parser(
+        "measure", parents=[common], help="read-only: result bytes of wide versus lean reads"
+    )
+    measuring.set_defaults(action="run")
+    measuring.add_argument("--task", required=True, help="task identifier such as PTC-12")
+    measuring.add_argument("--page", default=None, help="parent Page UUID")
+    measuring.add_argument("--child-page", default=None, help="child Page UUID")
 
     relation = groups.add_parser("relation", help="task relations").add_subparsers(
         dest="action", required=True

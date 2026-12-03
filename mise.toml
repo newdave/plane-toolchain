@@ -38,6 +38,9 @@ depends = ["lint", "lint:ci", "test"]
 [tasks."plane:cli"]
 run = "uv run --locked python -m plane_toolchain.cli"
 env = { VIRTUAL_ENV = false }
+[tasks."plane:measure"]
+run = "uv run --locked python -m plane_toolchain.cli measure"
+env = { VIRTUAL_ENV = false }
 [tasks."plane:enable"]
 run = "uv run --locked python -m plane_toolchain.config enable"
 env = { VIRTUAL_ENV = false }

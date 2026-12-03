@@ -128,6 +128,19 @@ def validate(namespace: argparse.Namespace) -> None:
         if not namespace.name.strip():
             raise UsageError("--name must not be empty")
         namespace.body = read_body(namespace, "--html or --file")
+    if key == ("measure", "run"):
+        if not getattr(namespace, "project", None):
+            raise UsageError("measure needs an explicit --project")
+        if not IDENTIFIER.fullmatch(namespace.task):
+            raise UsageError("--task must be an identifier such as PTC-12")
+        if (namespace.page is None) != (namespace.child_page is None):
+            raise UsageError("Pass both --page and --child-page, or neither")
+        for option in ("page", "child_page"):
+            value = getattr(namespace, option)
+            if value is not None and not is_uuid(value):
+                raise UsageError("Page must be a UUID")
+            if value is not None:
+                setattr(namespace, option, canonical(value))
     if key == ("relation", "list"):
         task_reference(namespace.ref)
     if key == ("relation", "add"):
@@ -152,11 +165,20 @@ def paging(arguments: dict, namespace: argparse.Namespace) -> None:
         arguments["cursor"] = namespace.cursor
 
 
+async def measure_run(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    from plane_toolchain import measure
+
+    return await measure.measure(
+        call, project, namespace.task, namespace.page, namespace.child_page
+    )
+
+
 async def task_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     arguments: dict = {"action": "list", "project_id": project}
     paging(arguments, namespace)
-    if namespace.pql:
-        arguments["pql"] = namespace.pql
+    for option in ("pql", "fields"):
+        if getattr(namespace, option) is not None:
+            arguments[option] = getattr(namespace, option)
     return await call("workitem", arguments)
 
 
@@ -378,6 +400,7 @@ async def relation_plan_run(call: Call, project: str, namespace: argparse.Namesp
 
 
 HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaitable[Any]]] = {
+    ("measure", "run"): measure_run,
     ("task", "list"): task_list,
     ("task", "show"): task_show,
     ("task", "update"): task_update,

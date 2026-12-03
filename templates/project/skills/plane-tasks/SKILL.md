@@ -52,6 +52,19 @@ Select the resource and action below for the user's request. Discover the live t
 
 Use PQL for filtered counts and lists, including cycle and module membership queries. Resolve UUID-backed fields first. For an epic, resolve the Epic type with `workitem_type resolve`, use its UUID as `type_id` on the work item, and set children's `parent` to the epic's work item UUID. To list children, pass a filter such as `childOf("ENG-42")` to `workitem list`.
 
+## Lean reads
+
+Read only what the decision needs. Each saving below was measured on a 189-item project with the toolchain's `plane measure`, comparing a whole list or whole work item with the lean call.
+
+- Filter on the server with `pql` instead of listing everything and filtering locally (99% fewer bytes). Read `get_pql_reference` with `detail="brief"` once per session before composing a filter.
+- Pass `fields` on every list and retrieve, naming only the keys you use: `fields="name,state"` on one work item returned 84% fewer bytes, and `id,external_source,external_id` on a full project list 97% fewer.
+- Use `count` with `group_by` for totals instead of listing work items (99% fewer bytes).
+- Keep `per_page` small when you need only the first few results, and follow `next_cursor` only when the decision needs the complete list.
+- Resolve a readable ID such as ENG-42 with `retrieve_by_identifier`, never by listing the project (99% fewer bytes).
+- Save a query you run repeatedly as a `view` with its `pql`, so later sessions reuse it rather than rebuild it.
+- `page list` returns no Page bodies. List, then retrieve only the Page you need.
+- Page templates are a UI aid only: `page create` takes no template, so the agent sends the full body either way.
+
 ## Task description layout
 
 Write a task description with real headings and lists, never paragraphs with line-break dashes. Use these sections:
