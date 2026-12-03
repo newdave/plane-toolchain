@@ -1,0 +1,22 @@
+tests/test_project_skill.py
+  s_246a640c118d09::t_5d7e00968e56c0 204,206-225
+  s_246a640c118d09::t_96bcec0ade7615 205
+templates/project/skills/plane-tasks/SKILL.md
+  s_246a640c118d09::t_29434e7fd6a574 55-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "437e5802fa03069a6486ae2e2671e596ad7667f0",
+  "prompts": {},
+  "sessions": {
+    "s_246a640c118d09": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "42768538-132d-4d88-9fdd-82363757d087",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
