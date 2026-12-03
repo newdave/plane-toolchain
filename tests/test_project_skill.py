@@ -239,6 +239,14 @@ def test_skill_catalogues_every_hosted_tool():
         assert f"- `{tool}` (" in text, tool
 
 
+def test_skill_is_plane_cloud_only():
+    text = TEMPLATE.read_text()
+    assert "Plane Cloud only" in text
+    assert "not for self-hosted Plane" in text
+    for retired in ("ce_page", "ce_intake", "ce_workitem_relation", "Plane CE", "plane-mcp.sh"):
+        assert retired not in text, retired
+
+
 def test_skill_records_actual_start_and_finish_dates():
     text = TEMPLATE.read_text()
     lifecycle = text.split("## Lifecycle", 1)[1].split("\n## ", 1)[0]
