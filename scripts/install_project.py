@@ -60,6 +60,10 @@ SKILL_PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-task
 # changes, keep the outgoing template here (both forms) with a fixture under tests/fixtures;
 # the test checks the set equals exactly the digests of the fixture forms.
 KNOWN_SKILL_SHA256 = {
+    # Lean reads skill (PTC-189), LF.
+    "726efabe28fa5554d49dca5b03b8db51a06552a8247517c36b64db1eb41ca1c9",
+    # Lean reads skill, CRLF.
+    "abe715f92f0b8abe3961f7f49361528c0fcd1b0afaa037b4f3c77284cba4fc9a",
     # Plane Cloud Pro skill (PTC-75), LF.
     "5796b8674d94d2d7e9f10b2941040c81c5d0b9fbbf9b9e2e545703201ae0759f",
     # Plane Cloud Pro skill, CRLF.

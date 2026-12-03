@@ -226,6 +226,63 @@ def test_skill_lean_reads_rules():
     assert "synced" not in text.lower()
 
 
+def test_skill_catalogues_every_hosted_tool():
+    text = TEMPLATE.read_text()
+    tools = (
+        "collection customer customer_property customer_request cycle dashboard get_pql_reference "
+        "initiative intake label member milestone module page project project_estimate release "
+        "release_label release_tag state template view work_log workitem workitem_activity "
+        "workitem_attachment workitem_comment workitem_link workitem_property workitem_relation "
+        "workitem_subscriber workitem_type workspace"
+    ).split()
+    for tool in tools:
+        assert f"- `{tool}` (" in text, tool
+
+
+def test_skill_is_plane_cloud_only():
+    text = TEMPLATE.read_text()
+    assert "Plane Cloud only" in text
+    assert "not for self-hosted Plane" in text
+    for retired in ("ce_page", "ce_intake", "ce_workitem_relation", "Plane CE", "plane-mcp.sh"):
+        assert retired not in text, retired
+
+
+def test_skill_records_actual_start_and_finish_dates():
+    text = TEMPLATE.read_text()
+    lifecycle = text.split("## Lifecycle", 1)[1].split("\n## ", 1)[0]
+    for needed in (
+        "`start_date`",
+        "agent or subagent",
+        "`target_date`",
+        "acceptance criteria are met",
+        "YYYY-MM-DD",
+    ):
+        assert needed in lifecycle, needed
+
+
+def test_skill_teaches_tool_arguments_agents_guessed_wrong():
+    text = TEMPLATE.read_text()
+    for needed in (
+        "`state_id`",
+        "`assignees__id`",
+        "not PQL fields",
+        "`duration` in minutes",
+        "`estimate_point`",
+        'cf["<property uuid>"]',
+        "`add_ids`",
+        "return nothing",
+        "@[<user uuid>]",
+        "`workitem_subscriber manage`",
+        "Omit `project_id`",
+        "`parent_id`",
+        "`currentUser()`",
+        "`isOverdue()`",
+        "`dashboard get_charts`",
+        "`transfer_workitems`",
+    ):
+        assert needed in text, needed
+
+
 def test_skill_is_formatter_stable_markdown():
     text = TEMPLATE.read_text()
     assert text.startswith("---\nname: plane-tasks\n")
