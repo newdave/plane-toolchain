@@ -1,0 +1,41 @@
+.github/workflows/ci.yml
+  s_c924c89a3f028e::t_494e0f57340b38 40
+CONTRIBUTING.md
+  s_c924c89a3f028e::t_54f120fe9edb85 21
+SECURITY.md
+  s_c924c89a3f028e::t_48689b61a2c90d 28-29,34
+mise.toml
+  s_c924c89a3f028e::t_2417f15b438489 21,30
+pyproject.toml
+  s_c924c89a3f028e::t_74ee4df6748b75 8
+renovate.json
+  s_c924c89a3f028e::t_b0ddf22e95b3e2 3
+src/plane_toolchain/__init__.py
+  s_c924c89a3f028e::t_e732d170aa32fd 1
+src/plane_toolchain/ids.py
+  s_c924c89a3f028e::t_91287779f6e6a5 1
+src/plane_toolchain/relation_plan.py
+  s_c924c89a3f028e::t_b53ec21b699d70 123
+tests/test_ci_config.py
+  s_c924c89a3f028e::t_0c9b344c96d9d9 27
+tests/test_ids.py
+  s_c924c89a3f028e::t_d184238d704c4a 1,5,43
+tests/test_relation_plan.py
+  s_c924c89a3f028e::t_197eb5b32d1366 50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "3896d1095fbdac4a0dac89c1837f9e78ff17c34b",
+  "prompts": {},
+  "sessions": {
+    "s_c924c89a3f028e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "be6065e7-7774-4f88-b468-7ffa5d783cdf",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
