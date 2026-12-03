@@ -110,6 +110,14 @@ def parser() -> argparse.ArgumentParser:
     page_link.add_argument("page_id", help="Page UUID")
     page_link.add_argument("--task", required=True, help="task UUID or identifier such as PTC-12")
 
+    measuring = groups.add_parser(
+        "measure", parents=[common], help="read-only: result bytes of wide versus lean reads"
+    )
+    measuring.set_defaults(action="run")
+    measuring.add_argument("--task", required=True, help="task identifier such as PTC-12")
+    measuring.add_argument("--page", default=None, help="parent Page UUID")
+    measuring.add_argument("--child-page", default=None, help="child Page UUID")
+
     relation = groups.add_parser("relation", help="task relations").add_subparsers(
         dest="action", required=True
     )
