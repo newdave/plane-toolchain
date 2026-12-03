@@ -48,7 +48,7 @@ def run(argv, fake, tmp, env=ENV):
     return code, out.getvalue(), err.getvalue()
 
 
-def test_task_list_calls_workitem_list_without_pql_and_prints_json(tmp_path):
+def test_task_list_calls_workitem_list_and_prints_json(tmp_path):
     result = {"results": [{"id": "a"}]}
     fake = Fake([result])
     code, out, _ = run(["task", "list"], fake, tmp_path)
@@ -102,6 +102,16 @@ def test_task_list_passes_paging(tmp_path):
         "project_id": PROJECT,
         "per_page": 5,
         "cursor": "c",
+    }
+
+
+def test_task_list_passes_a_pql_filter_unchanged(tmp_path):
+    fake = Fake([{}])
+    run(["task", "list", "--pql", 'priority = "urgent"'], fake, tmp_path)
+    assert fake.calls[0][1] == {
+        "action": "list",
+        "project_id": PROJECT,
+        "pql": 'priority = "urgent"',
     }
 
 
@@ -505,7 +515,7 @@ def test_page_create_name_mismatch_exits_5(tmp_path):
     fake = Fake([{"id": PAGE, "name": "Plan"}, {"id": PAGE, "name": "Other"}])
     code, _, err = run(["page", "create", "--name", "Plan", "--html", "<p>x</p>"], fake, tmp_path)
     assert code == 5
-    assert "readback" in err
+    assert err.startswith("plane: write not confirmed")
 
 
 def test_page_create_access_mismatch_exits_5(tmp_path):
@@ -717,78 +727,50 @@ def test_per_page_is_positive_and_capped_at_page_size(tmp_path):
         assert fake.calls == []
 
 
-PAGE_URL = f"https://plane.example.com/example-workspace/projects/{PROJECT}/pages/{PAGE}"
 LINK_ARGV = ["page", "link", PAGE, "--task", OTHER]
+LINK_IDS = {"project_id": PROJECT, "workitem_id": OTHER}
+ATTACHED = [{"id": "wp1", "page": {"id": PAGE, "name": "Plan"}, "issue": OTHER}]
 
 
 def link_calls(*actions):
-    ids = {"project_id": PROJECT, "workitem_id": OTHER}
-    retrieve = ("page", {"action": "retrieve", "project_id": PROJECT, "page_id": PAGE})
-    calls = [retrieve]
+    calls = [("page", {"action": "retrieve", "project_id": PROJECT, "page_id": PAGE})]
     for action in actions:
-        if action == "create":
-            arguments = {"action": "create", **ids, "url": PAGE_URL, "title": "Plan"}
-            calls.append(("workitem_link", arguments))
-        else:
-            listing = {"action": "list", **ids, "cursor": "", "per_page": 100}
-            calls.append(("workitem_link", listing))
+        extra = {"page_id": PAGE} if action == "attach_to_workitem" else {}
+        calls.append(("page", {"action": action, **LINK_IDS, **extra}))
     return calls
 
 
-def test_page_link_creates_the_link_and_rereads(tmp_path):
-    row = {"id": "l1", "url": PAGE_URL, "title": "Plan"}
-    fake = Fake([PLAN_PAGE, [], row, [row]])
+def test_page_link_attaches_the_page_and_rereads(tmp_path):
+    fake = Fake([PLAN_PAGE, [], {}, ATTACHED])
     code, out, _ = run(LINK_ARGV, fake, tmp_path)
     assert code == 0
-    assert fake.calls == link_calls("list", "create", "list")
-    assert json.loads(out) == {"created": True, "title": "Plan", "url": PAGE_URL}
+    assert fake.calls == link_calls(
+        "list_workitem_pages", "attach_to_workitem", "list_workitem_pages"
+    )
+    assert json.loads(out) == {"created": True, "page_id": PAGE, "title": "Plan"}
 
 
 def test_page_link_is_idempotent(tmp_path):
-    rows = {"results": [{"id": "l1", "url": PAGE_URL}]}
-    fake = Fake([PLAN_PAGE, rows, rows])
+    fake = Fake([PLAN_PAGE, ATTACHED, ATTACHED])
     code, out, _ = run(LINK_ARGV, fake, tmp_path)
     assert code == 0
-    assert fake.calls == link_calls("list", "list")
+    assert fake.calls == link_calls("list_workitem_pages", "list_workitem_pages")
     assert json.loads(out)["created"] is False
 
 
-def test_page_link_finds_an_existing_link_on_a_later_page(tmp_path):
-    first = {"results": [{"id": "l0"}], "next_page_results": True, "next_cursor": "n1"}
-    second = {"results": [{"id": "l1", "url": PAGE_URL}], "next_page_results": False}
-    fake = Fake([PLAN_PAGE, first, second, first, second])
+def test_page_link_matches_the_page_id_case_insensitively(tmp_path):
+    upper = [{"id": "wp1", "page": {"id": PAGE.upper()}}]
+    fake = Fake([PLAN_PAGE, upper, upper])
     code, out, _ = run(LINK_ARGV, fake, tmp_path)
     assert code == 0
-    assert [name for name, _ in fake.calls].count("workitem_link") == 4
-    assert fake.calls[2][1]["cursor"] == "n1"
     assert json.loads(out)["created"] is False
 
 
-def test_page_link_uses_the_web_url_override(tmp_path):
-    env = {**ENV, "PLANE_WEB_URL": "https://app.example.net/"}
-    row = {"id": "l1", "url": PAGE_URL.replace("plane.example.com", "app.example.net")}
-    fake = Fake([PLAN_PAGE, [], row, [row]])
-    code, out, _ = run(LINK_ARGV, fake, tmp_path, env=env)
-    assert code == 0
-    assert json.loads(out)["url"] == row["url"]
-
-
-@pytest.mark.parametrize(
-    "bad", ["http://app.example.net", "https://u:p@app.example.net", "https://app.example.net/x"]
-)
-def test_page_link_refuses_a_bad_web_url_without_echoing_it(tmp_path, bad):
-    fake = Fake()
-    code, _, err = run(LINK_ARGV, fake, tmp_path, env={**ENV, "PLANE_WEB_URL": bad})
-    assert code == 3
-    assert "PLANE_WEB_URL" in err and bad not in err and fake.entered == 0
-
-
-def test_page_link_untitled_page_gets_a_default_title(tmp_path):
-    row = {"id": "l1", "url": PAGE_URL}
-    fake = Fake([{**PLAN_PAGE, "name": " "}, [], row, [row]])
-    code, out, _ = run(LINK_ARGV, fake, tmp_path)
-    assert code == 0
-    assert fake.calls[2][1]["title"] == f"Page {PAGE[:8]}"
+def test_page_link_exits_5_when_the_attachment_is_not_reread(tmp_path):
+    fake = Fake([PLAN_PAGE, [], {}, [{"id": "wp1", "page": {"id": "other"}}, "junk"]])
+    code, _, err = run(LINK_ARGV, fake, tmp_path)
+    assert code == 5
+    assert err.startswith("plane: write not confirmed")
 
 
 def test_page_link_missing_page_fails_before_any_link_call(tmp_path):
@@ -796,13 +778,6 @@ def test_page_link_missing_page_fails_before_any_link_call(tmp_path):
     code, _, _ = run(LINK_ARGV, fake, tmp_path)
     assert code != 0
     assert [name for name, _ in fake.calls] == ["page"]
-
-
-def test_page_link_missing_on_reread_exits_5(tmp_path):
-    fake = Fake([PLAN_PAGE, [], {"id": "l1"}, [{"id": "l0", "url": "https://x.example/"}]])
-    code, _, err = run(LINK_ARGV, fake, tmp_path)
-    assert code == 5
-    assert err.startswith("plane: write not confirmed")
 
 
 def test_page_link_validates_arguments_without_connecting(tmp_path):

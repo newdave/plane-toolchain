@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installed by plane-toolchain scripts/install_project.py; revert it with the same script.
-# Usage: .plane/plane.sh mcp|session|status|prompt|enable|disable
+# Usage: .plane/plane.sh session|status|prompt|enable|disable
 set +x
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -53,17 +53,6 @@ status)
   }
   exec python3 "$session" status
   ;;
-mcp)
-  [[ -f "$toolchain/scripts/plane-mcp.sh" ]] || {
-    echo "$missing" >&2
-    exit 1
-  }
-  # mise supplies the toolchain's pinned Node for mcp-remote.
-  if command -v mise >/dev/null 2>&1; then
-    exec mise -C "$toolchain" exec -- bash "$toolchain/scripts/plane-mcp.sh"
-  fi
-  exec bash "$toolchain/scripts/plane-mcp.sh"
-  ;;
 prompt)
   # Prints zsh code for `eval "$(.plane/plane.sh prompt)"` in a project shell hook. Words are
   # single-quoted (a ' becomes '\''), which zsh reads literally even with extendedglob set.
@@ -90,7 +79,7 @@ enable | disable)
   exec env -u VIRTUAL_ENV uv run --locked python -m plane_toolchain.config "$1"
   ;;
 *)
-  echo "Usage: .plane/plane.sh mcp|session|status|prompt|enable|disable" >&2
+  echo "Usage: .plane/plane.sh session|status|prompt|enable|disable" >&2
   exit 2
   ;;
 esac

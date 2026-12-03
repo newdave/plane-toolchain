@@ -1,6 +1,6 @@
 # Plane CLI
 
-`plane` is a thin command-line interface over the Plane MCP server. It lists and updates tasks, adds comments, creates Pages and adds task relations. Each command maps to existing MCP tools. It has no REST client of its own, so the server's permissions and the CE extensions apply.
+`plane` is a thin command-line interface over the Plane MCP server. It lists and updates tasks, adds comments, creates Pages and adds task relations. Each command maps to existing MCP tools. It has no REST client of its own, so the server's permissions apply.
 
 ## Install and run
 
@@ -56,7 +56,7 @@ mise run plane:cli -- task update PTC-12 --state 00000000-0000-0000-0000-0000000
 mise run plane:cli -- task update PTC-12 --file description.html
 ```
 
-`task update` takes `--name`, `--state` (a state UUID), `--priority` (`urgent`, `high`, `medium`, `low`, `none`) and a body from `--html` or `--file`. It needs at least one. `--priority none` only clears a priority that is already set; agents must never use it to give a new task a priority, because every task needs one of `urgent`, `high`, `medium` or `low`. `task list` takes `--per-page` and `--cursor`, plus `--pql` (a server-side PQL filter, for example `--pql 'priority = "high"'`) and `--fields` (comma-separated fields to return, for example `--fields id,sequence_id,name,state`). Each is sent only when given.
+`task update` takes `--name`, `--state` (a state UUID), `--priority` (`urgent`, `high`, `medium`, `low`, `none`) and a body from `--html` or `--file`. It needs at least one. `--priority none` only clears a priority that is already set; agents must never use it to give a new task a priority, because every task needs one of `urgent`, `high`, `medium` or `low`. `task list` takes `--per-page` and `--cursor`, plus `--pql` (a server-side PQL filter, for example `--pql 'priority = "high"'`; UUID-backed fields need UUIDs) and `--fields` (comma-separated fields to return, for example `--fields id,sequence_id,name,state`). Each is sent only when given.
 
 Measurement (read-only):
 
@@ -85,7 +85,7 @@ mise run plane:cli -- page link 00000000-0000-0000-0000-000000000001 --task PTC-
 
 Pages are private by default. `--public` makes a Page visible to the whole project.
 
-`page link PAGE_ID --task REF` links a Page to a work item. Plane Cloud has a native `page` `attach_to_workitem` action, but the CLI keeps one behaviour on every server: it adds a work item link (`workitem_link`) whose URL is the Page's web address and whose title is the Page name. It builds the address as `<origin>/<workspace>/projects/<project>/pages/<page id>`. The origin defaults to `https://app.plane.so` when `PLANE_MCP_URL` is on `mcp.plane.so`, and otherwise to that of `PLANE_MCP_URL`, which assumes the web app is served there. If it is not, set the optional `PLANE_WEB_URL` (an HTTPS origin, no credentials or path; the command refuses anything else without printing the value). The Page must exist (a missing Page fails before any write); an untitled Page gets the title `Page <first 8 characters of its id>`. It reads the existing links first (all pages) and creates nothing when that exact URL string is already linked, so rerunning is safe. A hand-added link spelled differently (another host, a trailing slash) is not detected, and a second link is created. It then rereads the links and exits 5 if the URL is missing. It prints `created`, `title` and `url`. It never edits the Page and never deletes a link.
+`page link PAGE_ID --task REF` attaches a Page to a work item with the official `page` `attach_to_workitem` action. The Page must exist (a missing Page fails before any write). It reads the work item's attached Pages first (`list_workitem_pages`) and attaches nothing when the Page is already there, so rerunning is safe. It then rereads them and exits 5 if the Page is missing. It prints `created`, `page_id` and `title`. It never edits the Page and never detaches one.
 
 Relations:
 

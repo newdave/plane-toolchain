@@ -6,12 +6,12 @@ All configuration applies to this checkout. No global Codex, Claude or shell fil
 
 The paths depend on where the toolchain runs.
 
-| Context | Non-secret values | Encrypted key |
+| Context | Non-secret values | Optional encrypted key (for `sops exec-env`) |
 | --- | --- | --- |
 | This repository's checkout | `config/local.env` (also `config/defaults.env`, `.env`) | `config/plane.enc.env` |
 | A project installed with `scripts/install_project.py` (has `.plane/plane.sh`) | `config/local.env` only (`.plane/local.env` until moved) | `config/plane.enc.env` (`.plane/plane.enc.env` until moved) |
 
-In a linked worktree of either, the main checkout's git-ignored file is the fallback, found through the git common dir. The worktree's own `local.env` overrides the main one per key. A worktree's own `plane.enc.env` wins when present.
+In a linked worktree of either, the main checkout's git-ignored file is the fallback, found through the git common dir. The worktree's own `local.env` overrides the main one per key.
 
 `.deploy/env` is a legacy fallback, used only when `config/local.env` is absent; it is read in place of `config/local.env`, with no main-checkout fallback. `plane:enable` and `plane:disable` refuse to create `config/local.env` beside a legacy `.deploy/env`: migrate it to `config/local.env` first.
 
@@ -22,19 +22,16 @@ Inject these values into the process environment using your secret manager or CI
 | Variable | Purpose |
 | --- | --- |
 | `PLANE_ENABLED` | Literal `true` to permit remote access; default is disabled |
-| `PLANE_MCP_URL` | HTTPS streamable HTTP endpoint. Plane Cloud: `https://mcp.plane.so/http/api-key/mcp` |
+| `PLANE_MCP_URL` | Optional. HTTPS streamable HTTP endpoint for API-key callers; default `https://mcp.plane.so/http/api-key/mcp` |
 | `PLANE_WORKSPACE` | Existing workspace slug |
 | `PLANE_PROJECT` | Project UUID; resolve it with the authenticated MCP project tool |
-| `PLANE_WEB_URL` | Optional. HTTPS origin of the Plane web app, used by `page link`; default is `https://app.plane.so` when `PLANE_MCP_URL` is on `mcp.plane.so`, otherwise the origin of `PLANE_MCP_URL`. Read from the environment only |
-| `PLANE_API_KEY` | Secret API key for a user with the required project access. Plane Cloud keys go in `config/plane.enc.env` as `PLANE_API_KEY` |
+| `PLANE_API_KEY` | Secret Plane Cloud API key for a user with the required project access. Read from the environment only |
 
 The client needs the hosted MCP endpoint, not the Plane web URL. HTTP is allowed only for loopback development. Keys are never accepted in URL query strings or command arguments.
 
-The bridge reads the non-secret values (`PLANE_ENABLED`, `PLANE_MCP_URL`, `PLANE_WORKSPACE`, `PLANE_PROJECT`) from ignored `config/local.env` as literal text; exported values take precedence. `PLANE_MCP_URL` is ignored when it comes from `config/defaults.env` or any file git tracks, because the bridge sends the API key to it. If `PLANE_API_KEY` is not exported, the bridge decrypts it from optional SOPS-encrypted `config/plane.enc.env` and exports only that value to `mcp-remote`. If sops fails (missing binary, wrong or absent age key), the bridge stops with a message naming the file and `SOPS_AGE_KEY_FILE` instead of reporting a missing key. A symlinked `plane.enc.env` is refused, in a main checkout, an installed project and a worktree alike; an exported `PLANE_API_KEY` skips the file. Create it in the SOPS editor, adding a `PLANE_API_KEY=` line: `sops --age "$(age-keygen -y "$SOPS_AGE_KEY_FILE")" config/plane.enc.env`.
+The CLI reads the non-secret values (`PLANE_ENABLED`, `PLANE_MCP_URL`, `PLANE_WORKSPACE`, `PLANE_PROJECT`) from ignored `config/local.env` as literal text; exported values take precedence. `PLANE_MCP_URL` is ignored when it comes from `config/defaults.env` or any file git tracks, because the API key is sent to it. `PLANE_API_KEY` is read from the environment only. To keep it in SOPS-encrypted `config/plane.enc.env`, inject it per command: `sops exec-env config/plane.enc.env 'mise run plane:cli -- task list'`.
 
-In a git worktree, the git-ignored `config/local.env`, `config/plane.enc.env` and `tools/mcp-remote/node_modules` are not checked out. In a linked worktree, the bridge and the session status hook use the worktree's own `config/plane.enc.env` and `mcp-remote` when present, otherwise the main checkout's (found through `git rev-parse --git-common-dir`). `config/local.env` is merged per key: the main checkout's values first, the worktree's own file overriding them; a worktree with only a legacy `.deploy/env` keeps its old behaviour. There is no fallback without git, in a main checkout, or in a copy nested inside an unrelated repository. The main checkout's files are read in place, never copied. A symlinked main file, or one whose real path leaves the main checkout, gets no fallback, and neither does a common dir not named `.git`. The main checkout's `mcp-remote` is reused only when both `tools/mcp-remote/package-lock.json` files have the same SHA-256 and the bin's real path stays inside the main `node_modules`; otherwise the bridge fails with the `mise run setup` hint. Every `mcp-remote` the bridge starts, local or reused, must also be the version `package-lock.json` pins (read from `node_modules/mcp-remote/package.json`); a stale or hand-edited tree fails with the same hint. The worktree fallback needs git 2.31 or newer (`--path-format=absolute`); on an older git the bridge says so on stderr and uses no main checkout files. Writes such as `plane:enable` always target the current checkout's `config/local.env`.
-
-`.env.example` contains fictional non-secret examples. It is not automatically sourced. Do not copy a real key into it, `config/local.env`, a task argument or a shell command. Use your existing encrypted environment loader. This repository does not create credentials or read another project's secret files.
+In a git worktree, the git-ignored `config/local.env` is not checked out. In a linked worktree, `config/local.env` is merged per key: the main checkout's values first (found through `git rev-parse --git-common-dir`), the worktree's own file overriding them. Writes such as `plane:enable` always target the current checkout's `config/local.env`.
 
 ## Enable and disable
 
@@ -50,9 +47,9 @@ These tasks change only `PLANE_ENABLED` in ignored `config/local.env`. They pres
 
 ## Codex and Claude
 
-The project includes `.codex/config.toml` and `.mcp.json`, both launching `scripts/plane-mcp.sh`. The bridge validates settings, then runs `mcp-remote` from the locked tree in `tools/mcp-remote` (exact version, integrity-checked `package-lock.json`, installed by `npm ci --ignore-scripts` under the pinned Node) to translate stdio into hosted HTTP. The bridge never uses `npx` or installs at runtime, and exits with a hint if the tree is missing. The bin's `#!/usr/bin/env node` uses the first `node` on PATH, so launch the client via mise to get the pinned Node. Run `mise run setup` first and launch the client from this repository with the secret environment injected.
+`.mcp.json` and `.codex/config.toml` connect both clients to Plane Cloud's hosted MCP server at `https://mcp.plane.so/http/mcp` over Streamable HTTP. Sign in once with OAuth: `/mcp` in Claude Code, `codex mcp login plane` in Codex. No key or local bridge is involved, and the OAuth account's own Plane permissions apply.
 
-Both clients have project SessionStart hooks calling the same offline status reporter. Restart a session to load new hooks or MCP configuration. The bridge refuses remote access while disabled; existing client sessions may retain an established connection until restarted.
+Both clients have project SessionStart hooks calling the same offline status reporter. Restart a session to load new hooks or MCP configuration. The `PLANE_ENABLED` switch is advisory for agents: the hooks and the `plane-tasks` skill tell them to skip Plane while it is disabled. The CLI refuses remote access while disabled.
 
 ## Shell prompt
 
@@ -64,4 +61,4 @@ An agent blocked on a human decision posts a comment with the exact question and
 
 ## Local project data
 
-Keep real endpoints and resource identities in ignored local configuration or your secret manager. The public repository contains no deployment destinations, real task IDs or credentials. Plane holds planning and task scope; the public code is usable with any compatible Plane server, Plane Cloud or a self-hosted instance.
+Keep real endpoints and resource identities in ignored local configuration or your secret manager. The public repository contains no deployment destinations, real task IDs or credentials. Plane holds planning and task scope; the public code targets Plane Cloud.

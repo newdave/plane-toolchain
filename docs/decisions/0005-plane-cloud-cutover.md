@@ -1,6 +1,6 @@
 # 0005: Cut the toolchain over to Plane Cloud and its hosted MCP server
 
-- **Status:** Proposed (the owner accepts)
+- **Status:** Accepted; decisions 1 to 3 and the cutover order superseded by 0006
 - **Date:** 2026-12-01
 - **Follow-up tasks:** PTC-187 (this record and the cutover), PTC-186 (final delta migration),
   PTC-185 (signed-off migration report), PTC-188 (decommission the CE instance)

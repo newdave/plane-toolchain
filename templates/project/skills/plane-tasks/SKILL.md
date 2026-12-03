@@ -50,7 +50,7 @@ Select the resource and action below for the user's request. Discover the live t
 - `customer_property` (Customer properties) — list, retrieve, create, update, delete, get_values, set_values
 - `get_pql_reference` (Query language) — Call directly with `detail="brief"` or `detail="full"` before composing PQL.
 
-Use PQL for filtered counts and lists, including cycle and module membership queries. Resolve UUID-backed fields first.
+Use PQL for filtered counts and lists, including cycle and module membership queries. Resolve UUID-backed fields first. For an epic, resolve the Epic type with `workitem_type resolve`, use its UUID as `type_id` on the work item, and set children's `parent` to the epic's work item UUID. To list children, pass a filter such as `childOf("ENG-42")` to `workitem list`.
 
 ## Lean reads
 
@@ -95,24 +95,13 @@ Record a full-task prerequisite as a Plane blocked-by relation from the dependen
 - Read the existing relations first and add only the missing links.
 - Check the direction, the task identities, self-links and cycles before you write, then reread to verify.
 - Keep partial-work gates, alternative prerequisites and approval gates in the scope text. Do not turn them into hard blocked-by links.
-- Use `workitem_relation` with `relation_type="blocked_by"` on the dependent task. `list` returns the relations grouped under `dependencies`.
-- Relation deletion is unsupported. The tool has a `delete` action, but never use it unless the owner asks for that exact removal. Never remove an owner's link to make a plan pass.
+- Call `workitem_relation list_definitions` to resolve direction, then `workitem_relation create` with `relation_type=blocked_by` from the dependent task. Never remove an owner's link to make a plan pass.
 
 ## Intake
 
 Put an unapproved request or discovered scope in Intake after you check for duplicates. Record the problem, the evidence and the proposed outcome. Do not start the work or set In Progress because an intake record exists. Owner-approved work goes straight to Backlog.
 
-Decide an intake record with `intake` and action `update`, passing `status`. Pass the record's `issue` ID as `workitem_id`, not the record's own ID. The statuses are `-1` rejected, `0` snoozed (needs `snoozed_till`), `1` accepted and `2` duplicate (needs `duplicate_to`, the canonical work item's UUID). Only a project admin's key can decide. Reread to verify the decision and the resulting work item.
-
-## Plane Cloud tools
-
-The project's Plane runs on Plane Cloud through the hosted MCP server, which serves the official tools only. Do not call `ce_page`, `ce_intake` or `ce_workitem_relation`; they existed only on the retired self-hosted instance. If an action is missing or fails for lack of plan features, report it; do not retry it or fall back to REST. Use `pql` filters on `workitem list` where they help; `get_pql_reference` documents them.
-
-## Epics and sub-issues
-
-- An epic is a work item whose type is named `Epic`: resolve it with `workitem_type resolve`, then pass its id as `type_id` to `workitem create`.
-- Create a child with `workitem create` and `parent=<parent work item UUID>`, or nest an existing item with `workitem update` and `parent`. The parent must be in the same project.
-- List children with `workitem list` and `pql='childOf("ABC-12")'`, using the parent's identifier.
+Use `intake update` with the record's `issue` UUID as `workitem_id`. Set `status` to -1 for declined, 0 for snoozed (supply `snoozed_till`), 1 for accepted or 2 for duplicate (supply `duplicate_to`). Reread to verify the decision and the resulting work item.
 
 ## Planning destinations
 
@@ -127,11 +116,11 @@ A project may override these destinations. If a skill or plugin of yours default
 
 ### The page tool
 
-Use `page` with a `project_id` for project Pages: list, retrieve, create and update. Pass `parent_id` at creation to nest a Page; it cannot be moved later. Link a Page to a work item with `attach_to_workitem`.
+Use `page` with `project_id` for project planning Pages. Link a Page to its work item with `attach_to_workitem` and verify with `list_workitem_pages`.
 
-- Update replaces the whole body. Retrieve the page immediately before the edit and send the full new body, with unrelated content preserved. Reread after the write and check that nobody else changed the page in between.
+- Passing `description_html` to `page update` replaces the whole body. Retrieve the page immediately before the update and send the full new body, with unrelated content preserved. Retrieve again afterwards to verify.
 - Locked and archived Pages are refused. Do not work around that.
-- Edit an existing Page only through `page` update. Never edit it through a session cookie or REST, and never duplicate a Page to avoid the limits. Do not archive or delete a Page unless the owner asks for it.
+- Edit an existing Page only through `page` update. Never edit it through a session cookie or REST, and never duplicate a Page to avoid the limits. Delete a Page only when the owner asks; it must be archived first.
 - If a Page action is unavailable, report it and keep the pending text in your reply. Do not claim the Page changed, and do not fall back to a repository file.
 
 ## Pull requests

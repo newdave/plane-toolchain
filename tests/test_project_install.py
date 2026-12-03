@@ -246,7 +246,6 @@ def test_installed_project_without_config_still_reads_and_switches_plane_directo
     (tmp_path / ".plane").mkdir(exist_ok=True)
     (tmp_path / "config/local.env").rename(tmp_path / ".plane/local.env")
     (tmp_path / "config").rmdir() if not list((tmp_path / "config").iterdir()) else None
-    assert plane_session.legacy_layout(tmp_path)
     assert plane_session.connection(tmp_path, {}) == {"PLANE_WORKSPACE": "demo"}
     env = {**os.environ, "PLANE_CONFIG_ROOT": str(tmp_path)}
     run = [shutil.which("python3") or "python3", "-m", "plane_toolchain.config", "enable"]
@@ -259,7 +258,6 @@ def test_installed_project_config_wins_over_plane_directory_and_is_not_merged(tm
     apply(tmp_path, {"PLANE_WORKSPACE": "demo"})
     (tmp_path / ".plane/local.env").write_text("PLANE_WORKSPACE=old\nPLANE_PROJECT=old-project\n")
     assert plane_session.connection(tmp_path, {}) == {"PLANE_WORKSPACE": "demo"}
-    assert not plane_session.legacy_layout(tmp_path)
 
 
 def test_apply_keeps_existing_config_files_and_revert_restores_them(tmp_path):
@@ -297,12 +295,12 @@ def test_shim_reports_status_and_tolerates_missing_toolchain(tmp_path):
     missing = run("session", PLANE_TOOLCHAIN=str(tmp_path / "absent"))
     assert missing.returncode == 0
     assert "invalid" in json.loads(missing.stdout)["systemMessage"]
-    assert run("mcp", PLANE_TOOLCHAIN=str(tmp_path / "absent")).returncode == 1
+    assert run("mcp").returncode == 2
     assert run("bogus").returncode == 2
 
 
 @pytest.mark.parametrize("quote", ['"', "'", ""])
-def test_shim_strips_quotes_around_plane_toolchain_like_the_bridge(tmp_path, quote):
+def test_shim_strips_quotes_around_plane_toolchain(tmp_path, quote):
     apply(tmp_path)
     toolchain = tmp_path / "tool chain"
     (toolchain / "src/plane_toolchain").mkdir(parents=True)
@@ -634,6 +632,7 @@ SKILL_FIXTURES = [
     "tests/fixtures/plane-tasks-SKILL.md.v1",
     "tests/fixtures/plane-tasks-SKILL.md.v2",
     "tests/fixtures/plane-tasks-SKILL.md.v3",
+    "tests/fixtures/plane-tasks-SKILL.md.v4",
 ]
 SKILL_PATH = ".claude/skills/plane-tasks/SKILL.md"
 
@@ -726,7 +725,7 @@ def test_revert_refuses_one_word_edit_of_the_shim_in_every_style(tmp_path, style
 
 def test_known_shim_digests_are_earlier_versions_only():
     known = installer["KNOWN_SHIM_SHA256"]
-    assert len(known) == 7
+    assert len(known) == 8
     assert installer["shim_digest"](installer["SHIM"]) not in known
     assert installer["shim_digest"](installer["SHIM"]) in installer["SHIM_DIGESTS"]
     assert known <= installer["SHIM_DIGESTS"]
@@ -972,9 +971,6 @@ def test_every_uv_command_clears_virtual_env():
             if "uv run" in command or "uv sync" in command:
                 unset = task.get("env", {}).get("VIRTUAL_ENV") is False
                 assert unset or "env -u VIRTUAL_ENV uv " in command, name
-    for line in (ROOT / "scripts/plane-mcp.sh").read_text().splitlines():
-        if "uv run" in line:
-            assert "env -u VIRTUAL_ENV uv run" in line
 
 
 def test_mise_has_no_global_virtual_env_unset():

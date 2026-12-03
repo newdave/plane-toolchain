@@ -294,14 +294,15 @@ async def page_create(call: Call, project: str, namespace: argparse.Namespace) -
     return page
 
 
-def page_url(namespace: argparse.Namespace, project: str, page_id: str) -> str:
-    """Return the Page's web URL: the web origin plus the workspace, project and Page."""
-    return f"{namespace.web_origin}/{namespace.workspace}/projects/{project}/pages/{page_id}"
-
-
-async def link_rows(call: Call, ids: dict) -> list:
-    rows = await paginated(call, "workitem_link", {"action": "list", **ids})
-    return [row for row in rows if isinstance(row, dict)]
+async def attached(call: Call, ids: dict, page_id: str) -> bool:
+    rows = await call("page", {"action": "list_workitem_pages", **ids})
+    rows = rows if isinstance(rows, list) else []
+    return any(
+        isinstance(row, dict)
+        and isinstance(row.get("page"), dict)
+        and str(row["page"].get("id") or "").lower() == page_id
+        for row in rows
+    )
 
 
 async def page_link(call: Call, project: str, namespace: argparse.Namespace) -> Any:
@@ -312,17 +313,13 @@ async def page_link(call: Call, project: str, namespace: argparse.Namespace) -> 
     page = await call("page", {"action": "retrieve", "project_id": project_id, "page_id": page_id})
     if not isinstance(page, dict):
         raise UsageError("Page not found")
-    # An untitled Page still links; the title is only a label.
-    title = str(page.get("name") or "").strip() or f"Page {page_id[:8]}"
-    url = page_url(namespace, project_id, page_id)
     ids = {"project_id": project_id, "workitem_id": workitem_id}
-    created = not any(row.get("url") == url for row in await link_rows(call, ids))
+    created = not await attached(call, ids, page_id)
     if created:
-        await call("workitem_link", {"action": "create", **ids, "url": url, "title": title})
-    rows = await link_rows(call, ids)
-    if not any(row.get("url") == url for row in rows):
+        await call("page", {"action": "attach_to_workitem", **ids, "page_id": page_id})
+    if not await attached(call, ids, page_id):
         raise ReadbackError
-    return {"created": created, "title": title, "url": url}
+    return {"created": created, "page_id": page_id, "title": str(page.get("name") or "").strip()}
 
 
 async def relation_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:

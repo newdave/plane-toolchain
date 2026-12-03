@@ -18,15 +18,13 @@ Keep changes project-scoped. Never commit credentials, deployment endpoints, pri
 
 Plane owns task scope, acceptance, dependencies and status. Keep task status aligned with actual work; reread updates through MCP. Planning narratives belong in project Pages. Repository documentation describes shipped behaviour rather than duplicating the backlog.
 
-The CE backend adapter is version-specific. Pure unit tests cover validation, normalisation, transport, local controls and deployment payload preservation; they do not replace a staged integration test against a new Plane image. Do not run host deployment tasks as part of ordinary development or CI.
+Unit tests cover validation, normalisation, transport and local controls with a fake MCP session; they make no call to Plane Cloud. Run live commands only with explicit project and task identities.
 
 The Actions examples remain under `examples/github/` so they are not active by default. Keep credentials out of pull-request code and use immutable toolchain revisions.
 
 ## Releases and the release dry run
 
 The `release` workflow runs when a `v*.*.*` tag is pushed. It requires the tag to be on the default branch and to match the `pyproject.toml` version, requires a `CHANGELOG.md` section for the version, and requires a successful `check` run from GitHub Actions on the tagged commit before it creates the release. Only the gate and release steps hold `GH_TOKEN`.
-
-When a release changes `src/plane_toolchain/ce_tools.py`, append the new file's sha256 to `RELEASED_ENTRY_POINT_DIGESTS` in `src/plane_toolchain/mcp_deploy.py` (with the tag in a comment) before tagging. `tests/test_mcp_deploy.py` fails if a tag's digest is missing. Apply and revert treat an entry point matching a listed digest as ours even when its receipt is stale.
 
 Dry run on a scratch fork (never on the real repository):
 

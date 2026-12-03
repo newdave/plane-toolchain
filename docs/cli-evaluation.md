@@ -1,5 +1,7 @@
 # Live CLI evaluation and recommendation
 
+Historical record: this evaluation ran against the retired self-hosted CE instance. The toolchain now targets Plane Cloud (decision 0005).
+
 Both CLIs were tested on 12 November 2026 against an authenticated Plane CE v1.4.3 deployment. Compatibility with custom endpoint names was not required: the comparison asked whether the CLIs could provide equivalent capabilities and let us remove the extensions.
 
 | Capability | cpatrickalves/plane-cli 0.6.0 | plane-cli-requiem 0.3.3 |
