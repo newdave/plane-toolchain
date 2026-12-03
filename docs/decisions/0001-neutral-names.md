@@ -1,6 +1,6 @@
 # 0001: Neutral names for legacy `terrainlink` identifiers
 
-- **Status:** Accepted; partly superseded by Removal (PTC-30)
+- **Status:** Accepted; partly superseded by Removal (PTC-30); superseded by 0006 (CE code removed)
 - **Date:** 2026-11-12
 - **Follow-up tasks:** PTC-26 (legacy-names module and guard), PTC-27 (Pages deploy),
   PTC-28 (MCP compat deploy), PTC-29 (prose and docs), PTC-23 (redeploy),

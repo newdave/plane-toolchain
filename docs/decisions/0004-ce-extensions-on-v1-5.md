@@ -1,6 +1,6 @@
 # 0004: CE extensions on Plane CE v1.5.x
 
-- **Status:** Proposed (the owner accepts)
+- **Status:** Superseded by 0006 (the CE instance is retired; its extensions are removed)
 - **Date:** 2026-11-29
 - **Follow-up tasks:** PTC-167 (this record), PTC-166 (probe a scratch v1.5.1 instance)
 

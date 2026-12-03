@@ -1,6 +1,6 @@
 # Installing into other projects
 
-`scripts/install_project.py` connects another checkout to this toolchain's MCP bridge and makes Plane its authoritative task system. It uses only the Python standard library, so the target project needs no dependencies of its own.
+`scripts/install_project.py` connects another checkout to Plane Cloud's hosted MCP server and makes Plane its authoritative task system. It uses only the Python standard library, so the target project needs no dependencies of its own.
 
 ```sh
 mise run setup                                        # in this checkout, once
@@ -9,19 +9,19 @@ mise run owner:project:label -- /path/to/project      # optional, needs PLANE_AP
 mise run owner:project:revert -- /path/to/project
 ```
 
-Without mise, run `python3 /path/to/plane-toolchain/scripts/install_project.py apply /path/to/project`. Apply also accepts `--url`, `--workspace` and `--project` to seed the non-secret values. It never accepts the API key. When apply finishes it lists only the `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` values still missing from `config/local.env`, then points at `.plane/plane.sh enable`. The shim, the bridge and the owner tasks run `uv` with `VIRTUAL_ENV` cleared, so an active unrelated virtualenv gives no uv warning.
+Without mise, run `python3 /path/to/plane-toolchain/scripts/install_project.py apply /path/to/project`. Apply also accepts `--url`, `--workspace` and `--project` to seed the non-secret values. It never accepts the API key. When apply finishes it lists only the `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` values still missing from `config/local.env`, then points at `.plane/plane.sh enable`. The shim and the owner tasks run `uv` with `VIRTUAL_ENV` cleared, so an active unrelated virtualenv gives no uv warning.
 
 ## What apply changes
 
 | Path | Change |
 | --- | --- |
-| `.plane/plane.sh` | Shim with `mcp`, `session`, `status`, `prompt`, `enable` and `disable` commands |
+| `.plane/plane.sh` | Shim with `session`, `status`, `prompt`, `enable` and `disable` commands |
 | `config/.gitignore` | Appends a marked block that ignores local values, encrypted keys and switch state; created if absent |
 | `config/local.env` | Created if absent: toolchain path, `PLANE_ENABLED=false` and seeded values; mode 0600; ignored. An existing file is left as it is |
 | `.plane/install.json` | Receipt used by revert; commit it with the rest |
 | `AGENTS.md` | Appends a marked block making Plane authoritative for tasks, status and planning Pages |
 | `CLAUDE.md` | Created as `@AGENTS.md` if absent; gets the same block if it exists without that include |
-| `.mcp.json`, `.codex/config.toml` | Add a `plane` server that runs `.plane/plane.sh mcp` |
+| `.mcp.json`, `.codex/config.toml` | Add a `plane` HTTP server at `https://mcp.plane.so/http/mcp`; each user signs in with OAuth. An earlier `.plane/plane.sh mcp` entry is still recognised by revert |
 | `.claude/settings.json`, `.codex/hooks.json` | Add a SessionStart hook that runs `.plane/plane.sh session` |
 | `.claude/skills/plane-tasks/SKILL.md`, `.agents/skills/plane-tasks/SKILL.md` | The `plane-tasks` agent skill (task lifecycle, blocked-by rules, `intake` decisions, Page edit rules, planning destinations, the `Plane-Tasks:` PR field), one copy per client. Source: `templates/project/skills/plane-tasks/SKILL.md`; longer reference: [agent workflow](agent-workflow.md) |
 | `.claude/settings.json` | Also adds `plane` to `enabledMcpjsonServers`, so Claude connects without an approval prompt |
@@ -39,7 +39,7 @@ Apply refuses, without writing anything, when a target already has a `plane` MCP
 Apply writes two things that anyone who clones the project gets, if they commit them:
 
 - `enabledMcpjsonServers: ["plane"]` in `.claude/settings.json`, which makes Claude start the `plane` MCP server without asking.
-- A SessionStart hook, and an MCP server entry, that run `bash .plane/plane.sh`. The shim is a shell script in the repository, and it runs the bridge from the toolchain path in `config/local.env`.
+- A SessionStart hook that runs `bash .plane/plane.sh`. The shim is a shell script in the repository, and it runs the status reporter from the toolchain path in `config/local.env`.
 
 Together, opening the project in Claude runs shell code from the repository with no approval prompt. Review the committed `.plane/plane.sh` and the settings diff like any other code that runs on checkout, and install only into projects whose contributors you trust. Pass `--no-preapprove` to apply to leave `enabledMcpjsonServers` alone: Claude then asks before it starts the `plane` server. The hook and the MCP entry are still installed.
 
@@ -64,19 +64,19 @@ Revert never deletes the label, because work items may still use it. It drops th
 
 ## Connection values
 
-The shim sets `PLANE_CONFIG_ROOT` to the target project. The bridge then reads `PLANE_ENABLED`, `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` only from the target's `config/local.env`; exported values still take precedence. It does not read the target's `.env` or its other `config/` files. `PLANE_API_KEY` comes from the environment or SOPS-encrypted `config/plane.enc.env`, as described in [configuration](configuration.md).
+The shim sets `PLANE_CONFIG_ROOT` to the target project. The session reader then reads `PLANE_ENABLED`, `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` only from the target's `config/local.env`; exported values still take precedence. It does not read the target's `.env` or its other `config/` files. Agents need no key: they sign in to the hosted MCP server with OAuth. Owner tasks that call Plane (`owner:project:label`) take `PLANE_API_KEY` from the environment, as described in [configuration](configuration.md).
 
-`PLANE_TOOLCHAIN` in `config/local.env`, or exported, locates this checkout. The shim drops a trailing ` # comment` and one pair of single or double quotes around it. Unlike the session reader, it does not trim spaces around the value. Each developer's machine sets its own path, so committed files contain no absolute paths. When mise is installed, the shim runs the bridge through `mise -C <toolchain> exec` to use the pinned Node.
+`PLANE_TOOLCHAIN` in `config/local.env`, or exported, locates this checkout. The shim drops a trailing ` # comment` and one pair of single or double quotes around it. Unlike the session reader, it does not trim spaces around the value. Each developer's machine sets its own path, so committed files contain no absolute paths.
 
 `.plane/plane.sh prompt` prints one line, `source '<toolchain>/scripts/plane-prompt.zsh' '<project>' '<toolchain>'`, for a zsh hook that shows `[Plane:<state>]` in the prompt. Run it as `eval "$(.plane/plane.sh prompt)"` (for example in a mise `hooks.enter` script), in place of a local copy of the script. The state is the project's, and the script's cache re-reads it when the project's `config/local.env`, `config/plane.enc.env`, `.env` or the deprecated `.plane/local.env` changes, or after 30 seconds. Each word is single-quoted, with an embedded `'` written as `'\''`, so a path containing spaces, quotes, `^`, `#` or `~` is read literally even with `extendedglob` set. The command exits 1 with a message when the toolchain is not found. Removing the hook is `_plane_toolchain_prompt_remove`.
 
 After apply, set the connection values, run `.plane/plane.sh enable` and restart Codex or Claude sessions. `.plane/plane.sh status` reports the local switch offline; it does not contact Plane.
 
-In a linked git worktree of the project, `.plane/plane.sh`, the session hook and the bridge fall back to the main checkout's git-ignored `config/local.env` and `config/plane.enc.env`, found through `git rev-parse --git-common-dir`. The worktree's own `config/local.env` overrides the main one per key, and a worktree `config/plane.enc.env` wins when present. Files are read in place and never copied; symlinks and a common dir not named `.git` get no fallback.
+In a linked git worktree of the project, `.plane/plane.sh` and the session hook fall back to the main checkout's git-ignored `config/local.env`, found through `git rev-parse --git-common-dir`. The worktree's own `config/local.env` overrides the main one per key. Files are read in place and never copied; symlinks and a common dir not named `.git` get no fallback.
 
 ## Moving values from `.plane/` to `config/`
 
-Installs made before this layout kept `.plane/local.env`, `.plane/plane.enc.env` and `.plane/enable-backup.json`. They still work: the session reader, the bridge and `enable`/`disable` use the `.plane/` files while no `config/local.env` (or `config/plane.enc.env`) exists, and say so on stderr. Once a `config/local.env` exists, `.plane/local.env` is ignored, not merged.
+Installs made before this layout kept `.plane/local.env`, `.plane/plane.enc.env` and `.plane/enable-backup.json`. They still work: the session reader and `enable`/`disable` use the `.plane/` files while no `config/local.env` exists, and say so on stderr. Once a `config/local.env` exists, `.plane/local.env` is ignored, not merged.
 
 To move one project:
 
