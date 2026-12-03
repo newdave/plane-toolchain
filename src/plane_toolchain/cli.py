@@ -16,7 +16,7 @@ from plane_toolchain.cli_commands import ReadbackError, UsageError
 from plane_toolchain.connection import ToolError, connection
 from plane_toolchain.ids import RELATION_TYPES
 from plane_toolchain.session import ROOT
-from plane_toolchain.settings import Settings, web_origin
+from plane_toolchain.settings import Settings
 
 __all__ = ["ReadbackError", "UsageError", "environment", "execute", "main", "parser"]
 
@@ -64,6 +64,7 @@ def parser() -> argparse.ArgumentParser:
     listing = task.add_parser("list", parents=[common], help="list tasks")
     listing.add_argument("--per-page", type=per_page, default=None)
     listing.add_argument("--cursor", default=None)
+    listing.add_argument("--pql", default=None, help="Plane Query Language filter")
     show = task.add_parser("show", parents=[common], help="show one task")
     show.add_argument("ref", help="task UUID or identifier such as PTC-12")
 
@@ -232,12 +233,6 @@ def run_cli(
             settings = Settings.from_env(merged)
         except ValueError as error:
             return fail(3, str(error))
-        if (namespace.group, namespace.action) == ("page", "link"):
-            try:
-                namespace.web_origin = web_origin(merged, settings.url)
-            except ValueError as error:
-                return fail(3, str(error))
-        namespace.workspace = settings.workspace
         data = asyncio.run(run(namespace, merged, settings.project, connect))
     except SystemExit:
         raise
