@@ -2,8 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
-- **Follow-up tasks:** PTC-75 (cut the toolchain and consumer projects over), PTC-79
-  (decommission the CE instance)
+- **Follow-up tasks:** PTC-75 (cut the toolchain and consumer projects over); PTC-79
+  (decommission the CE instance) is done
 - **Supersedes:** 0004; decisions 1 to 3 and the cutover order of 0005. 0001 and 0003 no longer
   apply to any shipped code.
 
@@ -11,8 +11,9 @@
 
 Decision 0005 moved the toolchain to Plane Cloud but kept the API-key bridge and the CE
 extension code until the self-hosted instance was decommissioned. The owner has since confirmed
-that the data is migrated, the self-hosted Plane CE instance and its MCP server are gone, and
-the workspace runs on a Plane Cloud Pro subscription. Nothing remains for the CE code to serve.
+that the data is migrated, the self-hosted Plane CE instance and its MCP server are
+decommissioned (PTC-79), and the workspace runs on a Plane Cloud Pro subscription. Nothing
+remains for the CE code to serve.
 
 ## Decision
 
