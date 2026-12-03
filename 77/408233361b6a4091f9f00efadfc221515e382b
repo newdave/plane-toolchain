@@ -1,0 +1,16 @@
+src/plane_toolchain/github_evidence_cli.py
+  h_0ffae09af89a2b 405-408,412-414
+tests/test_github_evidence_cli.py
+  h_0ffae09af89a2b 912-927
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "77408233361b6a4091f9f00efadfc221515e382b",
+  "prompts": {},
+  "humans": {
+    "h_0ffae09af89a2b": {
+      "author": "David Hill <me@newdave.com>"
+    }
+  }
+}
