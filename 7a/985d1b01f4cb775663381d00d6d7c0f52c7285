@@ -1,0 +1,35 @@
+.codex/config.toml
+  s_c924c89a3f028e::t_9f56ffac4b1840 2
+.mcp.json
+  s_c924c89a3f028e::t_7315bc8b79442b 4-5
+scripts/install_project.py
+  s_c924c89a3f028e::t_3cb6c331da7a1a 75-78,105-106,123-124,135,142-147,358,424-427,755
+templates/project/plane.sh
+  s_c924c89a3f028e::t_c6d57f2e654c84 3,82
+templates/project/skills/plane-tasks/SKILL.md
+  s_c924c89a3f028e::t_5928b14e8274f5 3,14-54,85,91,106,108,110,123
+tests/fixtures/plane-tasks-SKILL.md.v3
+  s_c924c89a3f028e::t_81f50ff4ef91d4 1-95
+tests/test_project_install.py
+  s_c924c89a3f028e::t_454f18d361b2d6 45,47,298,303,634,727,1205-1207
+tests/test_project_skill.py
+  s_c924c89a3f028e::t_8d6fd3ca1a86e7 167-174,182-186,191,198
+tests/test_session_paths.py
+  s_c924c89a3f028e::t_c02b72bc0de395 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "7a985d1b01f4cb775663381d00d6d7c0f52c7285",
+  "prompts": {},
+  "sessions": {
+    "s_c924c89a3f028e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "be6065e7-7774-4f88-b468-7ffa5d783cdf",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
