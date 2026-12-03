@@ -1,0 +1,21 @@
+scripts/install_project.py
+  s_246a640c118d09::t_142180e06a7503 117-118,129,136-141,352,418-421
+tests/test_project_install.py
+  s_246a640c118d09::t_142180e06a7503 45,47,1209-1211
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "191e81b3e262ac5364b21033342e41ea6471dbaf",
+  "prompts": {},
+  "sessions": {
+    "s_246a640c118d09": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "42768538-132d-4d88-9fdd-82363757d087",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
