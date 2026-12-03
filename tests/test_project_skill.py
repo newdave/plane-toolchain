@@ -164,7 +164,14 @@ def test_shipped_text_has_no_downstream_paths_or_private_identities(path):
     for banned in ("terrain", "docs/tasks/", "docs/prps/", ".agent-state", "superpowers"):
         assert banned not in text.lower(), banned
     assert not UUID.search(text)
-    assert not re.search(r"https?://(?!github\.com/newdave/plane-toolchain)", text)
+    public_urls = {
+        "https://app.plane.so",
+        "https://mcp.plane.so/http/mcp",
+        "https://mcp.plane.so/http/api-key/mcp",
+        "https://developers.plane.so/dev-tools/mcp-server-tools",
+        "https://github.com/newdave/plane-toolchain",
+    }
+    assert set(re.findall(r"https?://[^\s)`]+", text)) <= public_urls
 
 
 def test_skill_states_the_rules_it_ports():
