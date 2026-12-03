@@ -1,0 +1,21 @@
+.mcp.json
+  s_246a640c118d09::t_142180e06a7503 4-5
+.codex/config.toml
+  s_246a640c118d09::t_142180e06a7503 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1cd13072d23f92c69354d9ded8157cd34e3fd97f",
+  "prompts": {},
+  "sessions": {
+    "s_246a640c118d09": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "42768538-132d-4d88-9fdd-82363757d087",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
