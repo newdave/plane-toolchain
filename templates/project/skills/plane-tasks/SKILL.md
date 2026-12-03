@@ -112,10 +112,10 @@ Before you replace a title or description, read all of the current remote conten
 
 Reconcile status at start, pause, handoff and finish, including before you end a session. Reread the item immediately before each write, change only the fields that need it, then reread to confirm.
 
-1. Start: read the task by stable identity and check for another session working on it. Set In Progress only when implementation or verification actually starts. Do not promote a backlog or every child of an umbrella task.
+1. Start: read the task by stable identity and check for another session working on it. Set In Progress only when implementation or verification actually starts. Do not promote a backlog or every child of an umbrella task. When you, or an agent or subagent working for you, begins work on the task's contents, set `start_date` to that day (`YYYY-MM-DD`) in the same update that sets In Progress. Keep an existing `start_date` that is today or earlier, because the work already started; replace an empty or later one.
 2. Keep In Progress limited to active work. When work pauses and nobody continues it, move the task to Backlog and record what is done, what remains and the next step.
 3. Blocked on a human decision: post a comment with the exact question and the options, add the `awaiting-decision` label, and move the task out of In Progress unless other work on it continues. Reread both writes. When the answer arrives, remove the label and resume.
-4. Finish: move a task to Done only when its acceptance is met, checks are green and the change is merged. Where a deployment applies, Done also requires a successful deployment and a passing health check. A merged PR alone is not Done. Work that waits on owner or verification gates stays out of Done.
+4. Finish: when the task's acceptance criteria are met, set `target_date` to that day (`YYYY-MM-DD`), even if Done still waits on a merge or deployment. If this replaces a different planned due date, name the old date in your completion comment. Move a task to Done only when its acceptance is met, checks are green and the change is merged. Where a deployment applies, Done also requires a successful deployment and a passing health check. A merged PR alone is not Done. Work that waits on owner or verification gates stays out of Done.
 5. If another session changed the item since you read it, reconcile again before writing.
 
 ## Dependencies

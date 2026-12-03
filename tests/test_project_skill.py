@@ -239,6 +239,19 @@ def test_skill_catalogues_every_hosted_tool():
         assert f"- `{tool}` (" in text, tool
 
 
+def test_skill_records_actual_start_and_finish_dates():
+    text = TEMPLATE.read_text()
+    lifecycle = text.split("## Lifecycle", 1)[1].split("\n## ", 1)[0]
+    for needed in (
+        "`start_date`",
+        "agent or subagent",
+        "`target_date`",
+        "acceptance criteria are met",
+        "YYYY-MM-DD",
+    ):
+        assert needed in lifecycle, needed
+
+
 def test_skill_teaches_tool_arguments_agents_guessed_wrong():
     text = TEMPLATE.read_text()
     for needed in (
