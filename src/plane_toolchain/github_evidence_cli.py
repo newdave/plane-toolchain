@@ -402,10 +402,21 @@ async def _connected(connect, *, sleep=asyncio.sleep, attempts: int = 3):
         yield raw
 
 
+# The only work item keys gate resolution reads (github_evidence.directory_entries).
+GATE_FIELDS = ("id", "external_source", "external_id")
+
+
 async def _resolve(config: Inputs, call, selected: list[tuple[ge.Update, list[str]]]):
     """Preflight, then resolve every reference before anything is written."""
     await preflight(call, config.project)
-    rows = await ge.paginated(call, "workitem", {"action": "list", "project_id": config.project})
+    rows = await ge.paginated(
+        call,
+        "workitem",
+        {"action": "list", "project_id": config.project, "fields": ",".join(GATE_FIELDS)},
+    )
+    # Fail closed: a row without an identity key is never treated as unrelated.
+    if any(not set(GATE_FIELDS) <= row.keys() for row in rows):
+        raise ValueError("Plane work item list omitted required fields")
     tasks = ge.directory_entries(rows, config.task_source, config.refs.pattern)
     return ge.resolved_updates(selected, tasks)
 

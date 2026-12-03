@@ -909,6 +909,45 @@ def test_preflight_retries_through_resolve_composition():
     assert sleeps == [2, 4]
 
 
+def resolve_with(server):
+    config, _, _ = configure(
+        pathlib.Path(tempfile.mkdtemp()), gate_event(), "gate", GITHUB_EVENT_NAME="pull_request"
+    )
+    seen = []
+
+    async def call(name, arguments):
+        seen.append((name, arguments))
+        return await server.call(name, arguments)
+
+    return run(cli._resolve(config, call, [])), seen
+
+
+def test_resolve_requests_only_gate_fields():
+    _, seen = resolve_with(Server())
+    # The preflight access probe (per_page=1) is not the resolution listing.
+    lists = [a for name, a in seen if name == "workitem" and a.get("per_page") != 1]
+    assert lists and all(a["fields"] == "id,external_source,external_id" for a in lists)
+
+
+def test_resolve_fails_closed_on_missing_field():
+    server = Server()
+    del server.rows[0]["external_id"]
+    with pytest.raises(ValueError, match="Plane work item list omitted required fields"):
+        resolve_with(server)
+
+
+def test_resolve_accepts_wide_rows():
+    server = Server()
+    server.rows[0].update(name="wide", description_html="<p>x</p>")
+    assert resolve_with(server)[0] == []
+
+
+def test_resolve_accepts_null_identity_values():
+    server = Server()
+    server.rows.append({"id": "w-plain", "external_source": None, "external_id": None})
+    assert resolve_with(server)[0] == []
+
+
 class CreateDown(Server):
     async def call(self, name, arguments):
         if name == "workitem_comment" and arguments.get("action") == "create":
