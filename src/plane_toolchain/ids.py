@@ -1,8 +1,4 @@
-"""UUID, task identifier and relation-type helpers shared across the CLI modules.
-
-ce_tools.py ships alone as the MCP server entry point and cannot import this module. It keeps
-a local copy of RELATION_TYPES and canonical_uuid; tests/test_ids.py pins the two together.
-"""
+"""UUID, task identifier and relation-type helpers shared across the CLI modules."""
 
 import re
 from uuid import UUID

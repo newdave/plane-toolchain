@@ -1,6 +1,5 @@
 [tools]
 python = "3.14.10"
-node = "26.13.1"
 uv = "0.13.8"
 actionlint = "1.7.12"
 shellcheck = "0.11.0"
@@ -19,7 +18,7 @@ shell = "zsh"
 script = '(( ! $+functions[_plane_toolchain_prompt_remove] )) || _plane_toolchain_prompt_remove'
 
 [tasks.setup]
-run = ["uv sync --locked", "npm ci --ignore-scripts --no-audit --no-fund --prefix tools/mcp-remote"]
+run = "uv sync --locked"
 env = { VIRTUAL_ENV = false }
 [tasks.lint]
 run = ["uv run --locked ruff check .", "uv run --locked ruff format --check ."]
@@ -28,7 +27,7 @@ env = { VIRTUAL_ENV = false }
 run = [
   "actionlint .github/workflows/*.yml examples/github/*.yml",
   "zizmor --offline .github/workflows .github/actions examples/github/*.yml",
-  "shellcheck scripts/*.sh templates/project/*.sh",
+  "shellcheck templates/project/*.sh",
   "zsh -n scripts/plane-prompt.zsh",
 ]
 [tasks.test]
@@ -52,44 +51,6 @@ run = "uv run --locked python -m plane_toolchain.config apply"
 env = { VIRTUAL_ENV = false }
 [tasks."owner:plane:revert"]
 run = "uv run --locked python -m plane_toolchain.config revert"
-env = { VIRTUAL_ENV = false }
-[tasks."owner:plane-mcp-compat:apply"]
-run = "uv run --locked python -m plane_toolchain.mcp_deploy apply"
-env = { VIRTUAL_ENV = false }
-[tasks."owner:plane-mcp-compat:revert"]
-run = "uv run --locked python -m plane_toolchain.mcp_deploy revert"
-env = { VIRTUAL_ENV = false }
-[tasks."owner:plane-mcp-compat:check"]
-run = "uv run --locked python -m plane_toolchain.mcp_deploy check"
-env = { VIRTUAL_ENV = false }
-[tasks."owner:plane-pages:apply"]
-run = "uv run --locked python -m plane_toolchain.pages_deploy apply"
-env = { VIRTUAL_ENV = false }
-[tasks."owner:plane-pages:build"]
-run = "uv run --locked python -m plane_toolchain.pages_deploy build"
-env = { VIRTUAL_ENV = false }
-[tasks."owner:plane-pages:revert"]
-run = "uv run --locked python -m plane_toolchain.pages_deploy revert"
-env = { VIRTUAL_ENV = false }
-[tasks."owner:plane-pages:prune"]
-description = "Dry run by default; PLANE_PAGES_PRUNE=yes removes retired derived containers"
-run = "uv run --locked python -m plane_toolchain.pages_deploy prune"
-env = { VIRTUAL_ENV = false }
-[tasks."owner:plane-pages:check"]
-run = "uv run --locked python -m plane_toolchain.pages_deploy check"
-env = { VIRTUAL_ENV = false }
-[tasks."owner:plane-workspace-rename:check"]
-run = "uv run --locked python -m plane_toolchain.workspace_rename check"
-env = { VIRTUAL_ENV = false }
-[tasks."owner:plane-workspace-rename:apply"]
-run = "uv run --locked python -m plane_toolchain.workspace_rename apply"
-env = { VIRTUAL_ENV = false }
-[tasks."owner:plane-workspace-rename:revert"]
-run = "uv run --locked python -m plane_toolchain.workspace_rename revert"
-env = { VIRTUAL_ENV = false }
-[tasks."owner:plane-mcp-mounts:check"]
-description = "Read-only: list the Plane MCP container bind mounts (PLANE_MCP_SSH, PLANE_MCP_CONTAINER)"
-run = "uv run --locked python scripts/plane_mcp_mounts.py"
 env = { VIRTUAL_ENV = false }
 [tasks."plane:example"]
 run = "uv run --locked python examples/github/plane_event.py"

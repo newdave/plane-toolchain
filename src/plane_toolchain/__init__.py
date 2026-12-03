@@ -1,1 +1,1 @@
-"""Plane CE extensions and project integration helpers."""
+"""Plane Cloud task tooling and project integration helpers."""
