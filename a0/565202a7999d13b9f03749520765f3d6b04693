@@ -1,0 +1,41 @@
+AGENTS.md
+  s_c924c89a3f028e::t_3c3f42fcc01413 9
+CHANGELOG.md
+  s_c924c89a3f028e::t_cc7a73f9ad20a7 11-12,21,57-60
+README.md
+  s_c924c89a3f028e::t_18d4b9c65f6f7f 8,11
+docs/agent-workflow.md
+  s_c924c89a3f028e::t_a9be82066eedbd 38
+docs/cli-evaluation.md
+  s_c924c89a3f028e::t_6becb6ac24f586 3-4
+docs/configuration.md
+  s_c924c89a3f028e::t_ae2f6b482ae984 9,14,25,28,32,34,50,52,64
+docs/decisions/0001-neutral-names.md
+  s_c924c89a3f028e::t_f57be9641d3db4 3
+docs/decisions/0003-bounded-page-version-deletion.md
+  s_c924c89a3f028e::t_12b3313707624e 3
+docs/decisions/0004-ce-extensions-on-v1-5.md
+  s_c924c89a3f028e::t_e7c59ceab1c2f5 3
+docs/decisions/0005-plane-cloud-cutover.md
+  s_c924c89a3f028e::t_bf9358f494f201 3
+docs/decisions/0006-hard-cutover-to-plane-cloud-pro.md
+  s_c924c89a3f028e::t_b18b8e9cc94ad1 1-45
+docs/project-install.md
+  s_c924c89a3f028e::t_c5407f3c517c94 3,12,18,24,42,67,69,75,79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "a0565202a7999d13b9f03749520765f3d6b04693",
+  "prompts": {},
+  "sessions": {
+    "s_c924c89a3f028e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "be6065e7-7774-4f88-b468-7ffa5d783cdf",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
