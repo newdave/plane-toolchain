@@ -1,0 +1,19 @@
+docs/decisions/0006-hard-cutover-to-plane-cloud-pro.md
+  s_c924c89a3f028e::t_851e55038118fd 5-6,14-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "927d577cf38c47f89b4e38f085d8b30bd078fd79",
+  "prompts": {},
+  "sessions": {
+    "s_c924c89a3f028e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "be6065e7-7774-4f88-b468-7ffa5d783cdf",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
