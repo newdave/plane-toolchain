@@ -201,6 +201,28 @@ def test_skill_states_the_rules_it_ports():
     assert "remain unsupported" not in text
 
 
+def test_skill_lean_reads_rules():
+    text = TEMPLATE.read_text()
+    section = text.split("## Lean reads", 1)[1].split("\n## ", 1)[0]
+    for needed in (
+        "`pql`",
+        "`get_pql_reference`",
+        "`fields`",
+        "`count`",
+        "`group_by`",
+        "`per_page`",
+        "`retrieve_by_identifier`",
+        "`view`",
+        "`page list`",
+        "UI aid",
+        "99%",
+        "97%",
+        "84%",
+    ):
+        assert needed in section, needed
+    assert "synced" not in text.lower()
+
+
 def test_skill_is_formatter_stable_markdown():
     text = TEMPLATE.read_text()
     assert text.startswith("---\nname: plane-tasks\n")
