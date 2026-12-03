@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Reviewed Renovate config: pinned digests, uv/mise/npm (mcp-remote lockfile) updates, weekly grouped PRs.",
+  "description": "Reviewed Renovate config: pinned digests, uv/mise updates, weekly grouped PRs.",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "timezone": "Australia/Melbourne",
   "schedule": ["before 6am on monday"],
@@ -31,11 +31,6 @@
       "groupName": "minor and patch updates"
     },
     {
-      "description": "Wait for npm releases to age before proposing them.",
-      "matchDatasources": ["npm"],
-      "minimumReleaseAge": "3 days"
-    },
-    {
       "description": "Automerge only digest, patch and pin updates once the required check passes.",
       "matchUpdateTypes": ["digest", "patch", "pin", "pinDigest"],
       "automerge": true
@@ -43,11 +38,6 @@
     {
       "description": "GitHub Actions digests carry no reliable release timestamp, so minimumReleaseAge cannot gate them; review them by hand instead of automerging.",
       "matchManagers": ["github-actions"],
-      "automerge": false
-    },
-    {
-      "description": "Never automerge the key-bearing MCP bridge dependencies.",
-      "matchManagers": ["npm"],
       "automerge": false
     }
   ]

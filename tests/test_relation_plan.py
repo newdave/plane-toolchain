@@ -47,7 +47,7 @@ class World:
         if args["action"] == "list":
             if self.fail_list == item:
                 raise RuntimeError("boom")
-            if item in self.elsewhere:  # ce_tools' project-scoped retrieve fails
+            if item in self.elsewhere:  # a project-scoped retrieve fails
                 raise RuntimeError("not in project")
 
             def row(i):

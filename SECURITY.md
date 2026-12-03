@@ -25,15 +25,13 @@ problem and use placeholder values instead.
 
 In scope:
 
-- The CE MCP tools (`src/plane_toolchain/ce_tools.py`).
-- The Pages backend extension (`src/plane_toolchain/pages_backend.py`).
-- The MCP stdio bridge (`scripts/plane-mcp.sh`).
-- Deployment helpers (`src/plane_toolchain/pages_deploy.py`, `src/plane_toolchain/mcp_deploy.py`).
+- The Plane CLI and MCP transport (`src/plane_toolchain/`).
+- The project installer and its shim (`scripts/install_project.py`, `templates/project/`).
 - GitHub Actions examples (`examples/github/`).
 
 Out of scope:
 
-- Plane itself. Report those issues upstream at [makeplane/plane](https://github.com/makeplane/plane).
+- Plane Cloud and its hosted MCP server. Report those issues to Plane.
 - Third-party services and tools that this project calls.
 
 ## Response

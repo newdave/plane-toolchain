@@ -120,7 +120,7 @@ async def inspect_remote(
     are read and combined with the plan for a cycle check. Any failed read propagates,
     so the run stops before the first write. The walk follows existing relations
     transitively from the plan items, fetching at most MAX_ITEMS items. Related items
-    in another project stay as edges in the cycle check but are never fetched: CE
+    in another project stay as edges in the cycle check but are never fetched:
     relations are workspace-wide, and the relation tool only reads items in `project`.
     Limit: a cycle through a single foreign item is still refused, but edges between
     two foreign items are never read, so longer foreign paths are not detected. A row

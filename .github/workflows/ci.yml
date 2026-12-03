@@ -37,7 +37,7 @@ jobs:
         uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
         with:
           version: 2026.11.8
-          install_args: python node uv actionlint shellcheck aqua:zizmorcore/zizmor
+          install_args: python uv actionlint shellcheck aqua:zizmorcore/zizmor
       - name: Install zsh for syntax check
         run: |
           sudo apt-get update -qq
@@ -48,11 +48,6 @@ jobs:
         with:
           path: ~/.cache/uv
           key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
-      - name: Cache npm downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.npm
-          key: npm-${{ runner.os }}-${{ hashFiles('tools/mcp-remote/package-lock.json') }}
       - name: Install locked dependencies
         run: mise run setup
       - name: Check
