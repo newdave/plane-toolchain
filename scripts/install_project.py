@@ -114,7 +114,8 @@ CONFIG_IGNORE = (
 )
 # Ignored files the installer never creates but leaves behind on revert.
 LOCAL_FILES = ("local.env", "plane.enc.env", "enable-backup.json")
-MCP_ENTRY = {"command": "bash", "args": [".plane/plane.sh", "mcp"]}
+MCP_ENTRY = {"type": "http", "url": "https://mcp.plane.so/http/mcp"}
+LEGACY_MCP_ENTRY = {"command": "bash", "args": [".plane/plane.sh", "mcp"]}
 HOOK_GROUP = {
     "hooks": [
         {
@@ -125,11 +126,17 @@ HOOK_GROUP = {
         }
     ]
 }
-CODEX_BLOCK = (
+LEGACY_CODEX_BLOCK = (
     "# plane-toolchain:begin\n"
     "[mcp_servers.plane]\n"
     'command = "bash"\n'
     'args = [".plane/plane.sh", "mcp"]\n'
+    "# plane-toolchain:end\n"
+)
+CODEX_BLOCK = (
+    "# plane-toolchain:begin\n"
+    "[mcp_servers.plane]\n"
+    'url = "https://mcp.plane.so/http/mcp"\n'
     "# plane-toolchain:end\n"
 )
 # Must match the awaiting-decision label definition used in the toolchain's own project.
@@ -342,7 +349,7 @@ def insert_server(old):
 def remove_server(text, created):
     data = load(text)
     servers = data.get("mcpServers", {})
-    if not isinstance(servers, dict) or servers.get("plane") != MCP_ENTRY:
+    if not isinstance(servers, dict) or servers.get("plane") not in (MCP_ENTRY, LEGACY_MCP_ENTRY):
         raise Changed("plane MCP server changed since installation")
     del servers["plane"]
     if not servers:
@@ -408,9 +415,10 @@ def insert_codex(old):
 
 
 def remove_codex(text, created):
-    if not any(found in text for found in variants(CODEX_BLOCK)):
-        raise Changed("plane MCP server changed since installation")
-    return strip(text, CODEX_BLOCK, created)
+    for block in (CODEX_BLOCK, LEGACY_CODEX_BLOCK):
+        if any(found in text for found in variants(block)):
+            return strip(text, block, created)
+    raise Changed("plane MCP server changed since installation")
 
 
 def insert_ignore(old):

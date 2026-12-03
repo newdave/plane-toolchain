@@ -42,9 +42,9 @@ def test_fresh_install_idempotent_and_clean_revert(tmp_path):
     apply(tmp_path, {"PLANE_WORKSPACE": "demo"})
     apply(tmp_path)
     mcp = json.loads((tmp_path / ".mcp.json").read_text())
-    assert mcp["mcpServers"]["plane"]["args"] == [".plane/plane.sh", "mcp"]
+    assert mcp["mcpServers"]["plane"]["url"] == "https://mcp.plane.so/http/mcp"
     codex = tomllib.loads((tmp_path / ".codex/config.toml").read_text())
-    assert codex["mcp_servers"]["plane"]["args"] == [".plane/plane.sh", "mcp"]
+    assert codex["mcp_servers"]["plane"]["url"] == "https://mcp.plane.so/http/mcp"
     for rel in (".claude/settings.json", ".codex/hooks.json"):
         hooks = json.loads((tmp_path / rel).read_text())["hooks"]["SessionStart"]
         assert "plane.sh" in hooks[0]["hooks"][0]["command"]
@@ -1206,7 +1206,9 @@ def test_revert_still_refuses_an_edit_made_after_a_crashed_revert(tmp_path, monk
         with pytest.raises(OSError, match="injected"):
             revert(tmp_path)
     mcp = tmp_path / ".mcp.json"
-    mcp.write_text(mcp.read_text().replace("plane.sh", "mine.sh"))
+    mcp.write_text(
+        mcp.read_text().replace("https://mcp.plane.so/http/mcp", "https://example.org/mcp")
+    )
     with pytest.raises(ValueError, match=r"\.mcp\.json"):
         revert(tmp_path)
 
