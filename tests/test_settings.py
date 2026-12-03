@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from plane_toolchain.settings import CLOUD_MCP_URL, Settings, web_origin
+from plane_toolchain.settings import CLOUD_MCP_URL, Settings
 
 ENV = {
     "PLANE_ENABLED": "true",
@@ -24,7 +24,6 @@ ENV = {
         "https://example.org/#x",
         "https://example.org/a/../b",
         "https://example.org:bad",
-        "",
     ],
 )
 def test_unsafe_urls_rejected(url):
@@ -45,10 +44,8 @@ def test_disabled_and_invalid_project_rejected_and_key_not_in_repr():
             Settings.from_env(dict(ENV, **{key: value}))
 
 
-def test_cloud_mcp_url_is_accepted_and_maps_to_the_cloud_web_app():
+def test_plane_mcp_url_defaults_to_the_cloud_api_key_endpoint():
     assert Settings.from_env(dict(ENV, PLANE_MCP_URL=CLOUD_MCP_URL)).url == CLOUD_MCP_URL
-    assert web_origin({}, CLOUD_MCP_URL) == "https://app.plane.so"
-    assert web_origin({}, "https://MCP.plane.so/http/mcp") == "https://app.plane.so"
-    assert web_origin({}, ENV["PLANE_MCP_URL"]) == "https://mcp.example.org"
-    override = {"PLANE_WEB_URL": "https://web.example.org"}
-    assert web_origin(override, CLOUD_MCP_URL) == "https://web.example.org"
+    without = {k: v for k, v in ENV.items() if k != "PLANE_MCP_URL"}
+    assert Settings.from_env(without).url == CLOUD_MCP_URL
+    assert Settings.from_env(dict(ENV, PLANE_MCP_URL="")).url == CLOUD_MCP_URL
