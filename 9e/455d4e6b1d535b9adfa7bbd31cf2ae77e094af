@@ -1,0 +1,25 @@
+docs/cli.md
+  s_246a640c118d09::t_9bd7802003d498 59
+src/plane_toolchain/cli_commands.py
+  s_246a640c118d09::t_9bd7802003d498 158-160
+src/plane_toolchain/cli.py
+  s_246a640c118d09::t_9bd7802003d498 67-68
+tests/test_cli.py
+  s_246a640c118d09::t_703030d150dba3 60-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9e455d4e6b1d535b9adfa7bbd31cf2ae77e094af",
+  "prompts": {},
+  "sessions": {
+    "s_246a640c118d09": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "42768538-132d-4d88-9fdd-82363757d087",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
