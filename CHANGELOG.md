@@ -10,6 +10,8 @@ All notable changes to this project are documented here. The format follows
 
 - Community files: a code of conduct, a support guide, issue forms for bug reports and requests, and `CODEOWNERS`. The README now lists what the toolchain provides, the decision records and these files.
 - Documentation refresh: the CLI guide describes how each write is confirmed (decision 0007), shows the lifecycle commands through `mise run plane:cli`, and no longer says comments are HTML only. The contributing, configuration and workflow guides use the same verification rule, and the security policy names the latest release as supported.
+- Page section patching (PTC-196) accepts Markdown replacements and appended sections, preserves other Page elements and text, and verifies the stored update response.
+
 - Task lifecycle verbs (PTC-195) apply start, pause, block, unblock and finish transitions through the shared core, support optional snapshot conflict checks and recover partial comment/label/state transitions.
 - Markdown task writes (PTC-194): task creation with layout validation, module/dependency assignment, section updates and shared Markdown conversion. Raw HTML input options retain their existing meaning.
 
@@ -24,6 +26,8 @@ All notable changes to this project are documented here. The format follows
 - SDK contract test (PTC-165): plane-sdk 0.3.3 is a locked dev dependency, and `tests/test_sdk_contract.py` asserts that every private SDK method `ce_tools.py` calls through `sdk_private` exists on the real client, so an SDK bump that removes one fails CI before deployment. A Renovate plane-sdk bump also fails the version-consistency test until `TESTED_VERSIONS` is bumped with it.
 
 ### Changed
+
+- Page creation (PTC-196) accepts Markdown and an optional parent, verifies the create response and returns compact identity metadata.
 
 - Comment creation (PTC-194) verifies the stored body from its create response and accepts Markdown input.
 

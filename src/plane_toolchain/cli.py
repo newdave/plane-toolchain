@@ -34,6 +34,7 @@ WRITES = {
     ("task", "create"),
     ("comment", "add"),
     ("page", "create"),
+    ("page", "patch"),
     ("page", "link"),
     ("relation", "add"),
     ("relation", "plan"),
@@ -148,7 +149,18 @@ def parser() -> argparse.ArgumentParser:
     page_new.add_argument(
         "--public", action="store_true", help="public in project (default private)"
     )
-    body(page_new)
+    body(page_new, markdown=True)
+    page_new.add_argument("--parent", default=None, help="parent Page UUID")
+    page_patch = page.add_parser(
+        "patch", parents=[common], help="replace or append one Page section"
+    )
+    page_patch.add_argument("page_id", help="Page UUID")
+    section = page_patch.add_mutually_exclusive_group(required=True)
+    section.add_argument("--section", default=None, help="heading whose body to replace")
+    section.add_argument("--append-section", default=None, help="new level-2 heading at the end")
+    patch_body = page_patch.add_mutually_exclusive_group(required=True)
+    patch_body.add_argument("--md", default=None, help="Markdown section body")
+    patch_body.add_argument("--md-file", default=None, help="UTF-8 Markdown file, - for stdin")
     page_link = page.add_parser(
         "link", parents=[common], help="link a Page to a task by its web URL"
     )

@@ -509,8 +509,8 @@ def relations(kind, *ids):
 PLAN_PAGE = {"id": PAGE, "name": "Plan", "access": 1, "description_html": "<p>x</p>"}
 
 
-def test_page_create_private_by_default_and_rereads(tmp_path):
-    fake = Fake([{"id": PAGE, "name": "Plan"}, PLAN_PAGE])
+def test_page_create_private_by_default_verifies_response(tmp_path):
+    fake = Fake([PLAN_PAGE])
     code, out, _ = run(["page", "create", "--name", "Plan", "--html", "<p>x</p>"], fake, tmp_path)
     assert code == 0
     assert fake.calls == [
@@ -524,13 +524,12 @@ def test_page_create_private_by_default_and_rereads(tmp_path):
                 "access": 1,
             },
         ),
-        ("page", {"action": "retrieve", "project_id": PROJECT, "page_id": PAGE}),
     ]
     assert json.loads(out)["id"] == PAGE
 
 
 def test_page_create_public_flag(tmp_path):
-    fake = Fake([{"id": PAGE, "name": "Plan"}, {**PLAN_PAGE, "access": 0}])
+    fake = Fake([{**PLAN_PAGE, "access": 0}])
     code, _, _ = run(
         ["page", "create", "--name", "Plan", "--html", "<p>x</p>", "--public"], fake, tmp_path
     )
@@ -539,20 +538,20 @@ def test_page_create_public_flag(tmp_path):
 
 
 def test_page_create_name_mismatch_exits_5(tmp_path):
-    fake = Fake([{"id": PAGE, "name": "Plan"}, {"id": PAGE, "name": "Other"}])
+    fake = Fake([{**PLAN_PAGE, "name": "Other"}])
     code, _, err = run(["page", "create", "--name", "Plan", "--html", "<p>x</p>"], fake, tmp_path)
     assert code == 5
     assert err.startswith("plane: write not confirmed")
 
 
 def test_page_create_access_mismatch_exits_5(tmp_path):
-    fake = Fake([{"id": PAGE, "name": "Plan"}, {**PLAN_PAGE, "access": 0}])
+    fake = Fake([{**PLAN_PAGE, "access": 0}])
     code, _, _ = run(["page", "create", "--name", "Plan", "--html", "<p>x</p>"], fake, tmp_path)
     assert code == 5
 
 
 def test_page_create_empty_body_readback_exits_5(tmp_path):
-    fake = Fake([{"id": PAGE, "name": "Plan"}, {**PLAN_PAGE, "description_html": "<p></p>"}])
+    fake = Fake([{**PLAN_PAGE, "description_html": "<p></p>"}])
     code, _, _ = run(["page", "create", "--name", "Plan", "--html", "<p>x</p>"], fake, tmp_path)
     assert code == 5
 
@@ -738,7 +737,7 @@ def test_interrupt_during_read_is_silent(tmp_path):
 def test_name_readback_ignores_surrounding_whitespace(tmp_path):
     fake = Fake([{}, {"name": "Plan"}])
     assert run(["task", "update", OTHER, "--name", " Plan "], fake, tmp_path)[0] == 0
-    fake = Fake([{"id": PAGE, "name": " Plan"}, {**PLAN_PAGE, "name": "Plan "}])
+    fake = Fake([{**PLAN_PAGE, "name": "Plan "}])
     code, _, _ = run(["page", "create", "--name", "Plan", "--html", "<p>x</p>"], fake, tmp_path)
     assert code == 0
 
