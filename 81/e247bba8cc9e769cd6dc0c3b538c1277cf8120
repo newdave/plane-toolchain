@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_2cf2aa3af99592::t_7d453dd43ae2d3 23
+pyproject.toml
+  s_2cf2aa3af99592::t_b86bdbe56184dc 36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "81e247bba8cc9e769cd6dc0c3b538c1277cf8120",
+  "prompts": {},
+  "sessions": {
+    "s_2cf2aa3af99592": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a244d6-7837-70c3-9712-fe8cbfce80bb",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
