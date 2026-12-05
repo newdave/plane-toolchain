@@ -1,0 +1,30 @@
+docs/facade.md
+  s_2cf2aa3af99592::t_e462ec12fcd51b 28,32
+src/plane_toolchain/verbs.py
+  s_2cf2aa3af99592::t_e462ec12fcd51b 11,100,185-196,224-259,304,329-331
+tests/test_facade.py
+  s_2cf2aa3af99592::t_e462ec12fcd51b 22,50,73-88,107-108,209-222,359-365,549-575
+  s_2cf2aa3af99592::t_41bde58527f0dd 576-581
+src/plane_toolchain/facade.py
+  s_2cf2aa3af99592::t_e462ec12fcd51b 40
+tests/support_facade_host.py
+  s_2cf2aa3af99592::t_e462ec12fcd51b 114-120,211
+CHANGELOG.md
+  s_2cf2aa3af99592::t_e462ec12fcd51b 13-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "931a910420bf809424fb06de3f8c4296a80c2a53",
+  "prompts": {},
+  "sessions": {
+    "s_2cf2aa3af99592": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a244d6-7837-70c3-9712-fe8cbfce80bb",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
