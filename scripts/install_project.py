@@ -60,6 +60,10 @@ SKILL_PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-task
 # changes, keep the outgoing template here (both forms) with a fixture under tests/fixtures;
 # the test checks the set equals exactly the digests of the fixture forms.
 KNOWN_SKILL_SHA256 = {
+    # Full tool catalogue skill (PTC-190), LF.
+    "53c74e3ec0df8c365c78eedb9ec188fff893e4a74afbaf2b5c075c7fe7295dd0",
+    # Full tool catalogue skill, CRLF.
+    "d8a9a658e9d887bd1eef0a82ce366adea2a844b0afc78e0bd519dd2b797e4bbf",
     # Lean reads skill (PTC-189), LF.
     "726efabe28fa5554d49dca5b03b8db51a06552a8247517c36b64db1eb41ca1c9",
     # Lean reads skill, CRLF.
