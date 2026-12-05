@@ -1,0 +1,25 @@
+tests/test_project_key_prompt.py
+  s_f0610850bdf604::t_bd0a6285ba5c19 1-80,85-163,166-171
+  s_f0610850bdf604::t_7ef2c4672355e1 164
+  s_f0610850bdf604::t_a8971065ff206a 81-84
+  s_f0610850bdf604::t_ef9228d6f671f8 165
+scripts/install_project.py
+  s_f0610850bdf604::t_c3e8cc8c6144b6 14,19-20,1060,1120-1294,1312-1316,1331-1333
+  s_f0610850bdf604::t_df030093bb7c86 1334
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f88d74167855a87a4935edb04a6212c7e53c810a",
+  "prompts": {},
+  "sessions": {
+    "s_f0610850bdf604": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0425c8eb-fc90-4534-8370-906b5fec570d",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
