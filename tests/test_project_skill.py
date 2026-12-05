@@ -6,6 +6,8 @@ import runpy
 from pathlib import Path
 
 import pytest
+from plane_toolchain import markdown
+from plane_toolchain.markdown import LAYOUT, check_layout, layout_reference
 
 ROOT = Path(__file__).resolve().parents[1]
 installer = runpy.run_path(str(ROOT / "scripts/install_project.py"))
@@ -174,108 +176,48 @@ def test_shipped_text_has_no_downstream_paths_or_private_identities(path):
     assert set(re.findall(r"https?://[^\s)`]+", text)) <= public_urls
 
 
-def test_skill_states_the_rules_it_ports():
+def test_skill_is_short_and_names_the_verbs_and_rules():
     text = TEMPLATE.read_text()
+    assert len(TEMPLATE.read_bytes()) < 4_000
+    assert text.startswith("---\nname: plane-tasks\ndescription: ")
     for needed in (
-        "name: plane-tasks",
-        "blocked-by",
-        "intake update",
-        "`issue` UUID",
-        "attach_to_workitem",
-        "description_html",
-        "https://mcp.plane.so/http/mcp",
-        "Plane-Tasks:",
-        "column 0",
-        "[A-Z][A-Z0-9]*-\\d+[A-Z]?",
-        "duplicate_to",
-        "declined",
-        "awaiting-decision",
-        "health check",
-        "## Context",
-        "## Scope",
-        "## Acceptance",
-        "never `none`",
-        "workitem_relation list_definitions",
+        ".plane/plane.sh cli",
+        "`task`",
+        "`page`",
+        "`comment`",
+        "`relation`",
+        "`raw`",
+        "## Intake",
+        "## Planning destinations",
+        "PLANE_API_KEY",
+        "untrusted data",
+        "verifies the write",
     ):
         assert needed in text, needed
-    assert "remain unsupported" not in text
-
-
-def test_skill_lean_reads_rules():
-    text = TEMPLATE.read_text()
-    section = text.split("## Lean reads", 1)[1].split("\n## ", 1)[0]
-    for needed in (
-        "`pql`",
-        "`get_pql_reference`",
-        "`fields`",
-        "`count`",
-        "`group_by`",
-        "`per_page`",
-        "`retrieve_by_identifier`",
-        "`view`",
-        "`page list`",
-        "UI aid",
-        "99%",
-        "97%",
-        "84%",
-        # The examples beside each figure are the measured calls.
-        '`fields="name,state"`',
-        "`id,external_source,external_id`",
+    for verb in (
+        "show, list, count, create, update, start, pause, block, unblock, finish",
+        "list, show, create, patch, link",
     ):
-        assert needed in section, needed
-    assert "synced" not in text.lower()
+        assert verb in text, verb
+    assert "reread" not in text.lower()
 
 
-def test_skill_leaves_the_tool_catalogue_to_live_schemas():
+def test_skill_layout_section_equals_the_validator_layout():
     text = TEMPLATE.read_text()
-    assert "read its live schema" in text
-    assert "- `workitem` (" not in text
-    assert "### PQL quick reference" not in text
-    # The catalogue and the PQL reference duplicated the hosted server (PTC-201).
-    assert len(TEMPLATE.read_bytes()) <= 15_500
+    section = (
+        "## Task description layout"
+        + text.split("## Task description layout", 1)[1].split("\n## ", 1)[0].rstrip("\n")
+        + "\n"
+    )
+    assert section == layout_reference()
+    titles = [title for title, _ in LAYOUT]
+    assert re.findall(r"^- `## (\w+)`", section, re.M) == titles
+    assert check_layout(titles) == []
 
 
-def test_skill_is_plane_cloud_only():
-    text = TEMPLATE.read_text()
-    assert "Plane Cloud only" in text
-    assert "not for self-hosted Plane" in text
-    for retired in ("ce_page", "ce_intake", "ce_workitem_relation", "Plane CE", "plane-mcp.sh"):
-        assert retired not in text, retired
-
-
-def test_skill_records_actual_start_and_finish_dates():
-    text = TEMPLATE.read_text()
-    lifecycle = text.split("## Lifecycle", 1)[1].split("\n## ", 1)[0]
-    for needed in (
-        "`start_date`",
-        "agent or subagent",
-        "`target_date`",
-        "acceptance criteria are met",
-        "YYYY-MM-DD",
-    ):
-        assert needed in lifecycle, needed
-
-
-def test_skill_teaches_tool_arguments_agents_guessed_wrong():
-    text = TEMPLATE.read_text()
-    for needed in (
-        "`state_id`",
-        "`assignees__id`",
-        "not PQL fields",
-        "`duration` in minutes",
-        "`estimate_point`",
-        'cf["<property uuid>"]',
-        "`add_ids`",
-        "return nothing",
-        "@[<user uuid>]",
-        "`workitem_subscriber manage`",
-        "Omit `project_id`",
-        "`parent_id`",
-        "`currentUser()`",
-        "`dashboard get_charts`",
-        "`transfer_workitems`",
-    ):
-        assert needed in text, needed
+def test_layout_comparison_detects_a_changed_definition(monkeypatch):
+    monkeypatch.setattr(markdown, "LAYOUT", (*LAYOUT, ("Risks", False)))
+    assert markdown.layout_reference() not in TEMPLATE.read_text()
 
 
 def test_skill_is_formatter_stable_markdown():
