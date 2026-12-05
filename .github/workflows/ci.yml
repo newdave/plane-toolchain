@@ -3,6 +3,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # release.yml dispatches this on the release-please pull request, which GITHUB_TOKEN opens
+  # without starting pull_request workflows.
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -52,3 +55,13 @@ jobs:
         run: mise run setup
       - name: Check
         run: mise run check
+  release:
+    needs: check
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+      checks: read
+    uses: ./.github/workflows/release.yml

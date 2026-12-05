@@ -21,7 +21,7 @@ def test_required_checks_are_bound_to_github_actions():
 def test_ci_runs_mise_check_and_only_cancels_pull_requests():
     ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
     # release.yml matches the check run by this exact job name.
-    assert list(ci["jobs"]) == ["check"]
+    assert list(ci["jobs"]) == ["check", "release"]
     steps = [s.get("run", "") for s in ci["jobs"]["check"]["steps"]]
     assert "mise run check" in steps
     # check imports the locked environment that setup installs.

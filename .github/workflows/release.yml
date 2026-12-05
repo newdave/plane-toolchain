@@ -1,31 +1,75 @@
 name: release
+# Called by ci.yml after `check` passes on a push to the default branch. release-please keeps one
+# release pull request open; merging it bumps the version, and the next call here declares the
+# release as a draft. The publish job gates the draft on a green `check`, attaches the archives
+# and only then publishes it, so a tag never exists for an unverified commit.
 on:
-  push:
-    tags: ['v*.*.*']
+  workflow_call:
 permissions: {}
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 jobs:
-  release:
+  release-please:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+    outputs:
+      release_created: ${{ steps.rp.outputs.release_created }}
+      tag_name: ${{ steps.rp.outputs.tag_name }}
+      sha: ${{ steps.rp.outputs.sha }}
+    steps:
+      - id: rp
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+      # Pull requests opened with GITHUB_TOKEN start no workflows, but the required `check` must
+      # pass before the ruleset allows a merge. workflow_dispatch is exempt from that rule.
+      - name: Run CI on the release pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          # release-please names the branch after the target branch; there is no component.
+          BRANCH: release-please--branches--main
+        run: |
+          set -euo pipefail
+          sha=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json headRefOid --jq '.[0].headRefOid // empty')
+          [ -n "$sha" ] || { echo "No open release pull request."; exit 0; }
+          runs=$(gh api "repos/$REPO/commits/$sha/check-runs?filter=all" --jq '[.check_runs[] | select(.name == "check")] | length')
+          if [ "$runs" -eq 0 ]; then
+            gh workflow run ci.yml --repo "$REPO" --ref "$BRANCH"
+            echo "Dispatched ci for $sha."
+          fi
+  publish:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: write
       checks: read
     env:
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+      SHA: ${{ needs.release-please.outputs.sha }}
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.release-please.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Verify tag is on the default branch and matches pyproject
+      - name: Verify the release commit is on the default branch and matches pyproject
         run: |
           set -euo pipefail
           # Works without persisted credentials because the repo is public; a private fork must supply a token.
           git fetch --no-tags origin "$DEFAULT_BRANCH"
+          [ "$(git rev-parse HEAD)" = "$SHA" ] \
+            || { echo "::error::checkout is not $SHA"; exit 1; }
           git merge-base --is-ancestor HEAD "origin/$DEFAULT_BRANCH" \
             || { echo "::error::$TAG is not on $DEFAULT_BRANCH"; exit 1; }
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -n1)
@@ -37,28 +81,39 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          sha=$(git rev-parse HEAD)
-          passed=$(gh api --paginate "repos/$REPO/commits/$sha/check-runs?per_page=100" \
+          passed=$(gh api --paginate "repos/$REPO/commits/$SHA/check-runs?per_page=100" \
             --jq '[.check_runs[] | select(.name == "check" and .app.slug == "github-actions" and .conclusion == "success")] | length' \
             | awk '{ n += $1 } END { print n + 0 }')
           [ "$passed" -ge 1 ] \
-            || { echo "::error::no successful 'check' run on $sha; wait for CI on the default branch"; exit 1; }
+            || { echo "::error::no successful 'check' run on $SHA; re-run this job once CI has passed"; exit 1; }
       - name: Build MCP integration archives
         run: bash scripts/build-release-archives.sh "$RUNNER_TEMP/mcp-archives"
-      - name: Create release
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          version=${TAG#v}
-          sha=$(git rev-parse HEAD)
-          awk -v v="$version" '
-            /^## \[/ { on = index($0, "## [" v "]") == 1; next }
-            on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
-          [ -s "$RUNNER_TEMP/notes.md" ] \
-            || { echo "::error::no CHANGELOG section for $version"; exit 1; }
-          printf '\nPin: %s\n' "$sha" >> "$RUNNER_TEMP/notes.md"
           assets="$RUNNER_TEMP/mcp-archives"
-          gh release create "$TAG" "$assets/plane-mcp-cloud-$TAG.zip" \
-            "$assets/plane-mcp-selfhosted-$TAG.zip" "$assets/plane-mcp-stdio-$TAG.zip" \
-            --notes-file "$RUNNER_TEMP/notes.md" --title "$TAG" --verify-tag
+          # A draft release has no tag yet, so find it by name in the list.
+          gh api --paginate "repos/$REPO/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$TAG\" and .draft) | .body" > "$RUNNER_TEMP/notes.md"
+          [ -s "$RUNNER_TEMP/notes.md" ] \
+            || { echo "::error::release $TAG has no notes"; exit 1; }
+          printf '\nPin: %s\n' "$SHA" >> "$RUNNER_TEMP/notes.md"
+          gh release upload "$TAG" --repo "$REPO" --clobber \
+            "$assets/plane-mcp-cloud-$TAG.zip" \
+            "$assets/plane-mcp-selfhosted-$TAG.zip" \
+            "$assets/plane-mcp-stdio-$TAG.zip"
+          gh release edit "$TAG" --repo "$REPO" --notes-file "$RUNNER_TEMP/notes.md" --target "$SHA" --draft=false
+      - name: Verify the published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --repo "$REPO" --json isDraft,assets \
+            --jq 'if .isDraft or (.assets | length) != 3 then error("release is a draft or lacks three assets") else empty end'
+          tagged=$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha)
+          [ "$tagged" = "$SHA" ] \
+            || { echo "::error::tag $TAG points at $tagged, expected $SHA"; exit 1; }
