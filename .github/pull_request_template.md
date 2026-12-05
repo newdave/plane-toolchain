@@ -1,10 +1,10 @@
 ## Summary
 
-<!-- What changes, and why. Keep it short. -->
+<!-- What changes, and why. Keep it short. The pull request title must follow Conventional Commits (for example `fix: ...` or `feat: ...`), because release-please builds the changelog from it. -->
 
 ## Plane work item
 
-<!-- Work item identifier, for example `<PROJECT>-<n>`. -->
+<!-- Work item identifier, for example `<PROJECT>-<n>`. Where the Plane PR gate is on, add one line at column 0 such as `Plane-Tasks: <PROJECT>-<n>`. -->
 
 ## Testing
 
