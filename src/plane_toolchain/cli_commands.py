@@ -175,14 +175,38 @@ def validate(namespace: argparse.Namespace) -> None:
             markdown_html(namespace.markdown)
     if key == ("page", "link"):
         task_reference(namespace.task)
-    if key in {("page", "show"), ("page", "link")} and not is_uuid(namespace.page_id):
+    if key in {("page", "show"), ("page", "link"), ("page", "patch")} and not is_uuid(
+        namespace.page_id
+    ):
         raise UsageError("Page must be a UUID")
-    if key in {("page", "show"), ("page", "link")}:
+    if key in {("page", "show"), ("page", "link"), ("page", "patch")}:
         namespace.page_id = canonical(namespace.page_id)
     if key == ("page", "create"):
         if not namespace.name.strip():
             raise UsageError("--name must not be empty")
-        namespace.body = read_body(namespace, "--html or --file")
+        namespace.markdown = markdown_body(namespace)
+        namespace.body = (
+            namespace.markdown
+            if namespace.markdown is not None
+            else read_body(namespace, "--html or --file")
+        )
+        if namespace.markdown is not None:
+            from plane_toolchain.write_commands import markdown_html
+
+            markdown_html(namespace.markdown)
+        if namespace.parent is not None and not is_uuid(namespace.parent):
+            raise UsageError("--parent must be a Page UUID")
+        if namespace.parent is not None:
+            namespace.parent = canonical(namespace.parent)
+    if key == ("page", "patch"):
+        from plane_toolchain.write_commands import markdown_html
+
+        namespace.markdown = markdown_body(namespace)
+        if namespace.markdown is None:
+            raise UsageError("--md or --md-file is required")
+        markdown_html(namespace.markdown)
+        if not (namespace.section or namespace.append_section or "").strip():
+            raise UsageError("Section heading must not be empty")
     if key == ("measure", "run"):
         if not getattr(namespace, "project", None):
             raise UsageError("measure needs an explicit --project")
@@ -357,26 +381,28 @@ async def page_show(call: Call, project: str, namespace: argparse.Namespace) -> 
 
 
 async def page_create(call: Call, project: str, namespace: argparse.Namespace) -> Any:
-    access = 0 if namespace.public else 1
-    created = await call(
-        "page",
-        {
-            "action": "create",
-            "project_id": project,
-            "name": namespace.name,
-            "description_html": namespace.body,
-            "access": access,
-        },
+    from plane_toolchain.write_commands import WriteSession
+
+    return await WriteSession(call).page_create(
+        project,
+        namespace.name,
+        namespace.body,
+        parent_id=namespace.parent,
+        access=0 if namespace.public else 1,
+        markdown=namespace.markdown is not None,
     )
-    page_id = created.get("id") if isinstance(created, dict) else None
-    if not page_id:
-        raise ReadbackError
-    page = await call("page", {"action": "retrieve", "project_id": project, "page_id": page_id})
-    if not isinstance(page, dict) or str(page.get("name") or "").strip() != namespace.name.strip():
-        raise ReadbackError
-    if page.get("access") != access or not body_text(page.get("description_html")):
-        raise ReadbackError
-    return page
+
+
+async def page_patch(call: Call, project: str, namespace: argparse.Namespace) -> str:
+    from plane_toolchain.write_commands import WriteSession
+
+    return await WriteSession(call).page_patch(
+        project,
+        namespace.page_id,
+        namespace.markdown,
+        section=namespace.section,
+        append_section=namespace.append_section,
+    )
 
 
 async def attached(call: Call, ids: dict, page_id: str) -> bool:
@@ -508,6 +534,7 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("page", "list"): page_list,
     ("page", "show"): page_show,
     ("page", "create"): page_create,
+    ("page", "patch"): page_patch,
     ("page", "link"): page_link,
     ("relation", "list"): relation_list,
     ("relation", "add"): relation_add,
