@@ -62,12 +62,21 @@ def parser() -> argparse.ArgumentParser:
     # Add a group or action here and its handler to cli_commands.HANDLERS.
     task = groups.add_parser("task", help="tasks").add_subparsers(dest="action", required=True)
     listing = task.add_parser("list", parents=[common], help="list tasks")
-    listing.add_argument("--per-page", type=per_page, default=None)
+    listing.add_argument("--per-page", type=per_page, default=100)
     listing.add_argument("--cursor", default=None)
     listing.add_argument("--pql", default=None, help="server-side PQL filter")
-    listing.add_argument("--fields", default=None, help="comma-separated fields to return")
+    listing.add_argument(
+        "--fields", default="name,state,priority", help="comma-separated fields to return"
+    )
+    listing.add_argument("--all", dest="complete", action="store_true", help="follow all pages")
+    count = task.add_parser("count", parents=[common], help="count tasks")
+    count.add_argument("--pql", default=None)
+    count.add_argument("--group-by", default=None)
     show = task.add_parser("show", parents=[common], help="show one task")
     show.add_argument("ref", help="task UUID or identifier such as PTC-12")
+
+    show.add_argument("--fields", default="name,state,priority")
+    show.add_argument("--section", default=None, help="return only this description heading")
 
     update = task.add_parser("update", parents=[common], help="update a task")
     update.add_argument("ref", help="task UUID or identifier such as PTC-12")
@@ -86,8 +95,9 @@ def parser() -> argparse.ArgumentParser:
     )
     comments = comment.add_parser("list", parents=[common], help="list comments")
     comments.add_argument("ref", help="task UUID or identifier such as PTC-12")
-    comments.add_argument("--per-page", type=per_page, default=None)
+    comments.add_argument("--per-page", type=per_page, default=100)
     comments.add_argument("--cursor", default=None)
+    comments.add_argument("--all", dest="complete", action="store_true")
     added = comment.add_parser("add", parents=[common], help="add a comment")
     added.add_argument("ref", help="task UUID or identifier such as PTC-12")
     body(added)
@@ -98,6 +108,7 @@ def parser() -> argparse.ArgumentParser:
     page.add_parser("list", parents=[common], help="list Pages")
     page_show = page.add_parser("show", parents=[common], help="show one Page")
     page_show.add_argument("page_id", help="Page UUID")
+    page_show.add_argument("--section", default=None)
     page_new = page.add_parser("create", parents=[common], help="create a Page")
     page_new.add_argument("--name", required=True)
     page_new.add_argument(

@@ -49,11 +49,22 @@ def run(argv, fake, tmp, env=ENV):
 
 
 def test_task_list_calls_workitem_list_and_prints_json(tmp_path):
-    result = {"results": [{"id": "a"}]}
+    result = {"results": [{"name": "Task", "state": None, "priority": "high"}]}
     fake = Fake([result])
     code, out, _ = run(["task", "list"], fake, tmp_path)
     assert code == 0
-    assert fake.calls == [("workitem", {"action": "list", "project_id": PROJECT})]
+    assert fake.calls == [
+        (
+            "workitem",
+            {
+                "action": "list",
+                "project_id": PROJECT,
+                "fields": "name,state,priority",
+                "expand": "state",
+                "per_page": 100,
+            },
+        )
+    ]
     assert json.loads(out) == result
 
 
@@ -68,6 +79,7 @@ def test_task_list_passes_pql_and_fields(tmp_path):
                 "project_id": PROJECT,
                 "pql": 'priority = "high"',
                 "fields": "id,name",
+                "per_page": 100,
             },
         )
     ]
@@ -101,6 +113,8 @@ def test_task_list_passes_paging(tmp_path):
         "action": "list",
         "project_id": PROJECT,
         "per_page": 5,
+        "fields": "name,state,priority",
+        "expand": "state",
         "cursor": "c",
     }
 
@@ -112,25 +126,44 @@ def test_task_list_passes_a_pql_filter_unchanged(tmp_path):
         "action": "list",
         "project_id": PROJECT,
         "pql": 'priority = "urgent"',
+        "fields": "name,state,priority",
+        "expand": "state",
+        "per_page": 100,
     }
 
 
 def test_task_show_resolves_lowercase_identifier(tmp_path):
-    fake = Fake([{"project": OTHER, "id": W1}, {"id": W1}])
+    fake = Fake([{"name": "Task", "state": None, "priority": "high", "project": OTHER}])
     code, out, _ = run(["task", "show", "ptc-12"], fake, tmp_path)
     assert code == 0
     assert fake.calls == [
-        ("workitem", {"action": "retrieve_by_identifier", "workitem_identifier": "PTC-12"}),
-        ("workitem", {"action": "retrieve", "project_id": OTHER, "workitem_id": W1}),
+        (
+            "workitem",
+            {
+                "action": "retrieve_by_identifier",
+                "workitem_identifier": "PTC-12",
+                "fields": "name,state,priority,project",
+                "expand": "state",
+            },
+        )
     ]
-    assert json.loads(out) == {"id": W1}
+    assert json.loads(out) == {"name": "Task", "state": None, "priority": "high"}
 
 
 def test_task_show_uuid_uses_default_project(tmp_path):
-    fake = Fake([{"id": "x"}])
+    fake = Fake([{"name": "Task"}])
     run(["task", "show", OTHER], fake, tmp_path)
     assert fake.calls == [
-        ("workitem", {"action": "retrieve", "project_id": PROJECT, "workitem_id": OTHER})
+        (
+            "workitem",
+            {
+                "action": "retrieve",
+                "project_id": PROJECT,
+                "workitem_id": OTHER,
+                "fields": "name,state,priority",
+                "expand": "state",
+            },
+        )
     ]
 
 
@@ -409,7 +442,10 @@ def test_comment_list_calls_workitem_comment_list(tmp_path):
     code, out, _ = run(["comment", "list", OTHER], fake, tmp_path)
     assert code == 0
     assert fake.calls == [
-        ("workitem_comment", {"action": "list", "project_id": PROJECT, "workitem_id": OTHER})
+        (
+            "workitem_comment",
+            {"action": "list", "project_id": PROJECT, "workitem_id": OTHER, "per_page": 100},
+        )
     ]
     assert json.loads(out) == [{"id": "c1"}]
 
