@@ -11,6 +11,20 @@ mise run owner:project:revert -- /path/to/project
 
 Without mise, run `python3 /path/to/plane-toolchain/scripts/install_project.py apply /path/to/project`. Apply also accepts `--url`, `--workspace` and `--project` to seed the non-secret values. It never accepts the API key. When apply finishes it lists only the `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` values still missing from `config/local.env`, then points at `.plane/plane.sh enable`. The shim and the owner tasks run `uv` with `VIRTUAL_ENV` cleared, so an active unrelated virtualenv gives no uv warning.
 
+## Selecting self-hosted Plane
+
+Cloud remains the default. For self-hosted Plane, configure the project's `plane` HTTP MCP entry for both Claude and Codex in the owner's approved private configuration first, then select the platform explicitly.
+
+```sh
+python3 scripts/install_project.py apply /path/to/project --platform selfhosted
+```
+
+The installer verifies matching HTTPS self-hosted endpoints in `.mcp.json` and `.codex/config.toml`. It preserves those owner-managed entries and leaves their authentication setup to the owner. It installs `plane-tasks-selfhosted` for both clients and the shared lifecycle guidance, hooks and local switch. The receipt records the platform and contains no endpoint. Generated artefacts contain no private connection values.
+
+Each project gets one platform skill. An existing skill for the other platform blocks apply. To switch platform, revert the existing installation and apply again with the new choice. A repeat apply resumes the recorded platform, including an interrupted installation. Revert preserves owner-managed connections and removes only unchanged installed artefacts.
+
+The self-hosted skill discovers the server's advertised actions and describes known historical CE limitations. It requires verified writes and reports unavailable capabilities. The toolchain CLI continues to target the hosted service. Self-hosted remote operations, including optional `awaiting-decision` label setup, use the project's configured MCP connection. The installer's REST `label` operation refuses self-hosted installations.
+
 ## What apply changes
 
 | Path | Change |

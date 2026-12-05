@@ -126,6 +126,11 @@ def parser() -> argparse.ArgumentParser:
     )
     measuring.set_defaults(action="run")
     measuring.add_argument("--task", required=True, help="task identifier such as PTC-12")
+    measuring.add_argument(
+        "--baseline-only",
+        action="store_true",
+        help="measure schemas, skill and payloads without task lists",
+    )
     measuring.add_argument("--page", default=None, help="parent Page UUID")
     measuring.add_argument("--child-page", default=None, help="child Page UUID")
 
