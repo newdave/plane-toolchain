@@ -152,3 +152,23 @@ def test_decode_refuses_scalars(scalar):
         conn.decode(result(structured=scalar))
     with pytest.raises(conn.ToolError, match="Unexpected MCP result"):
         conn.decode(result(structured={"result": scalar}))
+
+
+def test_connection_exposes_the_hosted_tool_listing_without_calling_a_tool(monkeypatch):
+    from mcp.types import ListToolsResult, Tool
+
+    transport = Transport(monkeypatch)
+
+    async def list_tools(self):
+        return ListToolsResult(tools=[Tool(name="workitem", inputSchema={"type": "object"})])
+
+    monkeypatch.setattr(conn.ClientSession, "list_tools", list_tools)
+
+    async def go():
+        async with conn.connection(ENV) as call:
+            return await call("tools/list", {})
+
+    listing = asyncio.run(go())
+    assert listing["tools"][0]["name"] == "workitem"
+    assert listing["tools"][0]["inputSchema"] == {"type": "object"}
+    assert not transport.calls

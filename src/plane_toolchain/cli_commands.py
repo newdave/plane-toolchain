@@ -133,8 +133,8 @@ def validate(namespace: argparse.Namespace) -> None:
             raise UsageError("measure needs an explicit --project")
         if not IDENTIFIER.fullmatch(namespace.task):
             raise UsageError("--task must be an identifier such as PTC-12")
-        if (namespace.page is None) != (namespace.child_page is None):
-            raise UsageError("Pass both --page and --child-page, or neither")
+        if namespace.child_page is not None and namespace.page is None:
+            raise UsageError("--child-page requires --page")
         for option in ("page", "child_page"):
             value = getattr(namespace, option)
             if value is not None and not is_uuid(value):

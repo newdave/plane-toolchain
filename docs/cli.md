@@ -64,7 +64,12 @@ Measurement (read-only):
 mise run plane:measure -- --project 00000000-0000-0000-0000-000000000001 --task PTC-12
 ```
 
-`measure` reports how many result bytes typical reads return, wide (whole list filtered locally, whole work item) versus lean (`pql`, `fields`, `count`, `retrieve_by_identifier`). Each scenario row gives `wide_bytes`, `lean_bytes` and `saved_percent` (`null` when the wide read returned nothing). Bytes are each decoded result as compact UTF-8 JSON, summed over every page, not wire bytes. It needs an explicit `--project` (`PLANE_PROJECT` alone is refused) and a `--task` identifier in that project. `--page` with `--child-page` adds a whole-Page versus child-Page scenario; pass both or neither. It refuses any write action and prints no identifiers or names.
+`measure` reports how many result bytes typical reads return, wide (whole list filtered locally, whole work item) versus lean (`pql`, `fields`, `count`, `retrieve_by_identifier`). Each scenario row gives `wide_bytes`, `lean_bytes` and `saved_percent` (`null` when the wide read returned nothing). Bytes are each decoded result as compact UTF-8 JSON, summed over every page, not wire bytes. It needs an explicit `--project` (`PLANE_PROJECT` alone is refused) and a `--task` identifier in that project. `--page` adds Page read and hypothetical section-update request measurements. `--child-page` with `--page` also adds a whole-Page versus child-Page comparison. It refuses any write action and prints no identifiers or names.
+
+The baseline rows also report the hosted `tools/list` result, the installed template skill file, and a fixed example task-create request. Rows without a comparison use `null` for `lean_bytes` and `saved_percent`. The Page read compares the full decoded result with the UTF-8 HTML body alone. The Page update estimate changes one paragraph under the first heading, preserving the remaining body, and measures the complete hosted tool-call payload. The task-create estimate includes a medium priority and Context, Scope and Acceptance sections. Neither estimate sends a write. Tool-call payloads include `name` and `arguments` and exclude transport envelopes.
+
+The skill baseline reads `templates/project/skills/plane-tasks/SKILL.md` from this checkout. Record the Git revision with a published table so later skill edits remain distinguishable. Schema bytes describe the hosted listing, and do not establish how many schema tokens a particular client loads into model context.
+
 
 Comments (`comment list` takes `--per-page` and `--cursor`):
 
