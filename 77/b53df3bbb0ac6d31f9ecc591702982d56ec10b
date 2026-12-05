@@ -1,0 +1,39 @@
+docs/project-install.md
+  s_f0610850bdf604::t_2fa9935edac695 9,53-73,85-86,95
+scripts/build-release-archives.sh
+  s_f0610850bdf604::t_696c511d943d0d 28-31,46-51,54
+README.md
+  s_f0610850bdf604::t_2fa9935edac695 34-37
+tests/test_project_install.py
+  s_f0610850bdf604::t_b9d0f1b4ef9582 218,910-911
+tests/test_project_update.py
+  s_f0610850bdf604::t_d7c2176796e67c 24-25,116-118,171-173
+  s_f0610850bdf604::t_5a3f37e27312a6 249-272
+  s_f0610850bdf604::t_9d776b846ed286 1-23,26-115,119-135,139-170,174-248
+  s_f0610850bdf604::t_b9d0f1b4ef9582 136-138
+scripts/install_project.py
+  s_f0610850bdf604::t_001e5edddafe5f 1084-1196,1199-1228,1231-1233,1488,1526-1527
+  s_f0610850bdf604::t_45f659570d78e8 187,213,486-499,525,590-591,656-663
+  s_f0610850bdf604::t_32860bd1c5bd10 1034,1039,1059,1064
+  s_f0610850bdf604::t_d7c2176796e67c 1046
+  s_f0610850bdf604::t_b4c10af67cd9ba 188-194,1028-1029
+  s_f0610850bdf604::t_da0833b94a6b58 1197-1198,1229-1230
+mise.toml
+  s_f0610850bdf604::t_696c511d943d0d 80-82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "77b53df3bbb0ac6d31f9ecc591702982d56ec10b",
+  "prompts": {},
+  "sessions": {
+    "s_f0610850bdf604": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0425c8eb-fc90-4534-8370-906b5fec570d",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
