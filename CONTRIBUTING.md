@@ -28,6 +28,10 @@ The Actions examples remain under `examples/github/` so they are not active by d
 
 The `release` workflow runs when a `v*.*.*` tag is pushed. It requires the tag to be on the default branch and to match the `pyproject.toml` version, requires a `CHANGELOG.md` section for the version, and requires a successful `check` run from GitHub Actions on the tagged commit before it creates the release. Only the gate and release steps hold `GH_TOKEN`.
 
+Each release attaches three versioned ZIP files. Choose `plane-mcp-cloud` for hosted OAuth, `plane-mcp-selfhosted` for an owner-managed remote server, or `plane-mcp-stdio` for the local facade. Extract the ZIP and follow its `INSTALL.md`. The two remote bundles include the reversible project installer and the platform skill templates it loads. The stdio bundle includes the server source, its dependency lockfile and the Claude and Codex launch configurations.
+
+To inspect the assets before tagging, run `bash scripts/build-release-archives.sh dist` from the repository root. The script packages allowlisted paths from the current Git commit.
+
 Dry run on a scratch fork (never on the real repository):
 
 1. Fork, then enable Actions. Merge a version bump and its CHANGELOG section to the fork's default branch and wait for `check` to pass.
