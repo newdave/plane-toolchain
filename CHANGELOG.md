@@ -85,6 +85,76 @@ first generated section covers the same commits; delete these notes after that r
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.6.0](https://github.com/newdave/plane-toolchain/compare/v0.5.1...v0.6.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** use Plane Pro routes for PQL and Page attachments (PTC-75)
+* **install:** connect agents to Plane Cloud MCP over OAuth (PTC-75)
+* remove the CE extensions, deploys and plane-sdk (PTC-75)
+* remove the CE workspace slug rename tooling (PTC-75)
+
+### Added
+
+* **cli:** add lean read verbs with Markdown output (PTC-193) ([#165](https://github.com/newdave/plane-toolchain/issues/165)) ([a206a7f](https://github.com/newdave/plane-toolchain/commit/a206a7fe434b7267533a097b9ec158ca1e282eb3))
+* **cli:** add shared task lifecycle verbs (PTC-195) ([#168](https://github.com/newdave/plane-toolchain/issues/168)) ([bedd129](https://github.com/newdave/plane-toolchain/commit/bedd12981f5813b36810636ae495496b9580c6c2))
+* **cli:** link a Page to a task and verify the link (PTC-168) ([#142](https://github.com/newdave/plane-toolchain/issues/142)) ([43f31f7](https://github.com/newdave/plane-toolchain/commit/43f31f7570e98326aa55eb9850b213c9a0fe8c5c))
+* **cli:** patch Page sections and create Markdown Pages (PTC-196) ([#171](https://github.com/newdave/plane-toolchain/issues/171)) ([c24b99e](https://github.com/newdave/plane-toolchain/commit/c24b99eb264f6e79f946420ee3dcccc99babd219))
+* **cli:** use Plane Pro routes for PQL and Page attachments (PTC-75) ([4e5825a](https://github.com/newdave/plane-toolchain/commit/4e5825a2e8e1ca0eb76458c35e43cacc1dbc0664))
+* **cli:** validate Markdown task writes and section edits (PTC-194) ([#169](https://github.com/newdave/plane-toolchain/issues/169)) ([177b360](https://github.com/newdave/plane-toolchain/commit/177b360dab3dc129a383c75a5541fa2ff1bfee35))
+* **github:** owner tasks to set Plane Actions variables and secret (PTC-127) ([#134](https://github.com/newdave/plane-toolchain/issues/134)) ([d5e2501](https://github.com/newdave/plane-toolchain/commit/d5e2501fdec050b840bb360d084609b603aeb5d4))
+* **install:** add a prompt shim subcommand for consumer repos (PTC-126, PTC-147) ([#138](https://github.com/newdave/plane-toolchain/issues/138)) ([254f47e](https://github.com/newdave/plane-toolchain/commit/254f47e8711177d9b858d173809cb781abead582))
+* **install:** connect agents to Plane Cloud MCP over OAuth (PTC-75) ([125174e](https://github.com/newdave/plane-toolchain/commit/125174e077609fa1d544a79736a2444b39d5170a))
+* **installer:** select a self-hosted Plane skill (PTC-191) ([#164](https://github.com/newdave/plane-toolchain/issues/164)) ([d689676](https://github.com/newdave/plane-toolchain/commit/d689676fe2f548203cd066eba3a6ae15188ae803))
+* **install:** keep installed projects' local Plane files in config/, not .plane/ ([#113](https://github.com/newdave/plane-toolchain/issues/113)) ([7b0029d](https://github.com/newdave/plane-toolchain/commit/7b0029d47d888913338db0301403f2353a1f8adb))
+* **mcp-deploy:** report MCP server and SDK versions and contract-test SDK private calls (PTC-164, PTC-165) ([#131](https://github.com/newdave/plane-toolchain/issues/131)) ([1cd9aa3](https://github.com/newdave/plane-toolchain/commit/1cd9aa343004e6809ccf5e43c1c7ac4f2be3966e))
+* **mcp:** add local stdio Plane facade (PTC-197) ([#173](https://github.com/newdave/plane-toolchain/issues/173)) ([7d5ecc7](https://github.com/newdave/plane-toolchain/commit/7d5ecc7d231bcec8390058a5b13f2067c6b37e48))
+* **measure:** add hosted baseline scenarios (PTC-200) ([#163](https://github.com/newdave/plane-toolchain/issues/163)) ([d83ac44](https://github.com/newdave/plane-toolchain/commit/d83ac445d2b40d8332c925314ea23d2220cf59a8))
+
+
+### Fixed
+
+* **actions:** document the project input as a UUID (PTC-149) ([#125](https://github.com/newdave/plane-toolchain/issues/125)) ([5639207](https://github.com/newdave/plane-toolchain/commit/5639207b7b282e122a850bd4bff3b2b3bcf9c7a1))
+* **cli:** keep sparse project reads and comments lean ([#166](https://github.com/newdave/plane-toolchain/issues/166)) ([8f1c4d0](https://github.com/newdave/plane-toolchain/commit/8f1c4d0555c6fb10409b40691127ecb7bf0a1d1f))
+* **evidence:** retry connection errors on read calls (PTC-125) ([#114](https://github.com/newdave/plane-toolchain/issues/114)) ([4598b84](https://github.com/newdave/plane-toolchain/commit/4598b845f6c2049e949abe37a0b46b1af4acd38e))
+* **examples:** drop the release event from the write allow-lists (PTC-133) ([#123](https://github.com/newdave/plane-toolchain/issues/123)) ([e59c5ad](https://github.com/newdave/plane-toolchain/commit/e59c5ad61403e8d153f110ea801b56316af4b5ce))
+* **installer:** reject any userinfo in PLANE_API_URL (PTC-155) ([#127](https://github.com/newdave/plane-toolchain/issues/127)) ([f59fc0c](https://github.com/newdave/plane-toolchain/commit/f59fc0c6c622e6853f8bd4896c175969772fe8a2))
+* **install:** share one skill copy when .claude/skills links to .agents/skills (PTC-145) ([#111](https://github.com/newdave/plane-toolchain/issues/111)) ([f90c039](https://github.com/newdave/plane-toolchain/commit/f90c0390e7fb2ee58760e2b265d129fa0ea7c816))
+* **mcp-deploy:** restart and health-check when repairing a pending receipt (PTC-130) ([#115](https://github.com/newdave/plane-toolchain/issues/115)) ([b2f64af](https://github.com/newdave/plane-toolchain/commit/b2f64afa3a71e398e502ae97e748bfabffad644e))
+* **mcp:** validate queued verbs and expose task metadata (PTC-197) ([#175](https://github.com/newdave/plane-toolchain/issues/175)) ([5d0e0e6](https://github.com/newdave/plane-toolchain/commit/5d0e0e6ac48f061bb67885648bd080d7e24f4a63))
+* **pages-deploy:** detect a changed PLANE_LIVE_URL in apply and check (PTC-150) ([#130](https://github.com/newdave/plane-toolchain/issues/130)) ([7d7426f](https://github.com/newdave/plane-toolchain/commit/7d7426f93512b382b832ee03649551032347b708))
+* **pages:** pin the page permission kwargs the guard relies on (PTC-160) ([#143](https://github.com/newdave/plane-toolchain/issues/143)) ([be8c5ec](https://github.com/newdave/plane-toolchain/commit/be8c5ec0234938319aafaf438b8423e4c43ae666))
+* **pages:** refuse unsupported ce_page update fields and clarify late-store failures (PTC-154) ([#129](https://github.com/newdave/plane-toolchain/issues/129)) ([27faf1c](https://github.com/newdave/plane-toolchain/commit/27faf1c95ef93f357a38e3934870101c75bf30ac))
+* **relations:** skip cross-project related items when inspecting a plan (PTC-131) ([#122](https://github.com/newdave/plane-toolchain/issues/122)) ([b437250](https://github.com/newdave/plane-toolchain/commit/b4372504c33140ef55ccd5e81fbe0e50883e74bf))
+* **rename:** emit progress during apply and bound slug lookups (PTC-151, PTC-161) ([#135](https://github.com/newdave/plane-toolchain/issues/135)) ([237b154](https://github.com/newdave/plane-toolchain/commit/237b154bf6ee55d3b9539978b53a2502a496f453))
+* **rename:** handle short journal writes before acking (PTC-139) ([#126](https://github.com/newdave/plane-toolchain/issues/126)) ([9a7544e](https://github.com/newdave/plane-toolchain/commit/9a7544eef3248a690989a54c89551f52054a1a2e))
+* **rename:** inspect only containers and stop hung in-container dumps (PTC-153, PTC-161) ([#133](https://github.com/newdave/plane-toolchain/issues/133)) ([7d2b446](https://github.com/newdave/plane-toolchain/commit/7d2b4464502fc190da1bada19d7bd2388a255f20))
+* **rename:** skip service stop and cache flush when a revert needs no restore (PTC-132) ([#117](https://github.com/newdave/plane-toolchain/issues/117)) ([87babd4](https://github.com/newdave/plane-toolchain/commit/87babd456b03714beaf4cc7e4a6547126bb933d6))
+* **session:** treat git errors as tracked for the URL guard (PTC-129) ([#116](https://github.com/newdave/plane-toolchain/issues/116)) ([5ba1708](https://github.com/newdave/plane-toolchain/commit/5ba17082deabe4d41b85d8eefceb67067d3c8358))
+
+
+### Changed
+
+* **bridge:** choose the secrets file in one place (PTC-163) ([#132](https://github.com/newdave/plane-toolchain/issues/132)) ([4e674fa](https://github.com/newdave/plane-toolchain/commit/4e674fa0995197b97ae022461a29b299aef03c0e))
+* **install:** recognise earlier shims by one normalised digest per version (PTC-143) ([#144](https://github.com/newdave/plane-toolchain/issues/144)) ([d3f9858](https://github.com/newdave/plane-toolchain/commit/d3f9858519b98765e393c78488d9180580afe920))
+* remove the CE extensions, deploys and plane-sdk (PTC-75) ([56d1ba1](https://github.com/newdave/plane-toolchain/commit/56d1ba10a00baf4b6ee230f3035d2944405ab338))
+* remove the CE workspace slug rename tooling (PTC-75) ([295a142](https://github.com/newdave/plane-toolchain/commit/295a142c2e8c74c488af1875a0ca72c0e1e19aa1))
+
+
+### Documentation
+
+* **decisions:** evaluate CE v1.5.1 for retiring CE extensions (PTC-167) ([#141](https://github.com/newdave/plane-toolchain/issues/141)) ([a9e9e9a](https://github.com/newdave/plane-toolchain/commit/a9e9e9a9556a42800c08f1b0ad25ffe3158401bc))
+* **decisions:** note PTC-79 decommission is done in 0006 ([05bef48](https://github.com/newdave/plane-toolchain/commit/05bef483db6dcde926b9593a176990cb1a6321fa))
+* **decisions:** record the local MCP facade in 0007 (PTC-192) ([#160](https://github.com/newdave/plane-toolchain/issues/160)) ([393c5f4](https://github.com/newdave/plane-toolchain/commit/393c5f4e871f37672cc7155fc1286b8a33893b72))
+* fix stale paths, versions and the priority-clear rule (PTC-157, PTC-158) ([#136](https://github.com/newdave/plane-toolchain/issues/136)) ([f7dcb7d](https://github.com/newdave/plane-toolchain/commit/f7dcb7daa4c8f9351658defc89509ac987490ba0))
+* official MCP support matrix and epic route on Plane CE (PTC-166, PTC-170) ([#139](https://github.com/newdave/plane-toolchain/issues/139)) ([34b8e33](https://github.com/newdave/plane-toolchain/commit/34b8e337eba66fe77c56a8e01a5dcff8a250650a))
+* **readme:** state that the CLI exists and Pages support update (PTC-135) ([#120](https://github.com/newdave/plane-toolchain/issues/120)) ([fa0b5b6](https://github.com/newdave/plane-toolchain/commit/fa0b5b69dc782a76176f0c6f972f9a1509f9d66c))
+* record the hard cutover to Plane Cloud Pro (PTC-75) ([f3933d5](https://github.com/newdave/plane-toolchain/commit/f3933d5279ab45f68f50acb9ac980944ee681687))
+* refresh the guides and add community files ([#172](https://github.com/newdave/plane-toolchain/issues/172)) ([3f6a173](https://github.com/newdave/plane-toolchain/commit/3f6a173aa55e4f0e5cb073bfd84c6d5a84e7880a))
+* **skill:** require a priority on new tasks ([#107](https://github.com/newdave/plane-toolchain/issues/107)) ([c72e54e](https://github.com/newdave/plane-toolchain/commit/c72e54e66ec9e4dc43f09c13e42ab3041630df40))
+* **skill:** trim the plane-tasks reference (PTC-201) ([#161](https://github.com/newdave/plane-toolchain/issues/161)) ([8b249f8](https://github.com/newdave/plane-toolchain/commit/8b249f84b4d95820b9c520751228ae43e750f805))
+
 ## [0.5.1] - 2026-11-14
 
 ### Added
