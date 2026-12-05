@@ -1,18 +1,22 @@
 # Plane Toolchain
 
-Tooling that connects a project and its coding agents to Plane Cloud through the hosted Plane MCP server. Installing this repository changes no running service.
+Tooling that connects a project and its coding agents to Plane Cloud. Coding agents such as Claude Code and Codex talk to Plane through a small local MCP server and a command-line interface that this repository provides. Installing it changes no running service.
 
-## Install: pick one download
+## Which download to choose
 
-Each [release](https://github.com/newdave/plane-toolchain/releases/latest) has three ZIP files. You do not need to clone this repository to use them. Pick one:
+Each [release](https://github.com/newdave/plane-toolchain/releases/latest) has three ZIP files. You do not need to clone this repository or install mise to use the first two. Pick the one that matches your situation:
 
-| Download | Pick it if | Needs |
+| Download | Choose it if | What you need |
 | --- | --- | --- |
-| `plane-mcp-cloud-vX.Y.Z.zip` | **Most users.** Your workspace is on Plane Cloud and your agents (Claude Code, Codex) should sign in with OAuth. | Python 3.12+, [uv](https://docs.astral.sh/uv/) |
-| `plane-mcp-selfhosted-vX.Y.Z.zip` | You run your own Plane and your own HTTPS MCP server. | Python 3.12+, uv, your MCP entries already set up |
-| `plane-mcp-stdio-vX.Y.Z.zip` | You want a local MCP server process that uses a Plane API key instead of OAuth, for example on a headless host. | [mise](https://mise.jdx.dev/), a `PLANE_API_KEY` |
+| `plane-mcp-cloud-vX.Y.Z.zip` | **Most people.** Your workspace is on Plane Cloud and you want to connect an existing project to it. | Python 3.12 or newer, [uv](https://docs.astral.sh/uv/), and a Plane API key |
+| `plane-mcp-selfhosted-vX.Y.Z.zip` | You run your own Plane behind your own HTTPS MCP server. | The same as above, plus MCP server entries for Claude and Codex that you have already configured |
+| `plane-mcp-stdio-vX.Y.Z.zip` | You want to run the local MCP server process itself, for example on a server or in a container, without connecting another project. | [mise](https://mise.jdx.dev/) and a Plane API key |
 
-The cloud and self-hosted downloads connect **another project** to Plane:
+Release archives never contain secret files. The build fails if a local settings file, an environment file or an encrypted key file would be included.
+
+## Install without cloning
+
+The cloud and self-hosted downloads connect another project to Plane. For Plane Cloud:
 
 ```sh
 gh release download --repo newdave/plane-toolchain --pattern 'plane-mcp-cloud-*.zip'
@@ -20,18 +24,27 @@ unzip plane-mcp-cloud-*.zip -d ~/.local/share   # keep this directory; the insta
 sh ~/.local/share/plane-mcp-cloud-v*/apply.sh /path/to/your/project
 ```
 
-Then set the values the installer lists (`PLANE_MCP_URL`, `PLANE_WORKSPACE`, `PLANE_PROJECT`) in the project's `config/local.env`, run `.plane/plane.sh enable` there, and restart Claude Code or Codex. uv builds the toolchain's environment on first use; no mise or clone is needed.
+The installer is safe to review and to undo. It writes these changes into your project:
 
-The stdio download runs the server itself; follow the `INSTALL.md` inside it. Every ZIP has an `INSTALL.md`, and [project install](docs/project-install.md) covers authentication and revert.
+- A `plane` entry in `.mcp.json` and in `.codex/config.toml` that runs `bash .plane/plane.sh mcp`.
+- A short `plane-tasks` skill under `.claude/skills` and `.agents/skills`.
+- A managed block in `AGENTS.md` that makes Plane the authoritative task system.
+- Hook and permission settings in `.claude/settings.json` and `.codex/hooks.json`.
 
-## What it provides
+Afterwards, set the workspace slug and the project UUID in the project's `config/local.env`, run `.plane/plane.sh enable` in the project, and restart Claude Code or Codex. The installer may also list `PLANE_MCP_URL` as unset. On Plane Cloud you can leave it unset, because the default is `https://mcp.plane.so/http/api-key/mcp`. Only a self-hosted setup needs its own value. Web and Page links on Plane Cloud use `https://app.plane.so`. To undo everything, run `python3 scripts/install_project.py revert /path/to/your/project` from the extracted directory, which restores the project's files exactly.
 
-- **Plane CLI:** task, comment, Page and relation commands over the hosted MCP server. Reads return Markdown and only the fields asked for. Writes accept Markdown, check the task description layout and confirm what was stored. Lifecycle verbs (`task start`, `pause`, `block`, `unblock`, `finish`) apply the state, date and label rules, and `measure` reports payload sizes without writing. Run it with `mise run plane:cli -- <command>`. See [Plane CLI](docs/cli.md).
-- **Local MCP facade:** this checkout's Codex and Claude registrations expose five stdio tools over the same verb core, with an enforced enable switch and environment-only API-key authentication. See [facade tools](docs/facade.md).
-- **Project controls:** `mise run plane:enable`, `plane:disable` and offline `plane:status`.
-- **Agent integration:** a zsh prompt badge and shared SessionStart status for Codex and Claude.
-- **Project installer:** connects another checkout to Plane through the local stdio facade (`bash .plane/plane.sh mcp`), installs the short `plane-tasks` skill and makes Plane its authoritative task system. Plane Cloud is the default; a self-hosted Plane skill can be selected.
-- **GitHub Actions:** composite actions for a pull request gate and delivery evidence, plus example workflows that take explicit task IDs.
+The stdio download runs the server itself. Follow the `INSTALL.md` inside it. Every ZIP contains an `INSTALL.md`, and [project install](docs/project-install.md) covers authentication and revert in detail.
+
+## Your Plane API key
+
+The local server authenticates with a Plane API key, and the key is only ever read from the environment or from a sops-encrypted file. It is never written to a plain-text file.
+
+- When you run the installer in a terminal, it offers a hidden prompt for the key. Press Enter to skip it. If [sops](https://github.com/getsops/sops) and an age key are available, the installer encrypts the key into `config/plane.enc.env` in your project.
+- The age key is found through `SOPS_AGE_KEY`, `SOPS_AGE_KEY_FILE`, `${XDG_CONFIG_HOME:-~/.config}/sops/age/keys.txt` or `~/Library/Application Support/sops/age/keys.txt`.
+- When the MCP server or the CLI starts through `.plane/plane.sh`, it looks for `PLANE_API_KEY` in the environment first. If it is not set, it tries the candidate sops files in a fixed order, which [project install](docs/project-install.md) lists.
+- On servers, in CI and in containers, set `PLANE_API_KEY` in the environment of the process that starts Plane, for example through your secret store, the MCP client's `env` setting or `sops exec-env`.
+
+You never need to edit a shell profile or use an operating system keychain.
 
 ## How releases are made
 
@@ -55,13 +68,24 @@ mise run plane:status
 
 Follow [configuration](docs/configuration.md) before enabling remote access. Status reports the checkout switch; it does not claim the server is reachable. The prompt hook requires an activated mise zsh shell. Session hooks take effect in new client sessions.
 
-## Install into another project
+## Install into another project from a clone
 
-1. Run `mise run owner:project:apply -- /path/to/project`, or `python3 scripts/install_project.py apply /path/to/project` without mise.
-2. When `apply` runs in a terminal it offers to save your Plane API key, encrypted with sops, in `config/plane.enc.env` (input hidden; Enter skips). Otherwise provide `PLANE_API_KEY` in the environment of the process that starts Plane (the MCP client's `env` setting, CI secrets, a container runtime or `sops exec-env`). No shell profile edit is needed.
-3. Run `.plane/plane.sh enable`, then restart the client.
+If you already work in a clone, you can run the installer from it instead of using a download.
 
-The machine needs Python 3.12+, [uv](https://docs.astral.sh/uv/) and this checkout; mise is not required. See [Installing into other projects](docs/project-install.md).
+1. Run `mise run owner:project:apply -- /path/to/project`, or `python3 scripts/install_project.py apply /path/to/project` if you do not use mise.
+2. Save your API key when the installer offers to, or supply `PLANE_API_KEY` as described in "Your Plane API key" above.
+3. Run `.plane/plane.sh enable` in the project, then restart the client.
+
+The machine needs Python 3.12 or newer and [uv](https://docs.astral.sh/uv/). It also needs this checkout, and mise is not required. See [Installing into other projects](docs/project-install.md).
+
+## What it provides
+
+- **Plane CLI:** task, comment, Page and relation commands over the hosted MCP server. Reads return Markdown and only the fields asked for. Writes accept Markdown, check the task description layout and confirm what was stored. Lifecycle verbs (`task start`, `pause`, `block`, `unblock`, `finish`) apply the state, date and label rules, and `measure` reports payload sizes without writing. Run it with `mise run plane:cli -- <command>`. See [Plane CLI](docs/cli.md).
+- **Local MCP facade:** this checkout's Codex and Claude registrations expose five stdio tools over the same verb core, with an enforced enable switch and environment-only API-key authentication. See [facade tools](docs/facade.md).
+- **Project controls:** `mise run plane:enable`, `plane:disable` and offline `plane:status`.
+- **Agent integration:** a zsh prompt badge and shared SessionStart status for Codex and Claude.
+- **Project installer:** connects another checkout to Plane through the local stdio facade (`bash .plane/plane.sh mcp`), installs the short `plane-tasks` skill and makes Plane its authoritative task system. Plane Cloud is the default; a self-hosted Plane skill can be selected.
+- **GitHub Actions:** composite actions for a pull request gate and delivery evidence, plus example workflows that take explicit task IDs.
 
 ## Documentation
 
@@ -70,6 +94,7 @@ The machine needs Python 3.12+, [uv](https://docs.astral.sh/uv/) and this checko
 - [Agent workflow guide](docs/agent-workflow.md)
 - [GitHub Actions integration](docs/github-actions.md)
 - [Plane CLI](docs/cli.md)
+- [Local MCP facade](docs/facade.md)
 - [Decision records](docs/decisions/), newest last. [0006](docs/decisions/0006-hard-cutover-to-plane-cloud-pro.md) records the move to Plane Cloud and [0007](docs/decisions/0007-local-mcp-facade.md) the local MCP facade and the write verification rule.
 - [Live CLI evaluation and recommendation](docs/cli-evaluation.md) (historical)
 - [Changelog](CHANGELOG.md)
