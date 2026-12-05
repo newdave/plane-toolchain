@@ -215,6 +215,7 @@ def test_v040_receipt_still_reverts(tmp_path):
     # The plane-tasks skill came after v0.4.0, so that install did not have it.
     shutil.rmtree(tmp_path / ".claude/skills")
     shutil.rmtree(tmp_path / ".agents")
+    shutil.rmtree(tmp_path / ".grok")
     (tmp_path / ".plane/install.json").write_text(json.dumps(V040_RECEIPT, indent=2) + "\n")
     # That install kept its values, and the ignore rules for them, in .plane/.
     (tmp_path / "config/local.env").rename(tmp_path / ".plane/local.env")
@@ -906,7 +907,8 @@ def test_repeat_apply_on_old_install_names_both_updates_and_changes_nothing(tmp_
     out = capsys.readouterr().out
     assert "plane.sh: shim is not the current version" in out
     assert "settings.json: plane is not pre-approved" in out
-    assert out.count("Revert, then apply again to update this installation.") == 2
+    assert "shim is not the current version. Run update to update this installation." in out
+    assert "Revert, then apply again to update this installation." in out
     assert snapshot(tmp_path) == before
 
 

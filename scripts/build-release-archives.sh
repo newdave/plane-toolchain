@@ -25,6 +25,10 @@ Extract the archive into a permanent directory. From that directory run:
 
     sh apply.sh /path/to/project
 
+To bring an earlier install of this integration up to date in place, run:
+
+    sh update.sh /path/to/project
+
 Use Python 3.12 or newer and install uv for the local switch commands. The installed
 session hook refers back to this directory. See docs/project-install.md for setup,
 authentication and revert instructions.
@@ -40,8 +44,14 @@ set -eu
 exec python3 "\$(dirname "\$0")/scripts/install_project.py" apply "\$@" --platform $platform
 APPLY
 )
+  update=$(cat <<UPDATE
+#!/bin/sh
+set -eu
+exec python3 "\$(dirname "\$0")/scripts/install_project.py" update "\$@"
+UPDATE
+)
   git archive --format=zip --prefix="$name/" --add-virtual-file="$name/INSTALL.md:$install" \
-    --add-virtual-file="$name/apply.sh:$apply" \
+    --add-virtual-file="$name/apply.sh:$apply" --add-virtual-file="$name/update.sh:$update" \
     -o "$staging/$name.zip" "$revision" "${runtime[@]}" "${installer[@]}"
 done
 

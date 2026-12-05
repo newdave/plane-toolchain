@@ -6,6 +6,7 @@
 mise run setup                                        # in this checkout, once
 mise run owner:project:apply -- /path/to/project
 mise run owner:project:label -- /path/to/project      # optional, needs PLANE_API_KEY
+mise run owner:project:update -- /path/to/project     # refresh an existing install in place
 mise run owner:project:revert -- /path/to/project
 ```
 
@@ -49,6 +50,27 @@ Each project gets one platform skill. An existing skill for the other platform b
 
 The self-hosted skill discovers the server's advertised actions and describes known historical CE limitations. It requires verified writes and reports unavailable capabilities. The toolchain CLI continues to target the hosted service. Self-hosted remote operations, including optional `awaiting-decision` label setup, use the project's configured MCP connection. The installer's REST `label` operation refuses self-hosted installations.
 
+## Supported clients
+
+The installer wires four clients. Each reads the managed block in `AGENTS.md` for instructions.
+
+| Client | Skill | MCP entry |
+| --- | --- | --- |
+| Claude Code | `.claude/skills/plane-tasks/SKILL.md` | `.mcp.json` |
+| Codex | `.agents/skills/plane-tasks/SKILL.md` | `.codex/config.toml` |
+| Grok Build | `.agents/skills/plane-tasks/SKILL.md` | `.grok/config.toml` |
+| Google Antigravity | `.agents/skills/plane-tasks/SKILL.md` | `.agents/mcp_config.json` |
+
+None of the entries contains a secret. The shim finds `PLANE_API_KEY` itself, so a client does not need to forward the environment.
+
+## Updating an existing installation
+
+Run `update` to bring an installation made by an earlier version up to date without reverting it. With the release archive, run `sh update.sh /path/to/project` from the extracted directory. From a checkout, run `mise run owner:project:update -- /path/to/project` or `python3 scripts/install_project.py update /path/to/project`.
+
+For each file in the receipt, update compares the installed content with every version this installer has written. A file that equals an earlier version is replaced with the current one. A file that already equals the current version is left alone. A file that matches no known version, because you edited it, is left unchanged and named in the output, together with the route to refresh it: restore the installed text or remove your edits, or run revert and then apply again. Update also installs files that the current version adds and the old installation lacks, such as the Grok Build and Antigravity entries, and records them in the receipt.
+
+Update keeps the receipt's record of the original project, so a later `revert` still restores your project exactly as it was before the first apply. It never reads or changes `config/local.env` or `config/plane.enc.env`, and it never asks for a key. Running it a second time changes nothing and says so. It stops without writing when there is no receipt or an apply or revert was interrupted. Update does not add a missing `plane` pre-approval to `.claude/settings.json`; the report names it, and revert then apply adds it.
+
 ## What apply changes
 
 | Path | Change |
@@ -60,6 +82,8 @@ The self-hosted skill discovers the server's advertised actions and describes kn
 | `AGENTS.md` | Appends a marked block making Plane authoritative for tasks, status and planning Pages |
 | `CLAUDE.md` | Created as `@AGENTS.md` if absent; gets the same block if it exists without that include |
 | `.mcp.json`, `.codex/config.toml` | Add a `plane` stdio server that runs `bash .plane/plane.sh mcp` (the Codex entry forwards `PLANE_API_KEY`, `PLANE_TOOLCHAIN`, `SOPS_AGE_KEY`, `SOPS_AGE_KEY_FILE` and `XDG_CONFIG_HOME`). Revert also recognises the earlier hosted OAuth entry |
+| `.grok/config.toml` | Adds the same `plane` stdio server for Grok Build, as a marked TOML block that keeps your other content. Cloud only |
+| `.agents/mcp_config.json` | Adds the same `plane` stdio server for Google Antigravity, merged into any servers already listed. Cloud only |
 | `.claude/settings.json`, `.codex/hooks.json` | Add a SessionStart hook that runs `.plane/plane.sh session` |
 | `.claude/skills/plane-tasks/SKILL.md`, `.agents/skills/plane-tasks/SKILL.md` | The `plane-tasks` agent skill (task lifecycle, blocked-by rules, `intake` decisions, Page edit rules, planning destinations, the `Plane-Tasks:` PR field), one copy per client. Source: `templates/project/skills/plane-tasks/SKILL.md`; longer reference: [agent workflow](agent-workflow.md) |
 | `.claude/settings.json` | Also adds `plane` to `enabledMcpjsonServers`, so Claude connects without an approval prompt |
@@ -68,7 +92,7 @@ Apply writes a pending receipt first, then each file, then the final receipt. If
 
 The skill is installed byte for byte, with no placeholders, so revert can verify it; revert also accepts it with CRLF line endings. A project records its own naming and organisation choices in its `AGENTS.md`, which the skill tells the agent to follow. Installs made before the skill existed do not get it from a repeat apply: revert, then apply again. Apply refuses to overwrite an existing `plane-tasks` skill at either path. When `.claude/skills` is a symlink to the target's own real `.agents/skills` directory (or the reverse), apply writes and records one copy at the real path, which both clients read; the link may dangle, as in a fresh clone where the linked directory is git-ignored. A skills link to anywhere else is refused.
 
-Apply refuses, without writing anything, when a target already has a `plane` MCP server, a Plane block, a `.plane/plane.sh`, a symlinked path or a file it cannot parse. JSON files it edits are rewritten with two-space indentation. Repeating apply on an intact installation does nothing, except that it names an outdated shim or a missing `plane` pre-approval (receipts from before PTC-55) and changes no files. To upgrade an existing installation, revert, then apply again. It also refuses when `.claude/settings.json` is not valid JSON or its `enabledMcpjsonServers` is not a list.
+Apply refuses, without writing anything, when a target already has a `plane` MCP server, a Plane block, a `.plane/plane.sh`, a symlinked path or a file it cannot parse. JSON files it edits are rewritten with two-space indentation. Repeating apply on an intact installation does nothing, except that it names an outdated shim or a missing `plane` pre-approval (receipts from before PTC-55) and changes no files. To upgrade an existing installation, run `update`, described below. It also refuses when `.claude/settings.json` is not valid JSON or its `enabledMcpjsonServers` is not a list.
 
 `plane` is appended to `enabledMcpjsonServers` once; other keys and servers are kept. If `plane` was already listed, the receipt records the file with the hook only, and revert never removes your entry. Otherwise revert removes only the `plane` entry (and the hook), so entries or keys you added to the file after apply survive, and a file the installer created is deleted when nothing else is left. Receipts from before this change have no such record; revert leaves the list alone for them.
 
