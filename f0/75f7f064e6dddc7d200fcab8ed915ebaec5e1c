@@ -1,0 +1,25 @@
+README.md
+  s_f0610850bdf604::t_c081bc4523a4ef 5-22,25-26,36-44,46
+  s_f0610850bdf604::t_7bc5aba70ac084 24
+  s_f0610850bdf604::t_b4c97f3b9959d5 23
+tests/test_project_install.py
+  s_f0610850bdf604::t_eb1ee0a487fa60 985-988
+docs/github-actions.md
+  s_f0610850bdf604::t_ebe3661a6b6906 32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f075f7f064e6dddc7d200fcab8ed915ebaec5e1c",
+  "prompts": {},
+  "sessions": {
+    "s_f0610850bdf604": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0425c8eb-fc90-4534-8370-906b5fec570d",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
