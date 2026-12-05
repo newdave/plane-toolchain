@@ -67,7 +67,7 @@ With mise activated in zsh, entering this project installs `[Plane:enabled]`, `[
 
 ## Blocked tasks
 
-An agent blocked on a human decision posts a comment with the exact question and options, adds the project label `awaiting-decision` and moves the task out of In Progress unless other work on it continues. It rereads both writes to confirm them. The label means the agent is blocked until a human answers the question in the latest comment. The agent removes it once the answer arrives and then resumes the task.
+An agent blocked on a human decision posts a comment with the exact question and options, adds the project label `awaiting-decision` and moves the task out of In Progress unless other work on it continues. It confirms both writes: from the response when it returns the stored object, otherwise by one read. `task block` in the [Plane CLI](cli.md) does all of this in one command, and `task unblock` removes the label. The label means the agent is blocked until a human answers the question in the latest comment. The agent removes it once the answer arrives and then resumes the task.
 
 ## Local project data
 

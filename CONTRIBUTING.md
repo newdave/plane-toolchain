@@ -1,5 +1,7 @@
 # Contributing
 
+By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Report a vulnerability as [SECURITY.md](SECURITY.md) describes, never in a public issue. For questions, see [SUPPORT.md](SUPPORT.md).
+
 Run `mise run setup` and `mise run check` before committing. Work on a branch and submit a pull request. CI must pass before merging.
 
 `mise.toml` sets `UV_PYTHON` from the pinned mise Python, so uv builds `.venv` on the same interpreter as CI. Run `mise run setup` after pulling a change to the pin: uv recreates a `.venv` on another version. Run uv through `mise run` or `mise exec`, or with mise activated; a bare shell without mise falls back to any Python that satisfies `requires-python`.
@@ -16,7 +18,7 @@ gh api -X DELETE repos/OWNER/REPO/rulesets/ID                         # roll bac
 
 Keep changes project-scoped. Never commit credentials, deployment endpoints, private task contents or global agent configuration. Use fictional example identities. Keep hooks enabled.
 
-Plane owns task scope, acceptance, dependencies and status. Keep task status aligned with actual work; reread updates through MCP. Planning narratives belong in project Pages. Repository documentation describes shipped behaviour rather than duplicating the backlog.
+Plane owns task scope, acceptance, dependencies and status. Keep task status aligned with actual work. Verify each Plane write: a response that returns the stored object is the verification, and a call that returns nothing or fails needs one read (decision [0007](docs/decisions/0007-local-mcp-facade.md)). Planning narratives belong in project Pages. Repository documentation describes shipped behaviour rather than duplicating the backlog.
 
 Unit tests cover validation, normalisation, transport and local controls with a fake MCP session; they make no call to Plane Cloud. Run live commands only with explicit project and task identities.
 
