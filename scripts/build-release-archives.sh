@@ -13,7 +13,7 @@ trap 'rm -rf -- "$staging"' EXIT
 
 runtime=(LICENSE README.md pyproject.toml uv.lock mise.toml scripts/plane-prompt.zsh config/defaults.env ':(glob)src/plane_toolchain/*.py')
 installer=(scripts/install_project.py templates/project/plane.sh templates/project/AGENTS.md
-  templates/project/AGENTS.md.pre-config templates/project/skills/plane-tasks/SKILL.md
+  templates/project/AGENTS.md.pre-config templates/project/AGENTS.md.v7 templates/project/skills/plane-tasks/SKILL.md
   templates/project/skills/plane-tasks-selfhosted/SKILL.md docs/project-install.md)
 
 for platform in cloud selfhosted; do
@@ -69,4 +69,14 @@ git archive --format=zip --prefix="$name/" --add-virtual-file="$name/INSTALL.md:
   -o "$staging/$name.zip" "$revision" "${runtime[@]}" .mcp.json .codex/config.toml \
   docs/configuration.md docs/cli.md docs/facade.md
 
+# Secrets must never ship: refuse any archive that lists an env or key file.
+for archive in "$staging/"*.zip; do
+  python3 -c 'import re, sys, zipfile
+bad = [n for n in zipfile.ZipFile(sys.argv[1]).namelist() if re.search(r"(^|/)(local\.env|\.env|enable-backup\.json|[^/]*\.enc\.env)$", n)]
+print(*bad, sep="\n")
+sys.exit(1 if bad else 0)' "$archive" || {
+    echo "$archive lists a secret-bearing path" >&2
+    exit 1
+  }
+done
 mv "$staging/"*.zip "$output/"

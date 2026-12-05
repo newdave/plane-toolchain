@@ -42,9 +42,19 @@ def test_fresh_install_idempotent_and_clean_revert(tmp_path):
     apply(tmp_path, {"PLANE_WORKSPACE": "demo"})
     apply(tmp_path)
     mcp = json.loads((tmp_path / ".mcp.json").read_text())
-    assert mcp["mcpServers"]["plane"]["url"] == "https://mcp.plane.so/http/mcp"
+    assert mcp["mcpServers"]["plane"] == {"command": "bash", "args": [".plane/plane.sh", "mcp"]}
     codex = tomllib.loads((tmp_path / ".codex/config.toml").read_text())
-    assert codex["mcp_servers"]["plane"]["url"] == "https://mcp.plane.so/http/mcp"
+    assert codex["mcp_servers"]["plane"] == {
+        "command": "bash",
+        "args": [".plane/plane.sh", "mcp"],
+        "env_vars": [
+            "PLANE_API_KEY",
+            "PLANE_TOOLCHAIN",
+            "SOPS_AGE_KEY",
+            "SOPS_AGE_KEY_FILE",
+            "XDG_CONFIG_HOME",
+        ],
+    }
     for rel in (".claude/settings.json", ".codex/hooks.json"):
         hooks = json.loads((tmp_path / rel).read_text())["hooks"]["SessionStart"]
         assert "plane.sh" in hooks[0]["hooks"][0]["command"]
@@ -295,7 +305,10 @@ def test_shim_reports_status_and_tolerates_missing_toolchain(tmp_path):
     missing = run("session", PLANE_TOOLCHAIN=str(tmp_path / "absent"))
     assert missing.returncode == 0
     assert "invalid" in json.loads(missing.stdout)["systemMessage"]
-    assert run("mcp").returncode == 2
+    for verb in ("mcp", "cli"):
+        gone = run(verb, PLANE_TOOLCHAIN=str(tmp_path / "absent"))
+        assert gone.returncode == 1
+        assert "plane-toolchain not found" in gone.stderr
     assert run("bogus").returncode == 2
 
 
@@ -635,6 +648,7 @@ SKILL_FIXTURES = [
     "tests/fixtures/plane-tasks-SKILL.md.v4",
     "tests/fixtures/plane-tasks-SKILL.md.v5",
     "tests/fixtures/plane-tasks-SKILL.md.v6",
+    "tests/fixtures/plane-tasks-SKILL.md.v7",
 ]
 SKILL_PATH = ".claude/skills/plane-tasks/SKILL.md"
 
@@ -727,7 +741,7 @@ def test_revert_refuses_one_word_edit_of_the_shim_in_every_style(tmp_path, style
 
 def test_known_shim_digests_are_earlier_versions_only():
     known = installer["KNOWN_SHIM_SHA256"]
-    assert len(known) == 8
+    assert len(known) == 9
     assert installer["shim_digest"](installer["SHIM"]) not in known
     assert installer["shim_digest"](installer["SHIM"]) in installer["SHIM_DIGESTS"]
     assert known <= installer["SHIM_DIGESTS"]
@@ -1208,9 +1222,7 @@ def test_revert_still_refuses_an_edit_made_after_a_crashed_revert(tmp_path, monk
         with pytest.raises(OSError, match="injected"):
             revert(tmp_path)
     mcp = tmp_path / ".mcp.json"
-    mcp.write_text(
-        mcp.read_text().replace("https://mcp.plane.so/http/mcp", "https://example.org/mcp")
-    )
+    mcp.write_text(mcp.read_text().replace(".plane/plane.sh", "other/plane.sh"))
     with pytest.raises(ValueError, match=r"\.mcp\.json"):
         revert(tmp_path)
 
@@ -1445,3 +1457,79 @@ def test_local_env_rejects_control_characters_in_toolchain(bad):
     with pytest.raises(ValueError, match="toolchain"):
         installer["local_env"](bad, {})
     assert "PLANE_TOOLCHAIN=/tools\n" in installer["local_env"]("/tools", {})
+
+
+def hosted_install(path):
+    """Turn a fresh install into one made by the hosted-OAuth release (PTC-75 to PTC-198)."""
+    apply(path)
+    mcp = path / ".mcp.json"
+    data = json.loads(mcp.read_text())
+    data["mcpServers"]["plane"] = installer["HOSTED_MCP_ENTRY"]
+    mcp.write_text(json.dumps(data, indent=2) + "\n")
+    codex = path / ".codex/config.toml"
+    codex.write_text(
+        codex.read_text().replace(installer["CODEX_BLOCK"], installer["HOSTED_CODEX_BLOCK"])
+    )
+    (path / "AGENTS.md").write_text(
+        (path / "AGENTS.md").read_text().replace(installer["BLOCK"], installer["HOSTED_BLOCK"])
+    )
+    (path / SKILL_PATH).write_text(known_skill_forms(SKILL_FIXTURES[-1])[0])
+    (path / ".agents/skills/plane-tasks/SKILL.md").write_text(
+        known_skill_forms(SKILL_FIXTURES[-1])[0]
+    )
+
+
+def test_hosted_install_is_reported_outdated_and_reverts_cleanly(tmp_path, capsys):
+    hosted_install(tmp_path)
+    capsys.readouterr()
+    apply(tmp_path)
+    out = capsys.readouterr().out
+    assert "hosted OAuth server" in out
+    assert "skill is not the current version" in out
+    assert "write-verification rule" in out
+    revert(tmp_path)
+    drop_kept(tmp_path)
+    assert not [p for p in tmp_path.rglob("*") if ".git" not in p.parts and p.is_file()]
+
+
+def test_revert_restores_a_project_with_the_hosted_entry_exactly(tmp_path):
+    seed_project(tmp_path)
+    before = snapshot(tmp_path)
+    hosted_install(tmp_path)
+    revert(tmp_path)
+    drop_kept(tmp_path)
+    assert snapshot(tmp_path) == before
+
+
+def test_facade_starts_from_an_installed_project_with_plane_disabled(tmp_path):
+    """Apply, start `.plane/plane.sh mcp` as a client would, list tools, revert: dir is clean."""
+    import asyncio
+
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    if not shutil.which("bash") or not shutil.which("uv"):
+        pytest.skip("bash and uv required")
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)  # noqa: S603, S607
+    apply(tmp_path)
+    after_apply = snapshot(tmp_path)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PLANE_")}
+    env.update(PLANE_ENABLED="false", PLANE_TOOLCHAIN=str(ROOT))
+    entry = json.loads((tmp_path / ".mcp.json").read_text())["mcpServers"]["plane"]
+
+    async def tools():
+        params = StdioServerParameters(
+            command=entry["command"], args=entry["args"], env=env, cwd=tmp_path
+        )
+        with (tmp_path / "facade.stderr").open("w") as err:
+            async with stdio_client(params, errlog=err) as streams:
+                async with ClientSession(*streams) as session:
+                    await session.initialize()
+                    return {tool.name for tool in (await session.list_tools()).tools}
+
+    assert {"task", "page", "comment", "relation", "raw"} <= asyncio.run(tools())
+    (tmp_path / "facade.stderr").unlink()
+    assert snapshot(tmp_path) == after_apply
+    revert(tmp_path)
+    drop_kept(tmp_path)
+    assert not [p for p in tmp_path.rglob("*") if ".git" not in p.parts and p.is_file()]

@@ -30,7 +30,7 @@ The stdio download runs the server itself; follow the `INSTALL.md` inside it. Ev
 - **Local MCP facade:** this checkout's Codex and Claude registrations expose five stdio tools over the same verb core, with an enforced enable switch and environment-only API-key authentication. See [facade tools](docs/facade.md).
 - **Project controls:** `mise run plane:enable`, `plane:disable` and offline `plane:status`.
 - **Agent integration:** a zsh prompt badge and shared SessionStart status for Codex and Claude.
-- **Project installer:** connects another checkout to the hosted Plane MCP server (OAuth), installs the `plane-tasks` skill and makes Plane its authoritative task system. Plane Cloud is the default; a self-hosted Plane skill can be selected.
+- **Project installer:** connects another checkout to Plane through the local stdio facade (`bash .plane/plane.sh mcp`), installs the short `plane-tasks` skill and makes Plane its authoritative task system. Plane Cloud is the default; a self-hosted Plane skill can be selected.
 - **GitHub Actions:** composite actions for a pull request gate and delivery evidence, plus example workflows that take explicit task IDs.
 
 ## How releases are made
@@ -54,6 +54,14 @@ mise run plane:status
 ```
 
 Follow [configuration](docs/configuration.md) before enabling remote access. Status reports the checkout switch; it does not claim the server is reachable. The prompt hook requires an activated mise zsh shell. Session hooks take effect in new client sessions.
+
+## Install into another project
+
+1. Run `mise run owner:project:apply -- /path/to/project`, or `python3 scripts/install_project.py apply /path/to/project` without mise.
+2. When `apply` runs in a terminal it offers to save your Plane API key, encrypted with sops, in `config/plane.enc.env` (input hidden; Enter skips). Otherwise provide `PLANE_API_KEY` in the environment of the process that starts Plane (the MCP client's `env` setting, CI secrets, a container runtime or `sops exec-env`). No shell profile edit is needed.
+3. Run `.plane/plane.sh enable`, then restart the client.
+
+The machine needs Python 3.12+, [uv](https://docs.astral.sh/uv/) and this checkout; mise is not required. See [Installing into other projects](docs/project-install.md).
 
 ## Documentation
 
