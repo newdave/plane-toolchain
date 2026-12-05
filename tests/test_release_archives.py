@@ -1,0 +1,101 @@
+"""Exercise the same ZIP builder used by the tag workflow, without publishing a release."""
+
+# The subprocesses exercise the repository builder and installer with fixed local arguments.
+# ruff: noqa: S603
+import asyncio
+import json
+import subprocess
+import sys
+import tomllib
+import zipfile
+from pathlib import Path
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+async def list_packaged_tools(bundle):
+    server = StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "plane_toolchain.facade"],
+        cwd=bundle,
+        env={"PYTHONPATH": str(bundle / "src"), "PLANE_ENABLED": "false"},
+    )
+    async with stdio_client(server) as streams, ClientSession(*streams) as session:
+        await session.initialize()
+        return {tool.name for tool in (await session.list_tools()).tools}
+
+
+def test_release_archives_install_or_launch_from_extracted_files(tmp_path, monkeypatch):
+    for key in ("PLANE_ENABLED", "PLANE_TOOLCHAIN", "PLANE_CONFIG_ROOT"):
+        monkeypatch.delenv(key, raising=False)
+    output = tmp_path / "assets"
+    subprocess.run(
+        ["/bin/bash", "scripts/build-release-archives.sh", str(output)], cwd=ROOT, check=True
+    )
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    modes = ("cloud", "selfhosted", "stdio")
+    assert sorted(p.name for p in output.iterdir()) == sorted(
+        f"plane-mcp-{mode}-v{version}.zip" for mode in modes
+    )
+    for mode in modes:
+        name = f"plane-mcp-{mode}-v{version}"
+        with zipfile.ZipFile(output / f"{name}.zip") as archive:
+            assert archive.testzip() is None
+            assert all(path.startswith(name + "/") for path in archive.namelist())
+            archive.extractall(tmp_path)
+        bundle = tmp_path / name
+        assert (bundle / "INSTALL.md").is_file()
+        assert set(p.name for p in (bundle / "config").iterdir()) == {"defaults.env"}
+        if mode == "stdio":
+            assert (bundle / "src/plane_toolchain/facade.py").is_file()
+            for config in (
+                json.loads((bundle / ".mcp.json").read_text())["mcpServers"]["plane"],
+                tomllib.loads((bundle / ".codex/config.toml").read_text())["mcp_servers"]["plane"],
+            ):
+                assert config["command"]
+                assert "plane_toolchain.facade" in " ".join(config.get("args", []))
+            assert asyncio.run(asyncio.wait_for(list_packaged_tools(bundle), timeout=30)) == {
+                "task",
+                "page",
+                "comment",
+                "relation",
+                "raw",
+            }
+            continue
+        target = tmp_path / f"consumer-{mode}"
+        target.mkdir()
+        if mode == "selfhosted":
+            url = "https://plane.example.org/mcp"
+            (target / ".mcp.json").write_text(json.dumps({"mcpServers": {"plane": {"url": url}}}))
+            (target / ".codex").mkdir()
+            (target / ".codex/config.toml").write_text(f'[mcp_servers.plane]\nurl = "{url}"\n')
+        installer = [sys.executable, str(bundle / "scripts/install_project.py")]
+        subprocess.run(["/bin/sh", bundle / "apply.sh", target.name], cwd=tmp_path, check=True)
+        skill = "plane-tasks-selfhosted" if mode == "selfhosted" else "plane-tasks"
+        for client in (".agents", ".claude"):
+            assert (target / client / "skills" / skill / "SKILL.md").is_file()
+        status = subprocess.check_output(
+            ["/bin/bash", target / ".plane/plane.sh", "status"], cwd=target, text=True
+        )
+        assert status.strip() == "disabled"
+        subprocess.run([*installer, "revert", target], check=True)
+        assert not (target / ".plane/install.json").exists()
+
+
+def test_release_attaches_each_built_archive_after_the_tag_gates():
+    import yaml
+
+    workflow = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
+    steps = workflow["jobs"]["release"]["steps"]
+    names = [step.get("name") for step in steps]
+    build = names.index("Build MCP integration archives")
+    publish = names.index("Create release")
+    assert names.index("Require a successful CI check on the tagged commit") < build < publish
+    assert 'scripts/build-release-archives.sh "$RUNNER_TEMP/mcp-archives"' in steps[build]["run"]
+    command = steps[publish]["run"]
+    assert 'gh release create "$TAG"' in command
+    for mode in ("cloud", "selfhosted", "stdio"):
+        assert f'"$assets/plane-mcp-{mode}-$TAG.zip"' in command

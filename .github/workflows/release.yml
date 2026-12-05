@@ -3,6 +3,9 @@ on:
   push:
     tags: ['v*.*.*']
 permissions: {}
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   release:
     runs-on: ubuntu-26.04
@@ -40,6 +43,8 @@ jobs:
             | awk '{ n += $1 } END { print n + 0 }')
           [ "$passed" -ge 1 ] \
             || { echo "::error::no successful 'check' run on $sha; wait for CI on the default branch"; exit 1; }
+      - name: Build MCP integration archives
+        run: bash scripts/build-release-archives.sh "$RUNNER_TEMP/mcp-archives"
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -53,4 +58,7 @@ jobs:
           [ -s "$RUNNER_TEMP/notes.md" ] \
             || { echo "::error::no CHANGELOG section for $version"; exit 1; }
           printf '\nPin: %s\n' "$sha" >> "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --title "$TAG" --verify-tag
+          assets="$RUNNER_TEMP/mcp-archives"
+          gh release create "$TAG" "$assets/plane-mcp-cloud-$TAG.zip" \
+            "$assets/plane-mcp-selfhosted-$TAG.zip" "$assets/plane-mcp-stdio-$TAG.zip" \
+            --notes-file "$RUNNER_TEMP/notes.md" --title "$TAG" --verify-tag
