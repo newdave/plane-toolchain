@@ -1,11 +1,11 @@
 # 0007: Local MCP facade, API-key authentication and write verification
 
-- **Status:** Accepted; the facade and project registrations ship in PTC-197.
+- **Status:** Accepted; the facade and project registrations ship in PTC-197. Later work extends it without changing the decision: PTC-199 makes the project installer register the facade, and PTC-198 adds the facade rows to `measure`.
 - **Date:** 2026-12-05
 - **Follow-up tasks:** PTC-192 (this record); PTC-200 (hosted baseline measure); PTC-193 to
   PTC-196 (verb core); PTC-197 (facade); PTC-198 (facade measure); PTC-199 (skill and installer)
 - **Supersedes:** decision 1 of 0006 and its first and third consequences, from the day the
-  facade ships. Decisions 2 to 5 of 0006 stand.
+  facade ships. Decisions 2 to 4 of 0006 stand, and decision 5 is superseded in practice by PTC-199, which writes the stdio entry.
 
 ## Context
 
