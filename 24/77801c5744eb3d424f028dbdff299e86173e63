@@ -1,0 +1,24 @@
+src/plane_toolchain/lean_reads.py
+  s_2cf2aa3af99592::t_46e01361f69b3f 91-95
+  s_2cf2aa3af99592::t_d93599dc832c3e 167-174
+tests/test_lean_reads.py
+  s_2cf2aa3af99592::t_07e033adb0af43 256-258
+  s_2cf2aa3af99592::t_46e01361f69b3f 259-262
+  s_2cf2aa3af99592::t_8a8d0b9162450f 71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2477801c5744eb3d424f028dbdff299e86173e63",
+  "prompts": {},
+  "sessions": {
+    "s_2cf2aa3af99592": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a244d6-7837-70c3-9712-fe8cbfce80bb",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
