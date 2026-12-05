@@ -1,0 +1,38 @@
+src/plane_toolchain/measure.py
+  s_2cf2aa3af99592::t_322e235c88190d 137
+  s_2cf2aa3af99592::t_eff999755c6dd2 10-11,33,40-41,49-73,130-136,138-140,142,149-159
+  s_2cf2aa3af99592::t_ed5e8bfdf494ea 141,143-148
+src/plane_toolchain/connection.py
+  s_2cf2aa3af99592::t_eff999755c6dd2 106-107
+tests/test_cli.py
+  s_2cf2aa3af99592::t_eff999755c6dd2 83,85,88
+src/plane_toolchain/cli_commands.py
+  s_2cf2aa3af99592::t_eff999755c6dd2 136-137
+tests/test_measure.py
+  s_2cf2aa3af99592::t_eff999755c6dd2 42-43,51,109-111,126,208,210-220,225-243
+  s_2cf2aa3af99592::t_ed5e8bfdf494ea 209,221-224
+  s_2cf2aa3af99592::t_f20858bd3da0b6 264
+  s_2cf2aa3af99592::t_322e235c88190d 244-263,265
+docs/cli.md
+  s_2cf2aa3af99592::t_b91d3756768b85 69-72
+  s_2cf2aa3af99592::t_ed5e8bfdf494ea 67
+  s_2cf2aa3af99592::t_a4d6780410f3f9 68
+tests/test_connection_transport.py
+  s_2cf2aa3af99592::t_ed5e8bfdf494ea 155-174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3be5dbae5a2d339c99f738019dbab1fb2d4f0a33",
+  "prompts": {},
+  "sessions": {
+    "s_2cf2aa3af99592": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a244d6-7837-70c3-9712-fe8cbfce80bb",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
