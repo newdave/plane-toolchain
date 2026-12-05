@@ -33,10 +33,9 @@ filterwarnings = ["error"]
 source = ["plane_toolchain", "scripts", "examples/github"]
 
 [tool.coverage.report]
-# Floor is the measured total (93.73% at PTC-134 and PTC-138, with the rename backend measured
-# under its real filename and scripts/ and examples/github/ in source) rounded down. Raise it;
-# never lower it.
-fail_under = 93
+# Floor is the measured Cloud-only total (96.57% after the PTC-107 and PTC-109
+# script coverage follow-ups) rounded down. Raise it; never lower it.
+fail_under = 96
 
 [tool.ruff]
 line-length = 100
