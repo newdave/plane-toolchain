@@ -97,6 +97,7 @@ def test_release_attaches_each_built_archive_after_the_tag_gates():
     assert 'scripts/build-release-archives.sh "$RUNNER_TEMP/mcp-archives"' in steps[build]["run"]
     command = steps[publish]["run"]
     # The draft release gets its assets before it is published.
-    assert command.index('gh release upload "$TAG"') < command.index("--draft=false")
-    for mode in ("cloud", "selfhosted", "stdio"):
-        assert f'"$assets/plane-mcp-{mode}-$TAG.zip"' in command
+    assert command.index("releases/$ID/assets?name=$name") < command.index("-F draft=false")
+    assert 'name="plane-mcp-$mode-$TAG.zip"' in command
+    assert "for mode in cloud selfhosted stdio" in command
+    assert '--input "$assets/$name"' in command

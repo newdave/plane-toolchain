@@ -39,7 +39,7 @@ def test_ci_runs_mise_check_and_only_cancels_pull_requests():
 def test_ci_checks_pr_commit_messages_safely():
     ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
     steps = ci["jobs"]["check"]["steps"]
-    checkout = steps[0]
+    checkout = next(s for s in steps if s.get("uses", "").startswith("actions/checkout@"))
     assert checkout["with"]["persist-credentials"] is False
     assert checkout["with"]["fetch-depth"] == 0
     step = next(s for s in steps if s.get("name") == "Check commit messages")

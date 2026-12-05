@@ -36,7 +36,10 @@ def test_releases_are_drafted_then_published_after_the_gate():
     assert PACKAGE["draft"] is True
     release = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
     assert set(release[True]) == {"workflow_call"}
-    assert release["jobs"]["publish"]["needs"] == "release-please"
+    publish = release["jobs"]["publish"]
+    assert publish["needs"] == "release-please"
+    # publish finds the draft itself, so the next push retries a failed publish.
+    assert "if" not in publish
     assert release["jobs"]["release-please"]["permissions"].get("actions") == "write"
 
 
@@ -52,6 +55,8 @@ def test_ci_calls_release_only_on_pushes_after_check():
     assert "gh workflow run ci.yml" in dispatch
     branch = f"release-please--branches--main--components--{PACKAGE['package-name']}"
     assert re.search(rf"BRANCH: {branch}$", dispatch, re.M)
+    # Only the release branch may post `check` from a manual run.
+    assert f"refs/heads/{branch}" in (ROOT / ".github/workflows/ci.yml").read_text()
 
 
 def test_ruleset_still_requires_the_check_the_release_pr_dispatch_provides():

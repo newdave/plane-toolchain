@@ -2,7 +2,8 @@ name: release
 # Called by ci.yml after `check` passes on a push to the default branch. release-please keeps one
 # release pull request open; merging it bumps the version, and the next call here declares the
 # release as a draft. The publish job gates the draft on a green `check`, attaches the archives
-# and only then publishes it, so a tag never exists for an unverified commit.
+# and only then publishes it, so a tag never exists for an unverified commit. publish looks for the
+# draft on every call, so a failed publish is retried by the next push to the default branch.
 on:
   workflow_call:
 permissions: {}
@@ -18,10 +19,6 @@ jobs:
       pull-requests: write
       issues: write
       actions: write
-    outputs:
-      release_created: ${{ steps.rp.outputs.release_created }}
-      tag_name: ${{ steps.rp.outputs.tag_name }}
-      sha: ${{ steps.rp.outputs.sha }}
     steps:
       - id: rp
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
@@ -40,76 +37,113 @@ jobs:
           set -euo pipefail
           sha=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json headRefOid --jq '.[0].headRefOid // empty')
           [ -n "$sha" ] || { echo "No open release pull request."; exit 0; }
-          runs=$(gh api "repos/$REPO/commits/$sha/check-runs?filter=all" --jq '[.check_runs[] | select(.name == "check")] | length')
-          if [ "$runs" -eq 0 ]; then
+          # Re-dispatch unless a `check` is queued, running or green, so a failed run is retried.
+          live=$(gh api "repos/$REPO/commits/$sha/check-runs?check_name=check&filter=latest" \
+            --jq '[.check_runs[] | select(.status != "completed" or .conclusion == "success")] | length')
+          if [ "$live" -eq 0 ]; then
             gh workflow run ci.yml --repo "$REPO" --ref "$BRANCH"
             echo "Dispatched ci for $sha."
           fi
   publish:
     needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: write
       checks: read
     env:
-      TAG: ${{ needs.release-please.outputs.tag_name }}
-      SHA: ${{ needs.release-please.outputs.sha }}
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release-please.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Verify the release commit is on the default branch and matches pyproject
-        run: |
-          set -euo pipefail
-          # Works without persisted credentials because the repo is public; a private fork must supply a token.
-          git fetch --no-tags origin "$DEFAULT_BRANCH"
-          [ "$(git rev-parse HEAD)" = "$SHA" ] \
-            || { echo "::error::checkout is not $SHA"; exit 1; }
-          git merge-base --is-ancestor HEAD "origin/$DEFAULT_BRANCH" \
-            || { echo "::error::$TAG is not on $DEFAULT_BRANCH"; exit 1; }
-          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -n1)
-          [ "$TAG" = "v$version" ] \
-            || { echo "::error::tag $TAG does not match pyproject version $version"; exit 1; }
-      - name: Require a successful CI check on the tagged commit
+      - name: Find the draft release for this version
+        id: draft
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -n1)
+          tag="v$version"
+          # A draft release has no tag yet, so find it by name in the list.
+          gh api --paginate "repos/$REPO/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$tag\" and .draft) | {id, body}" > "$RUNNER_TEMP/draft.json"
+          if [ ! -s "$RUNNER_TEMP/draft.json" ]; then
+            echo "No draft release for $tag."
+            exit 0
+          fi
+          [ "$(jq -s length "$RUNNER_TEMP/draft.json")" -eq 1 ] \
+            || { echo "::error::more than one draft release for $tag"; exit 1; }
+          # The release commit is the merge of the release pull request, the last to touch the manifest.
+          sha=$(git log -1 --format=%H -- .release-please-manifest.json)
+          [ "$(jq -r '.["."]' .release-please-manifest.json)" = "$version" ] \
+            || { echo "::error::manifest does not match pyproject version $version"; exit 1; }
+          git merge-base --is-ancestor "$sha" "origin/$DEFAULT_BRANCH" \
+            || { echo "::error::$sha is not on $DEFAULT_BRANCH"; exit 1; }
+          grep -qx "version = \"$version\"" <<< "$(git show "$sha:pyproject.toml")" \
+            || { echo "::error::pyproject at $sha is not $version"; exit 1; }
+          {
+            echo "tag=$tag"
+            echo "sha=$sha"
+            echo "id=$(jq -r .id "$RUNNER_TEMP/draft.json")"
+          } >> "$GITHUB_OUTPUT"
+          jq -r .body "$RUNNER_TEMP/draft.json" > "$RUNNER_TEMP/notes.md"
+          [ -s "$RUNNER_TEMP/notes.md" ] \
+            || { echo "::error::release $tag has no notes"; exit 1; }
+      - name: Require a successful CI check on the tagged commit
+        if: steps.draft.outputs.id
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ steps.draft.outputs.sha }}
         run: |
           set -euo pipefail
           passed=$(gh api --paginate "repos/$REPO/commits/$SHA/check-runs?per_page=100" \
             --jq '[.check_runs[] | select(.name == "check" and .app.slug == "github-actions" and .conclusion == "success")] | length' \
             | awk '{ n += $1 } END { print n + 0 }')
           [ "$passed" -ge 1 ] \
-            || { echo "::error::no successful 'check' run on $SHA; re-run this job once CI has passed"; exit 1; }
+            || { echo "::error::no successful 'check' run on $SHA; the next push to $DEFAULT_BRANCH retries"; exit 1; }
       - name: Build MCP integration archives
-        run: bash scripts/build-release-archives.sh "$RUNNER_TEMP/mcp-archives"
+        if: steps.draft.outputs.id
+        env:
+          SHA: ${{ steps.draft.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git checkout --quiet --detach "$SHA"
+          bash scripts/build-release-archives.sh "$RUNNER_TEMP/mcp-archives"
       - name: Publish release
+        if: steps.draft.outputs.id
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          TAG: ${{ steps.draft.outputs.tag }}
+          SHA: ${{ steps.draft.outputs.sha }}
+          ID: ${{ steps.draft.outputs.id }}
         run: |
           set -euo pipefail
           assets="$RUNNER_TEMP/mcp-archives"
-          # A draft release has no tag yet, so find it by name in the list.
-          gh api --paginate "repos/$REPO/releases?per_page=100" \
-            --jq ".[] | select(.tag_name == \"$TAG\" and .draft) | .body" > "$RUNNER_TEMP/notes.md"
-          [ -s "$RUNNER_TEMP/notes.md" ] \
-            || { echo "::error::release $TAG has no notes"; exit 1; }
           printf '\nPin: %s\n' "$SHA" >> "$RUNNER_TEMP/notes.md"
-          gh release upload "$TAG" --repo "$REPO" --clobber \
-            "$assets/plane-mcp-cloud-$TAG.zip" \
-            "$assets/plane-mcp-selfhosted-$TAG.zip" \
-            "$assets/plane-mcp-stdio-$TAG.zip"
-          gh release edit "$TAG" --repo "$REPO" --notes-file "$RUNNER_TEMP/notes.md" --target "$SHA" --draft=false
+          for mode in cloud selfhosted stdio; do
+            name="plane-mcp-$mode-$TAG.zip"
+            # Replace an asset left by an earlier failed attempt.
+            for old in $(gh api "repos/$REPO/releases/$ID/assets" --jq ".[] | select(.name == \"$name\") | .id"); do
+              gh api -X DELETE "repos/$REPO/releases/assets/$old"
+            done
+            gh api -X POST "https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=$name" \
+              -H "Content-Type: application/zip" --input "$assets/$name" --jq .name
+          done
+          # The draft gets its assets before it is published, which creates the tag at $SHA.
+          gh api -X PATCH "repos/$REPO/releases/$ID" -f target_commitish="$SHA" \
+            -F body=@"$RUNNER_TEMP/notes.md" -F draft=false --jq .html_url
       - name: Verify the published release
+        if: steps.draft.outputs.id
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          TAG: ${{ steps.draft.outputs.tag }}
+          SHA: ${{ steps.draft.outputs.sha }}
         run: |
           set -euo pipefail
           gh release view "$TAG" --repo "$REPO" --json isDraft,assets \
