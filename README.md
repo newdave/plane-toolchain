@@ -31,6 +31,10 @@ Follow [configuration](docs/configuration.md) before enabling remote access. Sta
 2. When `apply` runs in a terminal it offers to save your Plane API key, encrypted with sops, in `config/plane.enc.env` (input hidden; Enter skips). Otherwise provide `PLANE_API_KEY` in the environment of the process that starts Plane (the MCP client's `env` setting, CI secrets, a container runtime or `sops exec-env`). No shell profile edit is needed.
 3. Run `.plane/plane.sh enable`, then restart the client.
 
+The installer wires Claude Code, Codex, Grok Build and Google Antigravity: each reads the managed `AGENTS.md` block and the `.agents/skills` skill, and each gets a `plane` MCP entry in its own file (`.mcp.json`, `.codex/config.toml`, `.grok/config.toml` and `.agents/mcp_config.json`).
+
+To refresh an existing install after upgrading this checkout, run `mise run owner:project:update -- /path/to/project`, or `python3 scripts/install_project.py update /path/to/project`. Update replaces files that still match an earlier version, leaves and names any file you edited, adds new files, and never touches your local values or key. A later revert still restores the original project.
+
 The machine needs Python 3.12+, [uv](https://docs.astral.sh/uv/) and this checkout; mise is not required. See [Installing into other projects](docs/project-install.md).
 
 ## Documentation
