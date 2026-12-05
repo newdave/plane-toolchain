@@ -68,7 +68,7 @@ def test_page_show_returns_one_markdown_body():
 def test_comment_list_bounds_and_converts():
     call = Hosted(
         {
-            "results": [{"id": "c", "comment_html": "<p>Hello</p>"}],
+            "results": [{"id": "c", "comment_html": "<p>Hello</p>", "comment_stripped": "Hello"}],
             "next_page_results": True,
             "next_cursor": "next",
         }
@@ -253,3 +253,10 @@ def test_task_count_is_available_through_cli(tmp_path):
     assert fake.calls == [
         ("workitem", {"action": "count", "project_id": PROJECT, "pql": 'priority = "high"'})
     ]
+
+
+def test_uuid_show_with_explicit_project_does_not_require_redundant_response_field():
+    call = Hosted({"name": "Task", "project": None})
+    assert asyncio.run(ReadSession(call).task_show(PROJECT, PROJECT, explicit=PROJECT)) == {
+        "name": "Task"
+    }
