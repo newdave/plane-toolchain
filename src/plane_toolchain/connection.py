@@ -13,6 +13,10 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from plane_toolchain.settings import Settings
 
+# Hosted `page retrieve` returns the body in several encodings; a long Page passes the SDK's
+# 1 MiB default for one SSE event. Keep a bound so a runaway response cannot exhaust memory.
+MAX_SSE_EVENT_SIZE = 16 * 1024 * 1024
+
 
 async def paginated(call, name: str, arguments: dict) -> list[dict]:
     """Follow explicit MCP cursors, rejecting incomplete or repeated pagination.
@@ -99,14 +103,17 @@ def configuration(env: Mapping[str, str] | None = None) -> Settings:
 async def connection(env: Mapping[str, str] | None = None):
     """Yield an MCP tool caller; never log transport bodies or authentication."""
     env = os.environ if env is None else env
-    configuration(env)
+    # Use the validated settings: an unset PLANE_MCP_URL means the Plane Cloud endpoint.
+    settings = configuration(env)
     headers = {
-        "Authorization": "Bearer " + env["PLANE_API_KEY"],
-        "x-workspace-slug": env["PLANE_WORKSPACE"],
+        "Authorization": "Bearer " + settings.key,
+        "x-workspace-slug": settings.workspace,
     }
     async with (
         httpx2.AsyncClient(headers=headers, timeout=60) as http,
-        streamable_http_client(env["PLANE_MCP_URL"], http_client=http) as streams,
+        streamable_http_client(
+            settings.url, http_client=http, max_sse_event_size=MAX_SSE_EVENT_SIZE
+        ) as streams,
         ClientSession(streams[0], streams[1]) as session,
     ):
         await session.initialize()
