@@ -34,8 +34,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          # release-please names the branch after the target branch; there is no component.
-          BRANCH: release-please--branches--main
+          # release-please names the branch after the target branch and the package name.
+          BRANCH: release-please--branches--main--components--plane-toolchain
         run: |
           set -euo pipefail
           sha=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json headRefOid --jq '.[0].headRefOid // empty')

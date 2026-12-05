@@ -50,7 +50,8 @@ def test_ci_calls_release_only_on_pushes_after_check():
     assert "workflow_dispatch" in ci[True]
     dispatch = (ROOT / ".github/workflows/release.yml").read_text()
     assert "gh workflow run ci.yml" in dispatch
-    assert re.search(r"BRANCH: release-please--branches--main$", dispatch, re.M)
+    branch = f"release-please--branches--main--components--{PACKAGE['package-name']}"
+    assert re.search(rf"BRANCH: {branch}$", dispatch, re.M)
 
 
 def test_ruleset_still_requires_the_check_the_release_pr_dispatch_provides():
