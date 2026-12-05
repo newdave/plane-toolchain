@@ -103,6 +103,8 @@ async def connection(env: Mapping[str, str] | None = None):
         names = {tool.name for tool in listing.tools}
 
         async def call(name: str, arguments: dict) -> Any:
+            if name == "tools/list" and not arguments:
+                return listing.model_dump(mode="json", by_alias=True, exclude_none=True)
             if name not in names:
                 raise ToolError("Required MCP tool unavailable")
             result = await session.call_tool(name, arguments)

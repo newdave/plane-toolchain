@@ -39,6 +39,8 @@ class Fake:
 
     async def call(self, name, arguments):
         self.calls.append((name, dict(arguments)))
+        if name == "tools/list":
+            return {"tools": [{"name": "workitem", "inputSchema": {"type": "object"}}]}
         action = arguments["action"]
         fields = arguments.get("fields")
 
@@ -46,7 +48,7 @@ class Fake:
             return {k: row[k] for k in fields.split(",") if k in row} if fields else row
 
         if name == "page":
-            return {"id": arguments["page_id"], "description_html": "<p>body</p>"}
+            return {"id": arguments["page_id"], "description_html": "<h2>Context</h2><p>body</p>"}
         if action == "list":
             half = len(self.rows) // 2
             first = not arguments.get("cursor")
@@ -104,6 +106,9 @@ def test_measure_sums_every_page_of_a_paginated_read():
 def test_measure_skips_plan_section_without_pages():
     names = [r["scenario"] for r in run(measure.measure(Fake().call, PROJECT, "PTC-7"))]
     assert names == [
+        "hosted tool schemas",
+        "plane-tasks skill",
+        "task create request",
         "high-priority tasks",
         "totals by state",
         "resolve identifier",
@@ -118,6 +123,7 @@ def test_measure_plan_section_with_pages():
     assert rows[-1]["scenario"] == "plan section"
     pages = [a for name, a in fake.calls if name == "page"]
     assert pages == [
+        {"action": "retrieve", "project_id": PROJECT, "page_id": PAGE},
         {"action": "retrieve", "project_id": PROJECT, "page_id": PAGE},
         {"action": "retrieve", "project_id": PROJECT, "page_id": CHILD},
     ]
@@ -199,3 +205,68 @@ def test_measure_output_has_no_identifiers():
     assert "PTC-7" not in text
     assert not UUID.search(text)
     assert "Task 7" not in text
+
+
+def test_baseline_scenarios_count_payloads_without_sending_writes():
+    fake = Fake()
+    rows = run(measure.measure(fake.call, PROJECT, "PTC-7", page=PAGE))
+    indexed = {r["scenario"]: r for r in rows}
+    assert indexed["hosted tool schemas"]["wide_bytes"] == measure.result_bytes(
+        {"tools": [{"name": "workitem", "inputSchema": {"type": "object"}}]}
+    )
+    assert indexed["Page read"]["lean_bytes"] == len("<h2>Context</h2><p>body</p>".encode())
+    assert indexed["Page section update request"]["wide_bytes"] > 100
+    assert indexed["task create request"]["wide_bytes"] > 100
+    assert indexed["plane-tasks skill"]["wide_bytes"] > 0
+    assert all(
+        args.get("action") in measure.READ_ACTIONS or name == "tools/list"
+        for name, args in fake.calls
+    )
+    assert indexed["hosted tool schemas"]["lean_bytes"] is None
+    assert indexed["task create request"]["saved_percent"] is None
+
+
+def test_meter_refuses_tools_list_with_arguments():
+    fake = Fake()
+    with pytest.raises(ToolError, match="Measurement is read-only"):
+        run(measure.Meter(fake.call)("tools/list", {"action": "create"}))
+    assert not fake.calls
+
+
+def test_page_baseline_requires_html_with_a_heading():
+    async def call(name, arguments):
+        if name == "page":
+            return {"description_html": "<p>No heading</p>"}
+        return await Fake().call(name, arguments)
+
+    with pytest.raises(ToolError, match="Page needs a heading"):
+        run(measure.measure(call, PROJECT, "PTC-7", page=PAGE))
+
+
+def test_section_write_estimate_preserves_sibling_sections_and_wrappers(monkeypatch):
+    html = "<div><h2>First</h2><p>Old</p><h2>Second</h2><p>Keep</p></div>"
+    measured = []
+    original = measure.result_bytes
+
+    def capture(value):
+        measured.append(value)
+        return original(value)
+
+    async def call(name, arguments):
+        if name == "page":
+            return {"description_html": html}
+        return await Fake().call(name, arguments)
+
+    monkeypatch.setattr(measure, "result_bytes", capture)
+    run(measure.measure(call, PROJECT, "PTC-7", page=PAGE))
+    payload = next(value for value in measured if value.get("name") == "page")
+    assert payload["arguments"]["description_html"] == (
+        "<div><h2>First</h2><p>Updated measurement section.</p><h2>Second</h2><p>Keep</p></div>"
+    )
+
+
+def test_baseline_only_without_page_performs_only_schema_read():
+    fake = Fake()
+    rows = run(measure.measure(fake.call, PROJECT, "PTC-7", baseline_only=True))
+    assert len(rows) == 3
+    assert fake.calls == [("tools/list", {})]
