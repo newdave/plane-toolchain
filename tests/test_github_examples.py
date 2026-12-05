@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import json
+import os
 import re
 import runpy
 from pathlib import Path
@@ -321,3 +322,123 @@ def test_install_message_counts_the_installed_files(tmp_path, capsys):
     install("apply", tmp_path)
     count = len(list(EXAMPLES.glob("*.yml")))
     assert f"Installed {count} workflow examples" in capsys.readouterr().out
+
+
+def test_unknown_action_rejected_and_check_needs_only_the_project():
+    with pytest.raises(ValueError, match="Unknown example action"):
+        inputs(dict(ENV, PLANE_EXAMPLE_ACTION="delete"))
+    env = {"PLANE_EXAMPLE_ACTION": "check", "PLANE_PROJECT": ENV["PLANE_PROJECT"]}
+    assert inputs(env) == ("check", ENV["PLANE_PROJECT"], "", "", "")
+
+
+def test_check_action_only_retrieves_the_project():
+    calls = []
+
+    async def call(name, args):
+        calls.append((name, args["action"]))
+        return {}
+
+    asyncio.run(publish(call, inputs({**ENV, "PLANE_EXAMPLE_ACTION": "check"})))
+    assert calls == [("project", "retrieve")]
+
+
+def test_state_outside_the_completed_group_blocks_every_write():
+    calls = []
+
+    async def call(name, args):
+        calls.append((name, args["action"]))
+        return {"group": "started"}
+
+    with pytest.raises(ValueError, match="completed group"):
+        asyncio.run(publish(call, inputs(ENV)))
+    assert not any(action in ("create", "update") for _, action in calls)
+
+
+def fake_plane(*, saved_state):
+    """A call() double: comment writes verify and the task state readback is saved_state."""
+    calls = []
+
+    async def call(name, args):
+        calls.append((name, args["action"]))
+        if name == "state":
+            return {"group": "completed"}
+        if name == "workitem_comment":
+            if args["action"] == "create":
+                return {"id": "c"}
+            if args["action"] == "retrieve":
+                return {"comment_html": inputs(ENV)[4]}
+            return {}
+        return {"state": saved_state}
+
+    return call, calls
+
+
+def test_state_readback_mismatch_is_reported():
+    call, calls = fake_plane(saved_state="other")
+    with pytest.raises(ValueError, match="state readback"):
+        asyncio.run(publish(call, inputs(ENV)))
+    assert ("workitem", "update") in calls
+
+
+def test_comment_search_follows_pages_and_accepts_a_bare_list():
+    evidence = inputs(ENV)[4]
+    pages = [
+        {"results": [{"comment_html": "x"}, "junk"], "next_page_results": True, "next_cursor": "2"},
+        [{"comment_html": evidence}],
+    ]
+    requests = []
+
+    async def call(name, args):
+        requests.append(args.get("cursor"))
+        return pages[len(requests) - 1]
+
+    assert asyncio.run(module["has_comment"](call, {}, evidence)) is True
+    assert requests == [None, "2"]
+
+
+@pytest.mark.parametrize(
+    "listing",
+    [{"results": [], "next_page_results": False}, {"next_page_results": True}, None],
+)
+def test_comment_search_stops_without_a_next_cursor(listing):
+    async def call(name, args):
+        return listing or {}
+
+    assert asyncio.run(module["has_comment"](call, {}, "https://example/runs/1")) is False
+
+
+def test_comment_search_gives_up_after_the_page_cap(monkeypatch):
+    seen = []
+
+    async def call(name, args):
+        seen.append(args)
+        return {"results": [], "next_page_results": True, "next_cursor": "again"}
+
+    monkeypatch.setitem(module["has_comment"].__globals__, "MAX_PAGES", 3)
+    assert asyncio.run(module["has_comment"](call, {}, "https://example/runs/1")) is False
+    assert len(seen) == 3
+
+
+def test_main_publishes_through_the_connection(monkeypatch, capsys):
+    call, calls = fake_plane(saved_state=ENV["PLANE_DONE_STATE_ID"])
+
+    class Connection:
+        async def __aenter__(self):
+            return call
+
+        async def __aexit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(os, "environ", dict(ENV))
+    monkeypatch.setitem(module["main"].__globals__, "connection", Connection)
+    asyncio.run(module["main"]())
+    assert "remote results verified" in capsys.readouterr().out
+    assert ("workitem_comment", "create") in calls
+
+
+def test_script_failure_exits_without_leaking_the_error(monkeypatch):
+    monkeypatch.setattr(os, "environ", {"PLANE_EXAMPLE_ACTION": "secret-token"})
+    path = str(Path(__file__).parents[1] / "examples/github/plane_event.py")
+    with pytest.raises(SystemExit) as info:
+        runpy.run_path(path, run_name="__main__")
+    assert str(info.value) == "Plane example failed; inspect remote state before retrying a write."
