@@ -1,0 +1,30 @@
+name: Feature request or question
+description: Propose a change, or ask how to do something.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remove API keys, workspace and project identifiers, private endpoints and task contents.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or question
+      description: What you are trying to do, and what stops you today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: What you would like to happen. Leave empty for a question.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: This request contains no credentials, private identifiers, private endpoints or task contents.
+          required: true

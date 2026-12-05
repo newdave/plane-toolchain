@@ -1,14 +1,14 @@
 # Plane Toolchain
 
-Plane Cloud MCP integration, project integration controls and GitHub Actions examples.
-No running services are changed by installing this repository.
+Tooling that connects a project and its coding agents to Plane Cloud through the hosted Plane MCP server. Installing this repository changes no running service.
 
+## What it provides
+
+- **Plane CLI:** task, comment, Page and relation commands over the hosted MCP server. Reads return Markdown and only the fields asked for. Writes accept Markdown, check the task description layout and confirm what was stored. Lifecycle verbs (`task start`, `pause`, `block`, `unblock`, `finish`) apply the state, date and label rules, and `measure` reports payload sizes without writing. Run it with `mise run plane:cli -- <command>`. See [Plane CLI](docs/cli.md).
 - **Project controls:** `mise run plane:enable`, `plane:disable` and offline `plane:status`.
 - **Agent integration:** a zsh prompt badge and shared SessionStart status for Codex and Claude.
-- **Project installer:** connects another checkout to the hosted Plane MCP server (OAuth) and makes Plane its authoritative task system.
-- **Automation:** authenticated MCP transport and example workflows with explicit task IDs.
-
-The `plane` command-line interface is implemented; run it with `mise run plane:cli -- <command>`. See [Plane CLI](docs/cli.md). The CLI uses the official tools of the hosted Plane MCP server.
+- **Project installer:** connects another checkout to the hosted Plane MCP server (OAuth), installs the `plane-tasks` skill and makes Plane its authoritative task system. Plane Cloud is the default; a self-hosted Plane skill can be selected.
+- **GitHub Actions:** composite actions for a pull request gate and delivery evidence, plus example workflows that take explicit task IDs.
 
 ## Get started
 
@@ -31,7 +31,19 @@ Follow [configuration](docs/configuration.md) before enabling remote access. Sta
 - [Agent workflow guide](docs/agent-workflow.md)
 - [GitHub Actions integration](docs/github-actions.md)
 - [Plane CLI](docs/cli.md)
-- [Live CLI evaluation and recommendation](docs/cli-evaluation.md)
-- [Contributing](CONTRIBUTING.md)
+- [Decision records](docs/decisions/), newest last. [0006](docs/decisions/0006-hard-cutover-to-plane-cloud-pro.md) records the move to Plane Cloud and [0007](docs/decisions/0007-local-mcp-facade.md) the planned local MCP facade and the write verification rule.
+- [Live CLI evaluation and recommendation](docs/cli-evaluation.md) (historical)
+- [Changelog](CHANGELOG.md)
 
 The project uses Plane for scope and task status. Repository docs explain the shipped tools rather than maintaining another backlog.
+
+## Community
+
+- [Contributing](CONTRIBUTING.md)
+- [Code of conduct](CODE_OF_CONDUCT.md)
+- [Security policy](SECURITY.md): report vulnerabilities privately, never in a public issue.
+- [Support](SUPPORT.md)
+
+## License
+
+[MIT](LICENSE)

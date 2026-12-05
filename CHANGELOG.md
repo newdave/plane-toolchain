@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Community files: a code of conduct, a support guide, issue forms for bug reports and requests, and `CODEOWNERS`. The README now lists what the toolchain provides, the decision records and these files.
+- Documentation refresh: the CLI guide describes how each write is confirmed (decision 0007), shows the lifecycle commands through `mise run plane:cli`, and no longer says comments are HTML only. The contributing, configuration and workflow guides use the same verification rule, and the security policy names the latest release as supported.
 - Task lifecycle verbs (PTC-195) apply start, pause, block, unblock and finish transitions through the shared core, support optional snapshot conflict checks and recover partial comment/label/state transitions.
 - Markdown task writes (PTC-194): task creation with layout validation, module/dependency assignment, section updates and shared Markdown conversion. Raw HTML input options retain their existing meaning.
 
