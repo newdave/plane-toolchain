@@ -852,7 +852,6 @@ def apply(target, values=None, toolchain=SOURCE, preapprove=True, platform=None)
         entry.pop("done", None)
     write(receipt_path, json.dumps(receipt, indent=2) + "\n")
     print("Installed Plane integration; review the diff before committing.")
-    print("Next: run 'mise run setup' in the toolchain.")
     missing = missing_values(seeded if seeded is not None else local.read_text())
     if missing:
         names = ", ".join(missing[:-1]) + (" and " if len(missing) > 1 else "") + missing[-1]

@@ -814,7 +814,8 @@ def test_page_link_validates_arguments_without_connecting(tmp_path):
 
 
 def test_measure_baseline_only_prints_rows_without_workitem_calls(tmp_path):
-    fake = Fake([{"tools": []}, {"description_html": "<h2>Context</h2><p>Body</p>"}])
+    page = {"description_html": "<h2>Context</h2><p>Body</p>"}
+    fake = Fake([{"tools": []}, page, page])
     argv = [
         "measure",
         "--project",
@@ -827,8 +828,8 @@ def test_measure_baseline_only_prints_rows_without_workitem_calls(tmp_path):
     ]
     code, out, err = run(argv, fake, tmp_path)
     assert (code, err) == (0, "")
-    assert len(json.loads(out)) == 5
-    assert [name for name, args in fake.calls] == ["tools/list", "page"]
+    assert len(json.loads(out)) == 6
+    assert [name for name, args in fake.calls] == ["tools/list", "page", "page"]
     assert all(args.get("action") != "update" for name, args in fake.calls)
 
 
