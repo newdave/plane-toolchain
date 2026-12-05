@@ -4,6 +4,7 @@
 # ruff: noqa: S603
 import asyncio
 import json
+import re
 import subprocess
 import sys
 import tomllib
@@ -101,3 +102,16 @@ def test_release_attaches_each_built_archive_after_the_tag_gates():
     assert 'name="plane-mcp-$mode-$TAG.zip"' in command
     assert "for mode in cloud selfhosted stdio" in command
     assert '--input "$assets/$name"' in command
+
+
+def test_release_archives_never_list_secret_bearing_paths(tmp_path):
+    output = tmp_path / "assets"
+    subprocess.run(
+        ["/bin/bash", "scripts/build-release-archives.sh", str(output)], cwd=ROOT, check=True
+    )
+    pattern = re.compile(r"(^|/)(local\.env|\.env|enable-backup\.json|[^/]*\.enc\.env)$")
+    archives = sorted(output.glob("*.zip"))
+    assert archives
+    for path in archives:
+        with zipfile.ZipFile(path) as archive:
+            assert [n for n in archive.namelist() if pattern.search(n)] == []

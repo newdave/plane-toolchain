@@ -61,7 +61,7 @@ def to_markdown(html: str, section: str | None = None) -> str:
     return text
 
 
-# Ordered once for validation and the later generated skill/layout reference.
+# Ordered once for validation and the plane-tasks skill's layout section (a test compares them).
 LAYOUT = (
     ("Context", True),
     ("Files", False),
@@ -71,6 +71,18 @@ LAYOUT = (
     ("Dependencies", False),
     ("Notes", False),
 )
+
+
+def layout_reference() -> str:
+    """Text of the skill's "Task description layout" section, derived from LAYOUT."""
+    lines = [
+        "## Task description layout",
+        "",
+        "Use these `##` headings in this order; unmarked ones are required. Scope and Acceptance are lists.",
+        "",
+    ]
+    lines += [f"- `## {title}`" + ("" if needed else " (optional)") for title, needed in LAYOUT]
+    return "\n".join(lines) + "\n"
 
 
 def to_html(markdown: str) -> str:

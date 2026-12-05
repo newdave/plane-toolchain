@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installed by plane-toolchain scripts/install_project.py; revert it with the same script.
-# Usage: .plane/plane.sh session|status|prompt|enable|disable
+# Usage: .plane/plane.sh mcp|cli|session|status|prompt|enable|disable
 set +x
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -40,6 +40,57 @@ case "$toolchain" in
 esac
 session="$toolchain/src/plane_toolchain/session.py"
 missing="plane-toolchain not found; set PLANE_TOOLCHAIN in config/local.env"
+# Finds PLANE_API_KEY. The environment wins. Otherwise sops decrypts the first candidate file
+# that holds it: the project's, the main checkout's (in a linked worktree), then the user-level
+# one shared across projects. The key stays in a shell variable; it is never printed, written
+# to disk or passed as an argument.
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
+candidates=("$root/config/plane.enc.env" "$root/.plane/plane.enc.env")
+[[ -n "$main" ]] && candidates+=("$main/config/plane.enc.env" "$main/.plane/plane.enc.env")
+candidates+=("$cfg/plane-toolchain/plane.enc.env")
+find_key() {
+  [[ -n "${PLANE_API_KEY:-}" ]] && return 0
+  tried=()
+  local file out line age
+  if [[ -z "${SOPS_AGE_KEY:-}" && -z "${SOPS_AGE_KEY_FILE:-}" ]]; then
+    for age in "$cfg/sops/age/keys.txt" "$HOME/Library/Application Support/sops/age/keys.txt"; do
+      if [[ -f "$age" ]]; then
+        export SOPS_AGE_KEY_FILE="$age"
+        break
+      fi
+    done
+  fi
+  command -v sops >/dev/null 2>&1 || return 1
+  for file in "${candidates[@]}"; do
+    [[ -f "$file" ]] || continue
+    tried+=("$file")
+    out="$(sops decrypt --input-type dotenv --output-type dotenv "$file" 2>/dev/null)" || continue
+    while IFS= read -r line; do
+      if [[ "$line" == PLANE_API_KEY=?* ]]; then
+        PLANE_API_KEY="${line#PLANE_API_KEY=}"
+        export PLANE_API_KEY
+        return 0
+      fi
+    done < <(printf '%s\n' "$out")
+  done
+  return 1
+}
+# Starts a toolchain module with the key in the child's environment. A disabled switch needs no
+# key: the facade and the CLI report it themselves.
+run_toolchain() {
+  local module="$1"
+  shift
+  if [[ "$(python3 "$session" status 2>/dev/null)" != disabled ]] && ! find_key; then
+    {
+      echo "PLANE_API_KEY not found. Set it in the environment, or keep it in a sops-encrypted file with sops on the path and an age key (SOPS_AGE_KEY, SOPS_AGE_KEY_FILE or the default sops age keys file)."
+      echo "Candidate files: ${candidates[*]}"
+      echo "Existing files tried: ${tried[*]:-none}"
+    } >&2
+    exit 1
+  fi
+  cd "$toolchain"
+  exec env -u VIRTUAL_ENV uv run --locked python -m "plane_toolchain.$module" "$@"
+}
 case "${1:-}" in
 session)
   # Startup hooks report problems but never block the client.
@@ -52,6 +103,18 @@ status)
     exit 1
   }
   exec python3 "$session" status
+  ;;
+mcp | cli)
+  [[ -f "$session" ]] || {
+    echo "$missing" >&2
+    exit 1
+  }
+  mode="$1"
+  shift
+  if [[ "$mode" == mcp ]]; then
+    run_toolchain facade
+  fi
+  run_toolchain cli "$@"
   ;;
 prompt)
   # Prints zsh code for `eval "$(.plane/plane.sh prompt)"` in a project shell hook. Words are
@@ -79,7 +142,7 @@ enable | disable)
   exec env -u VIRTUAL_ENV uv run --locked python -m plane_toolchain.config "$1"
   ;;
 *)
-  echo "Usage: .plane/plane.sh session|status|prompt|enable|disable" >&2
+  echo "Usage: .plane/plane.sh mcp|cli|session|status|prompt|enable|disable" >&2
   exit 2
   ;;
 esac

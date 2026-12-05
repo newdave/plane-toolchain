@@ -6,10 +6,35 @@
 mise run setup                                        # in this checkout, once
 mise run owner:project:apply -- /path/to/project
 mise run owner:project:label -- /path/to/project      # optional, needs PLANE_API_KEY
+mise run owner:project:update -- /path/to/project     # refresh an existing install in place
 mise run owner:project:revert -- /path/to/project
 ```
 
 Without mise, run `python3 /path/to/plane-toolchain/scripts/install_project.py apply /path/to/project`. Apply also accepts `--url`, `--workspace` and `--project` to seed the non-secret values. It never accepts the API key. When apply finishes it lists only the `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` values still missing from `config/local.env`, then points at `.plane/plane.sh enable`. The shim and the owner tasks run `uv` with `VIRTUAL_ENV` cleared, so an active unrelated virtualenv gives no uv warning.
+
+## What a consumer machine needs
+
+The installed `plane` MCP entry runs `bash .plane/plane.sh mcp`, which starts the toolchain's local stdio facade with `uv run --locked python -m plane_toolchain.facade` from the toolchain directory. The machine needs:
+
+- Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
+- The plane-toolchain directory, named by `PLANE_TOOLCHAIN` in `config/local.env`. Apply writes it.
+- A Plane API key, supplied as `PLANE_API_KEY` in the environment of the process that starts Plane: the MCP client's `env` setting, CI secrets, a container runtime or `sops exec-env`. The shim never stores it, and no shell profile edit is needed.
+
+mise is not required. The skill's shell form is `bash .plane/plane.sh cli <group> <action>`.
+
+When `apply` runs with a terminal and no key resolves yet, it asks once for the key (hidden input, Enter to skip). With `sops` installed and an age key (it can create one with `age-keygen` after a y/N question, at `${XDG_CONFIG_HOME:-$HOME/.config}/sops/age/keys.txt`), it encrypts `PLANE_API_KEY` into `config/plane.enc.env` with mode 0600, verifies it decrypts, and prints only `Saved encrypted key to config/plane.enc.env`. The key never appears in a plaintext file, an argument or output. Without sops it says so and skips; it never falls back to plaintext. Without a terminal, or with `--no-key-prompt`, it never asks. Revert removes the file only if apply created it.
+
+`mcp` and `cli` find `PLANE_API_KEY` at launch in this order:
+
+1. The environment, used unchanged.
+2. A sops-encrypted file, when `sops` is on the path. The age key is `SOPS_AGE_KEY` or `SOPS_AGE_KEY_FILE` if set; otherwise the first existing of `${XDG_CONFIG_HOME:-$HOME/.config}/sops/age/keys.txt` and `$HOME/Library/Application Support/sops/age/keys.txt`. Candidate files, first one that decrypts and holds `PLANE_API_KEY` wins: `config/plane.enc.env` and `.plane/plane.enc.env` in the project, the same two in the main checkout when the project is a linked worktree, then `${XDG_CONFIG_HOME:-$HOME/.config}/plane-toolchain/plane.enc.env`, which is shared across projects.
+3. Otherwise they stop with one error naming `PLANE_API_KEY` and the paths tried.
+
+The key is exported only to the process the shim starts. It is never printed, written to disk or passed as an argument. With Plane disabled, the facade starts without a key and lists its tools.
+
+## Migrating from the hosted OAuth install
+
+Earlier installs registered the hosted server at `https://mcp.plane.so/http/mcp` and installed a long skill. To move one, run `revert` and then `apply` again. Revert still recognises the hosted entry, the long skill and the earlier shim and AGENTS.md block, so it restores the project's files exactly. Apply reports a hosted-era installation as outdated until you do. Then store the key and restart the client.
 
 ## Selecting self-hosted Plane
 
@@ -25,6 +50,27 @@ Each project gets one platform skill. An existing skill for the other platform b
 
 The self-hosted skill discovers the server's advertised actions and describes known historical CE limitations. It requires verified writes and reports unavailable capabilities. The toolchain CLI continues to target the hosted service. Self-hosted remote operations, including optional `awaiting-decision` label setup, use the project's configured MCP connection. The installer's REST `label` operation refuses self-hosted installations.
 
+## Supported clients
+
+The installer wires four clients. Each reads the managed block in `AGENTS.md` for instructions.
+
+| Client | Skill | MCP entry |
+| --- | --- | --- |
+| Claude Code | `.claude/skills/plane-tasks/SKILL.md` | `.mcp.json` |
+| Codex | `.agents/skills/plane-tasks/SKILL.md` | `.codex/config.toml` |
+| Grok Build | `.agents/skills/plane-tasks/SKILL.md` | `.grok/config.toml` |
+| Google Antigravity | `.agents/skills/plane-tasks/SKILL.md` | `.agents/mcp_config.json` |
+
+None of the entries contains a secret. The shim finds `PLANE_API_KEY` itself, so a client does not need to forward the environment.
+
+## Updating an existing installation
+
+Run `update` to bring an installation made by an earlier version up to date without reverting it. With the release archive, run `sh update.sh /path/to/project` from the extracted directory. From a checkout, run `mise run owner:project:update -- /path/to/project` or `python3 scripts/install_project.py update /path/to/project`.
+
+For each file in the receipt, update compares the installed content with every version this installer has written. A file that equals an earlier version is replaced with the current one. A file that already equals the current version is left alone. A file that matches no known version, because you edited it, is left unchanged and named in the output, together with the route to refresh it: restore the installed text or remove your edits, or run revert and then apply again. Update also installs files that the current version adds and the old installation lacks, such as the Grok Build and Antigravity entries, and records them in the receipt.
+
+Update keeps the receipt's record of the original project, so a later `revert` still restores your project exactly as it was before the first apply. It never reads or changes `config/local.env` or `config/plane.enc.env`, and it never asks for a key. Running it a second time changes nothing and says so. It stops without writing when there is no receipt or an apply or revert was interrupted. Update does not add a missing `plane` pre-approval to `.claude/settings.json`; the report names it, and revert then apply adds it.
+
 ## What apply changes
 
 | Path | Change |
@@ -35,7 +81,9 @@ The self-hosted skill discovers the server's advertised actions and describes kn
 | `.plane/install.json` | Receipt used by revert; commit it with the rest |
 | `AGENTS.md` | Appends a marked block making Plane authoritative for tasks, status and planning Pages |
 | `CLAUDE.md` | Created as `@AGENTS.md` if absent; gets the same block if it exists without that include |
-| `.mcp.json`, `.codex/config.toml` | Add a `plane` HTTP server at `https://mcp.plane.so/http/mcp`; each user signs in with OAuth. An earlier `.plane/plane.sh mcp` entry is still recognised by revert |
+| `.mcp.json`, `.codex/config.toml` | Add a `plane` stdio server that runs `bash .plane/plane.sh mcp` (the Codex entry forwards `PLANE_API_KEY`, `PLANE_TOOLCHAIN`, `SOPS_AGE_KEY`, `SOPS_AGE_KEY_FILE` and `XDG_CONFIG_HOME`). Revert also recognises the earlier hosted OAuth entry |
+| `.grok/config.toml` | Adds the same `plane` stdio server for Grok Build, as a marked TOML block that keeps your other content. Cloud only |
+| `.agents/mcp_config.json` | Adds the same `plane` stdio server for Google Antigravity, merged into any servers already listed. Cloud only |
 | `.claude/settings.json`, `.codex/hooks.json` | Add a SessionStart hook that runs `.plane/plane.sh session` |
 | `.claude/skills/plane-tasks/SKILL.md`, `.agents/skills/plane-tasks/SKILL.md` | The `plane-tasks` agent skill (task lifecycle, blocked-by rules, `intake` decisions, Page edit rules, planning destinations, the `Plane-Tasks:` PR field), one copy per client. Source: `templates/project/skills/plane-tasks/SKILL.md`; longer reference: [agent workflow](agent-workflow.md) |
 | `.claude/settings.json` | Also adds `plane` to `enabledMcpjsonServers`, so Claude connects without an approval prompt |
@@ -44,7 +92,7 @@ Apply writes a pending receipt first, then each file, then the final receipt. If
 
 The skill is installed byte for byte, with no placeholders, so revert can verify it; revert also accepts it with CRLF line endings. A project records its own naming and organisation choices in its `AGENTS.md`, which the skill tells the agent to follow. Installs made before the skill existed do not get it from a repeat apply: revert, then apply again. Apply refuses to overwrite an existing `plane-tasks` skill at either path. When `.claude/skills` is a symlink to the target's own real `.agents/skills` directory (or the reverse), apply writes and records one copy at the real path, which both clients read; the link may dangle, as in a fresh clone where the linked directory is git-ignored. A skills link to anywhere else is refused.
 
-Apply refuses, without writing anything, when a target already has a `plane` MCP server, a Plane block, a `.plane/plane.sh`, a symlinked path or a file it cannot parse. JSON files it edits are rewritten with two-space indentation. Repeating apply on an intact installation does nothing, except that it names an outdated shim or a missing `plane` pre-approval (receipts from before PTC-55) and changes no files. To upgrade an existing installation, revert, then apply again. It also refuses when `.claude/settings.json` is not valid JSON or its `enabledMcpjsonServers` is not a list.
+Apply refuses, without writing anything, when a target already has a `plane` MCP server, a Plane block, a `.plane/plane.sh`, a symlinked path or a file it cannot parse. JSON files it edits are rewritten with two-space indentation. Repeating apply on an intact installation does nothing, except that it names an outdated shim or a missing `plane` pre-approval (receipts from before PTC-55) and changes no files. To upgrade an existing installation, run `update`, described below. It also refuses when `.claude/settings.json` is not valid JSON or its `enabledMcpjsonServers` is not a list.
 
 `plane` is appended to `enabledMcpjsonServers` once; other keys and servers are kept. If `plane` was already listed, the receipt records the file with the hook only, and revert never removes your entry. Otherwise revert removes only the `plane` entry (and the hook), so entries or keys you added to the file after apply survive, and a file the installer created is deleted when nothing else is left. Receipts from before this change have no such record; revert leaves the list alone for them.
 
@@ -66,8 +114,8 @@ Revert removes only artefacts that are still as installed. JSON files (`.mcp.jso
 Apply never calls Plane. The label is a separate, explicit owner step:
 
 ```sh
-export PLANE_API_KEY=...                              # environment only; never an argument
-mise run owner:project:label -- /path/to/project
+# PLANE_API_KEY must be in the command's environment (never an argument), for example via sops exec-env
+sops exec-env config/plane.enc.env 'mise run owner:project:label -- /path/to/project'
 ```
 
 It reads `PLANE_ENABLED`, `PLANE_WORKSPACE`, `PLANE_PROJECT` and `PLANE_API_URL` (the Plane REST base, for example `https://plane.example.com`) from the target's `config/local.env`; exported values take precedence. It refuses, before any network call, when the installation receipt is missing, Plane is disabled, a value is missing or invalid, or `PLANE_API_KEY` is not exported. The key is sent only as the `X-API-Key` header and is never printed or written. The step refuses HTTP redirects, so the key is never sent to another host or over plain http; set `PLANE_API_URL` to the final URL.

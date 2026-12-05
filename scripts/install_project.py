@@ -11,10 +11,13 @@ Plane configuration; revert removes only what is still exactly as installed.
 """
 
 import argparse
+import getpass
 import hashlib
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import tomllib
@@ -31,6 +34,8 @@ BLOCK = (TEMPLATES / "AGENTS.md").read_text()
 # Block as installed before the values moved from .plane/ to config/. Revert accepts it, and
 # apply reports it as outdated without rewriting it.
 PRE_CONFIG_BLOCK = (TEMPLATES / "AGENTS.md.pre-config").read_text()
+# Block as installed before the verification rule of decision 0007 (PTC-199).
+HOSTED_BLOCK = (TEMPLATES / "AGENTS.md.v7").read_text()
 # Plane block as installed by PTC-48, before the awaiting-decision rule. Installs made then
 # still carry it: revert accepts it, and apply reports it as outdated without rewriting it.
 LEGACY_BLOCK = (
@@ -67,6 +72,10 @@ SKILL_PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-task
 # changes, keep the outgoing template here (both forms) with a fixture under tests/fixtures;
 # the test checks the set equals exactly the digests of the fixture forms.
 KNOWN_SKILL_SHA256 = {
+    # Long hosted-MCP skill (PTC-198), LF.
+    "83fa94ade7f0665f8d849179a9b823c173e69a38cdda475529c2658b93c089ac",
+    # Long hosted-MCP skill, CRLF.
+    "fadbd947fec8c2db0659a0e8bb1a9da0ccd01b3284cd1222c2fc14967df675fc",
     # Full tool catalogue skill (PTC-190), LF.
     "53c74e3ec0df8c365c78eedb9ec188fff893e4a74afbaf2b5c075c7fe7295dd0",
     # Full tool catalogue skill, CRLF.
@@ -111,6 +120,8 @@ KNOWN_SKILL_SHA256 = {
 # First run test_current_shim_is_line_safe and the whitespace-guard tests on that template: a
 # digest is only safe to record if `shim_is_line_safe` is True for it.
 KNOWN_SHIM_SHA256 = {
+    # Shim before the mcp and cli subcommands returned (PTC-199).
+    "8ce63ed6b77567cf6d17243e43514cabab03d26f1a12fceb9bd155d5d40e8785",
     # PTC-48 shim (before the worktree fallback), as committed.
     "2a69b70be40af7382b24b451c05abe82ba00096b90d6f0e051729a75e35f365f",
     # PTC-48 shim after shfmt split its one-line blocks.
@@ -143,8 +154,10 @@ CONFIG_IGNORE = (
 )
 # Ignored files the installer never creates but leaves behind on revert.
 LOCAL_FILES = ("local.env", "plane.enc.env", "enable-backup.json")
-MCP_ENTRY = {"type": "http", "url": "https://mcp.plane.so/http/mcp"}
-LEGACY_MCP_ENTRY = {"command": "bash", "args": [".plane/plane.sh", "mcp"]}
+# The local stdio facade, started by the shim; it reads PLANE_API_KEY from the environment.
+MCP_ENTRY = {"command": "bash", "args": [".plane/plane.sh", "mcp"]}
+# The hosted OAuth entry (PTC-75 to PTC-198); revert still recognises it.
+HOSTED_MCP_ENTRY = {"type": "http", "url": "https://mcp.plane.so/http/mcp"}
 HOOK_GROUP = {
     "hooks": [
         {
@@ -162,7 +175,24 @@ LEGACY_CODEX_BLOCK = (
     'args = [".plane/plane.sh", "mcp"]\n'
     "# plane-toolchain:end\n"
 )
+# Codex passes only the variables named here to a stdio server.
 CODEX_BLOCK = (
+    "# plane-toolchain:begin\n"
+    "[mcp_servers.plane]\n"
+    'command = "bash"\n'
+    'args = [".plane/plane.sh", "mcp"]\n'
+    'env_vars = ["PLANE_API_KEY", "PLANE_TOOLCHAIN", "SOPS_AGE_KEY", "SOPS_AGE_KEY_FILE", "XDG_CONFIG_HOME"]\n'
+    "# plane-toolchain:end\n"
+)
+# Grok Build reads project MCP servers from .grok/config.toml. No env block: the shim resolves the key.
+GROK_BLOCK = (
+    "# plane-toolchain:begin\n"
+    "[mcp_servers.plane]\n"
+    'command = "bash"\n'
+    'args = [".plane/plane.sh", "mcp"]\n'
+    "# plane-toolchain:end\n"
+)
+HOSTED_CODEX_BLOCK = (
     "# plane-toolchain:begin\n"
     "[mcp_servers.plane]\n"
     'url = "https://mcp.plane.so/http/mcp"\n'
@@ -180,6 +210,7 @@ DIRECTORIES = (
     "config",
     ".claude",
     ".codex",
+    ".grok",
     ".agents",
     ".claude/skills",
     ".agents/skills",
@@ -340,7 +371,7 @@ def strip(text, block, created):
 
 
 def remove_block(text, created):
-    for block in (BLOCK, PRE_CONFIG_BLOCK, LEGACY_BLOCK):
+    for block in (BLOCK, HOSTED_BLOCK, PRE_CONFIG_BLOCK, LEGACY_BLOCK):
         if any(found in text for found in variants(block)):
             return strip(text, block, created)
     raise Changed("Plane block changed since installation")
@@ -380,7 +411,7 @@ def insert_server(old):
 def remove_server(text, created):
     data = load(text)
     servers = data.get("mcpServers", {})
-    if not isinstance(servers, dict) or servers.get("plane") not in (MCP_ENTRY, LEGACY_MCP_ENTRY):
+    if not isinstance(servers, dict) or servers.get("plane") not in (MCP_ENTRY, HOSTED_MCP_ENTRY):
         raise Changed("plane MCP server changed since installation")
     del servers["plane"]
     if not servers:
@@ -446,10 +477,24 @@ def insert_codex(old):
 
 
 def remove_codex(text, created):
-    for block in (CODEX_BLOCK, LEGACY_CODEX_BLOCK):
+    for block in (CODEX_BLOCK, HOSTED_CODEX_BLOCK, LEGACY_CODEX_BLOCK):
         if any(found in text for found in variants(block)):
             return strip(text, block, created)
     raise Changed("plane MCP server changed since installation")
+
+
+def insert_grok(old):
+    if "plane" in tomllib.loads(old or "").get("mcp_servers", {}):
+        raise ValueError("already defines a plane MCP server")
+    text = separate(old) + GROK_BLOCK.replace("\n", eol(old))
+    tomllib.loads(text)
+    return text
+
+
+def remove_grok(text, created):
+    if not any(found in text for found in variants(GROK_BLOCK)):
+        raise Changed("plane MCP server changed since installation")
+    return strip(text, GROK_BLOCK, created)
 
 
 def insert_ignore(old):
@@ -477,6 +522,7 @@ KINDS = {
     "hooks-json": (insert_hook, remove_hook),
     "settings-json": (insert_settings, remove_settings),
     "codex-toml": (insert_codex, remove_codex),
+    "grok-toml": (insert_grok, remove_grok),
 }
 
 
@@ -541,6 +587,8 @@ PLANNED = {
     ".claude/settings.json",
     ".codex/config.toml",
     ".codex/hooks.json",
+    ".grok/config.toml",
+    ".agents/mcp_config.json",
     *SKILL_PATHS,
     *SELFHOSTED_SKILL_PATHS,
 }
@@ -605,7 +653,14 @@ def plan(target, preapprove=True, platform="cloud"):
             "another Plane platform skill exists; revert or remove it before switching"
         )
     if platform == "cloud":
-        steps.extend([(".mcp.json", "mcp-json"), (".codex/config.toml", "codex-toml")])
+        steps.extend(
+            [
+                (".mcp.json", "mcp-json"),
+                (".codex/config.toml", "codex-toml"),
+                (".grok/config.toml", "grok-toml"),
+                (".agents/mcp_config.json", "mcp-json"),
+            ]
+        )
     else:
         selfhosted_connection(target)
     return steps + [
@@ -969,26 +1024,61 @@ def outdated(target, receipt):
             continue
         if entry["kind"] == "block" and BLOCK not in text and LEGACY_BLOCK in text:
             print(
-                f"{rel}: Plane block predates the awaiting-decision rule. Revert, then apply "
-                "again to get the current block."
+                f"{rel}: Plane block predates the awaiting-decision rule. Run update "
+                "to get the current block."
+            )
+        elif entry["kind"] == "block" and BLOCK not in text and HOSTED_BLOCK in text:
+            print(
+                f"{rel}: Plane block predates the local facade and its write-verification rule. "
+                "Run update to get the current block."
+            )
+        elif entry["kind"] == "block" and BLOCK not in text and HOSTED_BLOCK in text:
+            print(
+                f"{rel}: Plane block predates the local facade and its write-verification rule. "
+                "Revert, then apply again to get the current block."
             )
         elif entry["kind"] == "block" and BLOCK not in text and PRE_CONFIG_BLOCK in text:
             print(
                 f"{rel}: Plane block still names .plane/ for local values (now config/). "
-                "Revert, then apply again to get the current block."
+                "Run update to get the current block."
             )
         if (
             entry["kind"] == "skill"
             and hashlib.sha256(text.encode()).hexdigest() in KNOWN_SKILL_SHA256
         ):
             print(
-                f"{rel}: skill is not the current version. Revert, then apply again "
-                "to update this installation."
+                f"{rel}: skill is not the current version. Run update to update this installation."
+            )
+        hosted = False
+        if entry["kind"] == "mcp-json":
+            try:
+                hosted = load(text).get("mcpServers", {}).get("plane") == HOSTED_MCP_ENTRY
+            except (ValueError, AttributeError):
+                pass
+        elif entry["kind"] == "codex-toml":
+            hosted = HOSTED_CODEX_BLOCK in text
+        if hosted:
+            print(
+                f"{rel}: plane entry is the hosted OAuth server, not the local facade. "
+                "Run update to update this installation."
+            )
+        hosted = False
+        if entry["kind"] == "mcp-json":
+            try:
+                hosted = load(text).get("mcpServers", {}).get("plane") == HOSTED_MCP_ENTRY
+            except (ValueError, AttributeError):
+                pass
+        elif entry["kind"] == "codex-toml":
+            hosted = HOSTED_CODEX_BLOCK in text
+        if hosted:
+            print(
+                f"{rel}: plane entry is the hosted OAuth server, not the local facade. "
+                "Revert, then apply again to update this installation."
             )
         if entry["kind"] == "shim" and text != SHIM:
             if shim_digest(text) in SHIM_DIGESTS:
                 print(
-                    f"{rel}: shim is not the current version. Revert, then apply again "
+                    f"{rel}: shim is not the current version. Run update "
                     "to update this installation."
                 )
         if (
@@ -1008,6 +1098,156 @@ def outdated(target, receipt):
                 )
 
 
+def swapped(text, old, new):
+    """Replace the first copy of an earlier managed block, matching the file's line endings."""
+    for found, replacement in zip(variants(old), variants(new), strict=True):
+        if found in text:
+            return text.replace(found, replacement, 1)
+    return None
+
+
+def refreshed(kind, text, created, kinds):
+    """The current version of an installed file's text; text itself when already current.
+    Raise Changed when the text matches no version this installer ever wrote."""
+    result = None
+    if kind == "shim":
+        digest = shim_digest(text)
+        if text == SHIM or (digest is not None and digest == shim_digest(SHIM)):
+            return text
+        if digest in KNOWN_SHIM_SHA256:
+            result = SHIM
+    elif kind == "skill":
+        if text in (SKILL, SKILL.replace("\n", "\r\n")):
+            return text
+        if sha256_text(text) in KNOWN_SKILL_SHA256:
+            result = SKILL.replace("\n", eol(text))
+    elif kind == "block":
+        if any(found in text for found in variants(BLOCK)):
+            return text
+        for old in (HOSTED_BLOCK, PRE_CONFIG_BLOCK, LEGACY_BLOCK):
+            result = swapped(text, old, BLOCK) or result
+    elif kind == "codex-toml":
+        if any(found in text for found in variants(CODEX_BLOCK)):
+            return text
+        for old in (HOSTED_CODEX_BLOCK, LEGACY_CODEX_BLOCK):
+            result = swapped(text, old, CODEX_BLOCK) or result
+    elif kind == "mcp-json":
+        data = load(text)
+        servers = data.get("mcpServers")
+        entry = servers.get("plane") if isinstance(servers, dict) else None
+        if entry == MCP_ENTRY:
+            return text
+        if entry == HOSTED_MCP_ENTRY:
+            servers["plane"] = MCP_ENTRY
+            result = dump(data)
+    else:
+        kinds[kind][1](text, created)  # raises when edited; nothing known to upgrade
+        return text
+    if result is None:
+        raise Changed("matches no version this installer wrote")
+    return result
+
+
+UPDATE_HINT = (
+    "left unchanged because it matches no version this installer wrote. Restore the installed "
+    "text or remove your edits, then run revert and apply again to refresh it."
+)
+
+
+def additions(target, receipt, kinds):
+    """(path, kind) pairs the current installer places that this receipt does not record."""
+    if receipt.get("platform", "cloud") == "selfhosted":
+        paths = [(rel, "skill-selfhosted") for rel in skill_paths(target, SELFHOSTED_SKILL_PATHS)]
+    else:
+        paths = [(rel, "skill") for rel in skill_paths(target, SKILL_PATHS)]
+        paths += [(".grok/config.toml", "grok-toml"), (".agents/mcp_config.json", "mcp-json")]
+    return [(rel, kind) for rel, kind in paths if rel not in receipt["entries"] and kind in kinds]
+
+
+def update(target):
+    """Bring an intact install up to the current files without reverting it.
+
+    Files that equal an earlier installer version are replaced, files the current installer adds
+    are installed, and anything edited is left alone and named. Receipt entries for files that
+    already existed stay as they are, so revert still restores the original project. Never
+    touches config/local.env or the encrypted key."""
+    target = target.resolve(strict=True)
+    receipt_path = guard(target, RECEIPT)
+    if not receipt_path.exists():
+        raise ValueError("No installation receipt; run apply first")
+    receipt = json.loads(receipt_path.read_text())
+    entries = receipt.get("entries")
+    if receipt.get("version") != 1 or not isinstance(entries, dict) or not entries:
+        raise ValueError("Invalid installation receipt")
+    if not set(entries) <= PLANNED:
+        raise ValueError("Invalid installation receipt")
+    if receipt.get("reverting") is True:
+        raise ValueError("A revert was interrupted; run revert again to finish it")
+    if receipt.get("pending") is True:
+        raise ValueError("Installation was interrupted; run apply again to finish it")
+    kinds = installation_kinds(receipt)
+    changes, added, notes = {}, {}, []
+    for rel, entry in entries.items():
+        if not isinstance(entry, dict) or entry.get("kind") not in kinds:
+            raise ValueError("Invalid installation receipt")
+        text = read(guard(target, rel))
+        if text is None:
+            notes.append(f"{rel}: missing; update leaves it alone.")
+            continue
+        try:
+            new = refreshed(entry["kind"], text, entry.get("created") is True, kinds)
+        except (ValueError, tomllib.TOMLDecodeError):
+            notes.append(f"{rel}: {UPDATE_HINT}")
+            continue
+        if new != text:
+            changes[rel] = new
+    for rel, kind in additions(target, receipt, kinds):
+        try:
+            old = read(guard(target, rel))
+            changes[rel] = kinds[kind][0](old)
+        except (ValueError, tomllib.TOMLDecodeError) as error:
+            notes.append(f"{rel}: not added, {error}.")
+            continue
+        added[rel] = {"kind": kind, "created": old is None, "before": fingerprint(old)}
+    if not changes:
+        print("Plane integration already up to date; nothing changed.")
+        for note in notes:
+            print(note)
+        return
+    directories = list(receipt.get("directories", []))
+    for rel in added:
+        for parent in reversed(Path(rel).parents):
+            name = parent.as_posix()
+            if (
+                name in DIRECTORIES
+                and name not in directories
+                and not (target / name).exists()
+                and not linked(target, name)
+            ):
+                directories.append(name)
+    final = {**receipt, "directories": directories, "entries": {**entries, **added}}
+    if added:
+        # Record new files first, as pending, so a crash leaves something revert can finish.
+        marked = {k: {**v, "done": True} for k, v in entries.items()}
+        pending = {**final, "entries": {**marked, **added}, "pending": True}
+        write(receipt_path, json.dumps(pending, indent=2) + "\n")
+    for rel, text in changes.items():
+        write(target / rel, text)
+        if rel in added:
+            added[rel]["done"] = True
+            write(receipt_path, json.dumps(pending, indent=2) + "\n")
+    for entry in added.values():
+        entry.pop("before", None)
+        entry.pop("done", None)
+    if added:
+        write(receipt_path, json.dumps(final, indent=2) + "\n")
+    for rel in changes:
+        print(f"{'Added' if rel in added else 'Updated'} {rel}")
+    for note in notes:
+        print(note)
+    print("Updated Plane integration; review the diff before committing.")
+
+
 def revert(target):
     target = target.resolve(strict=True)
     receipt_path = guard(target, RECEIPT)
@@ -1016,6 +1256,7 @@ def revert(target):
         return
     receipt = json.loads(receipt_path.read_text())
     changes = reverted(target, receipt)
+    remove_created_key(target, receipt)
     # Ignored local files (values, encrypted key, switch baseline) are the user's to delete.
     plane = target / ".plane"
     ours = {"plane.sh", ".gitignore", "install.json"}
@@ -1075,9 +1316,193 @@ def revert(target):
         print("Kept ignored local files in config/: " + ", ".join(kept_config))
 
 
+KEY_FILE = "config/plane.enc.env"
+KEY_PATTERN = re.compile(r"[A-Za-z0-9_.-]+")
+KEY_NOTE = (
+    "No Plane API key saved. Later, put PLANE_API_KEY in the environment of the process that "
+    "starts Plane, or encrypt it with sops into config/plane.enc.env (docs/project-install.md)."
+)
+SOPS_URL = "https://github.com/getsops/sops"
+SOPS_ARGS = ("--input-type", "dotenv", "--output-type", "dotenv")
+
+
+def user_config():
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+
+
+def age_key_file():
+    """The age key file plane.sh would use, or None. SOPS_AGE_KEY(_FILE) win."""
+    if os.environ.get("SOPS_AGE_KEY"):
+        return None
+    given = os.environ.get("SOPS_AGE_KEY_FILE")
+    if given:
+        return Path(given) if Path(given).is_file() else None
+    for path in (
+        user_config() / "sops/age/keys.txt",
+        Path.home() / "Library/Application Support/sops/age/keys.txt",
+    ):
+        if path.is_file():
+            return path
+    return None
+
+
+def have_age_key():
+    return bool(os.environ.get("SOPS_AGE_KEY")) or age_key_file() is not None
+
+
+def sops_env():
+    env = dict(os.environ)
+    found = age_key_file()
+    if found and not env.get("SOPS_AGE_KEY"):
+        env["SOPS_AGE_KEY_FILE"] = str(found)
+    return env
+
+
+def decrypt_key(path):
+    """PLANE_API_KEY held by an encrypted dotenv file, or None. Never prints it."""
+    sops = shutil.which("sops")
+    if not sops or not have_age_key():
+        return None
+    done = subprocess.run(  # noqa: S603
+        [sops, "decrypt", *SOPS_ARGS, str(path)],
+        capture_output=True,
+        text=True,
+        env=sops_env(),
+        check=False,
+    )
+    if done.returncode != 0:
+        return None
+    for line in done.stdout.splitlines():
+        if line.startswith("PLANE_API_KEY=") and len(line) > len("PLANE_API_KEY="):
+            return line.split("=", 1)[1]
+    return None
+
+
+def key_resolves(target):
+    if os.environ.get("PLANE_API_KEY"):
+        return True
+    paths = (
+        target / "config/plane.enc.env",
+        target / ".plane/plane.enc.env",
+        user_config() / "plane-toolchain/plane.enc.env",
+    )
+    return any(p.is_file() and decrypt_key(p) for p in paths)
+
+
+def create_age_key():
+    path = user_config() / "sops/age/keys.txt"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    done = subprocess.run(  # noqa: S603
+        [shutil.which("age-keygen"), "-o", str(path)], capture_output=True, text=True, check=False
+    )
+    if done.returncode != 0:
+        raise ValueError("age-keygen failed; no key created")
+    path.chmod(0o600)
+    print(f"Created an age key at {path}")
+
+
+def age_recipient():
+    """Recipient from the first `# public key: age1...` line, else `age-keygen -y`."""
+    env = os.environ.get("SOPS_AGE_KEY")
+    found = age_key_file()
+    text = env if env else (found.read_text() if found else "")
+    match = re.search(r"^#\s*public key:\s*(age1[0-9a-z]+)\s*$", text, re.MULTILINE)
+    if match:
+        return match.group(1)
+    keygen = shutil.which("age-keygen")
+    done = (
+        subprocess.run(  # noqa: S603
+            [keygen, "-y"], input=text, capture_output=True, text=True, check=False
+        )
+        if keygen
+        else None
+    )
+    out = done.stdout.strip().splitlines() if done and done.returncode == 0 else []
+    if not out or not out[-1].startswith("age1"):
+        raise ValueError("Could not derive an age recipient; no key saved")
+    return out[-1]
+
+
+def save_key(target, key):
+    """Encrypt the key into config/plane.enc.env; True when the installer created the file."""
+    sops = shutil.which("sops")
+    if not sops:
+        print(f"sops not found, so no key was saved. Install it from {SOPS_URL}. {KEY_NOTE}")
+        return False
+    if not have_age_key():
+        if not shutil.which("age-keygen"):
+            print(f"No age key and no age-keygen found, so no key was saved. {KEY_NOTE}")
+            return False
+        if input("No age key found. Create one now? [y/N] ").strip().lower() not in ("y", "yes"):
+            print(KEY_NOTE)
+            return False
+        create_age_key()
+    destination = guard(target, KEY_FILE)
+    if destination.exists():
+        print(f"{KEY_FILE} already exists; left unchanged. {KEY_NOTE}")
+        return False
+    done = subprocess.run(  # noqa: S603
+        [
+            sops,
+            "encrypt",
+            "--age",
+            age_recipient(),
+            *SOPS_ARGS,
+            "/dev/stdin",
+        ],
+        input=f"PLANE_API_KEY={key}\n",
+        capture_output=True,
+        text=True,
+        env=sops_env(),
+        check=False,
+    )
+    if done.returncode != 0 or not done.stdout:
+        raise ValueError("sops could not encrypt the key; nothing saved")
+    write(destination, done.stdout, mode=0o600)
+    destination.chmod(0o600)
+    if decrypt_key(destination) != key:
+        destination.unlink()
+        raise ValueError("The encrypted key did not decrypt to the same value; nothing saved")
+    print(f"Saved encrypted key to {KEY_FILE}")
+    return True
+
+
+def offer_key(target, interactive):
+    """Optionally store the API key encrypted; never prompt without a terminal."""
+    if key_resolves(target):
+        return
+    if not interactive:
+        print(KEY_NOTE)
+        return
+    key = getpass.getpass("Paste your Plane API key (input hidden, Enter to skip): ").strip()
+    if not key:
+        print(KEY_NOTE)
+        return
+    if not KEY_PATTERN.fullmatch(key):
+        print(f"The key has characters a Plane API key does not use; nothing saved. {KEY_NOTE}")
+        return
+    try:
+        created = save_key(target, key)
+    except ValueError as error:
+        print(error)
+        return
+    if created:
+        receipt_path = guard(target, RECEIPT)
+        receipt = json.loads(receipt_path.read_text())
+        write(receipt_path, json.dumps({**receipt, "encrypted_key": KEY_FILE}, indent=2) + "\n")
+
+
+def remove_created_key(target, receipt):
+    """Delete the encrypted key only when the receipt says the installer created it."""
+    if receipt.get("encrypted_key") == KEY_FILE:
+        path = guard(target, KEY_FILE)
+        if path.is_file() and not path.is_symlink():
+            path.unlink()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("operation", choices=["apply", "revert", "label"])
+    parser.add_argument("operation", choices=["apply", "update", "revert", "label"])
     parser.add_argument("target", type=Path, help="target project checkout")
     parser.add_argument(
         "--platform",
@@ -1091,6 +1516,11 @@ def main(argv=None):
         "--no-preapprove",
         action="store_true",
         help="apply only: do not add plane to enabledMcpjsonServers in .claude/settings.json",
+    )
+    parser.add_argument(
+        "--no-key-prompt",
+        action="store_true",
+        help="apply only: never ask for the Plane API key",
     )
     args = parser.parse_args(argv)
     try:
@@ -1106,6 +1536,12 @@ def main(argv=None):
                 preapprove=not args.no_preapprove,
                 platform=args.platform,
             )
+            offer_key(
+                args.target.resolve(strict=True),
+                not args.no_key_prompt and sys.stdin.isatty(),
+            )
+        elif args.operation == "update":
+            update(args.target)
         elif args.operation == "label":
             label(args.target)
         else:
