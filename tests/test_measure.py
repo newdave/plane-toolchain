@@ -263,3 +263,10 @@ def test_section_write_estimate_preserves_sibling_sections_and_wrappers(monkeypa
     assert payload["arguments"]["description_html"] == (
         "<div><h2>First</h2><p>Updated measurement section.</p><h2>Second</h2><p>Keep</p></div>"
     )
+
+
+def test_baseline_only_without_page_performs_only_schema_read():
+    fake = Fake()
+    rows = run(measure.measure(fake.call, PROJECT, "PTC-7", baseline_only=True))
+    assert len(rows) == 3
+    assert fake.calls == [("tools/list", {})]

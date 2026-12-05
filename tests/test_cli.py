@@ -785,3 +785,41 @@ def test_page_link_validates_arguments_without_connecting(tmp_path):
         fake = Fake()
         code, _, _ = run(argv, fake, tmp_path)
         assert code == 2 and fake.entered == 0
+
+
+def test_measure_baseline_only_prints_rows_without_workitem_calls(tmp_path):
+    fake = Fake([{"tools": []}, {"description_html": "<h2>Context</h2><p>Body</p>"}])
+    argv = [
+        "measure",
+        "--project",
+        PROJECT,
+        "--task",
+        "PTC-7",
+        "--page",
+        PROJECT,
+        "--baseline-only",
+    ]
+    code, out, err = run(argv, fake, tmp_path)
+    assert (code, err) == (0, "")
+    assert len(json.loads(out)) == 5
+    assert [name for name, args in fake.calls] == ["tools/list", "page"]
+    assert all(args.get("action") != "update" for name, args in fake.calls)
+
+
+def test_measure_baseline_only_rejects_child_page(tmp_path):
+    fake = Fake()
+    argv = [
+        "measure",
+        "--project",
+        PROJECT,
+        "--task",
+        "PTC-7",
+        "--page",
+        PROJECT,
+        "--child-page",
+        OTHER,
+        "--baseline-only",
+    ]
+    code, _, err = run(argv, fake, tmp_path)
+    assert (code, fake.entered) == (2, 0)
+    assert "--baseline-only cannot be combined" in err

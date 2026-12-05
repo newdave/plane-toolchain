@@ -43,7 +43,13 @@ def row(scenario: str, wide: int, lean: int | None = None) -> dict:
 
 
 async def measure(
-    call, project: str, task: str, page: str | None = None, child_page: str | None = None
+    call,
+    project: str,
+    task: str,
+    page: str | None = None,
+    child_page: str | None = None,
+    *,
+    baseline_only: bool = False,
 ) -> list[dict]:
     """Run every scenario against one project; task is an identifier such as PTC-12."""
     schemas = await Meter(call)("tools/list", {})
@@ -157,6 +163,8 @@ async def measure(
                 ),
             )
         )
+    if baseline_only:
+        return rows
     if page and child_page:
 
         async def section_wide(meter):
