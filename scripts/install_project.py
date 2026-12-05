@@ -31,6 +31,8 @@ BLOCK = (TEMPLATES / "AGENTS.md").read_text()
 # Block as installed before the values moved from .plane/ to config/. Revert accepts it, and
 # apply reports it as outdated without rewriting it.
 PRE_CONFIG_BLOCK = (TEMPLATES / "AGENTS.md.pre-config").read_text()
+# Block as installed before the verification rule of decision 0007 (PTC-199).
+HOSTED_BLOCK = (TEMPLATES / "AGENTS.md.v7").read_text()
 # Plane block as installed by PTC-48, before the awaiting-decision rule. Installs made then
 # still carry it: revert accepts it, and apply reports it as outdated without rewriting it.
 LEGACY_BLOCK = (
@@ -67,6 +69,10 @@ SKILL_PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-task
 # changes, keep the outgoing template here (both forms) with a fixture under tests/fixtures;
 # the test checks the set equals exactly the digests of the fixture forms.
 KNOWN_SKILL_SHA256 = {
+    # Long hosted-MCP skill (PTC-198), LF.
+    "83fa94ade7f0665f8d849179a9b823c173e69a38cdda475529c2658b93c089ac",
+    # Long hosted-MCP skill, CRLF.
+    "fadbd947fec8c2db0659a0e8bb1a9da0ccd01b3284cd1222c2fc14967df675fc",
     # Full tool catalogue skill (PTC-190), LF.
     "53c74e3ec0df8c365c78eedb9ec188fff893e4a74afbaf2b5c075c7fe7295dd0",
     # Full tool catalogue skill, CRLF.
@@ -111,6 +117,8 @@ KNOWN_SKILL_SHA256 = {
 # First run test_current_shim_is_line_safe and the whitespace-guard tests on that template: a
 # digest is only safe to record if `shim_is_line_safe` is True for it.
 KNOWN_SHIM_SHA256 = {
+    # Shim before the mcp and cli subcommands returned (PTC-199).
+    "8ce63ed6b77567cf6d17243e43514cabab03d26f1a12fceb9bd155d5d40e8785",
     # PTC-48 shim (before the worktree fallback), as committed.
     "2a69b70be40af7382b24b451c05abe82ba00096b90d6f0e051729a75e35f365f",
     # PTC-48 shim after shfmt split its one-line blocks.
@@ -143,8 +151,10 @@ CONFIG_IGNORE = (
 )
 # Ignored files the installer never creates but leaves behind on revert.
 LOCAL_FILES = ("local.env", "plane.enc.env", "enable-backup.json")
-MCP_ENTRY = {"type": "http", "url": "https://mcp.plane.so/http/mcp"}
-LEGACY_MCP_ENTRY = {"command": "bash", "args": [".plane/plane.sh", "mcp"]}
+# The local stdio facade, started by the shim; it reads PLANE_API_KEY from the environment.
+MCP_ENTRY = {"command": "bash", "args": [".plane/plane.sh", "mcp"]}
+# The hosted OAuth entry (PTC-75 to PTC-198); revert still recognises it.
+HOSTED_MCP_ENTRY = {"type": "http", "url": "https://mcp.plane.so/http/mcp"}
 HOOK_GROUP = {
     "hooks": [
         {
@@ -162,7 +172,16 @@ LEGACY_CODEX_BLOCK = (
     'args = [".plane/plane.sh", "mcp"]\n'
     "# plane-toolchain:end\n"
 )
+# Codex passes only the variables named here to a stdio server.
 CODEX_BLOCK = (
+    "# plane-toolchain:begin\n"
+    "[mcp_servers.plane]\n"
+    'command = "bash"\n'
+    'args = [".plane/plane.sh", "mcp"]\n'
+    'env_vars = ["PLANE_API_KEY", "PLANE_TOOLCHAIN", "SOPS_AGE_KEY", "SOPS_AGE_KEY_FILE", "XDG_CONFIG_HOME"]\n'
+    "# plane-toolchain:end\n"
+)
+HOSTED_CODEX_BLOCK = (
     "# plane-toolchain:begin\n"
     "[mcp_servers.plane]\n"
     'url = "https://mcp.plane.so/http/mcp"\n'
@@ -340,7 +359,7 @@ def strip(text, block, created):
 
 
 def remove_block(text, created):
-    for block in (BLOCK, PRE_CONFIG_BLOCK, LEGACY_BLOCK):
+    for block in (BLOCK, HOSTED_BLOCK, PRE_CONFIG_BLOCK, LEGACY_BLOCK):
         if any(found in text for found in variants(block)):
             return strip(text, block, created)
     raise Changed("Plane block changed since installation")
@@ -380,7 +399,7 @@ def insert_server(old):
 def remove_server(text, created):
     data = load(text)
     servers = data.get("mcpServers", {})
-    if not isinstance(servers, dict) or servers.get("plane") not in (MCP_ENTRY, LEGACY_MCP_ENTRY):
+    if not isinstance(servers, dict) or servers.get("plane") not in (MCP_ENTRY, HOSTED_MCP_ENTRY):
         raise Changed("plane MCP server changed since installation")
     del servers["plane"]
     if not servers:
@@ -446,7 +465,7 @@ def insert_codex(old):
 
 
 def remove_codex(text, created):
-    for block in (CODEX_BLOCK, LEGACY_CODEX_BLOCK):
+    for block in (CODEX_BLOCK, HOSTED_CODEX_BLOCK, LEGACY_CODEX_BLOCK):
         if any(found in text for found in variants(block)):
             return strip(text, block, created)
     raise Changed("plane MCP server changed since installation")
@@ -973,6 +992,11 @@ def outdated(target, receipt):
                 f"{rel}: Plane block predates the awaiting-decision rule. Revert, then apply "
                 "again to get the current block."
             )
+        elif entry["kind"] == "block" and BLOCK not in text and HOSTED_BLOCK in text:
+            print(
+                f"{rel}: Plane block predates the local facade and its write-verification rule. "
+                "Revert, then apply again to get the current block."
+            )
         elif entry["kind"] == "block" and BLOCK not in text and PRE_CONFIG_BLOCK in text:
             print(
                 f"{rel}: Plane block still names .plane/ for local values (now config/). "
@@ -985,6 +1009,19 @@ def outdated(target, receipt):
             print(
                 f"{rel}: skill is not the current version. Revert, then apply again "
                 "to update this installation."
+            )
+        hosted = False
+        if entry["kind"] == "mcp-json":
+            try:
+                hosted = load(text).get("mcpServers", {}).get("plane") == HOSTED_MCP_ENTRY
+            except (ValueError, AttributeError):
+                pass
+        elif entry["kind"] == "codex-toml":
+            hosted = HOSTED_CODEX_BLOCK in text
+        if hosted:
+            print(
+                f"{rel}: plane entry is the hosted OAuth server, not the local facade. "
+                "Revert, then apply again to update this installation."
             )
         if entry["kind"] == "shim" and text != SHIM:
             if shim_digest(text) in SHIM_DIGESTS:
