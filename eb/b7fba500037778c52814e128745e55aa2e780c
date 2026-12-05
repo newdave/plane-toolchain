@@ -1,0 +1,27 @@
+scripts/install_project.py
+  s_2cf2aa3af99592::t_ebbd05eb339df8 63-66
+tests/test_project_skill.py
+  s_2cf2aa3af99592::t_ebbd05eb339df8 229,231-235
+tests/fixtures/plane-tasks-SKILL.md.v6
+  s_2cf2aa3af99592::t_ebbd05eb339df8 1-173
+templates/project/skills/plane-tasks/SKILL.md
+  s_2cf2aa3af99592::t_ebbd05eb339df8 22,43,45-48
+tests/test_project_install.py
+  s_2cf2aa3af99592::t_ebbd05eb339df8 637
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ebb7fba500037778c52814e128745e55aa2e780c",
+  "prompts": {},
+  "sessions": {
+    "s_2cf2aa3af99592": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a244d6-7837-70c3-9712-fe8cbfce80bb",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
