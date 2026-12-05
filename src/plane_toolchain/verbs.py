@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from jsonschema import Draft202012Validator
 
 from plane_toolchain import cli_commands, relation_plan
-from plane_toolchain.cli import classify, environment
+from plane_toolchain.cli import PRIORITIES, classify, environment
 from plane_toolchain.cli_commands import UsageError
 from plane_toolchain.connection import ToolError, connection, paginated
 from plane_toolchain.ids import RELATION_TYPES, canonical
@@ -30,6 +30,8 @@ CONTRACT = {
         "update": {
             "project_id",
             "workitem_id",
+            "name",
+            "priority",
             "description_html",
             "state",
             "start_date",
@@ -97,7 +99,7 @@ ARGUMENTS = {
     ("task", "list"): {"fields", "per_page", "cursor", "pql", "complete"},
     ("task", "count"): {"pql", "group_by"},
     ("task", "create"): {"name", "priority", "markdown", "module", "dependencies"},
-    ("task", "update"): {"ref", "section", "markdown"},
+    ("task", "update"): {"ref", "section", "markdown", "name", "state", "priority"},
     ("task", "start"): {"ref", "if_unchanged_since"},
     ("task", "pause"): {"ref", "done", "remaining", "next_step", "if_unchanged_since"},
     ("task", "block"): {"ref", "question", "options", "keep_active", "if_unchanged_since"},
@@ -182,6 +184,18 @@ class VerbSession:
 
     async def raw(self, tool, action, arguments):
         replacement = COVERED.get(tool, {}).get(action)
+        if action == "update" and tool in {"workitem", "page"}:
+            identity = {"project_id", "workitem_id", "page_id"}
+            changed = set(arguments) - identity
+            covered = (
+                {"name", "state", "priority", "description_html", "description_stripped"}
+                if tool == "workitem"
+                else {"description_html"}
+            )
+            if changed & covered and changed - covered:
+                raise UsageError("Separate verb-covered updates from raw-only updates")
+            if not changed & covered:
+                replacement = None
         if replacement:
             raise UsageError(f"Use {replacement}")
         schema = tool_index(await self.schemas()).get(tool)
@@ -208,6 +222,42 @@ class VerbSession:
         if not Draft202012Validator(schema["inputSchema"]).is_valid(arguments):
             raise UsageError("Invalid hosted argument types")
         return await self.call(tool, arguments)
+
+    async def task_update(
+        self,
+        project,
+        ref,
+        *,
+        name=None,
+        state=None,
+        priority=None,
+        section=None,
+        markdown=None,
+        explicit=None,
+    ):
+        if priority is not None and priority not in PRIORITIES:
+            raise UsageError("Invalid task priority")
+        if (section is not None or markdown is not None) and any(
+            value is not None for value in (name, state, priority)
+        ):
+            raise UsageError("A section update cannot also change task fields")
+        namespace = argparse.Namespace(
+            group="task",
+            action="update",
+            ref=ref,
+            project=explicit,
+            name=name,
+            state=state,
+            priority=priority,
+            section=section,
+            md=markdown,
+            md_file=None,
+            html=None,
+            file=None,
+        )
+        cli_commands.validate(namespace)
+        result = await cli_commands.task_update(self.call, project, namespace)
+        return {key: result[key] for key in ("id", "name", "state", "priority") if key in result}
 
     async def page_list(self, project):
         return await paginated(self.call, "page", {"action": "list", "project_id": project})
@@ -253,7 +303,7 @@ class VerbSession:
             ("task", "list"): self.reader.task_list,
             ("task", "count"): self.reader.task_count,
             ("task", "create"): self.writer.task_create,
-            ("task", "update"): self.writer.task_update_section,
+            ("task", "update"): self.task_update,
             ("page", "list"): self.page_list,
             ("page", "show"): self.reader.page_show,
             ("page", "create"): self.writer.page_create,
@@ -278,6 +328,9 @@ class VerbSession:
             return await self.raw(action=action, **arguments)
         if group == "contract":
             return check_contract(await self.schemas())
+        # The switch can change after preflight. Validate again at the owned
+        # execution boundary before any verb can read or write hosted state.
+        validate_arguments(group, action, arguments)
         handler = self.routes().get((group, action))
         if handler is None:
             raise UsageError("Unknown verb")
