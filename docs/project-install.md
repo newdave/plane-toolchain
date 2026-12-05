@@ -21,6 +21,8 @@ The installed `plane` MCP entry runs `bash .plane/plane.sh mcp`, which starts th
 
 mise is not required. The skill's shell form is `bash .plane/plane.sh cli <group> <action>`.
 
+When `apply` runs with a terminal and no key resolves yet, it asks once for the key (hidden input, Enter to skip). With `sops` installed and an age key (it can create one with `age-keygen` after a y/N question, at `${XDG_CONFIG_HOME:-$HOME/.config}/sops/age/keys.txt`), it encrypts `PLANE_API_KEY` into `config/plane.enc.env` with mode 0600, verifies it decrypts, and prints only `Saved encrypted key to config/plane.enc.env`. The key never appears in a plaintext file, an argument or output. Without sops it says so and skips; it never falls back to plaintext. Without a terminal, or with `--no-key-prompt`, it never asks. Revert removes the file only if apply created it.
+
 `mcp` and `cli` find `PLANE_API_KEY` at launch in this order:
 
 1. The environment, used unchanged.
