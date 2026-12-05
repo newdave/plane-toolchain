@@ -1,8 +1,9 @@
 {
   "mcpServers": {
     "plane": {
-      "type": "http",
-      "url": "https://mcp.plane.so/http/mcp"
+      "type": "stdio",
+      "command": "mise",
+      "args": ["exec", "--", "uv", "run", "--locked", "python", "-m", "plane_toolchain.facade"]
     }
   }
 }

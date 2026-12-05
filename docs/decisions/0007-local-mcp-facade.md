@@ -1,7 +1,6 @@
 # 0007: Local MCP facade, API-key authentication and write verification
 
-- **Status:** Accepted; decisions 1 to 3 take effect when the facade ships (PTC-197). Decision 4
-  is in force now.
+- **Status:** Accepted; the facade and project registrations ship in PTC-197.
 - **Date:** 2026-12-05
 - **Follow-up tasks:** PTC-192 (this record); PTC-200 (hosted baseline measure); PTC-193 to
   PTC-196 (verb core); PTC-197 (facade); PTC-198 (facade measure); PTC-199 (skill and installer)
@@ -63,8 +62,8 @@ chose a local facade on 2026-12-05.
   Versions and licences are checked in PTC-193 and PTC-194 before they are added.
 - A consumer project must be able to start a Python process from the toolchain checkout. The
   hosted entry needed only a URL.
-- Until PTC-197 ships, `.mcp.json` and `.codex/config.toml` keep the hosted OAuth entry and
-  agents sign in as 0006 describes.
+- PTC-197 switches this repository's `.mcp.json` and `.codex/config.toml` to local stdio.
+  Consumers keep their existing registration until PTC-199 passes its measurement gate.
 - Existing CLI commands keep their rereads until the verb work changes them. The `plane-tasks`
   skill and the consumer `AGENTS.md` template still tell agents to reread; PTC-199 updates them.
 - Plane rewrites HTML on save, and its web editor re-saves a description with its own markup

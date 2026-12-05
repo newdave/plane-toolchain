@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Plane facade (PTC-197): five local stdio tools share the CLI verb core, enforce the enable switch and strict JSON arguments, reuse one hosted session, and expose a read-only schema contract check. Project client registrations use the facade and environment-only API-key authentication.
+
 - Page section patching (PTC-196) accepts Markdown replacements and appended sections, preserves other Page elements and text, and verifies the stored update response.
 
 - Task lifecycle verbs (PTC-195) apply start, pause, block, unblock and finish transitions through the shared core, support optional snapshot conflict checks and recover partial comment/label/state transitions.

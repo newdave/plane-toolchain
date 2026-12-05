@@ -1,0 +1,511 @@
+"""Facade contracts, transport ownership, and real client stdio entry points."""
+
+import asyncio
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+import tomllib
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import pytest
+from mcp import ClientSession
+from mcp.client.stdio import StdioServerParameters, stdio_client
+
+from plane_toolchain.connection import ToolError
+from plane_toolchain.facade import INSTRUCTIONS, create_server, main
+from plane_toolchain.persistent import DISABLED, PersistentSession
+from plane_toolchain.verbs import FacadeCore, VerbSession, check_contract
+from support_facade_host import ITEM, MARKDOWN, OTHER, PAGE, PROJECT, Host
+from support_facade_host import create_server as hosted_server
+
+ROOT = Path(__file__).parents[1]
+KEY = "facade-test-sentinel-credential"
+ENV = {
+    "PLANE_ENABLED": "true",
+    "PLANE_MCP_URL": "http://127.0.0.1:1/mcp",
+    "PLANE_PROJECT": PROJECT,
+    "PLANE_WORKSPACE": "example",
+    "PLANE_API_KEY": KEY,
+}
+CASES = [
+    ("task", "show", {"ref": ITEM}),
+    ("task", "list", {}),
+    ("task", "count", {}),
+    (
+        "task",
+        "create",
+        {
+            "name": "Example",
+            "priority": "high",
+            "markdown": MARKDOWN,
+            "module": PROJECT,
+            "dependencies": ["ABC-2"],
+        },
+    ),
+    ("task", "update", {"ref": ITEM, "section": "Scope", "markdown": "- Updated"}),
+    ("task", "start", {"ref": ITEM}),
+    (
+        "task",
+        "pause",
+        {"ref": ITEM, "done": "Checked", "remaining": "One", "next_step": "Continue"},
+    ),
+    ("task", "block", {"ref": ITEM, "question": "Which?", "options": ["A", "B"]}),
+    ("task", "unblock", {"ref": ITEM}),
+    ("task", "finish", {"ref": ITEM, "done": True}),
+    ("page", "list", {}),
+    ("page", "show", {"page_id": PAGE}),
+    ("page", "create", {"name": "Example", "body": MARKDOWN}),
+    ("page", "patch", {"page_id": PAGE, "section": "Scope", "markdown": "- Updated"}),
+    ("page", "patch", {"page_id": PAGE, "append_section": "Notes", "markdown": "Added"}),
+    ("page", "link", {"page_id": PAGE, "task": ITEM}),
+    ("comment", "list", {"ref": ITEM}),
+    ("comment", "add", {"ref": ITEM, "body": "**Checked**"}),
+    ("relation", "list", {"ref": ITEM}),
+    ("relation", "add", {"ref": ITEM, "others": [OTHER]}),
+    ("relation", "add", {"ref": ITEM, "others": [OTHER], "type": "start_before"}),
+    ("relation", "plan", {"pairs": [{"blocked": "ABC-1", "blocker": "ABC-2"}], "apply": True}),
+    ("raw", "retrieve", {"tool": "project", "arguments": {"project_id": PROJECT}}),
+]
+BAD = [
+    ("task", "finish", {"ref": ITEM, "done": "false"}),
+    ("task", "block", {"ref": ITEM, "question": "?", "options": ["A", "B"], "keep_active": 1}),
+    ("task", "pause", {"ref": ITEM, "done": False, "remaining": "x", "next_step": "y"}),
+    ("task", "list", {"complete": "false"}),
+    ("relation", "plan", {"pairs": [], "apply": "false"}),
+    ("page", "create", {"name": "X", "body": "<p>HTML</p>", "markdown": False}),
+    ("page", "create", {"name": "X", "body": "Text", "access": True}),
+    ("comment", "add", {"ref": ITEM, "body": "Text", "markdown": False}),
+    (
+        "task",
+        "create",
+        {"name": "X", "priority": "high", "markdown": MARKDOWN, "dependencies": [1]},
+    ),
+    ("relation", "add", {"ref": ITEM, "others": []}),
+    ("task", "show", {}),
+    ("task", "unknown", {}),
+]
+
+
+async def schema():
+    return {
+        "tools": [
+            tool.model_dump(by_alias=True, exclude_none=True)
+            for tool in await hosted_server(Host()).list_tools()
+        ]
+    }
+
+
+def unit_core(tmp_path, *, host=None, env=None):
+    host = host or Host()
+    opened = []
+
+    @asynccontextmanager
+    async def connect(values):
+        opened.append(asyncio.current_task())
+        listing = await schema()
+
+        async def call(name, arguments):
+            if name == "tools/list":
+                return listing
+            return await host.call(name, arguments)
+
+        try:
+            yield call
+        finally:
+            assert opened[-1] is asyncio.current_task()
+
+    return FacadeCore(env=env or dict(ENV), root=tmp_path, connect=connect), host, opened
+
+
+def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
+    async def go():
+        core, host, opened = unit_core(tmp_path)
+        server = create_server(core)
+        tools = await server.list_tools()
+        assert {tool.name for tool in tools} == {"task", "page", "comment", "relation", "raw"}
+        assert len(json.dumps([tool.model_dump(by_alias=True) for tool in tools]).encode()) < 8000
+        assert len(INSTRUCTIONS.encode()) < 1500
+        async with core:
+            for group, action, arguments in CASES:
+                data = dict(action=action, arguments=arguments)
+                if group == "raw":
+                    data = dict(action=action, **arguments)
+                result = await server.call_tool(group, data)
+                assert not result.is_error, (group, action, result)
+            assert await core.execute("contract", "check", {}) == {
+                "status": "ok",
+                "tools": 8,
+                "actions": 23,
+            }
+        assert len(opened) == 1
+        assert any(c["arguments"].get("description_html") for c in host.calls)
+
+    asyncio.run(go())
+
+
+@pytest.mark.parametrize("group,action,arguments", BAD)
+def test_invalid_arguments_never_write(tmp_path, group, action, arguments):
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        async with core:
+            with pytest.raises(ToolError):
+                await core.execute(group, action, arguments)
+        assert not host.calls
+
+    asyncio.run(go())
+
+
+def test_contract_reports_missing_tool_argument_and_action():
+    async def go():
+        listing = await schema()
+        assert check_contract(listing)["status"] == "ok"
+        missing_tool = {"tools": listing["tools"][1:]}
+        with pytest.raises(Exception, match="workitem"):
+            check_contract(missing_tool)
+        workitem = listing["tools"][0]
+        workitem["inputSchema"]["properties"].pop("fields")
+        with pytest.raises(Exception, match="workitem.retrieve.fields"):
+            check_contract(listing)
+        workitem["inputSchema"]["properties"]["fields"] = {}
+        workitem["inputSchema"]["properties"]["action"]["enum"] = ["list"]
+        with pytest.raises(Exception, match="workitem.retrieve"):
+            check_contract(listing)
+        workitem["inputSchema"]["properties"].pop("action")
+        with pytest.raises(Exception, match="workitem.action"):
+            check_contract(listing)
+
+    asyncio.run(go())
+
+
+def test_raw_is_action_aware_and_cannot_bypass_verbs(tmp_path):
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        async with core:
+            for tool, action, arguments, message in [
+                ("workitem", "retrieve", {}, "Use task show"),
+                ("missing", "list", {}, "Unknown hosted tool"),
+                ("project", "retrieve", {"action": "update"}, "Pass action separately"),
+                ("project", "retrieve", {"fields": "name"}, "does not accept fields"),
+                ("cycle", "list_workitems", {}, "fields is required"),
+                ("cycle", "list_workitems", {"unexpected": True}, "Unsupported hosted arguments"),
+            ]:
+                with pytest.raises(ToolError, match=message):
+                    await core.execute("raw", action, dict(tool=tool, arguments=arguments))
+            await core.execute(
+                "raw", "retrieve", dict(tool="project", arguments={"project_id": PROJECT})
+            )
+            await core.execute(
+                "raw", "list_workitems", dict(tool="cycle", arguments={"fields": "id"})
+            )
+        assert [call["tool"] for call in host.calls] == ["project", "cycle"]
+
+    asyncio.run(go())
+
+
+def test_disabled_hot_switch_closes_session_and_reenable_connects(tmp_path):
+    async def go():
+        env = dict(ENV)
+        core, host, opened = unit_core(tmp_path, env=env)
+        async with core:
+            await core.execute("task", "show", {"ref": ITEM})
+            before = len(host.calls)
+            env["PLANE_ENABLED"] = "false"
+            for group in ("task", "page", "comment", "relation", "raw"):
+                with pytest.raises(ToolError, match=DISABLED):
+                    await core.execute(group, "unknown", {})
+            assert len(host.calls) == before
+            env["PLANE_ENABLED"] = "true"
+            await core.execute("task", "show", {"ref": ITEM})
+        assert len(opened) == 2
+
+    asyncio.run(go())
+
+
+def test_persistent_session_failure_reconnect_and_cancellation():
+    async def go():
+        attempts = []
+        closed = []
+        env = dict(ENV)
+
+        @asynccontextmanager
+        async def connect(values):
+            attempts.append(asyncio.current_task())
+            try:
+                yield len(attempts)
+            finally:
+                closed.append(asyncio.current_task())
+
+        async def fail(call, project):
+            raise ValueError(KEY)
+
+        async def result(call, project):
+            return call
+
+        async with PersistentSession(lambda: env, connect=connect) as owner:
+            with pytest.raises(ValueError):
+                await owner.run(fail)
+            assert await owner.run(result) == 2
+            env["PLANE_API_KEY"] = "different-test-value"
+            assert await owner.run(result) == 3
+            assert len(attempts) == 3
+        assert attempts == closed
+
+    asyncio.run(go())
+
+
+@pytest.fixture
+def live_host(tmp_path, request):
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+    log = tmp_path / "calls.jsonl"
+    stderr = tmp_path / "host.stderr"
+    with stderr.open("w") as output:
+        command = [sys.executable, str(ROOT / "tests/support_facade_host.py"), str(port), str(log)]
+        scenario = getattr(request, "param", None)
+        if scenario == "missing-field":
+            command.append("--missing-field")
+        elif scenario:
+            command.extend(["--fail", *scenario])
+        process = subprocess.Popen(  # noqa: S603 - fixed interpreter and local fixture script
+            command,
+            env=dict(os.environ, PLANE_API_KEY=KEY),
+            stdout=output,
+            stderr=output,
+        )  # noqa: S603
+        try:
+            for _ in range(100):
+                if process.poll() is not None:
+                    pytest.fail(stderr.read_text())
+                try:
+                    with socket.create_connection(("127.0.0.1", port), timeout=0.1):
+                        break
+                except OSError:
+                    time.sleep(0.05)
+            else:
+                pytest.fail("Fake hosted server did not start")
+            yield dict(ENV, PLANE_MCP_URL=f"http://127.0.0.1:{port}/mcp"), log
+        finally:
+            process.terminate()
+            process.wait(timeout=5)
+    assert KEY not in stderr.read_text()
+
+
+async def stdio_calls(env, cases, stderr, *, command=None, args=None, cwd=ROOT, before_call=None):
+    params = StdioServerParameters(
+        command=command or sys.executable,
+        args=args or ["-m", "plane_toolchain.facade"],
+        env=env,
+        cwd=cwd,
+    )
+    async with stdio_client(params, errlog=stderr) as streams:
+        async with ClientSession(*streams) as session:
+            initialization = await session.initialize()
+            listing = await session.list_tools()
+            assert len(listing.model_dump_json(by_alias=True).encode()) < 8000
+            assert len(initialization.instructions.encode()) < 1500
+            results = []
+            for index, (group, action, arguments) in enumerate(cases):
+                if before_call:
+                    before_call(index)
+                data = dict(action=action, arguments=arguments)
+                if group == "raw":
+                    data = dict(action=action, **arguments)
+                results.append(await session.call_tool(group, data))
+            return results
+
+
+def test_real_stdio_covers_every_verb_and_rejects_unsafe_json(live_host, tmp_path):
+    env, log = live_host
+    path = tmp_path / "facade.stderr"
+    with path.open("w") as stderr:
+        results = asyncio.run(stdio_calls(env, CASES + BAD, stderr))
+    assert all(not result.is_error for result in results[: len(CASES)]), [
+        (case[:2], result.content) for case, result in zip(CASES, results) if result.is_error
+    ]
+    assert all(result.is_error for result in results[len(CASES) :])
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    assert sum(call.get("initialize", False) for call in calls) == 1
+    assert KEY not in path.read_text()
+    assert KEY not in log.read_text()
+
+
+def test_real_stdio_disabled_unknown_actions_open_no_connection(tmp_path):
+    path = tmp_path / "facade.stderr"
+    cases = [
+        (group, "unknown", dict(tool="project", arguments={}) if group == "raw" else {})
+        for group in ("task", "page", "comment", "relation", "raw")
+    ]
+    with path.open("w") as stderr:
+        results = asyncio.run(stdio_calls(dict(ENV, PLANE_ENABLED="false"), cases, stderr))
+    assert all(result.is_error for result in results)
+    assert all(DISABLED in result.content[0].text for result in results)
+    assert KEY not in path.read_text()
+
+
+def test_registrations_use_same_startup_and_codex_env_boundary():
+    claude = json.loads((ROOT / ".mcp.json").read_text())["mcpServers"]["plane"]
+    codex = tomllib.loads((ROOT / ".codex/config.toml").read_text())["mcp_servers"]["plane"]
+    assert claude["command"] == codex["command"] == "mise"
+    assert claude["args"] == codex["args"]
+    assert set(ENV) <= set(codex["env_vars"])
+    assert "url" not in claude and "url" not in codex
+
+
+def test_contract_command_failure_is_fixed_and_secret_free(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("PLANE_ENABLED", "false")
+    assert main(["--check-contract"]) == 1
+    output = capsys.readouterr()
+    assert DISABLED in output.err
+    assert KEY not in output.err
+
+
+def test_persistent_owner_survives_cancelled_caller_and_transport_owner():
+    async def go():
+        ready, release = asyncio.Event(), asyncio.Event()
+
+        @asynccontextmanager
+        async def connect(env):
+            yield None
+
+        async def slow(call, project):
+            ready.set()
+            await release.wait()
+
+        async def normal(call, project):
+            return "ok"
+
+        async def cancelled(call, project):
+            raise asyncio.CancelledError
+
+        async with PersistentSession(lambda: ENV, connect=connect) as owner:
+            active = asyncio.create_task(owner.run(slow))
+            await ready.wait()
+            queued = asyncio.create_task(owner.run(normal))
+            await asyncio.sleep(0)
+            queued.cancel()
+            active.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await active
+            with pytest.raises(asyncio.CancelledError):
+                await queued
+            release.set()
+            assert await owner.run(normal) == "ok"
+            with pytest.raises(ToolError, match="remote outcome"):
+                await owner.run(cancelled)
+            assert await owner.run(normal) == "ok"
+        async with PersistentSession(lambda: ENV, connect=connect):
+            pass
+
+    asyncio.run(go())
+
+
+def test_raw_schema_validation_and_actionless_tools():
+    async def go():
+        host = Host()
+        session = VerbSession(host.call)
+        listing = await schema()
+        project = next(tool for tool in listing["tools"] if tool["name"] == "project")
+        project["inputSchema"]["properties"]["action"]["enum"] = ["retrieve"]
+        listing["tools"].append(
+            {"name": "reference", "inputSchema": {"type": "object", "properties": {}}}
+        )
+        session.listing = listing
+        with pytest.raises(Exception, match="Unknown hosted action"):
+            await session.raw("project", "unknown", {})
+        with pytest.raises(Exception, match="Invalid hosted argument types"):
+            await session.raw("project", "retrieve", {"project_id": True})
+        with pytest.raises(Exception, match="action read"):
+            await session.raw("reference", "retrieve", {})
+        assert await session.raw("reference", "read", {}) == {
+            "results": [],
+            "next_page_results": False,
+        }
+
+    asyncio.run(go())
+
+
+def test_stdio_reads_local_switch_again_for_each_request(live_host, tmp_path):
+    env, log = live_host
+    env.pop("PLANE_ENABLED")
+    env["PLANE_CONFIG_ROOT"] = str(tmp_path)
+    config = tmp_path / "config/local.env"
+    config.parent.mkdir()
+    enabled = [False, True, False, True]
+
+    def switch(index):
+        config.write_text("PLANE_ENABLED=" + str(enabled[index]).lower() + "\n")
+
+    cases = [("task", "show", {"ref": ITEM, "fields": "name"})] * 4
+    path = tmp_path / "facade.stderr"
+    with path.open("w") as stderr:
+        results = asyncio.run(stdio_calls(env, cases, stderr, before_call=switch))
+    assert [result.is_error for result in results] == [True, False, True, False]
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    assert sum(call.get("initialize", False) for call in calls) == 2
+    assert KEY not in path.read_text()
+
+
+@pytest.mark.parametrize("live_host", [("workitem", "create")], indirect=True)
+def test_stdio_failed_write_is_not_retried_and_next_read_reconnects(live_host, tmp_path):
+    env, log = live_host
+    cases = [
+        ("task", "create", {"name": "Example", "priority": "high", "markdown": MARKDOWN}),
+        ("task", "show", {"ref": ITEM, "fields": "name"}),
+    ]
+    path = tmp_path / "facade.stderr"
+    with path.open("w") as stderr:
+        results = asyncio.run(stdio_calls(env, cases, stderr))
+    assert [result.is_error for result in results] == [True, False]
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    assert sum(call.get("arguments", {}).get("action") == "create" for call in calls) == 1
+    assert sum(call.get("initialize", False) for call in calls) == 2
+    assert KEY not in path.read_text()
+    assert KEY not in str(results)
+
+
+@pytest.mark.parametrize("subdir", [".", "docs"])
+def test_normal_project_registration_startup(live_host, tmp_path, subdir):
+    env, _ = live_host
+    config = tomllib.loads((ROOT / ".codex/config.toml").read_text())["mcp_servers"]["plane"]
+    forwarded = {name: env[name] for name in config["env_vars"] if name in env}
+    path = tmp_path / "facade.stderr"
+    with path.open("w") as stderr:
+        results = asyncio.run(
+            stdio_calls(
+                forwarded,
+                [("task", "show", {"ref": ITEM, "fields": "name"})],
+                stderr,
+                command=config["command"],
+                args=config["args"],
+                cwd=ROOT / subdir,
+            )
+        )
+    assert not results[0].is_error
+    assert KEY not in path.read_text()
+
+
+@pytest.mark.parametrize(
+    "live_host,expected", [(None, 0), ("missing-field", 1)], indirect=["live_host"]
+)
+def test_contract_cli_checks_real_hosted_listing(live_host, expected):
+    env, _ = live_host
+    result = subprocess.run(
+        [sys.executable, "-m", "plane_toolchain.facade", "--check-contract"],
+        env=dict(os.environ, **env),
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )  # noqa: S603
+    assert result.returncode == expected
+    if expected:
+        assert result.returncode == 1
+        assert "workitem.retrieve.fields" in result.stderr
+    else:
+        assert result.returncode == 0
+        assert json.loads(result.stdout)["status"] == "ok"
+    assert KEY not in result.stdout + result.stderr

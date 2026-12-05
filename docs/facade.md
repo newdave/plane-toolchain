@@ -1,0 +1,50 @@
+# Local Plane facade
+
+This project's client registrations launch `python -m plane_toolchain.facade` through mise and uv. The five stdio tools share the existing CLI implementations. Task descriptions, Page bodies and comments use the shared Markdown converter. Metadata remains structured JSON.
+
+| Tool | Actions |
+| --- | --- |
+| `task` | `show`, `list`, `count`, `create`, `update`, `start`, `pause`, `block`, `unblock`, `finish` |
+| `page` | `list`, `show`, `create`, `patch`, `link` |
+| `comment` | `list`, `add` |
+| `relation` | `list`, `add`, `plan` |
+| `raw` | One supported hosted action |
+
+Each verb takes `action` and an `arguments` object. The descriptions returned by `tools/list` name each action's arguments. An optional `project` UUID selects an explicit project, otherwise the configured project is used. References accept task UUIDs or identifiers such as `ABC-12`. Lists retain pagination unless `complete` is explicitly `true`.
+
+This `task` call replaces the Acceptance section.
+
+```json
+{
+  "action": "update",
+  "arguments": {
+    "ref": "ABC-12",
+    "section": "Acceptance",
+    "markdown": "- The check passes"
+  }
+}
+```
+
+`task create` needs `name`, `priority` and `markdown`. `page create` takes `name` and Markdown `body`, with optional `parent_id` and `access` (`0` or `1`). `page patch` takes `page_id`, `markdown`, and one of `section` or `append_section`. `comment add` takes `ref` and Markdown `body`.
+
+Lifecycle verbs accept `if_unchanged_since` to detect a changed task snapshot. `pause` needs `done`, `remaining` and `next_step` strings. `block` needs a `question` and an `options` list. `keep_active`, `finish`'s `done`, and relation plan `apply` take JSON booleans. The core validates JSON types before a write.
+
+`raw` takes separate `tool`, `action` and `arguments` values. For a hosted tool without an action parameter, use `action` equal to `read`. The hosted schema determines available tools, actions and argument types. Actions covered by a verb return the corresponding verb name. Sparse fields are required for supported work-item reads and module/cycle `list_workitems`. Page and project reads use their own action contracts.
+
+## Connection and recovery
+
+The facade opens its first hosted connection on demand. A dedicated task owns that connection and serializes complete operations, including writes followed by required verification. Read and lifecycle name caches last for that connection. A failed operation closes the connection; the next request creates another. A write's uncertain outcome requires checking the remote state before retrying it.
+
+Every request checks the local enable switch. Disabling an already-running facade closes its hosted connection and returns `Plane integration disabled`. Re-enabling it permits the next call to connect. Changed local configuration also selects a fresh connection. Restart the client to supply changed inherited environment values. Credentials remain in the launching process environment, including across reconnects.
+
+## Contract check and registration
+
+This command compares the hosted tool listing with the names and arguments used by the core.
+
+```sh
+mise exec -- uv run --locked python -m plane_toolchain.facade --check-contract
+```
+
+A successful check prints a compact JSON status. A missing tool, action or argument produces a non-zero exit status. Library errors are mapped to fixed messages, keeping transport bodies and credentials out of logs.
+
+[Configuration](configuration.md) describes client launch and environment injection. After a registration change, restart the client session. To roll back this repository's registration, restore the hosted HTTP entry at `https://mcp.plane.so/http/mcp` in `.mcp.json` and `.codex/config.toml`, then restart and sign in with OAuth.
