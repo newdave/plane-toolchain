@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Task lifecycle verbs (PTC-195) apply start, pause, block, unblock and finish transitions through the shared core, support optional snapshot conflict checks and recover partial comment/label/state transitions.
+
 - Lean read verbs (PTC-193) share a session cache and Markdown converter, project requested task fields, support section reads, bound lists with explicit complete pagination, and expose task counts from the CLI.
 
 - CLI (PTC-75): `task list --pql FILTER` passes a Plane Query Language filter through unchanged (Plane Cloud Pro).

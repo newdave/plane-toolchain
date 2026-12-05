@@ -1,0 +1,263 @@
+"""Task lifecycle transitions shared by the CLI and facade."""
+
+import hashlib
+from datetime import date
+from html import escape
+
+from plane_toolchain.cli_commands import ReadbackError, UsageError, body_text, task_reference
+from plane_toolchain.connection import paginated
+from plane_toolchain.ids import canonical, is_uuid
+
+
+class ConflictError(Exception):
+    """The caller's snapshot differs from the current task."""
+
+
+def today() -> str:
+    return date.today().isoformat()
+
+
+def identifier(value):
+    return value.get("id") if isinstance(value, dict) else value
+
+
+def labels(item):
+    return {identifier(value) for value in item.get("labels") or []}
+
+
+class LifecycleSession:
+    """One hosted session, with project state and label catalogues remembered."""
+
+    def __init__(self, call):
+        self.call = call
+        self.catalogues = {}
+
+    async def catalogue(self, project, tool):
+        key = (project, tool)
+        if key not in self.catalogues:
+            self.catalogues[key] = await paginated(
+                self.call, tool, {"action": "list", "project_id": project}
+            )
+        return self.catalogues[key]
+
+    async def state_for(self, project, name, group):
+        states = await self.catalogue(project, "state")
+        named = [state for state in states if state["name"].casefold() == name.casefold()]
+        candidates = named or [state for state in states if state["group"] == group]
+        if len(candidates) != 1:
+            names = ", ".join(state["name"] for state in candidates) or "(none)"
+            raise UsageError(f"Cannot resolve {name}; candidates: {names}")
+        return candidates[0]["id"]
+
+    async def label_id(self, project):
+        matches = [
+            label
+            for label in await self.catalogue(project, "label")
+            if label["name"] == "awaiting-decision"
+        ]
+        if len(matches) != 1:
+            raise UsageError("label awaiting-decision not found; run the installer's label step")
+        return matches[0]["id"]
+
+    async def current(self, project, ref, if_unchanged_since=None, explicit=None):
+        task_reference(ref)
+        arguments = {"fields": "id,project,state,start_date,target_date,labels,updated_at"}
+        if is_uuid(ref):
+            arguments.update(action="retrieve", project_id=project, workitem_id=canonical(ref))
+        else:
+            arguments.update(action="retrieve_by_identifier", workitem_identifier=ref.upper())
+        item = await self.call("workitem", arguments)
+        if not is_uuid(ref) and not item.get("project"):
+            raise ReadbackError
+        actual = identifier(item.get("project")) or project
+        if explicit and (not item.get("project") or canonical(explicit) != canonical(actual)):
+            raise UsageError("Task is not in the --project given")
+        if if_unchanged_since is not None and item.get("updated_at") != if_unchanged_since:
+            raise ConflictError
+        workitem = canonical(ref) if is_uuid(ref) else item.get("id")
+        if not workitem:
+            raise ReadbackError
+        return {"project_id": actual, "workitem_id": workitem}, item
+
+    async def update(self, ids, changes):
+        result = await self.call("workitem", {"action": "update", **ids, **changes})
+        if result is None:
+            result = await self.call(
+                "workitem", {"action": "retrieve", **ids, "fields": ",".join(changes)}
+            )
+        if not isinstance(result, dict):
+            raise ReadbackError
+        for field, value in changes.items():
+            if field not in result or identifier(result[field]) != value:
+                raise ReadbackError
+
+    async def comment(self, ids, action, html, snapshot, reuse_existing=False):
+        # A snapshot identifies a new occurrence. A pending label or completed state
+        # also lets retries reuse the comment after a partial transition.
+        digest = hashlib.sha256(
+            (ids["workitem_id"] + action + html + str(snapshot)).encode()
+        ).hexdigest()
+        source = f"plane-toolchain-lifecycle-{action}"
+        rows = await paginated(self.call, "workitem_comment", {"action": "list", **ids})
+        existing = next(
+            (
+                row
+                for row in rows
+                if row.get("external_source") == source
+                and (
+                    row.get("external_id") == digest
+                    or (reuse_existing and body_text(row.get("comment_html")) == body_text(html))
+                )
+            ),
+            None,
+        )
+        if existing is not None:
+            if body_text(existing.get("comment_html")) != body_text(html):
+                raise ReadbackError
+            return False
+        result = await self.call(
+            "workitem_comment",
+            {
+                "action": "create",
+                **ids,
+                "comment_html": html,
+                "external_source": source,
+                "external_id": digest,
+            },
+        )
+        if result is None:
+            rows = await paginated(self.call, "workitem_comment", {"action": "list", **ids})
+            result = next(
+                (
+                    row
+                    for row in rows
+                    if row.get("external_source") == source and row.get("external_id") == digest
+                ),
+                None,
+            )
+        if (
+            not isinstance(result, dict)
+            or not result.get("id")
+            or (
+                "comment_html" not in result or body_text(result["comment_html"]) != body_text(html)
+            )
+        ):
+            raise ReadbackError
+        return True
+
+    async def start(self, project, ref, *, if_unchanged_since=None, explicit=None):
+        ids, item = await self.current(project, ref, if_unchanged_since, explicit)
+        state = await self.state_for(ids["project_id"], "In Progress", "started")
+        changes = {}
+        if identifier(item.get("state")) != state:
+            changes["state"] = state
+        day = today()
+        if not item.get("start_date") or item["start_date"] > day:
+            changes["start_date"] = day
+        if not changes:
+            return f"{ref} unchanged"
+        await self.update(ids, changes)
+        return f"{ref} started, start_date {changes.get('start_date', item.get('start_date'))}"
+
+    async def pause(
+        self, project, ref, *, done, remaining, next_step, if_unchanged_since=None, explicit=None
+    ):
+        if not all(text.strip() for text in (done, remaining, next_step)):
+            raise UsageError("--done, --remaining and --next must not be empty")
+        ids, item = await self.current(project, ref, if_unchanged_since, explicit)
+        state = await self.state_for(ids["project_id"], "Backlog", "backlog")
+        needs_state = identifier(item.get("state")) != state
+        html = (
+            "<ul>"
+            + "".join(
+                f"<li><strong>{name}:</strong> {escape(value)}</li>"
+                for name, value in (("Done", done), ("Remaining", remaining), ("Next", next_step))
+            )
+            + "</ul>"
+        )
+        created = await self.comment(
+            ids, "pause", html, item.get("updated_at"), reuse_existing=not needs_state
+        )
+        if needs_state:
+            await self.update(ids, {"state": state})
+        if not created and not needs_state:
+            return f"{ref} unchanged"
+        return f"{ref} paused"
+
+    async def block(
+        self,
+        project,
+        ref,
+        *,
+        question,
+        options,
+        keep_active=False,
+        if_unchanged_since=None,
+        explicit=None,
+    ):
+        if (
+            not question.strip()
+            or len(options) < 2
+            or any(not option.strip() for option in options)
+        ):
+            raise UsageError("block needs a question and at least two non-empty options")
+        ids, item = await self.current(project, ref, if_unchanged_since, explicit)
+        label = await self.label_id(ids["project_id"])
+        state = (
+            None if keep_active else await self.state_for(ids["project_id"], "Backlog", "backlog")
+        )
+        needs_state = state is not None and identifier(item.get("state")) != state
+        html = (
+            f"<p><strong>{escape(question)}</strong></p><ul>"
+            + "".join(f"<li>{escape(option)}</li>" for option in options)
+            + "</ul>"
+        )
+        created = await self.comment(
+            ids, "block", html, item.get("updated_at"), reuse_existing=label in labels(item)
+        )
+        if label in labels(item) and not needs_state and not created:
+            return f"{ref} unchanged"
+        if label not in labels(item):
+            await self.call("workitem", {"action": "manage_label", **ids, "add_label_id": label})
+        if needs_state:
+            await self.update(ids, {"state": state})
+        result = await self.call(
+            "workitem", {"action": "retrieve", **ids, "fields": "labels,state"}
+        )
+        if (
+            not isinstance(result, dict)
+            or "labels" not in result
+            or label not in labels(result)
+            or (state is not None and identifier(result.get("state")) != state)
+        ):
+            raise ReadbackError
+        return f"{ref} blocked"
+
+    async def unblock(self, project, ref, *, if_unchanged_since=None, explicit=None):
+        ids, item = await self.current(project, ref, if_unchanged_since, explicit)
+        label = await self.label_id(ids["project_id"])
+        if label not in labels(item):
+            return f"{ref} unchanged"
+        await self.call("workitem", {"action": "manage_label", **ids, "remove_label_id": label})
+        result = await self.call("workitem", {"action": "retrieve", **ids, "fields": "labels"})
+        if not isinstance(result, dict) or "labels" not in result or label in labels(result):
+            raise ReadbackError
+        return f"{ref} unblocked"
+
+    async def finish(self, project, ref, *, done=False, if_unchanged_since=None, explicit=None):
+        ids, item = await self.current(project, ref, if_unchanged_since, explicit)
+        changes = {}
+        day = today()
+        if item.get("target_date") != day:
+            changes["target_date"] = day
+        if done:
+            state = await self.state_for(ids["project_id"], "Done", "completed")
+            if identifier(item.get("state")) != state:
+                changes["state"] = state
+        if not changes:
+            return f"{ref} unchanged"
+        await self.update(ids, changes)
+        previous = (
+            f", previous target_date {item['target_date']}" if item.get("target_date") else ""
+        )
+        return f"{ref} finished, target_date {day}{previous}"

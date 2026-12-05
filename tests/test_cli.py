@@ -859,3 +859,113 @@ def test_measure_baseline_only_rejects_child_page(tmp_path):
     code, _, err = run(argv, fake, tmp_path)
     assert (code, fake.entered) == (2, 0)
     assert "--baseline-only cannot be combined" in err
+
+
+def test_lifecycle_start_cli_uses_one_item_read_and_plain_line(tmp_path, monkeypatch):
+    from plane_toolchain import lifecycle
+
+    monkeypatch.setattr(lifecycle, "today", lambda: "2026-12-05")
+    item = {"id": PROJECT, "project": PROJECT, "state": "backlog", "start_date": None}
+    fake = Fake(
+        [
+            item,
+            {"results": [{"id": "active", "name": "In Progress", "group": "started"}]},
+            {"state": "active", "start_date": "2026-12-05"},
+        ]
+    )
+    code, out, err = run(["task", "start", PROJECT], fake, tmp_path)
+    assert (code, err) == (0, "")
+    assert out == f"{PROJECT} started, start_date 2026-12-05\n"
+    assert [args["action"] for name, args in fake.calls] == ["retrieve", "list", "update"]
+
+
+def test_lifecycle_conflict_has_exit_code_six_without_a_write(tmp_path):
+    fake = Fake([{"id": PROJECT, "project": PROJECT, "updated_at": "new"}])
+    code, _, err = run(["task", "finish", PROJECT, "--if-unchanged-since", "old"], fake, tmp_path)
+    assert code == 6 and "task changed since your read" in err
+    assert len(fake.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["task", "block", PROJECT, "--question", "Q", "--option", "A"],
+        ["task", "pause", PROJECT, "--done", "", "--remaining", "B", "--next", "C"],
+    ],
+)
+def test_lifecycle_usage_is_validated_before_connection(tmp_path, args):
+    fake = Fake()
+    code, _, _ = run(args, fake, tmp_path)
+    assert code == 2 and fake.entered == 0
+
+
+@pytest.mark.parametrize(
+    "action,arguments,item,answers,expected_actions",
+    [
+        (
+            "pause",
+            ["--done", "A", "--remaining", "B", "--next", "C"],
+            {"project": PROJECT, "state": "active", "updated_at": "snapshot"},
+            [
+                {"results": [{"id": "backlog", "name": "Backlog", "group": "backlog"}]},
+                {"results": []},
+                {
+                    "id": "comment",
+                    "comment_html": "<ul><li><strong>Done:</strong> A</li><li><strong>Remaining:</strong> B</li><li><strong>Next:</strong> C</li></ul>",
+                },
+                {"state": "backlog"},
+            ],
+            ["retrieve", "list", "list", "create", "update"],
+        ),
+        (
+            "block",
+            ["--question", "Q", "--option", "A", "--option", "B"],
+            {"project": PROJECT, "state": "active", "labels": [], "updated_at": "snapshot"},
+            [
+                {"results": [{"id": "waiting", "name": "awaiting-decision"}]},
+                {"results": [{"id": "backlog", "name": "Backlog", "group": "backlog"}]},
+                {"results": []},
+                {
+                    "id": "comment",
+                    "comment_html": "<p><strong>Q</strong></p><ul><li>A</li><li>B</li></ul>",
+                },
+                None,
+                {"state": "backlog"},
+                {"state": "backlog", "labels": ["waiting"]},
+            ],
+            ["retrieve", "list", "list", "list", "create", "manage_label", "update", "retrieve"],
+        ),
+        (
+            "unblock",
+            [],
+            {"project": PROJECT, "labels": ["waiting"]},
+            [
+                {"results": [{"id": "waiting", "name": "awaiting-decision"}]},
+                None,
+                {"labels": []},
+            ],
+            ["retrieve", "list", "manage_label", "retrieve"],
+        ),
+        (
+            "finish",
+            ["--done"],
+            {"project": PROJECT, "state": "active", "target_date": None},
+            [
+                {"results": [{"id": "done", "name": "Done", "group": "completed"}]},
+                {"state": "done", "target_date": "2026-12-05"},
+            ],
+            ["retrieve", "list", "update"],
+        ),
+    ],
+)
+def test_lifecycle_cli_dispatches_all_verbs(
+    tmp_path, monkeypatch, action, arguments, item, answers, expected_actions
+):
+    from plane_toolchain import lifecycle
+
+    monkeypatch.setattr(lifecycle, "today", lambda: "2026-12-05")
+    fake = Fake([item, *answers])
+    code, out, err = run(["task", action, PROJECT, *arguments], fake, tmp_path)
+    assert (code, err) == (0, "")
+    assert out.count("\n") == 1 and out.startswith(PROJECT)
+    assert [args["action"] for name, args in fake.calls] == expected_actions
