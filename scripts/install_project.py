@@ -51,6 +51,13 @@ LEGACY_BLOCK = (
 )
 SHIM = (TEMPLATES / "plane.sh").read_text()
 SKILL = (TEMPLATES / "skills/plane-tasks/SKILL.md").read_text(encoding="utf-8")
+SELFHOSTED_SKILL = (TEMPLATES / "skills/plane-tasks-selfhosted/SKILL.md").read_text(
+    encoding="utf-8"
+)
+SELFHOSTED_SKILL_PATHS = (
+    ".claude/skills/plane-tasks-selfhosted/SKILL.md",
+    ".agents/skills/plane-tasks-selfhosted/SKILL.md",
+)
 # One copy per client: Claude Code reads .claude/skills, Codex and other agents .agents/skills.
 SKILL_PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-tasks/SKILL.md")
 # Earlier plane-tasks skill versions, so revert and the outdated notice still recognise an
@@ -174,6 +181,8 @@ DIRECTORIES = (
     ".agents/skills",
     ".claude/skills/plane-tasks",
     ".agents/skills/plane-tasks",
+    ".claude/skills/plane-tasks-selfhosted",
+    ".agents/skills/plane-tasks-selfhosted",
 )
 
 
@@ -529,6 +538,7 @@ PLANNED = {
     ".codex/config.toml",
     ".codex/hooks.json",
     *SKILL_PATHS,
+    *SELFHOSTED_SKILL_PATHS,
 }
 
 
@@ -553,14 +563,14 @@ def linked(target, rel):
     return any(part.is_symlink() for part in (path, *path.parents) if part.is_relative_to(target))
 
 
-def skill_paths(target):
+def skill_paths(target, selected_paths=SKILL_PATHS):
     """Skill copies to write. A client skills directory that is a symlink to the other
     client's real skills directory shares that copy; any other symlink is refused by guard."""
-    paths = list(SKILL_PATHS)
+    paths = list(selected_paths)
     root = target.resolve()
-    for rel in SKILL_PATHS:
+    for rel in selected_paths:
         skills = Path(rel).parents[1]
-        others = [Path(other).parents[1] for other in SKILL_PATHS if other != rel]
+        others = [Path(other).parents[1] for other in selected_paths if other != rel]
         if not (target / skills).is_symlink() or linked(target, skills.parent):
             continue
         try:
@@ -572,7 +582,7 @@ def skill_paths(target):
     return paths
 
 
-def plan(target, preapprove=True):
+def plan(target, preapprove=True, platform="cloud"):
     """Return (relative path, kind) pairs for this target's current layout."""
     claude = read(guard(target, "CLAUDE.md"))
     steps = [
@@ -584,13 +594,72 @@ def plan(target, preapprove=True):
         steps.append(("CLAUDE.md", "include"))
     elif not re.search(r"(?m)^@AGENTS\.md\s*$", claude):
         steps.append(("CLAUDE.md", "block"))
+    selected = SELFHOSTED_SKILL_PATHS if platform == "selfhosted" else SKILL_PATHS
+    alternate = SKILL_PATHS if platform == "selfhosted" else SELFHOSTED_SKILL_PATHS
+    if any((target / rel).exists() or (target / rel).is_symlink() for rel in alternate):
+        raise ValueError(
+            "another Plane platform skill exists; revert or remove it before switching"
+        )
+    if platform == "cloud":
+        steps.extend([(".mcp.json", "mcp-json"), (".codex/config.toml", "codex-toml")])
+    else:
+        selfhosted_connection(target)
     return steps + [
-        (".mcp.json", "mcp-json"),
         (".claude/settings.json", settings_kind(target, preapprove)),
-        (".codex/config.toml", "codex-toml"),
         (".codex/hooks.json", "hooks-json"),
-        *((rel, "skill") for rel in skill_paths(target)),
+        *(
+            (rel, "skill-selfhosted" if platform == "selfhosted" else "skill")
+            for rel in skill_paths(target, selected)
+        ),
     ]
+
+
+def installation_kinds(receipt):
+    """Resolve the skill from the recorded platform; old receipts default to Cloud."""
+    platform = receipt.get("platform", "cloud")
+    if platform == "cloud":
+        return KINDS
+    if platform != "selfhosted":
+        raise ValueError("Invalid installation platform")
+    return {
+        **KINDS,
+        "skill-selfhosted": insert_file(
+            SELFHOSTED_SKILL, also=(SELFHOSTED_SKILL.replace("\n", "\r\n"),)
+        ),
+    }
+
+
+def selfhosted_connection(target):
+    """Validate owner-managed client entries without copying their private endpoints."""
+    claude_data = load(read(guard(target, ".mcp.json")))
+    codex_data = tomllib.loads(read(guard(target, ".codex/config.toml")) or "")
+    claude = member(claude_data, "mcpServers", dict, default={}).get("plane", {})
+    codex = member(codex_data, "mcp_servers", dict, default={}).get("plane", {})
+    urls = [entry.get("url") if isinstance(entry, dict) else None for entry in (claude, codex)]
+    if not isinstance(urls[0], str) or urls[0] != urls[1]:
+        raise ValueError(
+            "selfhosted requires matching owner-managed HTTPS plane MCP entries in both clients"
+        )
+    url = urls[0]
+    try:
+        parts = urlsplit(url)
+        valid = (
+            parts.scheme == "https"
+            and parts.hostname
+            and parts.port != 0
+            and "@" not in parts.netloc
+            and not parts.query
+            and not parts.fragment
+            and parts.hostname.lower().rstrip(".")
+            not in {"plane.so", "mcp.plane.so", "app.plane.so"}
+            and not any(ord(c) < 33 or ord(c) == 127 or c in '"\\' for c in url)
+        )
+    except ValueError:
+        valid = False
+    if not valid:
+        raise ValueError(
+            "selfhosted requires credential-free HTTPS endpoints outside Plane's hosted service"
+        )
 
 
 def reverted(target, receipt):
@@ -600,10 +669,11 @@ def reverted(target, receipt):
         raise ValueError("Invalid installation receipt")
     if not set(entries) <= PLANNED:
         raise ValueError("Invalid installation receipt")
+    kinds = installation_kinds(receipt)
     result = {}
     pending = receipt.get("pending") is True
     for rel, entry in entries.items():
-        if not isinstance(entry, dict) or entry.get("kind") not in KINDS:
+        if not isinstance(entry, dict) or entry.get("kind") not in kinds:
             raise ValueError("Invalid installation receipt")
         text = read(guard(target, rel))
         # An interrupted revert marks each entry once restored, and records the text it
@@ -620,7 +690,7 @@ def reverted(target, receipt):
         if text is None:
             raise Changed(f"{rel}: removed since installation")
         try:
-            result[rel] = KINDS[entry["kind"]][1](text, entry.get("created") is True)
+            result[rel] = kinds[entry["kind"]][1](text, entry.get("created") is True)
         except (ValueError, tomllib.TOMLDecodeError) as error:
             if unreached:
                 continue
@@ -659,12 +729,19 @@ def missing_values(text):
     return [name for name in SETTING_NAMES if not found.get(name)]
 
 
-def apply(target, values=None, toolchain=SOURCE, preapprove=True):
+def apply(target, values=None, toolchain=SOURCE, preapprove=True, platform=None):
     target = target.resolve(strict=True)
     receipt_path = guard(target, RECEIPT)
     resumed = None
+    metadata = {}
+    if platform not in (None, "cloud", "selfhosted"):
+        raise ValueError("platform must be cloud or selfhosted")
     if receipt_path.exists():
         receipt = json.loads(receipt_path.read_text())
+        recorded_platform = receipt.get("platform", "cloud")
+        if platform is not None and platform != recorded_platform:
+            raise ValueError("Platform changed; revert, then apply again")
+        platform = recorded_platform
         if receipt.get("reverting") is True:
             raise ValueError("A revert was interrupted; run revert again to finish it")
         if receipt.get("pending") is not True:
@@ -683,12 +760,16 @@ def apply(target, values=None, toolchain=SOURCE, preapprove=True):
                 f"Keeping the recorded pre-approval choice ({recorded}) from the interrupted "
                 "run; revert, then apply again to change it."
             )
+    platform = platform or "cloud"
+    if platform == "selfhosted":
+        metadata = {"platform": platform}
+    kinds = installation_kinds(metadata)
     changes, entries = {}, {}
     if resumed is None:
-        for rel, kind in plan(target, preapprove):
+        for rel, kind in plan(target, preapprove, platform):
             old = read(guard(target, rel))
             try:
-                changes[rel] = KINDS[kind][0](old)
+                changes[rel] = kinds[kind][0](old)
             except (ValueError, tomllib.TOMLDecodeError) as error:
                 raise ValueError(f"{rel}: {error}") from None
             entries[rel] = {"kind": kind, "created": old is None, "before": fingerprint(old)}
@@ -716,12 +797,12 @@ def apply(target, values=None, toolchain=SOURCE, preapprove=True):
             old = read(guard(target, rel))
             if old is not None and fingerprint(old) != entry.get("before", False):
                 try:
-                    KINDS[entry["kind"]][1](old, entry.get("created") is True)
+                    kinds[entry["kind"]][1](old, entry.get("created") is True)
                     continue  # written, but the receipt was not marked before the crash
                 except (ValueError, tomllib.TOMLDecodeError):
                     entry["created"] = False
             try:
-                changes[rel] = KINDS[entry["kind"]][0](old)
+                changes[rel] = kinds[entry["kind"]][0](old)
             except (ValueError, tomllib.TOMLDecodeError) as error:
                 raise ValueError(f"{rel}: {error}") from None
         done = {k: v for k, v in entries.items() if v.get("done") is True}
@@ -732,7 +813,7 @@ def apply(target, values=None, toolchain=SOURCE, preapprove=True):
     seeded = None if local.exists() else local_env(toolchain, values or {})
     # The pending receipt goes first, so a crash or OSError midway leaves something revert
     # (or a repeat apply) can finish from; the final receipt replaces it last.
-    receipt = {"version": 1, "directories": created, "entries": entries}
+    receipt = {"version": 1, "directories": created, "entries": entries, **metadata}
     write(receipt_path, json.dumps({**receipt, "pending": True}, indent=2) + "\n")
     for rel, text in changes.items():
         write(target / rel, text)
@@ -850,6 +931,8 @@ def label(target, env=None, client=None):
         raise ValueError("A revert was interrupted; run revert again to finish it")
     if receipt.get("pending") is True:
         raise ValueError("Installation was interrupted; run apply again to finish it")
+    if receipt.get("platform") == "selfhosted":
+        raise ValueError("For selfhosted label setup, use the configured self-hosted MCP server")
     outdated(target, receipt)
     base, workspace, project, key = settings(target, os.environ if env is None else env)
     request = (client or http_client)(base, key)
@@ -993,6 +1076,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("operation", choices=["apply", "revert", "label"])
     parser.add_argument("target", type=Path, help="target project checkout")
+    parser.add_argument(
+        "--platform",
+        choices=("cloud", "selfhosted"),
+        help="apply only: target platform (default cloud)",
+    )
     parser.add_argument("--url", help="hosted MCP endpoint written to config/local.env")
     parser.add_argument("--workspace", help="workspace slug written to config/local.env")
     parser.add_argument("--project", help="project UUID written to config/local.env")
@@ -1009,7 +1097,12 @@ def main(argv=None):
                 "PLANE_WORKSPACE": args.workspace,
                 "PLANE_PROJECT": args.project,
             }
-            apply(args.target, values, preapprove=not args.no_preapprove)
+            apply(
+                args.target,
+                values,
+                preapprove=not args.no_preapprove,
+                platform=args.platform,
+            )
         elif args.operation == "label":
             label(args.target)
         else:
