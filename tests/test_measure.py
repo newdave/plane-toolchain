@@ -7,6 +7,7 @@ import re
 import pytest
 from plane_toolchain import measure
 from plane_toolchain.connection import ToolError
+from plane_toolchain.facade import INSTRUCTIONS
 
 PROJECT = "11111111-1111-4111-8111-111111111111"
 TASK_ID = "22222222-2222-4222-8222-222222222222"
@@ -108,6 +109,7 @@ def test_measure_skips_plan_section_without_pages():
     assert names == [
         "hosted tool schemas",
         "plane-tasks skill",
+        "facade instructions",
         "task create request",
         "high-priority tasks",
         "totals by state",
@@ -120,9 +122,10 @@ def test_measure_skips_plan_section_without_pages():
 def test_measure_plan_section_with_pages():
     fake = Fake()
     rows = run(measure.measure(fake.call, PROJECT, "PTC-7", page=PAGE, child_page=CHILD))
-    assert rows[-1]["scenario"] == "plan section"
+    assert rows[-3]["scenario"] == "plan section"
     pages = [a for name, a in fake.calls if name == "page"]
     assert pages == [
+        {"action": "retrieve", "project_id": PROJECT, "page_id": PAGE},
         {"action": "retrieve", "project_id": PROJECT, "page_id": PAGE},
         {"action": "retrieve", "project_id": PROJECT, "page_id": PAGE},
         {"action": "retrieve", "project_id": PROJECT, "page_id": CHILD},
@@ -214,7 +217,8 @@ def test_baseline_scenarios_count_payloads_without_sending_writes():
     assert indexed["hosted tool schemas"]["wide_bytes"] == measure.result_bytes(
         {"tools": [{"name": "workitem", "inputSchema": {"type": "object"}}]}
     )
-    assert indexed["Page read"]["lean_bytes"] == len("<h2>Context</h2><p>body</p>".encode())
+    shown = {"name": None, "description": "## Context\n\nbody"}
+    assert indexed["Page read"]["lean_bytes"] == measure.result_bytes(shown)
     assert indexed["Page section update request"]["wide_bytes"] > 100
     assert indexed["task create request"]["wide_bytes"] > 100
     assert indexed["plane-tasks skill"]["wide_bytes"] > 0
@@ -222,8 +226,8 @@ def test_baseline_scenarios_count_payloads_without_sending_writes():
         args.get("action") in measure.READ_ACTIONS or name == "tools/list"
         for name, args in fake.calls
     )
-    assert indexed["hosted tool schemas"]["lean_bytes"] is None
-    assert indexed["task create request"]["saved_percent"] is None
+    assert indexed["plane-tasks skill"]["lean_bytes"] is None
+    assert indexed["plane-tasks skill"]["saved_percent"] is None
 
 
 def test_meter_refuses_tools_list_with_arguments():
@@ -259,7 +263,11 @@ def test_section_write_estimate_preserves_sibling_sections_and_wrappers(monkeypa
 
     monkeypatch.setattr(measure, "result_bytes", capture)
     run(measure.measure(call, PROJECT, "PTC-7", page=PAGE))
-    payload = next(value for value in measured if value.get("name") == "page")
+    payload = next(
+        value
+        for value in measured
+        if value.get("name") == "page" and "description_html" in value["arguments"]
+    )
     assert payload["arguments"]["description_html"] == (
         "<div><h2>First</h2><p>Updated measurement section.</p><h2>Second</h2><p>Keep</p></div>"
     )
@@ -268,5 +276,88 @@ def test_section_write_estimate_preserves_sibling_sections_and_wrappers(monkeypa
 def test_baseline_only_without_page_performs_only_schema_read():
     fake = Fake()
     rows = run(measure.measure(fake.call, PROJECT, "PTC-7", baseline_only=True))
-    assert len(rows) == 3
+    assert len(rows) == 4
     assert fake.calls == [("tools/list", {})]
+
+
+def test_facade_rows_carry_a_lean_side_and_baselines_have_none():
+    rows = run(measure.measure(Fake().call, PROJECT, "PTC-7", page=PAGE))
+    indexed = {r["scenario"]: r for r in rows}
+    listing = run(measure.facade_listing())
+    assert indexed["hosted tool schemas"]["lean_bytes"] == measure.result_bytes(listing)
+    assert {t["name"] for t in listing["tools"]} >= {"task", "page", "comment", "relation", "raw"}
+    for name in ("task create request", "Page section update request", "Page read"):
+        assert indexed[name]["lean_bytes"] > 0
+        assert indexed[name]["saved_percent"] is not None
+    for name in ("plane-tasks skill", "facade instructions"):
+        assert indexed[name]["wide_bytes"] > 0
+        assert indexed[name]["lean_bytes"] is None
+        assert indexed[name]["saved_percent"] is None
+    assert indexed["facade instructions"]["wide_bytes"] == len(INSTRUCTIONS.encode())
+
+
+def test_task_create_lean_side_is_the_facade_call_payload():
+    rows = run(measure.measure(Fake().call, PROJECT, "PTC-7"))
+    lean = next(r for r in rows if r["scenario"] == "task create request")["lean_bytes"]
+    payload = measure.facade_call(
+        "task",
+        "create",
+        name="Measurement example",
+        priority="medium",
+        markdown=(
+            "## Context\n\nMeasure a task creation.\n\n## Scope\n\n- Example scope.\n\n"
+            "## Acceptance\n\n- Example acceptance."
+        ),
+    )
+    assert lean == measure.result_bytes(payload)
+
+
+def test_session_totals_report_both_schema_loading_modes_without_writes():
+    fake = Fake()
+    rows = run(measure.measure(fake.call, PROJECT, "PTC-7", page=PAGE))
+    indexed = {r["scenario"]: r for r in rows}
+    start = indexed["session total, schemas loaded at start"]
+    demand = indexed["session total, schemas loaded on demand"]
+    for total in (start, demand):
+        assert total["wide_bytes"] > 0 and total["lean_bytes"] > 0
+        assert (
+            total["saved_percent"]
+            == measure.row("x", total["wide_bytes"], total["lean_bytes"])["saved_percent"]
+        )
+    assert demand["lean_bytes"] < start["lean_bytes"]
+    assert demand["wide_bytes"] <= start["wide_bytes"]
+    assert all(
+        args.get("action") in measure.READ_ACTIONS or name == "tools/list"
+        for name, args in fake.calls
+    )
+    assert not UUID.search(json.dumps(rows))
+
+
+def test_baseline_only_prints_no_session_totals_and_makes_no_task_calls():
+    fake = Fake()
+    rows = run(measure.measure(fake.call, PROJECT, "PTC-7", page=PAGE, baseline_only=True))
+    assert not any(r["scenario"].startswith("session total") for r in rows)
+    assert not any(name == "workitem" for name, _ in fake.calls)
+
+
+def test_session_reads_the_acceptance_section_with_a_sparse_task_read():
+    fake = Fake()
+    run(measure.measure(fake.call, PROJECT, "PTC-7", page=PAGE))
+    sections = [a for name, a in fake.calls if a.get("fields", "").startswith("description_html")]
+    assert sections
+
+
+def test_meter_refuses_every_facade_verb_write():
+    fake = Fake()
+    meter = measure.Meter(fake.call)
+    for action in ("patch", "start", "finish", "add"):
+        with pytest.raises(ToolError, match="Measurement is read-only"):
+            run(meter("page", {"action": action}))
+    assert fake.calls == []
+
+
+def test_largest_section_picks_the_biggest_uniquely_titled_section():
+    html = "<h2>A</h2><p>x</p><h2>B</h2><p>longer body here</p><h2>A</h2><p>dup</p>"
+    assert measure.largest_section(html) == ("B", "longer body here")
+    with pytest.raises(ToolError, match="needs a heading"):
+        measure.largest_section("<p>none</p>")
