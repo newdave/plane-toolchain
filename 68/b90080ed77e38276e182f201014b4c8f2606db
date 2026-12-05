@@ -1,0 +1,27 @@
+.github/workflows/release.yml
+  s_2cf2aa3af99592::t_7affbb574235d2 6-8,46-47,61-64
+CHANGELOG.md
+  s_2cf2aa3af99592::t_c50c213095933a 11-12
+CONTRIBUTING.md
+  s_2cf2aa3af99592::t_00f09d288cd660 31-34
+scripts/build-release-archives.sh
+  s_2cf2aa3af99592::t_440711730022a7 1-72
+tests/test_release_archives.py
+  s_2cf2aa3af99592::t_c161f81cb948ca 1-101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "68b90080ed77e38276e182f201014b4c8f2606db",
+  "prompts": {},
+  "sessions": {
+    "s_2cf2aa3af99592": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a244d6-7837-70c3-9712-fe8cbfce80bb",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
