@@ -226,17 +226,13 @@ def test_skill_lean_reads_rules():
     assert "synced" not in text.lower()
 
 
-def test_skill_catalogues_every_hosted_tool():
+def test_skill_leaves_the_tool_catalogue_to_live_schemas():
     text = TEMPLATE.read_text()
-    tools = (
-        "collection customer customer_property customer_request cycle dashboard get_pql_reference "
-        "initiative intake label member milestone module page project project_estimate release "
-        "release_label release_tag state template view work_log workitem workitem_activity "
-        "workitem_attachment workitem_comment workitem_link workitem_property workitem_relation "
-        "workitem_subscriber workitem_type workspace"
-    ).split()
-    for tool in tools:
-        assert f"- `{tool}` (" in text, tool
+    assert "read its live schema" in text
+    assert "- `workitem` (" not in text
+    assert "### PQL quick reference" not in text
+    # The catalogue and the PQL reference duplicated the hosted server (PTC-201).
+    assert len(TEMPLATE.read_bytes()) <= 15_500
 
 
 def test_skill_is_plane_cloud_only():
@@ -276,7 +272,6 @@ def test_skill_teaches_tool_arguments_agents_guessed_wrong():
         "Omit `project_id`",
         "`parent_id`",
         "`currentUser()`",
-        "`isOverdue()`",
         "`dashboard get_charts`",
         "`transfer_workitems`",
     ):

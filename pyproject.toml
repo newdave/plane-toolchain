@@ -28,7 +28,7 @@ filterwarnings = ["error"]
 source = ["plane_toolchain", "scripts", "examples/github"]
 
 [tool.coverage.report]
-# Floor is the measured Cloud-only total (96.17% after the PTC-107 and PTC-109
+# Floor is the measured Cloud-only total (96.45% after the PTC-107 and PTC-109
 # script coverage follow-ups) rounded down. Raise it; never lower it.
 fail_under = 96
 

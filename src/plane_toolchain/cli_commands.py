@@ -133,8 +133,10 @@ def validate(namespace: argparse.Namespace) -> None:
             raise UsageError("measure needs an explicit --project")
         if not IDENTIFIER.fullmatch(namespace.task):
             raise UsageError("--task must be an identifier such as PTC-12")
-        if (namespace.page is None) != (namespace.child_page is None):
-            raise UsageError("Pass both --page and --child-page, or neither")
+        if namespace.baseline_only and namespace.child_page is not None:
+            raise UsageError("--baseline-only cannot be combined with --child-page")
+        if namespace.child_page is not None and namespace.page is None:
+            raise UsageError("--child-page requires --page")
         for option in ("page", "child_page"):
             value = getattr(namespace, option)
             if value is not None and not is_uuid(value):
@@ -169,7 +171,12 @@ async def measure_run(call: Call, project: str, namespace: argparse.Namespace) -
     from plane_toolchain import measure
 
     return await measure.measure(
-        call, project, namespace.task, namespace.page, namespace.child_page
+        call,
+        project,
+        namespace.task,
+        namespace.page,
+        namespace.child_page,
+        baseline_only=namespace.baseline_only,
     )
 
 
