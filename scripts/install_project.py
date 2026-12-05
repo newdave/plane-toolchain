@@ -11,10 +11,13 @@ Plane configuration; revert removes only what is still exactly as installed.
 """
 
 import argparse
+import getpass
 import hashlib
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import tomllib
@@ -1054,6 +1057,7 @@ def revert(target):
         return
     receipt = json.loads(receipt_path.read_text())
     changes = reverted(target, receipt)
+    remove_created_key(target, receipt)
     # Ignored local files (values, encrypted key, switch baseline) are the user's to delete.
     plane = target / ".plane"
     ours = {"plane.sh", ".gitignore", "install.json"}
@@ -1113,6 +1117,181 @@ def revert(target):
         print("Kept ignored local files in config/: " + ", ".join(kept_config))
 
 
+KEY_FILE = "config/plane.enc.env"
+KEY_PATTERN = re.compile(r"[A-Za-z0-9_.-]+")
+KEY_NOTE = (
+    "No Plane API key saved. Later, put PLANE_API_KEY in the environment of the process that "
+    "starts Plane, or encrypt it with sops into config/plane.enc.env (docs/project-install.md)."
+)
+SOPS_URL = "https://github.com/getsops/sops"
+SOPS_ARGS = ("--input-type", "dotenv", "--output-type", "dotenv")
+
+
+def user_config():
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+
+
+def age_key_file():
+    """The age key file plane.sh would use, or None. SOPS_AGE_KEY(_FILE) win."""
+    if os.environ.get("SOPS_AGE_KEY"):
+        return None
+    given = os.environ.get("SOPS_AGE_KEY_FILE")
+    if given:
+        return Path(given) if Path(given).is_file() else None
+    for path in (
+        user_config() / "sops/age/keys.txt",
+        Path.home() / "Library/Application Support/sops/age/keys.txt",
+    ):
+        if path.is_file():
+            return path
+    return None
+
+
+def have_age_key():
+    return bool(os.environ.get("SOPS_AGE_KEY")) or age_key_file() is not None
+
+
+def sops_env():
+    env = dict(os.environ)
+    found = age_key_file()
+    if found and not env.get("SOPS_AGE_KEY"):
+        env["SOPS_AGE_KEY_FILE"] = str(found)
+    return env
+
+
+def decrypt_key(path):
+    """PLANE_API_KEY held by an encrypted dotenv file, or None. Never prints it."""
+    sops = shutil.which("sops")
+    if not sops or not have_age_key():
+        return None
+    done = subprocess.run(  # noqa: S603
+        [sops, "decrypt", *SOPS_ARGS, str(path)],
+        capture_output=True,
+        text=True,
+        env=sops_env(),
+        check=False,
+    )
+    if done.returncode != 0:
+        return None
+    for line in done.stdout.splitlines():
+        if line.startswith("PLANE_API_KEY=") and len(line) > len("PLANE_API_KEY="):
+            return line.split("=", 1)[1]
+    return None
+
+
+def key_resolves(target):
+    if os.environ.get("PLANE_API_KEY"):
+        return True
+    paths = (
+        target / "config/plane.enc.env",
+        target / ".plane/plane.enc.env",
+        user_config() / "plane-toolchain/plane.enc.env",
+    )
+    return any(p.is_file() and decrypt_key(p) for p in paths)
+
+
+def create_age_key():
+    path = user_config() / "sops/age/keys.txt"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    done = subprocess.run(  # noqa: S603
+        [shutil.which("age-keygen"), "-o", str(path)], capture_output=True, text=True, check=False
+    )
+    if done.returncode != 0:
+        raise ValueError("age-keygen failed; no key created")
+    path.chmod(0o600)
+    print(f"Created an age key at {path}")
+
+
+def age_recipient():
+    env = os.environ.get("SOPS_AGE_KEY")
+    found = age_key_file()
+    text = env if env else (found.read_text() if found else "")
+    done = subprocess.run(  # noqa: S603
+        [shutil.which("age-keygen"), "-y"], input=text, capture_output=True, text=True, check=False
+    )
+    recipient = done.stdout.strip().splitlines()[-1] if done.stdout.strip() else ""
+    if done.returncode != 0 or not recipient.startswith("age1"):
+        raise ValueError("Could not derive an age recipient; no key saved")
+    return recipient
+
+
+def save_key(target, key):
+    """Encrypt the key into config/plane.enc.env; True when the installer created the file."""
+    sops = shutil.which("sops")
+    if not sops:
+        print(f"sops not found, so no key was saved. Install it from {SOPS_URL}. {KEY_NOTE}")
+        return False
+    if not have_age_key():
+        if not shutil.which("age-keygen"):
+            print(f"No age key and no age-keygen found, so no key was saved. {KEY_NOTE}")
+            return False
+        if input("No age key found. Create one now? [y/N] ").strip().lower() not in ("y", "yes"):
+            print(KEY_NOTE)
+            return False
+        create_age_key()
+    destination = guard(target, KEY_FILE)
+    if destination.exists():
+        print(f"{KEY_FILE} already exists; left unchanged. {KEY_NOTE}")
+        return False
+    done = subprocess.run(  # noqa: S603
+        [
+            sops,
+            "encrypt",
+            "--age",
+            age_recipient(),
+            *SOPS_ARGS,
+            "/dev/stdin",
+        ],
+        input=f"PLANE_API_KEY={key}\n",
+        capture_output=True,
+        text=True,
+        env=sops_env(),
+        check=False,
+    )
+    if done.returncode != 0 or not done.stdout:
+        raise ValueError("sops could not encrypt the key; nothing saved")
+    write(destination, done.stdout, mode=0o600)
+    destination.chmod(0o600)
+    if decrypt_key(destination) != key:
+        destination.unlink()
+        raise ValueError("The encrypted key did not decrypt to the same value; nothing saved")
+    print(f"Saved encrypted key to {KEY_FILE}")
+    return True
+
+
+def offer_key(target, interactive):
+    """Optionally store the API key encrypted; never prompt without a terminal."""
+    if key_resolves(target):
+        return
+    if not interactive:
+        print(KEY_NOTE)
+        return
+    key = getpass.getpass("Paste your Plane API key (input hidden, Enter to skip): ").strip()
+    if not key:
+        print(KEY_NOTE)
+        return
+    if not KEY_PATTERN.fullmatch(key):
+        print(f"The key has characters a Plane API key does not use; nothing saved. {KEY_NOTE}")
+        return
+    try:
+        created = save_key(target, key)
+    except ValueError as error:
+        print(error)
+        return
+    if created:
+        receipt_path = guard(target, RECEIPT)
+        receipt = json.loads(receipt_path.read_text())
+        write(receipt_path, json.dumps({**receipt, "encrypted_key": KEY_FILE}, indent=2) + "\n")
+
+
+def remove_created_key(target, receipt):
+    """Delete the encrypted key only when the receipt says the installer created it."""
+    if receipt.get("encrypted_key") == KEY_FILE:
+        path = guard(target, KEY_FILE)
+        if path.is_file() and not path.is_symlink():
+            path.unlink()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("operation", choices=["apply", "revert", "label"])
@@ -1130,6 +1309,11 @@ def main(argv=None):
         action="store_true",
         help="apply only: do not add plane to enabledMcpjsonServers in .claude/settings.json",
     )
+    parser.add_argument(
+        "--no-key-prompt",
+        action="store_true",
+        help="apply only: never ask for the Plane API key",
+    )
     args = parser.parse_args(argv)
     try:
         if args.operation == "apply":
@@ -1143,6 +1327,10 @@ def main(argv=None):
                 values,
                 preapprove=not args.no_preapprove,
                 platform=args.platform,
+            )
+            offer_key(
+                args.target.resolve(strict=True),
+                not args.no_key_prompt and sys.stdin.isatty(),
             )
         elif args.operation == "label":
             label(args.target)
