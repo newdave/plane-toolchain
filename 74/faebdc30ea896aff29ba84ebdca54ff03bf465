@@ -1,0 +1,27 @@
+docs/decisions/0007-local-mcp-facade.md
+  s_2cf2aa3af99592::t_adf15b57cb58ac 1-78
+docs/agent-workflow.md
+  s_2cf2aa3af99592::t_adf15b57cb58ac 11,57,59
+docs/decisions/0006-hard-cutover-to-plane-cloud-pro.md
+  s_2cf2aa3af99592::t_adf15b57cb58ac 3-4
+AGENTS.md
+  s_2cf2aa3af99592::t_adf15b57cb58ac 7,9
+CHANGELOG.md
+  s_2cf2aa3af99592::t_adf15b57cb58ac 23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "74faebdc30ea896aff29ba84ebdca54ff03bf465",
+  "prompts": {},
+  "sessions": {
+    "s_2cf2aa3af99592": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a244d6-7837-70c3-9712-fe8cbfce80bb",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
