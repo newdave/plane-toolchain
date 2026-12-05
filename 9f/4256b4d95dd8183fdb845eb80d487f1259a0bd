@@ -1,0 +1,43 @@
+SUPPORT.md
+  s_2cf2aa3af99592::t_5848a6035fa58e 1-19
+.github/ISSUE_TEMPLATE/config.yml
+  s_2cf2aa3af99592::t_5848a6035fa58e 1-8
+.github/ISSUE_TEMPLATE/bug_report.yml
+  s_2cf2aa3af99592::t_5848a6035fa58e 1-56
+CHANGELOG.md
+  s_2cf2aa3af99592::t_5848a6035fa58e 13-14
+SECURITY.md
+  s_2cf2aa3af99592::t_5848a6035fa58e 5-6
+docs/configuration.md
+  s_2cf2aa3af99592::t_5848a6035fa58e 70
+.github/CODEOWNERS
+  s_2cf2aa3af99592::t_5848a6035fa58e 1-2
+CODE_OF_CONDUCT.md
+  s_2cf2aa3af99592::t_5848a6035fa58e 1-24
+.github/ISSUE_TEMPLATE/feature_request.yml
+  s_2cf2aa3af99592::t_5848a6035fa58e 1-30
+docs/agent-workflow.md
+  s_2cf2aa3af99592::t_5848a6035fa58e 52
+README.md
+  s_2cf2aa3af99592::t_5848a6035fa58e 3,5-7,10-11,34-36,39-49
+CONTRIBUTING.md
+  s_2cf2aa3af99592::t_5848a6035fa58e 3-4,21
+docs/cli.md
+  s_2cf2aa3af99592::t_5848a6035fa58e 3,100-104,193,195-200,209
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9f4256b4d95dd8183fdb845eb80d487f1259a0bd",
+  "prompts": {},
+  "sessions": {
+    "s_2cf2aa3af99592": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a244d6-7837-70c3-9712-fe8cbfce80bb",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
