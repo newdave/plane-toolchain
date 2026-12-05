@@ -379,11 +379,11 @@ def test_task_update_readback_mismatch_exits_5(tmp_path):
     assert err.startswith("plane: write not confirmed")
 
 
-def test_comment_add_reads_file_and_confirms_by_listing(tmp_path):
+def test_comment_add_reads_file_and_confirms_response(tmp_path):
     path = tmp_path / "c.html"
     path.write_text("<p>hi</p>", encoding="utf-8")
-    created = {"id": "c1"}
-    fake = Fake([created, {"results": [{"id": "c0"}, {"id": "c1"}]}])
+    created = {"id": "c1", "comment_html": "<p>hi</p>"}
+    fake = Fake([created])
     code, out, _ = run(["comment", "add", OTHER, "--file", str(path)], fake, tmp_path)
     assert code == 0
     assert fake.calls == [
@@ -396,17 +396,13 @@ def test_comment_add_reads_file_and_confirms_by_listing(tmp_path):
                 "comment_html": "<p>hi</p>",
             },
         ),
-        (
-            "workitem_comment",
-            {"action": "list", "project_id": PROJECT, "workitem_id": OTHER, "per_page": 100},
-        ),
     ]
     assert json.loads(out) == created
 
 
 def test_comment_add_from_stdin(tmp_path, monkeypatch):
     monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO("<p>é</p>".encode())))
-    fake = Fake([{"id": "c1"}, [{"id": "c1"}]])
+    fake = Fake([{"id": "c1", "comment_html": "<p>é</p>"}])
     code, _, _ = run(["comment", "add", OTHER, "--file", "-"], fake, tmp_path)
     assert code == 0
     assert fake.calls[0][1]["comment_html"] == "<p>é</p>"
@@ -457,24 +453,18 @@ def test_writes_are_not_retried(tmp_path):
     assert [c[1]["action"] for c in fake.calls] == ["update"]
 
 
-def test_comment_add_follows_pages_to_find_the_comment(tmp_path):
-    page1 = {"results": [{"id": "c0"}], "next_page_results": True, "next_cursor": "n1"}
-    page2 = {"results": [{"id": "c1"}], "next_page_results": False}
-    fake = Fake([{"id": "c1"}, page1, page2])
+def test_comment_add_accepts_server_paragraph_wrapping(tmp_path):
+    fake = Fake([{"id": "c1", "comment_html": "<p>x</p>"}])
     code, _, _ = run(["comment", "add", OTHER, "--html", "x"], fake, tmp_path)
     assert code == 0
-    listed = [c[1] for c in fake.calls[1:]]
-    assert listed[0]["per_page"] == 100
-    assert "cursor" not in listed[0]
-    assert listed[1]["cursor"] == "n1"
+    assert len(fake.calls) == 1
 
 
-def test_comment_add_page_cap_stops_the_loop(tmp_path):
-    page = {"results": [{"id": "c0"}], "next_page_results": True, "next_cursor": "n"}
-    fake = Fake([{"id": "c1"}] + [page] * 60)
+def test_comment_add_missing_body_fails_without_listing(tmp_path):
+    fake = Fake([{"id": "c1"}])
     code, _, _ = run(["comment", "add", OTHER, "--html", "x"], fake, tmp_path)
     assert code == 5
-    assert len(fake.calls) == 1 + 50
+    assert len(fake.calls) == 1
 
 
 def test_comment_list_passes_paging(tmp_path):

@@ -1,0 +1,94 @@
+import pytest
+from plane_toolchain.markdown import (
+    to_html,
+    to_markdown,
+    check_layout,
+    headings,
+    replace_section,
+    structure,
+)
+
+
+@pytest.mark.parametrize(
+    "sample",
+    [
+        "## Heading",
+        "* Outer\n  * Inner",
+        "1. One\n2. Two",
+        "`x < y`",
+        "```\nx < y\n```",
+        "**bold**",
+        "[link](https://example.com)",
+        "| A |\n| --- |\n| B |",
+    ],
+)
+def test_subset_round_trip(sample):
+    assert to_markdown(to_html(sample)) == sample
+
+
+@pytest.mark.parametrize(
+    ("sample", "construct"),
+    [
+        ("> quote", "blockquote"),
+        ("*emphasis*", "em"),
+        ("![alt](https://example.com/a.png)", "img"),
+        ("---", "hr"),
+    ],
+)
+def test_unsupported_construct_names_tag(sample, construct):
+    with pytest.raises(ValueError, match=construct):
+        to_html(sample)
+
+
+def test_html_is_escaped():
+    html = to_html("<script>alert(1)</script>")
+    assert "<script>" not in html
+    assert "&lt;script&gt;" in html
+
+
+def test_layout_required_optional_duplicate_unknown_order():
+    assert not check_layout(
+        ["Context", "Files", "Scope", "Preconditions", "Acceptance", "Dependencies", "Notes"]
+    )
+    assert "Acceptance" in " ".join(check_layout(["Context", "Scope"]))
+    assert "Duplicate" in " ".join(check_layout(["Context", "Scope", "Scope", "Acceptance"]))
+    assert "Other" in " ".join(check_layout(["Context", "Scope", "Acceptance", "Other"]))
+    assert "order" in " ".join(check_layout(["Scope", "Context", "Acceptance"]))
+
+
+def test_headings_parse_html():
+    assert headings("<h2>Context</h2><h3>nested</h3><h2>Scope</h2>") == ["Context", "Scope"]
+
+
+def test_replace_preserves_other_sections_structure():
+    old = '<h2 class="x">Context</h2><p>A <strong>B</strong></p><h2>Scope</h2><ul><li>C</li></ul><h2>Acceptance</h2><p>Old</p><h2>Notes</h2><custom>x</custom>'
+    new = replace_section(old, "Acceptance", "<ul><li>New</li></ul>")
+    assert "<p>Old</p>" not in new
+    assert "<ul><li>New</li></ul>" in new
+    assert structure(new[: new.index("<h2>Acceptance")]) == structure(
+        old[: old.index("<h2>Acceptance")]
+    )
+    assert "<custom>x</custom>" in new
+
+
+@pytest.mark.parametrize("html", ["<h2>Other</h2>", "<h2>Scope</h2><h3>Scope</h3>"])
+def test_replace_refuses_missing_duplicate(html):
+    with pytest.raises(ValueError):
+        replace_section(html, "Scope", "<p>x</p>")
+
+
+def test_structure_accepts_editor_attributes_and_list_paragraphs():
+    assert structure("<ul><li>Text</li></ul>") == structure(
+        '<ul data-id="x"><li><p class="editor">Text</p></li></ul>'
+    )
+    assert structure("<ul><li>Text</li></ul>") != structure("<ol><li>Text</li></ol>")
+
+
+def test_structure_normalizes_equivalent_bold_and_table_containers():
+    assert structure("<b>x</b>") == structure("<strong>x</strong>")
+    assert structure("<table><tr><td>x</td></tr></table>") == structure(
+        "<table><tbody><tr><td>x</td></tr></tbody></table>"
+    )
+    assert structure('<image-component src="one"></image-component>') != structure(
+        '<image-component src="two"></image-component>'
+    )
