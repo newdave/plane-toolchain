@@ -1,9 +1,10 @@
 [tools]
 python = "3.14.10"
-uv = "0.13.8"
+uv = "0.13.13"
 actionlint = "1.7.12"
-shellcheck = "0.11.0"
-"aqua:zizmorcore/zizmor" = "1.32.0"
+shellcheck = "0.12.0"
+shfmt = "3.15.0"
+"aqua:zizmorcore/zizmor" = "1.33.1"
 
 [env]
 # uv follows the mise interpreter, so .venv matches CI; one pin, updated by Renovate

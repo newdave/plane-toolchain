@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import io
 import json
 import logging
@@ -49,11 +50,22 @@ def run(argv, fake, tmp, env=ENV):
 
 
 def test_task_list_calls_workitem_list_and_prints_json(tmp_path):
-    result = {"results": [{"id": "a"}]}
+    result = {"results": [{"name": "Task", "state": None, "priority": "high"}]}
     fake = Fake([result])
     code, out, _ = run(["task", "list"], fake, tmp_path)
     assert code == 0
-    assert fake.calls == [("workitem", {"action": "list", "project_id": PROJECT})]
+    assert fake.calls == [
+        (
+            "workitem",
+            {
+                "action": "list",
+                "project_id": PROJECT,
+                "fields": "name,state,priority",
+                "expand": "state",
+                "per_page": 100,
+            },
+        )
+    ]
     assert json.loads(out) == result
 
 
@@ -68,6 +80,7 @@ def test_task_list_passes_pql_and_fields(tmp_path):
                 "project_id": PROJECT,
                 "pql": 'priority = "high"',
                 "fields": "id,name",
+                "per_page": 100,
             },
         )
     ]
@@ -80,12 +93,12 @@ def test_measure_requires_explicit_project(tmp_path):
     assert "--project" in err
 
 
-def test_measure_rejects_one_page_option(tmp_path):
+def test_measure_rejects_child_without_parent(tmp_path):
     fake = Fake()
-    argv = ["measure", "--project", PROJECT, "--task", "PTC-7", "--page", PROJECT]
+    argv = ["measure", "--project", PROJECT, "--task", "PTC-7", "--child-page", PROJECT]
     code, _, err = run(argv, fake, tmp_path)
     assert (code, fake.entered) == (2, 0)
-    assert "--page and --child-page" in err
+    assert "--child-page requires --page" in err
 
 
 def test_measure_rejects_non_identifier_task(tmp_path):
@@ -101,6 +114,8 @@ def test_task_list_passes_paging(tmp_path):
         "action": "list",
         "project_id": PROJECT,
         "per_page": 5,
+        "fields": "name,state,priority",
+        "expand": "state",
         "cursor": "c",
     }
 
@@ -112,25 +127,44 @@ def test_task_list_passes_a_pql_filter_unchanged(tmp_path):
         "action": "list",
         "project_id": PROJECT,
         "pql": 'priority = "urgent"',
+        "fields": "name,state,priority",
+        "expand": "state",
+        "per_page": 100,
     }
 
 
 def test_task_show_resolves_lowercase_identifier(tmp_path):
-    fake = Fake([{"project": OTHER, "id": W1}, {"id": W1}])
+    fake = Fake([{"name": "Task", "state": None, "priority": "high", "project": OTHER}])
     code, out, _ = run(["task", "show", "ptc-12"], fake, tmp_path)
     assert code == 0
     assert fake.calls == [
-        ("workitem", {"action": "retrieve_by_identifier", "workitem_identifier": "PTC-12"}),
-        ("workitem", {"action": "retrieve", "project_id": OTHER, "workitem_id": W1}),
+        (
+            "workitem",
+            {
+                "action": "retrieve_by_identifier",
+                "workitem_identifier": "PTC-12",
+                "fields": "name,state,priority,project",
+                "expand": "state",
+            },
+        )
     ]
-    assert json.loads(out) == {"id": W1}
+    assert json.loads(out) == {"name": "Task", "state": None, "priority": "high"}
 
 
 def test_task_show_uuid_uses_default_project(tmp_path):
-    fake = Fake([{"id": "x"}])
+    fake = Fake([{"name": "Task"}])
     run(["task", "show", OTHER], fake, tmp_path)
     assert fake.calls == [
-        ("workitem", {"action": "retrieve", "project_id": PROJECT, "workitem_id": OTHER})
+        (
+            "workitem",
+            {
+                "action": "retrieve",
+                "project_id": PROJECT,
+                "workitem_id": OTHER,
+                "fields": "name,state,priority",
+                "expand": "state",
+            },
+        )
     ]
 
 
@@ -346,11 +380,11 @@ def test_task_update_readback_mismatch_exits_5(tmp_path):
     assert err.startswith("plane: write not confirmed")
 
 
-def test_comment_add_reads_file_and_confirms_by_listing(tmp_path):
+def test_comment_add_reads_file_and_confirms_response(tmp_path):
     path = tmp_path / "c.html"
     path.write_text("<p>hi</p>", encoding="utf-8")
-    created = {"id": "c1"}
-    fake = Fake([created, {"results": [{"id": "c0"}, {"id": "c1"}]}])
+    created = {"id": "c1", "comment_html": "<p>hi</p>"}
+    fake = Fake([created])
     code, out, _ = run(["comment", "add", OTHER, "--file", str(path)], fake, tmp_path)
     assert code == 0
     assert fake.calls == [
@@ -363,17 +397,13 @@ def test_comment_add_reads_file_and_confirms_by_listing(tmp_path):
                 "comment_html": "<p>hi</p>",
             },
         ),
-        (
-            "workitem_comment",
-            {"action": "list", "project_id": PROJECT, "workitem_id": OTHER, "per_page": 100},
-        ),
     ]
     assert json.loads(out) == created
 
 
 def test_comment_add_from_stdin(tmp_path, monkeypatch):
     monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO("<p>é</p>".encode())))
-    fake = Fake([{"id": "c1"}, [{"id": "c1"}]])
+    fake = Fake([{"id": "c1", "comment_html": "<p>é</p>"}])
     code, _, _ = run(["comment", "add", OTHER, "--file", "-"], fake, tmp_path)
     assert code == 0
     assert fake.calls[0][1]["comment_html"] == "<p>é</p>"
@@ -409,7 +439,10 @@ def test_comment_list_calls_workitem_comment_list(tmp_path):
     code, out, _ = run(["comment", "list", OTHER], fake, tmp_path)
     assert code == 0
     assert fake.calls == [
-        ("workitem_comment", {"action": "list", "project_id": PROJECT, "workitem_id": OTHER})
+        (
+            "workitem_comment",
+            {"action": "list", "project_id": PROJECT, "workitem_id": OTHER, "per_page": 100},
+        )
     ]
     assert json.loads(out) == [{"id": "c1"}]
 
@@ -421,24 +454,18 @@ def test_writes_are_not_retried(tmp_path):
     assert [c[1]["action"] for c in fake.calls] == ["update"]
 
 
-def test_comment_add_follows_pages_to_find_the_comment(tmp_path):
-    page1 = {"results": [{"id": "c0"}], "next_page_results": True, "next_cursor": "n1"}
-    page2 = {"results": [{"id": "c1"}], "next_page_results": False}
-    fake = Fake([{"id": "c1"}, page1, page2])
+def test_comment_add_accepts_server_paragraph_wrapping(tmp_path):
+    fake = Fake([{"id": "c1", "comment_html": "<p>x</p>"}])
     code, _, _ = run(["comment", "add", OTHER, "--html", "x"], fake, tmp_path)
     assert code == 0
-    listed = [c[1] for c in fake.calls[1:]]
-    assert listed[0]["per_page"] == 100
-    assert "cursor" not in listed[0]
-    assert listed[1]["cursor"] == "n1"
+    assert len(fake.calls) == 1
 
 
-def test_comment_add_page_cap_stops_the_loop(tmp_path):
-    page = {"results": [{"id": "c0"}], "next_page_results": True, "next_cursor": "n"}
-    fake = Fake([{"id": "c1"}] + [page] * 60)
+def test_comment_add_missing_body_fails_without_listing(tmp_path):
+    fake = Fake([{"id": "c1"}])
     code, _, _ = run(["comment", "add", OTHER, "--html", "x"], fake, tmp_path)
     assert code == 5
-    assert len(fake.calls) == 1 + 50
+    assert len(fake.calls) == 1
 
 
 def test_comment_list_passes_paging(tmp_path):
@@ -482,8 +509,8 @@ def relations(kind, *ids):
 PLAN_PAGE = {"id": PAGE, "name": "Plan", "access": 1, "description_html": "<p>x</p>"}
 
 
-def test_page_create_private_by_default_and_rereads(tmp_path):
-    fake = Fake([{"id": PAGE, "name": "Plan"}, PLAN_PAGE])
+def test_page_create_private_by_default_verifies_response(tmp_path):
+    fake = Fake([PLAN_PAGE])
     code, out, _ = run(["page", "create", "--name", "Plan", "--html", "<p>x</p>"], fake, tmp_path)
     assert code == 0
     assert fake.calls == [
@@ -497,13 +524,12 @@ def test_page_create_private_by_default_and_rereads(tmp_path):
                 "access": 1,
             },
         ),
-        ("page", {"action": "retrieve", "project_id": PROJECT, "page_id": PAGE}),
     ]
     assert json.loads(out)["id"] == PAGE
 
 
 def test_page_create_public_flag(tmp_path):
-    fake = Fake([{"id": PAGE, "name": "Plan"}, {**PLAN_PAGE, "access": 0}])
+    fake = Fake([{**PLAN_PAGE, "access": 0}])
     code, _, _ = run(
         ["page", "create", "--name", "Plan", "--html", "<p>x</p>", "--public"], fake, tmp_path
     )
@@ -512,20 +538,20 @@ def test_page_create_public_flag(tmp_path):
 
 
 def test_page_create_name_mismatch_exits_5(tmp_path):
-    fake = Fake([{"id": PAGE, "name": "Plan"}, {"id": PAGE, "name": "Other"}])
+    fake = Fake([{**PLAN_PAGE, "name": "Other"}])
     code, _, err = run(["page", "create", "--name", "Plan", "--html", "<p>x</p>"], fake, tmp_path)
     assert code == 5
     assert err.startswith("plane: write not confirmed")
 
 
 def test_page_create_access_mismatch_exits_5(tmp_path):
-    fake = Fake([{"id": PAGE, "name": "Plan"}, {**PLAN_PAGE, "access": 0}])
+    fake = Fake([{**PLAN_PAGE, "access": 0}])
     code, _, _ = run(["page", "create", "--name", "Plan", "--html", "<p>x</p>"], fake, tmp_path)
     assert code == 5
 
 
 def test_page_create_empty_body_readback_exits_5(tmp_path):
-    fake = Fake([{"id": PAGE, "name": "Plan"}, {**PLAN_PAGE, "description_html": "<p></p>"}])
+    fake = Fake([{**PLAN_PAGE, "description_html": "<p></p>"}])
     code, _, _ = run(["page", "create", "--name", "Plan", "--html", "<p>x</p>"], fake, tmp_path)
     assert code == 5
 
@@ -711,7 +737,7 @@ def test_interrupt_during_read_is_silent(tmp_path):
 def test_name_readback_ignores_surrounding_whitespace(tmp_path):
     fake = Fake([{}, {"name": "Plan"}])
     assert run(["task", "update", OTHER, "--name", " Plan "], fake, tmp_path)[0] == 0
-    fake = Fake([{"id": PAGE, "name": " Plan"}, {**PLAN_PAGE, "name": "Plan "}])
+    fake = Fake([{**PLAN_PAGE, "name": "Plan "}])
     code, _, _ = run(["page", "create", "--name", "Plan", "--html", "<p>x</p>"], fake, tmp_path)
     assert code == 0
 
@@ -785,3 +811,157 @@ def test_page_link_validates_arguments_without_connecting(tmp_path):
         fake = Fake()
         code, _, _ = run(argv, fake, tmp_path)
         assert code == 2 and fake.entered == 0
+
+
+def test_measure_baseline_only_prints_rows_without_workitem_calls(tmp_path):
+    fake = Fake([{"tools": []}, {"description_html": "<h2>Context</h2><p>Body</p>"}])
+    argv = [
+        "measure",
+        "--project",
+        PROJECT,
+        "--task",
+        "PTC-7",
+        "--page",
+        PROJECT,
+        "--baseline-only",
+    ]
+    code, out, err = run(argv, fake, tmp_path)
+    assert (code, err) == (0, "")
+    assert len(json.loads(out)) == 5
+    assert [name for name, args in fake.calls] == ["tools/list", "page"]
+    assert all(args.get("action") != "update" for name, args in fake.calls)
+
+
+def test_measure_baseline_only_rejects_child_page(tmp_path):
+    fake = Fake()
+    argv = [
+        "measure",
+        "--project",
+        PROJECT,
+        "--task",
+        "PTC-7",
+        "--page",
+        PROJECT,
+        "--child-page",
+        OTHER,
+        "--baseline-only",
+    ]
+    code, _, err = run(argv, fake, tmp_path)
+    assert (code, fake.entered) == (2, 0)
+    assert "--baseline-only cannot be combined" in err
+
+
+def test_lifecycle_start_cli_uses_one_item_read_and_plain_line(tmp_path, monkeypatch):
+    from plane_toolchain import lifecycle
+
+    monkeypatch.setattr(lifecycle, "today", lambda: "2026-12-05")
+    item = {"id": PROJECT, "project": PROJECT, "state": "backlog", "start_date": None}
+    fake = Fake(
+        [
+            item,
+            {"results": [{"id": "active", "name": "In Progress", "group": "started"}]},
+            {"state": "active", "start_date": "2026-12-05"},
+        ]
+    )
+    code, out, err = run(["task", "start", PROJECT], fake, tmp_path)
+    assert (code, err) == (0, "")
+    assert out == f"{PROJECT} started, start_date 2026-12-05\n"
+    assert [args["action"] for name, args in fake.calls] == ["retrieve", "list", "update"]
+
+
+def test_lifecycle_conflict_has_exit_code_six_without_a_write(tmp_path):
+    fake = Fake([{"id": PROJECT, "project": PROJECT, "updated_at": "new"}])
+    code, _, err = run(["task", "finish", PROJECT, "--if-unchanged-since", "old"], fake, tmp_path)
+    assert code == 6 and "task changed since your read" in err
+    assert len(fake.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["task", "block", PROJECT, "--question", "Q", "--option", "A"],
+        ["task", "pause", PROJECT, "--done", "", "--remaining", "B", "--next", "C"],
+    ],
+)
+def test_lifecycle_usage_is_validated_before_connection(tmp_path, args):
+    fake = Fake()
+    code, _, _ = run(args, fake, tmp_path)
+    assert code == 2 and fake.entered == 0
+
+
+@pytest.mark.parametrize(
+    "action,arguments,item,answers,expected_actions",
+    [
+        (
+            "pause",
+            ["--done", "A", "--remaining", "B", "--next", "C"],
+            {"project": PROJECT, "state": "active", "updated_at": "snapshot"},
+            [
+                {"results": [{"id": "backlog", "name": "Backlog", "group": "backlog"}]},
+                {"results": []},
+                {
+                    "id": "comment",
+                    "comment_html": "<ul><li><strong>Done:</strong> A</li><li><strong>Remaining:</strong> B</li><li><strong>Next:</strong> C</li></ul>",
+                },
+                {"state": "backlog"},
+            ],
+            ["retrieve", "list", "list", "create", "update"],
+        ),
+        (
+            "block",
+            ["--question", "Q", "--option", "A", "--option", "B"],
+            {"project": PROJECT, "state": "active", "labels": [], "updated_at": "snapshot"},
+            [
+                {"results": [{"id": "waiting", "name": "awaiting-decision"}]},
+                {"results": [{"id": "backlog", "name": "Backlog", "group": "backlog"}]},
+                {"results": []},
+                {
+                    "id": "comment",
+                    "comment_html": "<p><strong>Q</strong></p><ul><li>A</li><li>B</li></ul>",
+                },
+                None,
+                {"state": "backlog"},
+                {"state": "backlog", "labels": ["waiting"]},
+            ],
+            ["retrieve", "list", "list", "list", "create", "manage_label", "update", "retrieve"],
+        ),
+        (
+            "unblock",
+            [],
+            {"project": PROJECT, "labels": ["waiting"]},
+            [
+                {"results": [{"id": "waiting", "name": "awaiting-decision"}]},
+                None,
+                {"labels": []},
+            ],
+            ["retrieve", "list", "manage_label", "retrieve"],
+        ),
+        (
+            "finish",
+            ["--done"],
+            {"project": PROJECT, "state": "active", "target_date": None},
+            [
+                {"results": [{"id": "done", "name": "Done", "group": "completed"}]},
+                {"state": "done", "target_date": "2026-12-05"},
+            ],
+            ["retrieve", "list", "update"],
+        ),
+    ],
+)
+def test_lifecycle_cli_dispatches_all_verbs(
+    tmp_path, monkeypatch, action, arguments, item, answers, expected_actions
+):
+    from plane_toolchain import lifecycle
+
+    monkeypatch.setattr(lifecycle, "today", lambda: "2026-12-05")
+    for answer in answers:
+        if isinstance(answer, dict) and "comment_html" in answer:
+            answer["external_source"] = f"plane-toolchain-lifecycle-{action}"
+            answer["external_id"] = hashlib.sha256(
+                (PROJECT + action + answer["comment_html"] + str(item.get("updated_at"))).encode()
+            ).hexdigest()
+    fake = Fake([item, *answers])
+    code, out, err = run(["task", action, PROJECT, *arguments], fake, tmp_path)
+    assert (code, err) == (0, "")
+    assert out.count("\n") == 1 and out.startswith(PROJECT)
+    assert [args["action"] for name, args in fake.calls] == expected_actions

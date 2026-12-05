@@ -1,0 +1,389 @@
+"""Facade dispatch and hosted contracts around the shared CLI verb implementations."""
+
+import argparse
+import inspect
+from functools import partial
+from urllib.parse import urlsplit
+
+from jsonschema import Draft202012Validator
+
+from plane_toolchain import cli_commands, relation_plan
+from plane_toolchain.cli import PRIORITIES, classify, environment
+from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.connection import ToolError, connection, paginated
+from plane_toolchain.ids import RELATION_TYPES, canonical
+from plane_toolchain.lean_reads import ReadSession
+from plane_toolchain.lifecycle import LifecycleSession
+from plane_toolchain.persistent import FAILED, PersistentSession
+from plane_toolchain.session import ROOT
+from plane_toolchain.settings import CLOUD_MCP_URL
+from plane_toolchain.write_commands import WriteSession
+
+# This is the small contract the verb core calls, rather than a hosted tool catalogue.
+CONTRACT = {
+    "workitem": {
+        "retrieve_by_identifier": {"workitem_identifier", "fields", "expand"},
+        "retrieve": {"project_id", "workitem_id", "fields", "expand"},
+        "list": {"project_id", "fields", "per_page", "cursor", "pql", "expand"},
+        "count": {"project_id", "pql", "group_by"},
+        "create": {"project_id", "name", "priority", "description_html"},
+        "update": {
+            "project_id",
+            "workitem_id",
+            "name",
+            "priority",
+            "description_html",
+            "state",
+            "start_date",
+            "target_date",
+        },
+        "manage_label": {"project_id", "workitem_id", "add_label_id", "remove_label_id"},
+    },
+    "page": {
+        "list": {"project_id", "cursor", "per_page"},
+        "retrieve": {"project_id", "page_id"},
+        "create": {"project_id", "name", "description_html", "access", "parent_id"},
+        "update": {"project_id", "page_id", "description_html"},
+        "attach_to_workitem": {"project_id", "workitem_id", "page_id"},
+        "list_workitem_pages": {"project_id", "workitem_id"},
+    },
+    "workitem_comment": {
+        "list": {"project_id", "workitem_id", "cursor", "per_page"},
+        "create": {"project_id", "workitem_id", "comment_html", "external_source", "external_id"},
+    },
+    "workitem_relation": {
+        "list": {"project_id", "workitem_id"},
+        "create": {"project_id", "workitem_id", "workitem_ids", "relation_type"},
+    },
+    "state": {"list": {"project_id", "cursor", "per_page"}},
+    "label": {"list": {"project_id", "cursor", "per_page"}},
+    "member": {"list_project": {"project_id"}},
+    "module": {
+        "retrieve": {"project_id", "module_id"},
+        "manage_workitems": {"project_id", "module_id", "add_ids"},
+        "list_workitems": {"project_id", "module_id", "fields", "cursor", "per_page"},
+    },
+}
+COVERED = {
+    "workitem": {
+        "list": "task list",
+        "count": "task count",
+        "retrieve": "task show",
+        "retrieve_by_identifier": "task show",
+        "create": "task create",
+        "update": "task update",
+    },
+    "page": {
+        "list": "page list",
+        "retrieve": "page show",
+        "create": "page create",
+        "update": "page patch",
+        "attach_to_workitem": "page link",
+    },
+    "workitem_comment": {"list": "comment list", "create": "comment add"},
+    "workitem_relation": {"list": "relation list", "create": "relation add"},
+}
+# Hosted action-level support, checked against the schema before forwarding. A
+# tool-wide fields property alone does not make every action accept fields.
+FIELDS_ACTIONS = {
+    "workitem": {"list", "list_archived", "retrieve", "retrieve_by_identifier", "search"},
+    "module": {"list_workitems"},
+    "cycle": {"list_workitems"},
+}
+
+
+# JSON dictionaries need strict boundary types before reaching Python truth tests.
+# These are public verb arguments; adapter-only flags stay private to their callers.
+ARGUMENTS = {
+    ("task", "show"): {"ref", "fields", "section"},
+    ("task", "list"): {"fields", "per_page", "cursor", "pql", "complete"},
+    ("task", "count"): {"pql", "group_by"},
+    ("task", "create"): {"name", "priority", "markdown", "module", "dependencies"},
+    ("task", "update"): {"ref", "section", "markdown", "name", "state", "priority"},
+    ("task", "start"): {"ref", "if_unchanged_since"},
+    ("task", "pause"): {"ref", "done", "remaining", "next_step", "if_unchanged_since"},
+    ("task", "block"): {"ref", "question", "options", "keep_active", "if_unchanged_since"},
+    ("task", "unblock"): {"ref", "if_unchanged_since"},
+    ("task", "finish"): {"ref", "done", "if_unchanged_since"},
+    ("page", "list"): set(),
+    ("page", "show"): {"page_id", "section"},
+    ("page", "create"): {"name", "body", "parent_id", "access"},
+    ("page", "patch"): {"page_id", "markdown", "section", "append_section"},
+    ("page", "link"): {"page_id", "task"},
+    ("comment", "list"): {"ref", "per_page", "cursor", "complete"},
+    ("comment", "add"): {"ref", "body"},
+    ("relation", "list"): {"ref"},
+    ("relation", "add"): {"ref", "others", "type"},
+    ("relation", "plan"): {"pairs", "apply"},
+}
+
+
+def validate_arguments(group, action, arguments):
+    allowed = ARGUMENTS.get((group, action))
+    if allowed is None:
+        raise UsageError("Unknown verb")
+    if set(arguments) - (allowed | {"project"}):
+        raise UsageError("Unsupported verb arguments")
+    for name, value in arguments.items():
+        expected = str
+        if name in {"complete", "apply", "keep_active"} or (name == "done" and action == "finish"):
+            expected = bool
+        elif name in {"per_page", "access"}:
+            expected = int
+        elif name in {"dependencies", "options", "others", "pairs"}:
+            expected = list
+        if type(value) is not expected:
+            raise UsageError(f"Invalid JSON type for {name}")
+        if expected is list and name != "pairs" and any(type(item) is not str for item in value):
+            raise UsageError(f"{name} must contain strings")
+    if "others" in arguments and not arguments["others"]:
+        raise UsageError("others must contain at least one task")
+
+
+def tool_index(listing):
+    return {tool["name"]: tool for tool in listing.get("tools", [])}
+
+
+def check_contract(listing):
+    tools = tool_index(listing)
+    missing = []
+    for name, actions in CONTRACT.items():
+        tool = tools.get(name)
+        if tool is None:
+            missing.append(name)
+            continue
+        properties = tool.get("inputSchema", {}).get("properties", {})
+        choices = properties.get("action", {}).get("enum")
+        for action, arguments in actions.items():
+            if choices is not None and action not in choices:
+                missing.append(f"{name}.{action}")
+            missing.extend(
+                f"{name}.{action}.{arg}" for arg in sorted(arguments - properties.keys())
+            )
+        if "action" not in properties:
+            missing.append(f"{name}.action")
+    if missing:
+        raise UsageError("Hosted contract missing " + ", ".join(missing))
+    return {"status": "ok", "tools": len(CONTRACT), "actions": sum(map(len, CONTRACT.values()))}
+
+
+class VerbSession:
+    """Reuse the same read and lifecycle caches for one hosted connection."""
+
+    def __init__(self, call):
+        self.call = call
+        self.reader = ReadSession(call)
+        self.writer = WriteSession(call)
+        self.lifecycle = LifecycleSession(call)
+        self.listing = None
+
+    async def schemas(self):
+        if self.listing is None:
+            self.listing = await self.call("tools/list", {})
+        return self.listing
+
+    async def raw(self, tool, action, arguments):
+        replacement = COVERED.get(tool, {}).get(action)
+        if action == "update" and tool in {"workitem", "page"}:
+            identity = {"project_id", "workitem_id", "page_id"}
+            changed = set(arguments) - identity
+            covered = (
+                {"name", "state", "priority", "description_html", "description_stripped"}
+                if tool == "workitem"
+                else {"description_html"}
+            )
+            if changed & covered and changed - covered:
+                raise UsageError("Separate verb-covered updates from raw-only updates")
+            if not changed & covered:
+                replacement = None
+        if replacement:
+            raise UsageError(f"Use {replacement}")
+        schema = tool_index(await self.schemas()).get(tool)
+        if schema is None:
+            raise UsageError("Unknown hosted tool")
+        properties = schema.get("inputSchema", {}).get("properties", {})
+        arguments = dict(arguments)
+        if "action" in arguments:
+            raise UsageError("Pass action separately")
+        if "action" in properties:
+            choices = properties["action"].get("enum")
+            if choices is not None and action not in choices:
+                raise UsageError("Unknown hosted action")
+            arguments["action"] = action
+        elif action != "read":
+            raise UsageError("This hosted tool uses action read")
+        if set(arguments) - properties.keys():
+            raise UsageError("Unsupported hosted arguments")
+        supports_fields = action in FIELDS_ACTIONS.get(tool, set()) and "fields" in properties
+        if "fields" in arguments and not supports_fields:
+            raise UsageError("This hosted action does not accept fields")
+        if supports_fields and not str(arguments.get("fields") or "").strip():
+            raise UsageError("fields is required for this hosted read")
+        if not Draft202012Validator(schema["inputSchema"]).is_valid(arguments):
+            raise UsageError("Invalid hosted argument types")
+        return await self.call(tool, arguments)
+
+    async def task_update(
+        self,
+        project,
+        ref,
+        *,
+        name=None,
+        state=None,
+        priority=None,
+        section=None,
+        markdown=None,
+        explicit=None,
+    ):
+        if priority is not None and priority not in PRIORITIES:
+            raise UsageError("Invalid task priority")
+        if (section is not None or markdown is not None) and any(
+            value is not None for value in (name, state, priority)
+        ):
+            raise UsageError("A section update cannot also change task fields")
+        namespace = argparse.Namespace(
+            group="task",
+            action="update",
+            ref=ref,
+            project=explicit,
+            name=name,
+            state=state,
+            priority=priority,
+            section=section,
+            md=markdown,
+            md_file=None,
+            html=None,
+            file=None,
+        )
+        cli_commands.validate(namespace)
+        result = await cli_commands.task_update(self.call, project, namespace)
+        return {key: result[key] for key in ("id", "name", "state", "priority") if key in result}
+
+    async def page_list(self, project):
+        return await paginated(self.call, "page", {"action": "list", "project_id": project})
+
+    async def page_link(self, project, page_id, task, *, explicit=None):
+        return await cli_commands.page_link(
+            self.call,
+            project,
+            argparse.Namespace(page_id=canonical(page_id), task=task, project=explicit),
+        )
+
+    async def comment_list(self, project, ref, *, explicit=None, **options):
+        project, item = await cli_commands.resolve_task(self.call, project, ref, explicit)
+        return await self.reader.comment_list(project, item, **options)
+
+    async def relation_list(self, project, ref, *, explicit=None):
+        return await cli_commands.relation_list(
+            self.call, project, argparse.Namespace(ref=ref, project=explicit)
+        )
+
+    async def relation_add(self, project, ref, others, *, type="blocked_by", explicit=None):
+        if type not in RELATION_TYPES:
+            raise UsageError("Invalid relation type")
+        return await cli_commands.relation_add(
+            self.call,
+            project,
+            argparse.Namespace(ref=ref, others=others, type=type, project=explicit),
+        )
+
+    async def relation_plan(self, project, pairs, *, apply=False):
+        plan = relation_plan.validate(pairs)
+        return await cli_commands.relation_plan_run(
+            self.call,
+            project,
+            argparse.Namespace(
+                plan=plan, project=project, apply=apply, pause=relation_plan.DEFAULT_PAUSE
+            ),
+        )
+
+    def routes(self):
+        routes = {
+            ("task", "show"): self.reader.task_show,
+            ("task", "list"): self.reader.task_list,
+            ("task", "count"): self.reader.task_count,
+            ("task", "create"): self.writer.task_create,
+            ("task", "update"): self.task_update,
+            ("page", "list"): self.page_list,
+            ("page", "show"): self.reader.page_show,
+            ("page", "create"): self.writer.page_create,
+            ("page", "patch"): self.writer.page_patch,
+            ("page", "link"): self.page_link,
+            ("comment", "list"): self.comment_list,
+            ("comment", "add"): self.writer.comment_add,
+            ("relation", "list"): self.relation_list,
+            ("relation", "add"): self.relation_add,
+            ("relation", "plan"): self.relation_plan,
+        }
+        routes.update(
+            {
+                ("task", action): getattr(self.lifecycle, action)
+                for action in ("start", "pause", "block", "unblock", "finish")
+            }
+        )
+        return routes
+
+    async def execute(self, group, action, arguments, project):
+        if group == "raw":
+            return await self.raw(action=action, **arguments)
+        if group == "contract":
+            return check_contract(await self.schemas())
+        # The switch can change after preflight. Validate again at the owned
+        # execution boundary before any verb can read or write hosted state.
+        validate_arguments(group, action, arguments)
+        handler = self.routes().get((group, action))
+        if handler is None:
+            raise UsageError("Unknown verb")
+        parameters = dict(arguments)
+        explicit = parameters.pop("project", None)
+        project = canonical(explicit or project)
+        if "explicit" in inspect.signature(handler).parameters:
+            parameters["explicit"] = explicit
+        try:
+            inspect.signature(handler).bind(project, **parameters)
+        except TypeError:
+            raise UsageError("Invalid verb arguments") from None
+        return await handler(project, **parameters)
+
+
+class FacadeCore:
+    def __init__(self, *, env, root=ROOT, connect=connection):
+        self.env = env
+        self.root = root
+        self.sessions = PersistentSession(self.environment, connect=connect)
+        self.session = None
+
+    def environment(self):
+        values = environment(self.env, self.root)
+        url = values.get("PLANE_MCP_URL") or CLOUD_MCP_URL
+        if (
+            values.get("PLANE_ENABLED") == "true"
+            and url.rstrip("/") != CLOUD_MCP_URL
+            and urlsplit(url).hostname not in {"localhost", "127.0.0.1", "::1"}
+        ):
+            raise UsageError("Facade requires the hosted Plane API-key endpoint")
+        return values
+
+    async def __aenter__(self):
+        await self.sessions.__aenter__()
+        return self
+
+    async def __aexit__(self, *exc):
+        await self.sessions.__aexit__(*exc)
+
+    async def _execute(self, group, action, arguments, call, project):
+        if self.session is None or self.session.call is not call:
+            self.session = VerbSession(call)
+        return await self.session.execute(group, action, arguments, project)
+
+    async def execute(self, group, action, arguments):
+        try:
+            # Disabled calls reach the transport owner so it can close an existing
+            # session. Enabled calls reject malformed JSON before any connection.
+            values = self.environment()
+            if values.get("PLANE_ENABLED") == "true" and group not in {"raw", "contract"}:
+                validate_arguments(group, action, arguments)
+            return await self.sessions.run(partial(self._execute, group, action, arguments))
+        except Exception as error:
+            _, message = classify(error)
+            raise ToolError(message or FAILED) from None

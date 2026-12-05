@@ -1,6 +1,6 @@
 # Plane CLI
 
-`plane` is a thin command-line interface over the Plane MCP server. It lists and updates tasks, adds comments, creates Pages and adds task relations. Each command maps to existing MCP tools. It has no REST client of its own, so the server's permissions apply.
+`plane` is a thin command-line interface over the Plane MCP server. It lists, counts, creates and updates tasks, moves them through their lifecycle, adds comments, creates, patches and links Pages, adds task relations and measures payload sizes. Reads return Markdown and only the fields asked for; task bodies, task sections, comments and Pages can be written as Markdown. Each command maps to existing MCP tools. It has no REST client of its own, so the server's permissions apply.
 
 ## Install and run
 
@@ -56,7 +56,28 @@ mise run plane:cli -- task update PTC-12 --state 00000000-0000-0000-0000-0000000
 mise run plane:cli -- task update PTC-12 --file description.html
 ```
 
-`task update` takes `--name`, `--state` (a state UUID), `--priority` (`urgent`, `high`, `medium`, `low`, `none`) and a body from `--html` or `--file`. It needs at least one. `--priority none` only clears a priority that is already set; agents must never use it to give a new task a priority, because every task needs one of `urgent`, `high`, `medium` or `low`. `task list` takes `--per-page` and `--cursor`, plus `--pql` (a server-side PQL filter, for example `--pql 'priority = "high"'`; UUID-backed fields need UUIDs) and `--fields` (comma-separated fields to return, for example `--fields id,sequence_id,name,state`). Each is sent only when given.
+`task update` takes `--name`, `--state` (a state UUID), `--priority` (`urgent`, `high`, `medium`, `low`, `none`) and a body from `--html` or `--file`. It needs at least one. `--priority none` only clears a priority that is already set; agents must never use it to give a new task a priority, because every task needs one of `urgent`, `high`, `medium` or `low`. `task list` takes `--per-page` and `--cursor`, plus `--pql` (a server-side PQL filter, for example `--pql 'priority = "high"'`; UUID-backed fields need UUIDs) and `--fields` (comma-separated fields to return, for example `--fields id,sequence_id,name,state`). Reads default to `name,state,priority` and request expanded names for selected state, labels and assignees. `task show` accepts `--fields` too and resolves an identifier in one hosted call. `--fields description_html` returns a `description` containing Markdown. `--section acceptance` returns only that heading and its contents. Lists request at most 100 rows and return pagination metadata; pass `--all` to follow every page. `--all` and `--cursor` cannot be combined. `task count` accepts `--pql` and `--group-by` without retrieving task bodies.
+
+`page show` returns just `name` and Markdown `description`, and accepts `--section`. `comment list` converts `comment_html` into Markdown `comment`, with `--all` available for a complete list. Unknown HTML elements are preserved and accompanied by an explicit notice. The supported conversion subset comprises headings, nested and ordered lists, code spans and blocks, bold text, links and tables. A shared `ReadSession(call)` keeps project state, label and member names cached for subsequent verbs in the same hosted session.
+
+### Markdown writes
+
+`task create` takes a name, an explicit priority and a UTF-8 Markdown body. `--md TEXT` supplies it directly, and `--md-file PATH` reads a file (`-` reads standard input).
+
+```sh
+mise run plane:cli -- task create --name "Add profile export" --priority high --md-file task.md
+mise run plane:cli -- task create --name "Add profile export" --priority high --md-file task.md --module 00000000-0000-0000-0000-000000000001 --blocked-by PTC-12
+mise run plane:cli -- task update PTC-12 --section Acceptance --md-file acceptance.md
+mise run plane:cli -- comment add PTC-12 --md "**Verified** the acceptance checks."
+```
+
+A new task requires level-two `Context`, `Scope` and `Acceptance` headings, in that order. Optional sections follow the shared layout definition: `Files` after Context, `Preconditions` after Scope, then `Dependencies` and `Notes` after Acceptance. Scope and Acceptance require lists. Unknown, duplicate or out-of-order section headings are refused. Priority must be urgent, high, medium or low. A description with more than 1,500 UTF-8 bytes of stripped text emits a warning.
+
+The Markdown subset supports headings, nested and ordered lists, code spans and blocks, bold text, links and tables. Raw HTML is escaped. Other Markdown constructs are refused with the resulting unsupported tag named. Creation validates the body before opening a connection, returns `id` and `sequence_id`, and confirms its stored fields from the create response. Module assignment is verified by listing module work items. Dependencies become blocked-by relations through the existing relation planner. A failed verification or follow-up reports the created task ID for recovery and makes no automatic retry.
+
+`task update --section` replaces only a layout section's body. It requires one Markdown input option, accepts no simultaneous name, state or priority change, and refuses level-one or level-two headings in the replacement. Existing unknown or duplicate section headings prevent the write. The response must preserve the parsed elements and text outside the changed section, including unknown HTML. Editor metadata and list paragraph wrappers are normalized for comparison. A missing or mismatching response fails verification.
+
+`comment add` accepts the same Markdown options and confirms its ID and comparable body from the create response. Its HTML options retain their meaning. `task update --html` and `--file` continue replacing the full HTML description and verifying it through a reread.
 
 Measurement (read-only):
 
@@ -64,7 +85,32 @@ Measurement (read-only):
 mise run plane:measure -- --project 00000000-0000-0000-0000-000000000001 --task PTC-12
 ```
 
-`measure` reports how many result bytes typical reads return, wide (whole list filtered locally, whole work item) versus lean (`pql`, `fields`, `count`, `retrieve_by_identifier`). Each scenario row gives `wide_bytes`, `lean_bytes` and `saved_percent` (`null` when the wide read returned nothing). Bytes are each decoded result as compact UTF-8 JSON, summed over every page, not wire bytes. It needs an explicit `--project` (`PLANE_PROJECT` alone is refused) and a `--task` identifier in that project. `--page` with `--child-page` adds a whole-Page versus child-Page scenario; pass both or neither. It refuses any write action and prints no identifiers or names.
+`measure` reports how many result bytes typical reads return, wide (whole list filtered locally, whole work item) versus lean (`pql`, `fields`, `count`, `retrieve_by_identifier`). Each scenario row gives `wide_bytes`, `lean_bytes` and `saved_percent` (`null` when the wide read returned nothing). Bytes are each decoded result as compact UTF-8 JSON, summed over every page, not wire bytes. It needs an explicit `--project` (`PLANE_PROJECT` alone is refused) and a `--task` identifier in that project. `--page` adds Page read and hypothetical section-update request measurements. `--child-page` with `--page` also adds a whole-Page versus child-Page comparison. It refuses any write action and prints no identifiers or names.
+
+Use `--baseline-only` to run the schema, skill and hypothetical request scenarios without the whole-project task reads. Add `--page` for the two Page scenarios. This mode cannot be combined with `--child-page`.
+
+The baseline rows also report the hosted `tools/list` result, the installed template skill file, and a fixed example task-create request. Rows without a comparison use `null` for `lean_bytes` and `saved_percent`. The Page read compares the full decoded result with the UTF-8 HTML body alone. The Page update estimate changes one paragraph under the first heading, preserving the remaining body, and measures the complete hosted tool-call payload. The task-create estimate includes a medium priority and Context, Scope and Acceptance sections. Neither estimate sends a write. Tool-call payloads include `name` and `arguments` and exclude transport envelopes.
+
+The skill baseline reads `templates/project/skills/plane-tasks/SKILL.md` from this checkout. Record the Git revision with a published table so later skill edits remain distinguishable. Schema bytes describe the hosted listing, and do not establish how many schema tokens a particular client loads into model context.
+
+
+Lifecycle commands apply the project's state and date rules and return one plain-text line.
+
+```sh
+mise run plane:cli -- task start PTC-12
+mise run plane:cli -- task pause PTC-12 --done "Changes tested" --remaining "Review" --next "Open PR"
+mise run plane:cli -- task block PTC-12 --question "Which option?" --option "A" --option "B"
+mise run plane:cli -- task unblock PTC-12
+mise run plane:cli -- task finish PTC-12 --done
+```
+
+`start` sets In Progress and today's start date, preserving a start date that is today or earlier. `pause` records Done, Remaining and Next in a comment and moves to Backlog. `block` records the question and options, adds `awaiting-decision` and moves to Backlog. `--keep-active` preserves its state. `unblock` removes that label and preserves the state. `finish` sets `target_date` to today and reports the previous date. Its `--done` flag also moves to Done. The caller confirms applicable acceptance and delivery gates before supplying that flag.
+
+States resolve by case-insensitive name first, then the sole state in the matching group. Ambiguous candidates are reported. The project must already have the `awaiting-decision` label. An already completed transition prints `unchanged` and makes no write. A snapshot identifies each pause or block occurrence. Retries reuse its comment after a partial label or state failure. The same text in a later lifecycle cycle receives a new comment. Comments escape user text, and label operations preserve other labels.
+
+Every lifecycle verb accepts `--if-unchanged-since TIMESTAMP`. Read a snapshot with `task show REF --fields updated_at` and pass that exact timestamp to refuse a changed task before any write, with exit code 6. This is an optional best-effort check because Plane has no conditional write and its editor may update the timestamp while normalising HTML. Without the option the verb reads the current item and applies the transition.
+
+Lifecycle create/update responses verify the fields written. A response without an object receives one readback. Label management receives a readback because it returns no object.
 
 Comments (`comment list` takes `--per-page` and `--cursor`):
 
@@ -79,11 +125,20 @@ Pages:
 mise run plane:cli -- page list
 mise run plane:cli -- page show 00000000-0000-0000-0000-000000000001
 mise run plane:cli -- page create --name "Plan" --file plan.html
+mise run plane:cli -- page create --name "Design" --md-file design.md --parent PAGE_ID
+mise run plane:cli -- page patch PAGE_ID --section "Risks" --md-file risks.md
+mise run plane:cli -- page patch PAGE_ID --append-section "Rollback" --md-file -
 mise run plane:cli -- page create --name "Notes" --html "<p>Hi</p>" --public
 mise run plane:cli -- page link 00000000-0000-0000-0000-000000000001 --task PTC-12
 ```
 
-Pages are private by default. `--public` makes a Page visible to the whole project.
+Pages are private by default. `--public` makes a Page visible to the whole project. `page create` accepts Markdown through `--md` or `--md-file` and retains its HTML options. `--parent PAGE_ID` creates a child Page. The stored create response confirms the ID, name, access, body and requested parent. Output contains compact identity metadata.
+
+`page patch` takes exactly one of `--section HEADING` and `--append-section HEADING`, together with `--md` or `--md-file` (`-` reads standard input). It converts the supplied Markdown before connecting. A replacement keeps the matching heading and replaces its content through the next heading of the same or higher level. A missing or duplicate heading prevents the update. Appending adds a level-two heading and refuses an existing title. Heading matching ignores case and surrounding whitespace.
+
+A patch makes one retrieve and one update. Locked and archived Pages are refused before writing. The update response must preserve the expected parsed elements and text across the whole Page, including the unchanged sections and embedded resource identities. Editor metadata, list paragraph wrappers and equivalent bold tags are normalized for comparison. Success prints one line with the Page ID and old/new HTML body sizes in UTF-8 bytes.
+
+A failed update exits non-zero and prints the pending Markdown for recovery. The known document refusal retains its safe `HTTP 403: Forbidden: Failed to update page document` reason. Other remote error details use the transport's fixed message to protect credentials and response bodies. Failed and uncertain writes are attempted once. Inspect the Page before resubmitting the pending content.
 
 `page link PAGE_ID --task REF` attaches a Page to a work item with the official `page` `attach_to_workitem` action. The Page must exist (a missing Page fails before any write). It reads the work item's attached Pages first (`list_workitem_pages`) and attaches nothing when the Page is already there, so rerunning is safe. It then rereads them and exits 5 if the Page is missing. It prints `created`, `page_id` and `title`. It never edits the Page and never detaches one.
 
@@ -121,7 +176,7 @@ Body options: `--html TEXT` or `--file PATH`. Use `--file -` to read standard in
 
 ## Output
 
-On success the CLI prints one JSON document to standard output, with sorted keys and two-space indent. Nothing else goes to standard output. Errors are one line on standard error, prefixed `plane: `. The CLI never prints tracebacks, response bodies, headers or the key.
+Lifecycle commands and `page patch` print one plain-text confirmation line to standard output. Other commands print one JSON document, with sorted keys and two-space indent. Errors go to standard error, prefixed `plane: `. A failed Page patch also prints its caller-supplied pending Markdown. The CLI keeps transport tracebacks, remote response bodies, headers and credentials out of error output.
 
 ## Exit codes
 
@@ -131,18 +186,25 @@ On success the CLI prints one JSON document to standard output, with sorted keys
 | 2 | Usage error |
 | 3 | Configuration error, including Plane disabled |
 | 4 | MCP, tool or transport failure, including a missing server tool |
-| 5 | Write not confirmed by readback |
+| 5 | Write not confirmed by response or readback |
+| 6 | Task changed since the caller's snapshot |
 | 130 | Interrupted |
 
-## Readback
+## Write confirmation
 
-`task update`, `comment add`, `page create`, `page link` and `relation add` reread the remote state after writing. `task update` compares the body text with tags and whitespace normalised; `page create` also checks the access level and a non-empty body. If the reread does not match, the CLI exits 5 with `plane: write not confirmed by readback; check the remote state`. The write may still have happened. Check before you try again.
+Every write is confirmed before the command reports success. Decision [0007](decisions/0007-local-mcp-facade.md) sets the rule: a response that returns the stored object is the confirmation, and a call that returns nothing needs one read.
+
+- **From the write response:** `task create`, `task update --section`, `comment add`, `page create`, `page patch` and the lifecycle verbs check what they sent in the object the server returns. A lifecycle update whose response has no object gets one read.
+- **By a read after the write:** `task update` with `--name`, `--state`, `--priority`, `--html` or `--file`; `page link`; `relation add`; `relation plan --apply`; the `--module` step of `task create`; and the label change in `task block` and `task unblock`.
+
+Body comparisons ignore tags and whitespace, because Plane rewrites HTML when it saves. Page creation checks its identity, name, access, non-empty body and requested parent. A Page patch compares the expected elements and text across the full returned body. If a write is not confirmed, the CLI exits 5, normally with `plane: write not confirmed by readback; check the remote state`. The write may still have happened. Check the remote state before resubmitting.
 
 ## Limits
 
-- No Page editing. The official `page` `update` is not exposed.
+- Page editing uses the hosted whole-body update with a locally prepared section replacement or appended section.
 - No relation deletion.
 - Relation tasks must all be in one project.
 - No retries. After a failed or uncertain write, check the remote state first.
-- Task comments and Pages are written as HTML you supply. The CLI does not convert Markdown.
+- Task comments and Pages accept HTML or the documented Markdown input options.
+- No `plane` command is installed on the path. Run the CLI through `mise run plane:cli --` or `python -m plane_toolchain.cli`.
 - `page` and `relation` need a server that advertises the `page` and `workitem_relation` tools, as Plane Cloud does. If the server lacks them, the CLI exits 4 with `Required MCP tool unavailable`.

@@ -1,0 +1,56 @@
+name: Bug report
+description: Something in this toolchain does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not report a vulnerability here: see the security policy.
+        Remove API keys, workspace and project identifiers, private endpoints and task contents.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you ran, what you expected and what you got. Include the exact error line.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The shortest sequence of commands that shows the problem.
+      render: sh
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Plane CLI
+        - Project installer
+        - Agent integration (session hook, prompt, skill)
+        - GitHub Actions
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Release or commit
+      placeholder: v0.5.1 or a commit SHA
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, shell and the output of `mise --version`.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: This report contains no credentials, private identifiers, private endpoints or task contents.
+          required: true

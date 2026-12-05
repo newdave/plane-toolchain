@@ -8,6 +8,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- GitHub releases now include downloadable MCP integration archives (PTC-202).
+
+- Facade validation (PTC-197): revalidate queued JSON arguments after an enable-switch change, expose verified task metadata updates, and keep raw-only task/Page updates reachable with explicit rejection of mixed covered/raw-only mutations.
+
+- Plane facade (PTC-197): five local stdio tools share the CLI verb core, enforce the enable switch and strict JSON arguments, reuse one hosted session, and expose a read-only schema contract check. Project client registrations use the facade and environment-only API-key authentication.
+
+- Community files: a code of conduct, a support guide, issue forms for bug reports and requests, and `CODEOWNERS`. The README now lists what the toolchain provides, the decision records and these files.
+- Documentation refresh: the CLI guide describes how each write is confirmed (decision 0007), shows the lifecycle commands through `mise run plane:cli`, and no longer says comments are HTML only. The contributing, configuration and workflow guides use the same verification rule, and the security policy names the latest release as supported.
+- Page section patching (PTC-196) accepts Markdown replacements and appended sections, preserves other Page elements and text, and verifies the stored update response.
+
+- Task lifecycle verbs (PTC-195) apply start, pause, block, unblock and finish transitions through the shared core, support optional snapshot conflict checks and recover partial comment/label/state transitions.
+- Markdown task writes (PTC-194): task creation with layout validation, module/dependency assignment, section updates and shared Markdown conversion. Raw HTML input options retain their existing meaning.
+
+- Lean read verbs (PTC-193) share a session cache and Markdown converter, project requested task fields, support section reads, bound lists with explicit complete pagination, and expose task counts from the CLI.
+
 - CLI (PTC-75): `task list --pql FILTER` passes a Plane Query Language filter through unchanged (Plane Cloud Pro).
 
 - Project installer (PTC-126, PTC-147): the installed shim has a `prompt` subcommand. `.plane/plane.sh prompt` prints a `source` line for `scripts/plane-prompt.zsh` with the project root and the toolchain path, so a consumer shell hook can run `eval "$(.plane/plane.sh prompt)"` instead of keeping a copy of the script. The status is read for the project (`PLANE_CONFIG_ROOT`) and the cache key follows the project's config files, now including `config/plane.enc.env`. Words are single-quoted, not `%q`-escaped, so zsh with `extendedglob` reads `^`, `#` and `~` in a path literally. The shim changed, so an installation made earlier reports it outdated; revert and apply again. Revert still accepts the old shim.
@@ -18,6 +33,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Page creation (PTC-196) accepts Markdown and an optional parent, verifies the create response and returns compact identity metadata.
+
+- Comment creation (PTC-194) verifies the stored body from its create response and accepts Markdown input.
+
+- Tests (PTC-107, PTC-109): exercise the Actions example and workflow installer in process, covering their validation, readback and refusal paths. Both scripts reach 100% coverage and the Cloud-only coverage floor rises from 93% to 96% (measured 96.57%). Pin shfmt 3.13.1 so the installer formatting compatibility test runs in CI.
+- plane-tasks skill (PTC-201): the skill now sends agents to the live tool schemas and `get_pql_reference`, keeping the two PQL notes that reference lacks. This reduces the skill from 19,246 to 15,083 bytes. Earlier installations report the skill outdated. Run revert, then apply, to get the new skill. Revert still accepts the old skill.
+
+- Docs (PTC-192): ADR 0007 (Accepted) records a local MCP facade and verb core in front of the hosted Plane MCP server, API-key authentication for agents once the facade ships, Markdown in and out through `markdown-it-py` and `markdownify`, and the order and gates of the work. In force now: a hosted create or update response that returns the stored object verifies that write, so agents no longer reread after it; a call that returns nothing or fails still needs a read. `AGENTS.md` and `docs/agent-workflow.md` say so. The `plane-tasks` skill and the consumer `AGENTS.md` template are unchanged until PTC-199. No code change.
 - Hard cutover to Plane Cloud Pro (PTC-75): Claude Code and Codex connect to the hosted OAuth endpoint `https://mcp.plane.so/http/mcp` directly; the API-key bridge is gone. `PLANE_MCP_URL` defaults to the API-key endpoint for the CLI and CI. `page link` attaches the Page with `page attach_to_workitem` instead of adding a work item link, and prints `created`, `page_id` and `title`; `PLANE_WEB_URL` is removed. The project installer writes the OAuth MCP entry and the shim loses its `mcp` subcommand, so earlier installations report outdated; revert and apply again (revert still accepts the earlier shim, skill and MCP entries). See `docs/decisions/0006-hard-cutover-to-plane-cloud-pro.md`.
 - Plane Cloud cutover (PTC-187): the `plane` CLI calls the official `page` and `workitem_relation` tools instead of `ce_page` and `ce_workitem_relation`, so `page` and `relation` work against the hosted MCP server at `https://mcp.plane.so/http/api-key/mcp` through the unchanged API-key bridge. `page list` follows pagination. When `PLANE_MCP_URL` is on `mcp.plane.so`, Page links default to the `https://app.plane.so` web origin. The `plane-tasks` skill and `AGENTS.md` direct agents to the official `page`, `intake`, `workitem_type` and PQL routes; Page and relation deletion stay off limits unless the owner asks. The skill changed, so an installation made earlier reports it outdated; revert and apply again (revert still accepts the old skill). A checkout still pointed at CE exits 4 on `page` and `relation`. The CE extension code is unchanged until PTC-188. See `docs/decisions/0005-plane-cloud-cutover.md`.
 

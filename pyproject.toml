@@ -9,7 +9,14 @@ description = "Plane Cloud task tooling and project integration helpers"
 requires-python = ">=3.12"
 license = "MIT"
 readme = "README.md"
-dependencies = ["mcp==2.3.*", "httpx2>=2.16,<3"]
+dependencies = [
+    "mcp==2.3.*",
+    "jsonschema>=4.26,<5",
+    "httpx2>=2.16,<3",
+    "markdownify==1.2.4",
+    "beautifulsoup4==4.15.0",
+    "markdown-it-py==4.3.0",
+]
 
 [dependency-groups]
 dev = [
@@ -28,10 +35,9 @@ filterwarnings = ["error"]
 source = ["plane_toolchain", "scripts", "examples/github"]
 
 [tool.coverage.report]
-# Floor is the measured total (93.73% at PTC-134 and PTC-138, with the rename backend measured
-# under its real filename and scripts/ and examples/github/ in source) rounded down. Raise it;
-# never lower it.
-fail_under = 93
+# Floor is the measured Cloud-only total (96.57% after the PTC-107 and PTC-109
+# script coverage follow-ups) rounded down. Raise it; never lower it.
+fail_under = 96
 
 [tool.ruff]
 line-length = 100

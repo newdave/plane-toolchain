@@ -1,0 +1,263 @@
+"""Validated Markdown task, comment and Page writes shared by CLI and facade."""
+
+import sys
+from html import escape
+from bs4 import BeautifulSoup
+from plane_toolchain.cli_commands import (
+    Call,
+    UsageError,
+    ReadbackError,
+    PartialWriteError,
+    body_text,
+    resolve_task,
+)
+from plane_toolchain.ids import IDENTIFIER, is_uuid, canonical
+from plane_toolchain.connection import paginated, PageWriteError, ToolError
+from plane_toolchain.markdown import (
+    LAYOUT,
+    to_html,
+    headings,
+    check_layout,
+    replace_section,
+    structure,
+    section_nodes,
+)
+
+
+def markdown_html(body: str) -> str:
+    try:
+        return to_html(body)
+    except ValueError as error:
+        raise UsageError(str(error)) from None
+
+
+def task_body(body: str) -> str:
+    html = markdown_html(body)
+    problems = check_layout(headings(html))
+    if problems:
+        raise UsageError("; ".join(problems))
+    for title in ("Scope", "Acceptance"):
+        content = "".join(str(n) for n in section_nodes(html, title)[1:])
+        if not BeautifulSoup(content, "html.parser").find(["ul", "ol"]):
+            raise UsageError(title + " requires a list")
+    return html
+
+
+def warn_size(html: str) -> None:
+    if len(body_text(html).encode("utf-8")) > 1500:
+        print(
+            "plane: warning: description exceeds 1,500 bytes; put narrative in a Page",
+            file=sys.stderr,
+        )
+
+
+class WriteSession:
+    def __init__(self, call: Call):
+        self.call = call
+
+    async def task_create(
+        self, project: str, name: str, priority: str, markdown: str, *, module=None, dependencies=()
+    ):
+        if not name.strip():
+            raise UsageError("--name must not be empty")
+        if priority not in {"urgent", "high", "medium", "low"}:
+            raise UsageError("priority must be urgent, high, medium or low")
+        html = task_body(markdown)
+        if module and not is_uuid(module):
+            raise UsageError("--module must be a UUID")
+        refs = list(dict.fromkeys(ref.upper() for ref in dependencies))
+        if any(not IDENTIFIER.fullmatch(ref) for ref in refs):
+            raise UsageError("Dependencies must be identifiers such as PTC-12")
+        targets = []
+        for ref in refs:
+            found_project, uuid = await resolve_task(self.call, project, ref, project)
+            targets.append(uuid)
+        if module:
+            found = await self.call(
+                "module",
+                {"action": "retrieve", "project_id": project, "module_id": canonical(module)},
+            )
+            if not found or found.get("id") != canonical(module):
+                raise UsageError("Module not found in project")
+        warn_size(html)
+        sent = {"name": name, "priority": priority, "description_html": html}
+        created = await self.call("workitem", {"action": "create", "project_id": project, **sent})
+        uuid = created.get("id") if isinstance(created, dict) else None
+        if not uuid or not is_uuid(uuid):
+            raise ReadbackError
+        if (
+            created.get("name") != name
+            or created.get("priority") != priority
+            or structure(created.get("description_html") or "") != structure(html)
+        ):
+            raise PartialWriteError(uuid)
+        try:
+            if module:
+                ids = {"project_id": project, "module_id": canonical(module)}
+                await self.call("module", {"action": "manage_workitems", **ids, "add_ids": uuid})
+                rows = await paginated(
+                    self.call, "module", {"action": "list_workitems", **ids, "fields": "id"}
+                )
+                if uuid not in {row.get("id") for row in rows}:
+                    raise ReadbackError
+            if targets:
+                from plane_toolchain.cli_commands import write_relations
+
+                await write_relations(self.call, project, uuid, targets, "blocked_by")
+        except Exception:
+            # The create is already committed remotely. Preserve its identity for recovery,
+            # and never retry a module/relation write with an uncertain outcome.
+            raise PartialWriteError(uuid) from None
+        return {"id": uuid, "sequence_id": created.get("sequence_id")}
+
+    async def task_update_section(
+        self, project: str, ref: str, section: str, markdown: str, *, explicit=None
+    ):
+        replacement = markdown_html(markdown)
+        allowed = {title.casefold(): title for title, _ in LAYOUT}
+        if section.casefold() not in allowed:
+            raise UsageError("Unknown heading: " + section)
+        section = allowed[section.casefold()]
+        soup = BeautifulSoup(replacement, "html.parser")
+        if soup.find(["h1", "h2"]):
+            raise UsageError("Section body must not contain level-1 or level-2 headings")
+        if section in {"Scope", "Acceptance"} and not soup.find(["ul", "ol"]):
+            raise UsageError(section + " requires a list")
+        project, uuid = await resolve_task(self.call, project, ref, explicit)
+        ids = {"project_id": project, "workitem_id": uuid}
+        old = await self.call(
+            "workitem", {"action": "retrieve", **ids, "fields": "description_html"}
+        )
+        html = old.get("description_html") or ""
+        problems = check_layout(headings(html), required=False)
+        if problems:
+            raise UsageError("; ".join(problems))
+        try:
+            nodes = section_nodes(html, section)
+            if nodes[0].name != "h2":
+                raise UsageError("Task section must be a level-2 heading: " + section)
+            updated = replace_section(html, section, replacement)
+        except ValueError as error:
+            raise UsageError(str(error)) from None
+        warn_size(updated)
+        result = await self.call(
+            "workitem", {"action": "update", **ids, "description_html": updated}
+        )
+        if not isinstance(result, dict) or structure(
+            result.get("description_html") or ""
+        ) != structure(updated):
+            raise ReadbackError
+        return result
+
+    async def comment_add(self, project: str, ref: str, body: str, *, markdown=True, explicit=None):
+        html = markdown_html(body) if markdown else body
+        project, uuid = await resolve_task(self.call, project, ref, explicit)
+        result = await self.call(
+            "workitem_comment",
+            {"action": "create", "project_id": project, "workitem_id": uuid, "comment_html": html},
+        )
+        if (
+            not isinstance(result, dict)
+            or not result.get("id")
+            or body_text(result.get("comment_html")) != body_text(html)
+        ):
+            raise ReadbackError
+        return result
+
+    async def page_patch(
+        self, project: str, page_id: str, markdown: str, *, section=None, append_section=None
+    ) -> str:
+        if not is_uuid(page_id):
+            raise UsageError("Page must be a UUID")
+        if (section is None) == (append_section is None):
+            raise UsageError("Choose exactly one section to replace or append")
+        title = section if section is not None else append_section
+        if not isinstance(title, str) or not title.strip():
+            raise UsageError("Section heading must not be empty")
+        if not markdown.strip():
+            raise UsageError("Markdown section body must not be empty")
+        replacement = markdown_html(markdown)
+        ids = {"project_id": project, "page_id": canonical(page_id)}
+        old = await self.call("page", {"action": "retrieve", **ids})
+        if not isinstance(old, dict):
+            raise UsageError("Page not found")
+        if old.get("is_locked"):
+            raise UsageError("Page is locked")
+        if old.get("archived_at"):
+            raise UsageError("Page is archived")
+        if not isinstance(old.get("description_html"), str):
+            raise UsageError("Page has no HTML body")
+        html = old["description_html"]
+        if section is not None:
+            try:
+                updated = replace_section(html, title, replacement)
+            except ValueError as error:
+                raise UsageError(str(error)) from None
+        else:
+            soup = BeautifulSoup(html, "html.parser")
+            if any(
+                heading.get_text(" ", strip=True).casefold() == title.strip().casefold()
+                for heading in soup.find_all(["h1", "h2", "h3", "h4", "h5", "h6"])
+            ):
+                raise UsageError("Section already exists: " + title)
+            updated = html + "<h2>" + escape(title.strip()) + "</h2>" + replacement
+        try:
+            result = await self.call(
+                "page", {"action": "update", **ids, "description_html": updated}
+            )
+        except Exception as error:
+            reason = (
+                str(error)
+                if isinstance(error, PageWriteError)
+                else "Page update failed, remote outcome must be checked"
+            )
+            raise ToolError(reason + "\nPending Markdown:\n" + markdown) from None
+        stored = result.get("description_html") if isinstance(result, dict) else None
+        if (
+            not isinstance(stored, str)
+            or result.get("id") != ids["page_id"]
+            or structure(stored) != structure(updated)
+        ):
+            raise ReadbackError
+        return (
+            f"Page {ids['page_id']} patched: {len(html.encode())} -> {len(stored.encode())} bytes"
+        )
+
+    async def page_create(
+        self, project: str, name: str, body: str, *, parent_id=None, access=1, markdown=True
+    ) -> dict:
+        if not name.strip():
+            raise UsageError("--name must not be empty")
+        if parent_id is not None and not is_uuid(parent_id):
+            raise UsageError("--parent must be a Page UUID")
+        if access not in (0, 1):
+            raise UsageError("Page access must be 0 or 1")
+        html = markdown_html(body) if markdown else body
+        if not body_text(html):
+            raise UsageError("Page body must not be empty")
+        arguments = {
+            "action": "create",
+            "project_id": project,
+            "name": name,
+            "description_html": html,
+            "access": access,
+        }
+        if parent_id is not None:
+            arguments["parent_id"] = canonical(parent_id)
+        result = await self.call("page", arguments)
+        page_id = result.get("id") if isinstance(result, dict) else None
+        if (
+            not page_id
+            or not is_uuid(page_id)
+            or str(result.get("name") or "").strip() != name.strip()
+            or result.get("access") != access
+            or not body_text(result.get("description_html"))
+            or (parent_id is not None and result.get("parent_id") != canonical(parent_id))
+        ):
+            raise ReadbackError
+        return {
+            "id": canonical(page_id),
+            "name": result["name"],
+            "access": access,
+            "parent_id": result.get("parent_id"),
+        }

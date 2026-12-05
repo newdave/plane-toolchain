@@ -1,2 +1,4 @@
 [mcp_servers.plane]
-url = "https://mcp.plane.so/http/mcp"
+command = "mise"
+args = ["exec", "--", "uv", "run", "--locked", "python", "-m", "plane_toolchain.facade"]
+env_vars = ["PLANE_API_KEY", "PLANE_ENABLED", "PLANE_MCP_URL", "PLANE_WORKSPACE", "PLANE_PROJECT", "PLANE_CONFIG_ROOT"]

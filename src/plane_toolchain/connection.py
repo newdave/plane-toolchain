@@ -61,9 +61,20 @@ class ToolError(ValueError):
     """The code's own MCP tool failure; its message is fixed text, safe to print."""
 
 
-def decode(result) -> Any:
+PAGE_DOCUMENT_REFUSED = "HTTP 403: Forbidden: Failed to update page document"
+
+
+class PageWriteError(ToolError):
+    """A known Page refusal whose fixed message contains no remote values."""
+
+
+def decode(result, *, page_write=False) -> Any:
     """Unwrap FastMCP union results without mistaking an API error for data."""
     if result.is_error:
+        if page_write and any(
+            block.type == "text" and PAGE_DOCUMENT_REFUSED in block.text for block in result.content
+        ):
+            raise PageWriteError(PAGE_DOCUMENT_REFUSED)
         raise ToolError("Plane MCP tool failed; remote outcome must be checked")
     data = result.structured_content
     if data is None:
@@ -103,9 +114,14 @@ async def connection(env: Mapping[str, str] | None = None):
         names = {tool.name for tool in listing.tools}
 
         async def call(name: str, arguments: dict) -> Any:
+            if name == "tools/list" and not arguments:
+                return listing.model_dump(mode="json", by_alias=True, exclude_none=True)
             if name not in names:
                 raise ToolError("Required MCP tool unavailable")
             result = await session.call_tool(name, arguments)
-            return decode(result)
+            return decode(
+                result,
+                page_write=name == "page" and arguments.get("action") in {"create", "update"},
+            )
 
         yield paced(call)

@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Run from the checked-out release revision. git archive reads committed blobs only.
+set -euo pipefail
+
+output=${1:?usage: build-release-archives.sh OUTPUT_DIRECTORY}
+revision=$(git rev-parse HEAD)
+version=$(git show "$revision:pyproject.toml" | python3 -c 'import sys, tomllib; print(tomllib.loads(sys.stdin.read())["project"]["version"])')
+[[ "$version" =~ ^[0-9]+([.][0-9A-Za-z]+)*([-+][0-9A-Za-z.-]+)?$ ]]
+git cat-file -e "$revision:src/plane_toolchain/facade.py"
+mkdir -p "$output"
+staging=$(mktemp -d "$output/.mcp-archives.XXXXXX")
+trap 'rm -rf -- "$staging"' EXIT
+
+runtime=(LICENSE README.md pyproject.toml uv.lock mise.toml scripts/plane-prompt.zsh config/defaults.env ':(glob)src/plane_toolchain/*.py')
+installer=(scripts/install_project.py templates/project/plane.sh templates/project/AGENTS.md
+  templates/project/AGENTS.md.pre-config templates/project/skills/plane-tasks/SKILL.md
+  templates/project/skills/plane-tasks-selfhosted/SKILL.md docs/project-install.md)
+
+for platform in cloud selfhosted; do
+  name="plane-mcp-$platform-v$version"
+  install=$(cat <<INSTALL
+# Installing the $platform integration
+
+Extract the archive into a permanent directory. From that directory run:
+
+    sh apply.sh /path/to/project
+
+Use Python 3.12 or newer and install uv for the local switch commands. The installed
+session hook refers back to this directory. See docs/project-install.md for setup,
+authentication and revert instructions.
+INSTALL
+)
+  if [[ "$platform" == selfhosted ]]; then
+    install+=$'\n\nBefore apply, configure matching owner-managed HTTPS MCP entries for Claude and Codex as described in docs/project-install.md.'
+  fi
+  # Keep relative target paths relative to the caller, not the extracted bundle.
+  apply=$(cat <<APPLY
+#!/bin/sh
+set -eu
+exec python3 "\$(dirname "\$0")/scripts/install_project.py" apply "\$@" --platform $platform
+APPLY
+)
+  git archive --format=zip --prefix="$name/" --add-virtual-file="$name/INSTALL.md:$install" \
+    --add-virtual-file="$name/apply.sh:$apply" \
+    -o "$staging/$name.zip" "$revision" "${runtime[@]}" "${installer[@]}"
+done
+
+name="plane-mcp-stdio-v$version"
+install=$(cat <<'INSTALL'
+# Running the local stdio MCP facade
+
+Install mise, review mise.toml, then run these commands from the extracted directory:
+
+    mise trust
+    mise install
+    mise run setup
+
+Open Claude or Codex in that directory to use its project registration. To start the
+same server directly:
+
+    mise exec -- uv run --locked python -m plane_toolchain.facade
+
+Set the checkout switch, workspace and hosted API-key endpoint as described in
+docs/configuration.md. Supply PLANE_API_KEY in the launching process environment.
+See docs/facade.md for the verb reference and hosted contract check.
+INSTALL
+)
+git archive --format=zip --prefix="$name/" --add-virtual-file="$name/INSTALL.md:$install" \
+  -o "$staging/$name.zip" "$revision" "${runtime[@]}" .mcp.json .codex/config.toml \
+  docs/configuration.md docs/cli.md docs/facade.md
+
+mv "$staging/"*.zip "$output/"

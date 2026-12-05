@@ -1,0 +1,91 @@
+"""The project-local stdio adapter for the shared Plane verb core."""
+
+import argparse
+import asyncio
+import json
+import os
+import sys
+from contextlib import asynccontextmanager
+from typing import Any
+
+from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError as MCPToolError
+
+from plane_toolchain.cli import quiet_logging
+from plane_toolchain.connection import ToolError
+from plane_toolchain.verbs import FacadeCore
+
+INSTRUCTIONS = """Plane owns scope, acceptance and status. Read the task before writing. Start only active work. For a human decision, post the exact question and options, add awaiting-decision, and pause unless other work continues. Remove the label when answered. Finish only after acceptance and required merge, deployment and health checks. Preserve unrelated work and planned dates under project policy. Use Markdown task sections Context, Scope and Acceptance, with lists for Scope and Acceptance. New tasks need urgent, high, medium or low priority. Put planning narratives in project Pages. Existing Page edits use patch with a heading or append_section. A stored write response verifies a write. Uncertain outcomes require a read before retry. Credentials remain in the environment. raw serves hosted actions without a verb and requires sparse fields where supported. Read local AGENTS.md for the project's decisions and exact lifecycle conventions."""
+
+
+def create_server(core):
+    @asynccontextmanager
+    async def lifespan(server):
+        async with core:
+            yield
+
+    server = MCPServer("plane", instructions=INSTRUCTIONS, lifespan=lifespan)
+
+    async def invoke(group, action, arguments):
+        try:
+            return await core.execute(group, action, arguments)
+        except ToolError as error:
+            raise MCPToolError(str(error)) from None
+
+    @server.tool(structured_output=False)
+    async def task(
+        action: str,
+        arguments: dict[str, Any],
+    ) -> Any:
+        """Task verbs. Optional project UUID. show(ref,fields?,section?). list(fields?,pql?,per_page?,cursor?,complete?). count(pql?,group_by?). create(name,priority,markdown,module?,dependencies?). update(ref,name?/state?/priority? or section,markdown). start/unblock(ref). pause(ref,done,remaining,next_step). block(ref,question,options,keep_active?). finish(ref,done?). Lifecycle accepts if_unchanged_since."""
+        return await invoke("task", action, arguments)
+
+    @server.tool(structured_output=False)
+    async def page(action: str, arguments: dict[str, Any]) -> Any:
+        """Page verbs. Optional project UUID. list(). show(page_id,section?). create(name,body,parent_id?,access?). patch(page_id,markdown,section? or append_section?). link(page_id,task). Bodies use Markdown."""
+        return await invoke("page", action, arguments)
+
+    @server.tool(structured_output=False)
+    async def comment(action: str, arguments: dict[str, Any]) -> Any:
+        """Comment verbs. Optional project UUID. list(ref,per_page?,cursor?,complete?). add(ref,body). Body uses Markdown."""
+        return await invoke("comment", action, arguments)
+
+    @server.tool(structured_output=False)
+    async def relation(action: str, arguments: dict[str, Any]) -> Any:
+        """Relation verbs. Optional project UUID. list(ref). add(ref,others,type?). plan(pairs,apply?). Pairs contain blocked/blocker task identifiers. Default type is blocked_by."""
+        return await invoke("relation", action, arguments)
+
+    @server.tool(structured_output=False)
+    async def raw(action: str, tool: str, arguments: dict[str, Any]) -> Any:
+        """One hosted action without a verb. Use read for a hosted tool without action. Pass only that action's supported arguments. Sparse read fields are required where supported."""
+        return await invoke("raw", action, {"tool": tool, "arguments": arguments})
+
+    return server
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--check-contract", action="store_true", help="read-only hosted schema check"
+    )
+    options = parser.parse_args(argv)
+    core = FacadeCore(env=os.environ)
+    with quiet_logging():
+        if options.check_contract:
+
+            async def check():
+                async with core:
+                    return await core.execute("contract", "check", {})
+
+            try:
+                print(json.dumps(asyncio.run(check()), sort_keys=True))
+            except ToolError as error:
+                print(str(error), file=sys.stderr)
+                return 1
+        else:
+            create_server(core).run()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

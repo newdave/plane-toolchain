@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-Only the latest commit on `main` receives security fixes. Once releases exist, the latest release
-will also be supported.
+The latest release and the latest commit on `main` are supported. Security fixes land on `main`
+and ship in the next release. Earlier releases receive no fixes.
 
 ## Reporting a vulnerability
 

@@ -12,8 +12,9 @@ from pathlib import Path
 from typing import Any
 
 from plane_toolchain import cli_commands, session
-from plane_toolchain.cli_commands import ReadbackError, UsageError
+from plane_toolchain.cli_commands import ReadbackError, UsageError, PartialWriteError
 from plane_toolchain.connection import ToolError, connection
+from plane_toolchain.lifecycle import ConflictError
 from plane_toolchain.ids import RELATION_TYPES
 from plane_toolchain.session import ROOT
 from plane_toolchain.settings import Settings
@@ -24,9 +25,16 @@ FAILED = "Plane MCP request failed; remote outcome must be checked"
 
 
 WRITES = {
+    ("task", "start"),
+    ("task", "pause"),
+    ("task", "block"),
+    ("task", "unblock"),
+    ("task", "finish"),
     ("task", "update"),
+    ("task", "create"),
     ("comment", "add"),
     ("page", "create"),
+    ("page", "patch"),
     ("page", "link"),
     ("relation", "add"),
     ("relation", "plan"),
@@ -35,10 +43,13 @@ NOISY_LOGGERS = ("mcp", "httpx", "httpx2", "httpcore")
 PRIORITIES = ["urgent", "high", "medium", "low", "none"]
 
 
-def body(sub: argparse.ArgumentParser) -> None:
+def body(sub: argparse.ArgumentParser, *, markdown=False) -> None:
     group = sub.add_mutually_exclusive_group()
     group.add_argument("--html", default=None, help="HTML text")
     group.add_argument("--file", default=None, help="file with HTML text, - for stdin")
+    if markdown:
+        group.add_argument("--md", default=None, help="Markdown text")
+        group.add_argument("--md-file", default=None, help="UTF-8 Markdown file, - for stdin")
 
 
 def per_page(text: str) -> int:
@@ -62,12 +73,29 @@ def parser() -> argparse.ArgumentParser:
     # Add a group or action here and its handler to cli_commands.HANDLERS.
     task = groups.add_parser("task", help="tasks").add_subparsers(dest="action", required=True)
     listing = task.add_parser("list", parents=[common], help="list tasks")
-    listing.add_argument("--per-page", type=per_page, default=None)
+    listing.add_argument("--per-page", type=per_page, default=100)
     listing.add_argument("--cursor", default=None)
     listing.add_argument("--pql", default=None, help="server-side PQL filter")
-    listing.add_argument("--fields", default=None, help="comma-separated fields to return")
+    listing.add_argument(
+        "--fields", default="name,state,priority", help="comma-separated fields to return"
+    )
+    listing.add_argument("--all", dest="complete", action="store_true", help="follow all pages")
+    count = task.add_parser("count", parents=[common], help="count tasks")
+    count.add_argument("--pql", default=None)
+    count.add_argument("--group-by", default=None)
     show = task.add_parser("show", parents=[common], help="show one task")
     show.add_argument("ref", help="task UUID or identifier such as PTC-12")
+
+    show.add_argument("--fields", default="name,state,priority")
+    show.add_argument("--section", default=None, help="return only this description heading")
+
+    create = task.add_parser("create", parents=[common], help="create a task from Markdown")
+    create.add_argument("--name", required=True)
+    create.add_argument("--priority", choices=PRIORITIES[:-1], required=True)
+    create.add_argument("--module", default=None, help="module UUID")
+    create.add_argument("--blocked-by", nargs="+", default=[], help="prerequisite task identifiers")
+    create.add_argument("--md", default=None)
+    create.add_argument("--md-file", default=None)
 
     update = task.add_parser("update", parents=[common], help="update a task")
     update.add_argument("ref", help="task UUID or identifier such as PTC-12")
@@ -79,18 +107,35 @@ def parser() -> argparse.ArgumentParser:
         default=None,
         help="new priority; 'none' only clears an existing priority and must never be set on a new task",
     )
-    body(update)
+    update.add_argument("--section", default=None)
+    body(update, markdown=True)
+
+    for action in ("start", "pause", "block", "unblock", "finish"):
+        lifecycle = task.add_parser(action, parents=[common], help=f"{action} a task")
+        lifecycle.add_argument("ref", help="task UUID or identifier")
+        lifecycle.add_argument("--if-unchanged-since", default=None, metavar="TIMESTAMP")
+        if action == "pause":
+            lifecycle.add_argument("--done", required=True)
+            lifecycle.add_argument("--remaining", required=True)
+            lifecycle.add_argument("--next", dest="next_step", required=True)
+        if action == "block":
+            lifecycle.add_argument("--question", required=True)
+            lifecycle.add_argument("--option", dest="options", action="append", required=True)
+            lifecycle.add_argument("--keep-active", action="store_true")
+        if action == "finish":
+            lifecycle.add_argument("--done", action="store_true")
 
     comment = groups.add_parser("comment", help="comments").add_subparsers(
         dest="action", required=True
     )
     comments = comment.add_parser("list", parents=[common], help="list comments")
     comments.add_argument("ref", help="task UUID or identifier such as PTC-12")
-    comments.add_argument("--per-page", type=per_page, default=None)
+    comments.add_argument("--per-page", type=per_page, default=100)
     comments.add_argument("--cursor", default=None)
+    comments.add_argument("--all", dest="complete", action="store_true")
     added = comment.add_parser("add", parents=[common], help="add a comment")
     added.add_argument("ref", help="task UUID or identifier such as PTC-12")
-    body(added)
+    body(added, markdown=True)
 
     page = groups.add_parser("page", help="project Pages").add_subparsers(
         dest="action", required=True
@@ -98,12 +143,24 @@ def parser() -> argparse.ArgumentParser:
     page.add_parser("list", parents=[common], help="list Pages")
     page_show = page.add_parser("show", parents=[common], help="show one Page")
     page_show.add_argument("page_id", help="Page UUID")
+    page_show.add_argument("--section", default=None)
     page_new = page.add_parser("create", parents=[common], help="create a Page")
     page_new.add_argument("--name", required=True)
     page_new.add_argument(
         "--public", action="store_true", help="public in project (default private)"
     )
-    body(page_new)
+    body(page_new, markdown=True)
+    page_new.add_argument("--parent", default=None, help="parent Page UUID")
+    page_patch = page.add_parser(
+        "patch", parents=[common], help="replace or append one Page section"
+    )
+    page_patch.add_argument("page_id", help="Page UUID")
+    section = page_patch.add_mutually_exclusive_group(required=True)
+    section.add_argument("--section", default=None, help="heading whose body to replace")
+    section.add_argument("--append-section", default=None, help="new level-2 heading at the end")
+    patch_body = page_patch.add_mutually_exclusive_group(required=True)
+    patch_body.add_argument("--md", default=None, help="Markdown section body")
+    patch_body.add_argument("--md-file", default=None, help="UTF-8 Markdown file, - for stdin")
     page_link = page.add_parser(
         "link", parents=[common], help="link a Page to a task by its web URL"
     )
@@ -115,6 +172,11 @@ def parser() -> argparse.ArgumentParser:
     )
     measuring.set_defaults(action="run")
     measuring.add_argument("--task", required=True, help="task identifier such as PTC-12")
+    measuring.add_argument(
+        "--baseline-only",
+        action="store_true",
+        help="measure schemas, skill and payloads without task lists",
+    )
     measuring.add_argument("--page", default=None, help="parent Page UUID")
     measuring.add_argument("--child-page", default=None, help="child Page UUID")
 
@@ -159,7 +221,9 @@ def classify(error: BaseException) -> tuple[int, str | None]:
     """Map a raised error, possibly a group, to (exit code, message)."""
     found = leaves(error)
     for kind, code, message in (
+        (PartialWriteError, 5, None),
         (ReadbackError, 5, "write not confirmed by readback; check the remote state"),
+        (ConflictError, 6, "task changed since your read; read it again"),
         (UsageError, 2, None),
         (ToolError, 4, None),
     ):
@@ -252,7 +316,12 @@ def run_cli(
                 fail(130, "interrupted; remote outcome must be checked")
             return 130
         return fail(code, message or FAILED)
-    out.write(json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+    rendered = (
+        data
+        if isinstance(data, str)
+        else json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False)
+    )
+    out.write(rendered + "\n")
     return 0
 
 

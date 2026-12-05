@@ -186,6 +186,7 @@ async def apply(
     pause: float = DEFAULT_PAUSE,
     sleep: Callable[[float], Any] = asyncio.sleep,
     written: list[tuple[str, str]] | None = None,
+    verified: list[dict] | None = None,
 ) -> int:
     """Add the missing links, one write per blocked item, rereading each. Return links added.
 
@@ -207,6 +208,8 @@ async def apply(
         listing = await call("workitem_relation", {"action": "list", **ids})
         if not set(blockers) <= {i for i, _ in rows(listing, "blocked_by")}:
             raise ReadbackError
+        if verified is not None:
+            verified.append(listing)
         added += len(blockers)
         if written is not None:
             written.extend((blocked, blocker) for blocker in blockers)

@@ -1,0 +1,260 @@
+"""Stateful fake hosted Plane MCP server for real stdio facade tests."""
+
+import argparse
+import json
+import os
+from copy import deepcopy
+from functools import partial
+from pathlib import Path
+
+from mcp.server import MCPServer
+from mcp.types import CallToolResult, TextContent
+
+PROJECT = "00000000-0000-4000-8000-000000000001"
+ITEM = "00000000-0000-4000-8000-000000000002"
+OTHER = "00000000-0000-4000-8000-000000000003"
+PAGE = "00000000-0000-4000-8000-000000000004"
+BACKLOG = "00000000-0000-4000-8000-000000000005"
+STARTED = "00000000-0000-4000-8000-000000000006"
+DONE = "00000000-0000-4000-8000-000000000007"
+LABEL = "00000000-0000-4000-8000-000000000008"
+BODY = "<h2>Context</h2><p>Example</p><h2>Scope</h2><ul><li>One</li></ul><h2>Acceptance</h2><ul><li>Check</li></ul>"
+MARKDOWN = "## Context\n\nExample\n\n## Scope\n\n- One\n\n## Acceptance\n\n- Check\n"
+
+
+class Host:
+    def __init__(self, log=None, fail=None):
+        self.log = log
+        self.fail = fail
+        self.calls = []
+        self.item = dict(
+            id=ITEM,
+            project=PROJECT,
+            name="Example",
+            priority="high",
+            state=BACKLOG,
+            description_html=BODY,
+            labels=[],
+            start_date=None,
+            target_date=None,
+            updated_at="2026-12-05T00:00:00Z",
+            sequence_id=1,
+        )
+        self.page = dict(id=PAGE, name="Example", description_html=BODY, access=1, parent_id=None)
+        self.comments = []
+        self.related = {"blocked_by": [], "blocking": []}
+        self.attached = []
+
+    def record(self, value):
+        self.calls.append(value)
+        if self.log:
+            with Path(self.log).open("a") as output:
+                output.write(json.dumps(value) + "\n")
+
+    async def call(self, tool, args):
+        self.record(dict(tool=tool, arguments=args))
+        action = args.get("action")
+        if self.fail == (tool, action):
+            self.fail = None
+            return CallToolResult(
+                is_error=True,
+                content=[
+                    TextContent(type="text", text=os.environ.get("PLANE_API_KEY", "test-key"))
+                ],
+            )
+        if tool == "workitem":
+            if action in {"retrieve", "retrieve_by_identifier"}:
+                result = deepcopy(self.item)
+                if (
+                    args.get("workitem_identifier", "").endswith("-2")
+                    or args.get("workitem_id") == OTHER
+                ):
+                    result["id"] = OTHER
+                return result
+            if action == "create":
+                self.item.update(
+                    {key: args[key] for key in ("name", "priority", "description_html")}
+                )
+                return deepcopy(self.item)
+            if action == "update":
+                self.item.update(
+                    {
+                        key: value
+                        for key, value in args.items()
+                        if key not in {"action", "project_id", "workitem_id"}
+                    }
+                )
+                return deepcopy(self.item)
+            if action == "manage_label":
+                if args.get("add_label_id"):
+                    self.item["labels"] = [LABEL]
+                if args.get("remove_label_id"):
+                    self.item["labels"] = []
+                return None
+            if action == "count":
+                return {"count": 1}
+            return {"results": [deepcopy(self.item)], "next_page_results": False}
+        if tool == "workitem_comment":
+            if action == "create":
+                comment = dict(args, id=str(len(self.comments) + 1))
+                self.comments.append(comment)
+                return comment
+            return {"results": self.comments, "next_page_results": False}
+        if tool == "page":
+            if action == "create":
+                self.page.update(
+                    {
+                        key: value
+                        for key, value in args.items()
+                        if key not in {"action", "project_id"}
+                    }
+                )
+                return deepcopy(self.page)
+            if action == "update":
+                self.page.update(
+                    {
+                        key: value
+                        for key, value in args.items()
+                        if key not in {"action", "project_id", "page_id"}
+                    }
+                )
+                return deepcopy(self.page)
+            if action == "attach_to_workitem":
+                self.attached = [{"page": {"id": PAGE}}]
+                return None
+            if action == "list_workitem_pages":
+                return self.attached
+            if action == "retrieve":
+                return deepcopy(self.page)
+            return {"results": [deepcopy(self.page)], "next_page_results": False}
+        if tool == "workitem_relation":
+            if action == "create":
+                self.related[args["relation_type"]] = [
+                    {"id": item, "project_id": PROJECT} for item in args["workitem_ids"]
+                ]
+                return None
+            return {
+                "dependencies": self.related
+                if args["workitem_id"] == ITEM
+                else {"blocked_by": [], "blocking": []},
+                "custom": {},
+            }
+        if tool == "state":
+            return {
+                "results": [
+                    dict(id=BACKLOG, name="Backlog", group="backlog"),
+                    dict(id=STARTED, name="In Progress", group="started"),
+                    dict(id=DONE, name="Done", group="completed"),
+                ],
+                "next_page_results": False,
+            }
+        if tool == "label":
+            return {
+                "results": [dict(id=LABEL, name="awaiting-decision")],
+                "next_page_results": False,
+            }
+        if tool == "member":
+            return []
+        if tool == "module":
+            if action == "retrieve":
+                return {"id": args["module_id"]}
+            if action == "manage_workitems":
+                return None
+            return {"results": [{"id": ITEM}], "next_page_results": False}
+        if tool == "project":
+            return {"id": PROJECT, "name": "Example"}
+        return {"results": [], "next_page_results": False}
+
+
+def create_server(host, *, missing_field=False):
+    server = MCPServer("fake-hosted", log_level="ERROR")
+
+    async def observe(ctx, call_next):
+        if ctx.method == "initialize":
+            host.record({"initialize": True})
+        result = await call_next(ctx)
+        if missing_field and ctx.method == "tools/list":
+            result["tools"][0]["inputSchema"]["properties"].pop("fields", None)
+        return result
+
+    server.middleware.append(observe)
+
+    async def tool_call(
+        tool: str,
+        action: str,
+        project_id: str | None = None,
+        workitem_id: str | None = None,
+        workitem_identifier: str | None = None,
+        page_id: str | None = None,
+        module_id: str | None = None,
+        fields: str | None = None,
+        expand: str | None = None,
+        per_page: int | None = None,
+        cursor: str | None = None,
+        pql: str | None = None,
+        group_by: str | None = None,
+        name: str | None = None,
+        priority: str | None = None,
+        description_html: str | None = None,
+        comment_html: str | None = None,
+        access: int | None = None,
+        parent_id: str | None = None,
+        state: str | None = None,
+        start_date: str | None = None,
+        target_date: str | None = None,
+        add_label_id: str | None = None,
+        remove_label_id: str | None = None,
+        external_source: str | None = None,
+        external_id: str | None = None,
+        add_ids: str | None = None,
+        workitem_ids: list[str] | None = None,
+        assignees: list[str] | None = None,
+        relation_type: str | None = None,
+    ):
+        values = locals()
+        result = await host.call(
+            tool,
+            {
+                key: value
+                for key, value in values.items()
+                if key in tool_call.__annotations__ and key != "tool" and value is not None
+            },
+        )
+
+        if isinstance(result, CallToolResult):
+            return result
+        return CallToolResult(content=[TextContent(type="text", text=json.dumps(result))])
+
+    for name in (
+        "workitem",
+        "page",
+        "workitem_comment",
+        "workitem_relation",
+        "state",
+        "label",
+        "member",
+        "module",
+        "project",
+        "cycle",
+    ):
+        tool = partial(tool_call, name)
+        tool.__name__ = name
+        server.add_tool(tool, name=name, structured_output=False)
+    return server
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("port", type=int)
+    parser.add_argument("log")
+    parser.add_argument("--fail", nargs=2)
+    parser.add_argument("--missing-field", action="store_true")
+    args = parser.parse_args()
+    host = Host(args.log, tuple(args.fail) if args.fail else None)
+    create_server(host, missing_field=args.missing_field).run(
+        transport="streamable-http", host="127.0.0.1", port=args.port
+    )
+
+
+if __name__ == "__main__":
+    main()
