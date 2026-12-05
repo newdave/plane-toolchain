@@ -34,6 +34,10 @@ run = [
 [tasks.test]
 run = "uv run --locked pytest -q --cov --cov-report=term:skip-covered"
 env = { VIRTUAL_ENV = false }
+# Partial runs skip the coverage floor, which only the whole suite can meet. Pass test files after `--`.
+[tasks."test:partial"]
+run = "uv run --locked pytest -q --no-cov"
+env = { VIRTUAL_ENV = false }
 [tasks.check]
 depends = ["lint", "lint:ci", "test"]
 [tasks."plane:cli"]

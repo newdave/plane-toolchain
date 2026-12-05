@@ -44,12 +44,20 @@ jobs:
           # Squash merge builds the commit message from the PR title and body.
           printf '%s\n\n%s\n' "$PR_TITLE" "$PR_BODY" > "$msg"
           python3 scripts/check-commit-msg.py "$msg" || { echo "Bad PR title or body" >&2; exit 1; }
+      - name: Select checks
+        id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          # The pull request base, or the commit before a push. Empty for manual runs.
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 scripts/select-checks.py --event "$EVENT_NAME" --base "$BASE_SHA" | tee -a "$GITHUB_OUTPUT"
       - name: Install pinned tools
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: 2026.12.3
           install_args: python uv actionlint shellcheck aqua:zizmorcore/zizmor
       - name: Install zsh for syntax check
+        if: steps.select.outputs.lint_ci == 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends zsh
@@ -61,8 +69,24 @@ jobs:
           key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
       - name: Install locked dependencies
         run: mise run setup
-      - name: Check
+      # The whole suite runs for source, dependency and unknown changes, and only then is the
+      # coverage floor enforced. This job always runs, so the required `check` always reports.
+      - name: Check everything
+        if: steps.select.outputs.pytest == 'full'
         run: mise run check
+      - name: Lint
+        if: steps.select.outputs.pytest != 'full'
+        run: mise run lint
+      - name: Lint workflows and shell scripts
+        if: steps.select.outputs.pytest != 'full' && steps.select.outputs.lint_ci == 'true'
+        run: mise run lint:ci
+      - name: Run the selected tests
+        if: steps.select.outputs.pytest == 'partial'
+        env:
+          TESTS: ${{ steps.select.outputs.tests }}
+        run: |
+          read -ra files <<< "$TESTS"
+          mise run test:partial -- "${files[@]}"
   release:
     needs: check
     if: github.event_name == 'push'
