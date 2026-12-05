@@ -30,6 +30,8 @@ CONTRACT = {
         "update": {
             "project_id",
             "workitem_id",
+            "name",
+            "priority",
             "description_html",
             "state",
             "start_date",
