@@ -1,0 +1,240 @@
+"""Page section writes preserve sibling structure and verify the one stored response."""
+
+import asyncio
+import io
+import json
+from contextlib import asynccontextmanager
+
+import pytest
+from test_cli import Fake, run, PAGE, PROJECT, OTHER
+from plane_toolchain.markdown import structure
+from plane_toolchain.connection import ToolError
+
+OLD = '<div><h2>Risks</h2><p>Old</p><h3>Detail</h3><p>Nested</p><h2>Keep</h2><ul><li><b>Unchanged</b></li></ul><page-embed-component entity_identifier="child"></page-embed-component></div>'
+NEW = '<h2 class="editor-heading-block">Risks</h2><p data-id="new">New <strong>risk</strong>.</p><h2>Keep</h2><ul><li><p><strong>Unchanged</strong></p></li></ul><page-embed-component entity_identifier="child"></page-embed-component>'
+MD = "New **risk**."
+
+
+def patch_args(*extra):
+    return ["page", "patch", PAGE, "--section", "Risks", "--md", MD, *extra]
+
+
+def test_patch_replaces_nested_section_and_verifies_response_without_reread(tmp_path):
+    fake = Fake([{"id": PAGE, "description_html": OLD}, {"id": PAGE, "description_html": NEW}])
+    code, out, err = run(patch_args(), fake, tmp_path)
+    assert (code, err) == (0, "")
+    assert len(fake.calls) == 2
+    assert fake.calls[0] == ("page", {"action": "retrieve", "project_id": PROJECT, "page_id": PAGE})
+    tool, sent = fake.calls[1]
+    assert tool == "page" and sent["action"] == "update"
+    assert set(sent) == {"action", "project_id", "page_id", "description_html"}
+    assert structure(sent["description_html"]) == structure(NEW)
+    assert out == f"Page {PAGE} patched: {len(OLD.encode())} -> {len(NEW.encode())} bytes\n"
+
+
+def test_patch_append_preserves_existing_sections(tmp_path):
+    old = "<h2>First</h2><p>Keep</p>"
+    new = old + "<h2>A &amp; B</h2><p>New</p>\n"
+    fake = Fake([{"description_html": old}, {"id": PAGE, "description_html": new}])
+    code, _, _ = run(
+        ["page", "patch", PAGE, "--append-section", "A & B", "--md", "New"], fake, tmp_path
+    )
+    assert code == 0
+    assert structure(fake.calls[1][1]["description_html"]) == structure(new)
+
+
+@pytest.mark.parametrize(
+    "old, append",
+    [
+        ("<h2>Other</h2><p>Body</p>", False),
+        ("<h2>Risks</h2><p>A</p><h3>risks</h3><p>B</p>", False),
+        ("<h2>Risks</h2><p>Already here</p>", True),
+    ],
+)
+def test_missing_duplicate_or_existing_append_heading_has_no_write(tmp_path, old, append):
+    fake = Fake([{"description_html": old}])
+    args = [
+        "page",
+        "patch",
+        PAGE,
+        "--append-section" if append else "--section",
+        "Risks",
+        "--md",
+        MD,
+    ]
+    code, _, err = run(args, fake, tmp_path)
+    assert code == 2 and "Risks" in err
+    assert len(fake.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "flags, reason", [({"is_locked": True}, "locked"), ({"archived_at": "2026-12-05"}, "archived")]
+)
+def test_locked_or_archived_page_has_no_write(tmp_path, flags, reason):
+    fake = Fake([{"description_html": OLD, **flags}])
+    code, _, err = run(patch_args(), fake, tmp_path)
+    assert code == 2 and reason in err
+    assert len(fake.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "returned",
+    [
+        NEW.replace("Unchanged", "Changed"),
+        NEW.replace("<strong>Unchanged</strong>", "Unchanged"),
+        NEW.replace('entity_identifier="child"', 'entity_identifier="other"'),
+        NEW.replace("New", "Wrong"),
+    ],
+)
+def test_patch_detects_changed_sibling_elements_text_or_identity(tmp_path, returned):
+    fake = Fake([{"description_html": OLD}, {"id": PAGE, "description_html": returned}])
+    code, _, _ = run(patch_args(), fake, tmp_path)
+    assert code == 5 and len(fake.calls) == 2
+
+
+class Refused(Fake):
+    @asynccontextmanager
+    async def connect(self, env=None):
+        self.entered += 1
+
+        async def call(name, args):
+            self.calls.append((name, args))
+            if args["action"] == "retrieve":
+                return {"description_html": OLD}
+            raise ToolError("untrusted bearer secret response")
+
+        yield call
+
+
+def test_refused_patch_preserves_pending_markdown_without_untrusted_errors_or_retry(tmp_path):
+    fake = Refused()
+    code, out, err = run(patch_args(), fake, tmp_path)
+    assert code == 4 and out == "" and len(fake.calls) == 2
+    assert "Pending Markdown:\n" + MD in err
+    assert "remote outcome" in err and "untrusted bearer" not in err
+
+
+def test_patch_reads_markdown_file_and_stdin(tmp_path, monkeypatch):
+    path = tmp_path / "section.md"
+    path.write_text(MD)
+    for args in (["--md-file", str(path)], ["--md-file", "-"]):
+        monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(MD.encode())))
+        fake = Fake([{"description_html": OLD}, {"id": PAGE, "description_html": NEW}])
+        assert run(["page", "patch", PAGE, "--section", "Risks", *args], fake, tmp_path)[0] == 0
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["page", "patch", "bad", "--section", "Risks", "--md", MD],
+        ["page", "patch", PAGE, "--section", "", "--md", MD],
+        ["page", "patch", PAGE, "--section", "Risks", "--md", ""],
+        ["page", "create", "--name", "Plan", "--md", "Body", "--parent", "bad"],
+    ],
+)
+def test_page_arguments_rejected_before_connection(tmp_path, args):
+    fake = Fake()
+    assert run(args, fake, tmp_path)[0] == 2 and fake.entered == 0
+
+
+def test_create_markdown_with_parent_confirms_stored_response_once(tmp_path):
+    created = {
+        "id": PAGE,
+        "name": "Plan",
+        "access": 1,
+        "parent_id": OTHER,
+        "description_html": "<p>Body</p>",
+    }
+    fake = Fake([created])
+    code, out, err = run(
+        ["page", "create", "--name", "Plan", "--md", "Body", "--parent", OTHER], fake, tmp_path
+    )
+    assert (code, err) == (0, "") and len(fake.calls) == 1
+    assert fake.calls[0][1] == {
+        "action": "create",
+        "project_id": PROJECT,
+        "name": "Plan",
+        "description_html": "<p>Body</p>\n",
+        "access": 1,
+        "parent_id": OTHER,
+    }
+    assert json.loads(out) == {"id": PAGE, "name": "Plan", "access": 1, "parent_id": OTHER}
+
+
+def test_create_parent_mismatch_fails_without_retry(tmp_path):
+    fake = Fake(
+        [
+            {
+                "id": PAGE,
+                "name": "Plan",
+                "access": 1,
+                "parent_id": PROJECT,
+                "description_html": "<p>Body</p>",
+            }
+        ]
+    )
+    code, _, _ = run(
+        ["page", "create", "--name", "Plan", "--md", "Body", "--parent", OTHER], fake, tmp_path
+    )
+    assert code == 5 and len(fake.calls) == 1
+
+
+def test_shared_write_session_has_page_methods_without_namespace():
+    from plane_toolchain.write_commands import WriteSession
+
+    calls = []
+
+    async def call(name, arguments):
+        calls.append((name, arguments))
+        if arguments["action"] == "retrieve":
+            return {"description_html": OLD}
+        return {"id": PAGE, "description_html": NEW}
+
+    value = asyncio.run(WriteSession(call).page_patch(PROJECT, PAGE, MD, section="Risks"))
+    assert isinstance(value, str) and len(calls) == 2
+
+
+def test_known_document_refusal_keeps_safe_reason_and_pending_markdown(tmp_path):
+    from plane_toolchain.connection import PageWriteError, PAGE_DOCUMENT_REFUSED
+
+    class DocumentRefused(Fake):
+        @asynccontextmanager
+        async def connect(self, env=None):
+            async def call(name, args):
+                self.calls.append((name, args))
+                if args["action"] == "retrieve":
+                    return {"description_html": OLD}
+                raise PageWriteError(PAGE_DOCUMENT_REFUSED)
+
+            yield call
+
+    fake = DocumentRefused()
+    code, _, err = run(patch_args(), fake, tmp_path)
+    assert code == 4 and len(fake.calls) == 2
+    assert PAGE_DOCUMENT_REFUSED in err and "Pending Markdown:\n" + MD in err
+
+
+@pytest.mark.parametrize(
+    "response", [None, {"id": PAGE, "description_html": []}, {"id": OTHER, "description_html": NEW}]
+)
+def test_patch_refuses_unverifiable_response_without_retry(tmp_path, response):
+    fake = Fake([{"description_html": OLD}, response])
+    code, _, _ = run(patch_args(), fake, tmp_path)
+    assert code == 5 and len(fake.calls) == 2
+
+
+def test_empty_patch_body_rejected_by_shared_core_without_calls():
+    from plane_toolchain.write_commands import WriteSession
+    from plane_toolchain.cli_commands import UsageError
+
+    async def call(*args):
+        pytest.fail("unexpected hosted call")
+
+    with pytest.raises(UsageError, match="must not be empty"):
+        asyncio.run(WriteSession(call).page_patch(PROJECT, PAGE, " ", section="Risks"))
+
+
+def test_interrupted_patch_reports_unknown_outcome_without_retry(tmp_path):
+    fake = Fake(error=KeyboardInterrupt())
+    code, _, err = run(patch_args(), fake, tmp_path)
+    assert code == 130 and "remote outcome must be checked" in err and len(fake.calls) == 1

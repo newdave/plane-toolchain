@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Page section patching (PTC-196) accepts Markdown replacements and appended sections, preserves other Page elements and text, and verifies the stored update response.
+
 - Task lifecycle verbs (PTC-195) apply start, pause, block, unblock and finish transitions through the shared core, support optional snapshot conflict checks and recover partial comment/label/state transitions.
 - Markdown task writes (PTC-194): task creation with layout validation, module/dependency assignment, section updates and shared Markdown conversion. Raw HTML input options retain their existing meaning.
 
@@ -22,6 +24,8 @@ All notable changes to this project are documented here. The format follows
 - SDK contract test (PTC-165): plane-sdk 0.3.3 is a locked dev dependency, and `tests/test_sdk_contract.py` asserts that every private SDK method `ce_tools.py` calls through `sdk_private` exists on the real client, so an SDK bump that removes one fails CI before deployment. A Renovate plane-sdk bump also fails the version-consistency test until `TESTED_VERSIONS` is bumped with it.
 
 ### Changed
+
+- Page creation (PTC-196) accepts Markdown and an optional parent, verifies the create response and returns compact identity metadata.
 
 - Comment creation (PTC-194) verifies the stored body from its create response and accepts Markdown input.
 

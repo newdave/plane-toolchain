@@ -125,11 +125,20 @@ Pages:
 mise run plane:cli -- page list
 mise run plane:cli -- page show 00000000-0000-0000-0000-000000000001
 mise run plane:cli -- page create --name "Plan" --file plan.html
+mise run plane:cli -- page create --name "Design" --md-file design.md --parent PAGE_ID
+mise run plane:cli -- page patch PAGE_ID --section "Risks" --md-file risks.md
+mise run plane:cli -- page patch PAGE_ID --append-section "Rollback" --md-file -
 mise run plane:cli -- page create --name "Notes" --html "<p>Hi</p>" --public
 mise run plane:cli -- page link 00000000-0000-0000-0000-000000000001 --task PTC-12
 ```
 
-Pages are private by default. `--public` makes a Page visible to the whole project.
+Pages are private by default. `--public` makes a Page visible to the whole project. `page create` accepts Markdown through `--md` or `--md-file` and retains its HTML options. `--parent PAGE_ID` creates a child Page. The stored create response confirms the ID, name, access, body and requested parent. Output contains compact identity metadata.
+
+`page patch` takes exactly one of `--section HEADING` and `--append-section HEADING`, together with `--md` or `--md-file` (`-` reads standard input). It converts the supplied Markdown before connecting. A replacement keeps the matching heading and replaces its content through the next heading of the same or higher level. A missing or duplicate heading prevents the update. Appending adds a level-two heading and refuses an existing title. Heading matching ignores case and surrounding whitespace.
+
+A patch makes one retrieve and one update. Locked and archived Pages are refused before writing. The update response must preserve the expected parsed elements and text across the whole Page, including the unchanged sections and embedded resource identities. Editor metadata, list paragraph wrappers and equivalent bold tags are normalized for comparison. Success prints one line with the Page ID and old/new HTML body sizes in UTF-8 bytes.
+
+A failed update exits non-zero and prints the pending Markdown for recovery. The known document refusal retains its safe `HTTP 403: Forbidden: Failed to update page document` reason. Other remote error details use the transport's fixed message to protect credentials and response bodies. Failed and uncertain writes are attempted once. Inspect the Page before resubmitting the pending content.
 
 `page link PAGE_ID --task REF` attaches a Page to a work item with the official `page` `attach_to_workitem` action. The Page must exist (a missing Page fails before any write). It reads the work item's attached Pages first (`list_workitem_pages`) and attaches nothing when the Page is already there, so rerunning is safe. It then rereads them and exits 5 if the Page is missing. It prints `created`, `page_id` and `title`. It never edits the Page and never detaches one.
 
@@ -167,7 +176,7 @@ Body options: `--html TEXT` or `--file PATH`. Use `--file -` to read standard in
 
 ## Output
 
-Lifecycle commands print one plain-text confirmation line. Other commands print one JSON document to standard output, with sorted keys and two-space indent. Nothing else goes to standard output. Errors are one line on standard error, prefixed `plane: `. The CLI never prints tracebacks, response bodies, headers or the key.
+Lifecycle commands and `page patch` print one plain-text confirmation line to standard output. Other commands print one JSON document, with sorted keys and two-space indent. Errors go to standard error, prefixed `plane: `. A failed Page patch also prints its caller-supplied pending Markdown. The CLI keeps transport tracebacks, remote response bodies, headers and credentials out of error output.
 
 ## Exit codes
 
@@ -183,13 +192,13 @@ Lifecycle commands print one plain-text confirmation line. Other commands print 
 
 ## Readback
 
-`task update`, `comment add`, `page create`, `page link` and `relation add` reread the remote state after writing. `task update` compares the body text with tags and whitespace normalised; `page create` also checks the access level and a non-empty body. If the reread does not match, the CLI exits 5 with `plane: write not confirmed by readback; check the remote state`. The write may still have happened. Check before you try again.
+Raw-HTML `task update`, `page link` and `relation add` reread the remote state after writing. Markdown task writes, comments, Page creation and Page patching verify the stored create or update response. Page creation checks its identity, name, access, non-empty body and requested parent. A Page patch compares the expected elements and text across the full returned body. A mismatch exits 5 with `plane: write not confirmed by readback; check the remote state`. The write may still have happened. Check the remote state before resubmitting.
 
 ## Limits
 
-- No Page editing. The official `page` `update` is not exposed.
+- Page editing uses the hosted whole-body update with a locally prepared section replacement or appended section.
 - No relation deletion.
 - Relation tasks must all be in one project.
 - No retries. After a failed or uncertain write, check the remote state first.
-- Task comments and Pages are written as HTML you supply. The CLI does not convert Markdown.
+- Task comments and Pages accept HTML or the documented Markdown input options.
 - `page` and `relation` need a server that advertises the `page` and `workitem_relation` tools, as Plane Cloud does. If the server lacks them, the CLI exits 4 with `Required MCP tool unavailable`.

@@ -172,3 +172,41 @@ def test_connection_exposes_the_hosted_tool_listing_without_calling_a_tool(monke
     assert listing["tools"][0]["name"] == "workitem"
     assert listing["tools"][0]["inputSchema"] == {"type": "object"}
     assert not transport.calls
+
+
+@pytest.mark.parametrize(
+    "name,action,special",
+    [
+        ("page", "update", True),
+        ("page", "create", True),
+        ("page", "retrieve", False),
+        ("workitem", "update", False),
+    ],
+)
+def test_document_refusal_is_safely_scoped_to_page_writes(monkeypatch, name, action, special):
+    untrusted_header = "Bearer plane_api_private_value"
+    error = result(
+        error=True,
+        content=[
+            text(untrusted_header + " " + conn.PAGE_DOCUMENT_REFUSED + " " + untrusted_header)
+        ],
+    )
+    transport = Transport(monkeypatch, tool_names=(name,), answer=error)
+
+    async def go():
+        async with conn.connection(ENV) as call:
+            await call(name, {"action": action})
+
+    with pytest.raises(conn.ToolError) as caught:
+        asyncio.run(go())
+    assert isinstance(caught.value, conn.PageWriteError) == special
+    assert untrusted_header not in str(caught.value)
+    assert (conn.PAGE_DOCUMENT_REFUSED in str(caught.value)) == special
+    assert len(transport.calls) == 1
+
+
+def test_unrecognized_page_error_remains_sanitized():
+    error = result(error=True, content=[text("headers include Bearer plane_api_private_value")])
+    with pytest.raises(conn.ToolError) as caught:
+        conn.decode(error, page_write=True)
+    assert str(caught.value) == "Plane MCP tool failed; remote outcome must be checked"

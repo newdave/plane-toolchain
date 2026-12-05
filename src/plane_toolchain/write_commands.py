@@ -1,6 +1,7 @@
-"""Validated Markdown task and comment writes shared by CLI and facade."""
+"""Validated Markdown task, comment and Page writes shared by CLI and facade."""
 
 import sys
+from html import escape
 from bs4 import BeautifulSoup
 from plane_toolchain.cli_commands import (
     Call,
@@ -11,7 +12,7 @@ from plane_toolchain.cli_commands import (
     resolve_task,
 )
 from plane_toolchain.ids import IDENTIFIER, is_uuid, canonical
-from plane_toolchain.connection import paginated
+from plane_toolchain.connection import paginated, PageWriteError, ToolError
 from plane_toolchain.markdown import (
     LAYOUT,
     to_html,
@@ -162,3 +163,101 @@ class WriteSession:
         ):
             raise ReadbackError
         return result
+
+    async def page_patch(
+        self, project: str, page_id: str, markdown: str, *, section=None, append_section=None
+    ) -> str:
+        if not is_uuid(page_id):
+            raise UsageError("Page must be a UUID")
+        if (section is None) == (append_section is None):
+            raise UsageError("Choose exactly one section to replace or append")
+        title = section if section is not None else append_section
+        if not isinstance(title, str) or not title.strip():
+            raise UsageError("Section heading must not be empty")
+        if not markdown.strip():
+            raise UsageError("Markdown section body must not be empty")
+        replacement = markdown_html(markdown)
+        ids = {"project_id": project, "page_id": canonical(page_id)}
+        old = await self.call("page", {"action": "retrieve", **ids})
+        if not isinstance(old, dict):
+            raise UsageError("Page not found")
+        if old.get("is_locked"):
+            raise UsageError("Page is locked")
+        if old.get("archived_at"):
+            raise UsageError("Page is archived")
+        if not isinstance(old.get("description_html"), str):
+            raise UsageError("Page has no HTML body")
+        html = old["description_html"]
+        if section is not None:
+            try:
+                updated = replace_section(html, title, replacement)
+            except ValueError as error:
+                raise UsageError(str(error)) from None
+        else:
+            soup = BeautifulSoup(html, "html.parser")
+            if any(
+                heading.get_text(" ", strip=True).casefold() == title.strip().casefold()
+                for heading in soup.find_all(["h1", "h2", "h3", "h4", "h5", "h6"])
+            ):
+                raise UsageError("Section already exists: " + title)
+            updated = html + "<h2>" + escape(title.strip()) + "</h2>" + replacement
+        try:
+            result = await self.call(
+                "page", {"action": "update", **ids, "description_html": updated}
+            )
+        except Exception as error:
+            reason = (
+                str(error)
+                if isinstance(error, PageWriteError)
+                else "Page update failed, remote outcome must be checked"
+            )
+            raise ToolError(reason + "\nPending Markdown:\n" + markdown) from None
+        stored = result.get("description_html") if isinstance(result, dict) else None
+        if (
+            not isinstance(stored, str)
+            or result.get("id") != ids["page_id"]
+            or structure(stored) != structure(updated)
+        ):
+            raise ReadbackError
+        return (
+            f"Page {ids['page_id']} patched: {len(html.encode())} -> {len(stored.encode())} bytes"
+        )
+
+    async def page_create(
+        self, project: str, name: str, body: str, *, parent_id=None, access=1, markdown=True
+    ) -> dict:
+        if not name.strip():
+            raise UsageError("--name must not be empty")
+        if parent_id is not None and not is_uuid(parent_id):
+            raise UsageError("--parent must be a Page UUID")
+        if access not in (0, 1):
+            raise UsageError("Page access must be 0 or 1")
+        html = markdown_html(body) if markdown else body
+        if not body_text(html):
+            raise UsageError("Page body must not be empty")
+        arguments = {
+            "action": "create",
+            "project_id": project,
+            "name": name,
+            "description_html": html,
+            "access": access,
+        }
+        if parent_id is not None:
+            arguments["parent_id"] = canonical(parent_id)
+        result = await self.call("page", arguments)
+        page_id = result.get("id") if isinstance(result, dict) else None
+        if (
+            not page_id
+            or not is_uuid(page_id)
+            or str(result.get("name") or "").strip() != name.strip()
+            or result.get("access") != access
+            or not body_text(result.get("description_html"))
+            or (parent_id is not None and result.get("parent_id") != canonical(parent_id))
+        ):
+            raise ReadbackError
+        return {
+            "id": canonical(page_id),
+            "name": result["name"],
+            "access": access,
+            "parent_id": result.get("parent_id"),
+        }
