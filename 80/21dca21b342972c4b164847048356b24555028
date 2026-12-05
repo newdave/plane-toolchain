@@ -1,0 +1,66 @@
+tests/test_facade.py
+  s_2cf2aa3af99592::t_df0d2845e99e23 1-4,6-20,23-68,70-141,143-260,262-267,277-297,299-311,315-326,330-364
+  s_2cf2aa3af99592::t_43d8d9b3cceab2 142
+  s_2cf2aa3af99592::t_c81485dd33ac1b 492-495,504-505
+  s_2cf2aa3af99592::t_933624d750a242 69
+  s_2cf2aa3af99592::t_b80a8417b02901 22,274,327-329
+  s_2cf2aa3af99592::t_cacd2b2bf504b4 5,21,261,268-273,275-276,298,312-314,365-491,496-503,506-511
+docs/configuration.md
+  s_2cf2aa3af99592::t_b8cab809dd9d63 50,52-62
+.codex/config.toml
+  s_2cf2aa3af99592::t_3b5c1548da0fe7 2-4
+CHANGELOG.md
+  s_2cf2aa3af99592::t_b8cab809dd9d63 11-12
+tests/support_facade_host.py
+  s_2cf2aa3af99592::t_933624d750a242 45,126,131-133
+  s_2cf2aa3af99592::t_cacd2b2bf504b4 163,169-170,172,244,247-249
+  s_2cf2aa3af99592::t_43d8d9b3cceab2 233-235
+  s_2cf2aa3af99592::t_c81485dd33ac1b 171
+  s_2cf2aa3af99592::t_df0d2845e99e23 236-243,245-246
+  s_2cf2aa3af99592::t_8fb5564ba62bed 1-44,46-125,127-130,134-162,164-168,173-207,209-212,214-232,250-253
+  s_2cf2aa3af99592::t_fe5b19fac0e38e 208,213
+src/plane_toolchain/persistent.py
+  s_2cf2aa3af99592::t_3b5c1548da0fe7 1-83
+src/plane_toolchain/verbs.py
+  s_2cf2aa3af99592::t_0eaccd47807b67 328-332
+  s_2cf2aa3af99592::t_e5d1bef99b83fb 17
+  s_2cf2aa3af99592::t_0bb03854204926 93-140
+  s_2cf2aa3af99592::t_3b5c1548da0fe7 1-16,18-92,141-207,210-327,333-336
+  s_2cf2aa3af99592::t_a19e1387e076c0 208-209
+src/plane_toolchain/facade.py
+  s_2cf2aa3af99592::t_0bb03854204926 9,37,49,54
+  s_2cf2aa3af99592::t_3b5c1548da0fe7 1-8,10-11,13-17,19-28,35-36,38-39,42-43,47-48,52-53,57-60,62-91
+  s_2cf2aa3af99592::t_43d8d9b3cceab2 12,29-34,41,46,51,56,61
+  s_2cf2aa3af99592::t_ed653325f5322f 44
+  s_2cf2aa3af99592::t_d2cde0cabef726 18,40,45,50,55
+.mcp.json
+  s_2cf2aa3af99592::t_3b5c1548da0fe7 4-6
+docs/facade.md
+  s_2cf2aa3af99592::t_c81485dd33ac1b 38
+  s_2cf2aa3af99592::t_b8cab809dd9d63 1-31,33-37,39-50
+  s_2cf2aa3af99592::t_038423439a3574 32
+docs/decisions/0007-local-mcp-facade.md
+  s_2cf2aa3af99592::t_b8cab809dd9d63 3,65-66
+AGENTS.md
+  s_2cf2aa3af99592::t_2c09694e02b0a3 9
+pyproject.toml
+  s_2cf2aa3af99592::t_627c40c7b49350 14
+uv.lock
+  s_2cf2aa3af99592::t_6df8a285c1f5a7 533,551
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8021dca21b342972c4b164847048356b24555028",
+  "prompts": {},
+  "sessions": {
+    "s_2cf2aa3af99592": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a244d6-7837-70c3-9712-fe8cbfce80bb",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
