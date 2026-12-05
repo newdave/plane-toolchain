@@ -1,0 +1,19 @@
+src/plane_toolchain/verbs.py
+  s_2cf2aa3af99592::t_b38519822c5ddf 33-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5978e38a80565777a3ddb3a84a3c69b8562891e8",
+  "prompts": {},
+  "sessions": {
+    "s_2cf2aa3af99592": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a244d6-7837-70c3-9712-fe8cbfce80bb",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
