@@ -2,6 +2,28 @@
 
 Tooling that connects a project and its coding agents to Plane Cloud through the hosted Plane MCP server. Installing this repository changes no running service.
 
+## Install: pick one download
+
+Each [release](https://github.com/newdave/plane-toolchain/releases/latest) has three ZIP files. You do not need to clone this repository to use them. Pick one:
+
+| Download | Pick it if | Needs |
+| --- | --- | --- |
+| `plane-mcp-cloud-vX.Y.Z.zip` | **Most users.** Your workspace is on Plane Cloud and your agents (Claude Code, Codex) should sign in with OAuth. | Python 3.12+, [uv](https://docs.astral.sh/uv/) |
+| `plane-mcp-selfhosted-vX.Y.Z.zip` | You run your own Plane and your own HTTPS MCP server. | Python 3.12+, uv, your MCP entries already set up |
+| `plane-mcp-stdio-vX.Y.Z.zip` | You want a local MCP server process that uses a Plane API key instead of OAuth, for example on a headless host. | [mise](https://mise.jdx.dev/), a `PLANE_API_KEY` |
+
+The cloud and self-hosted downloads connect **another project** to Plane:
+
+```sh
+gh release download --repo newdave/plane-toolchain --pattern 'plane-mcp-cloud-*.zip'
+unzip plane-mcp-cloud-*.zip -d ~/.local/share   # keep this directory; the installed hook points back to it
+sh ~/.local/share/plane-mcp-cloud-v*/apply.sh /path/to/your/project
+```
+
+Then set the values the installer lists (`PLANE_MCP_URL`, `PLANE_WORKSPACE`, `PLANE_PROJECT`) in the project's `config/local.env`, run `.plane/plane.sh enable` there, and restart Claude Code or Codex. uv builds the toolchain's environment on first use; no mise or clone is needed.
+
+The stdio download runs the server itself; follow the `INSTALL.md` inside it. Every ZIP has an `INSTALL.md`, and [project install](docs/project-install.md) covers authentication and revert.
+
 ## What it provides
 
 - **Plane CLI:** task, comment, Page and relation commands over the hosted MCP server. Reads return Markdown and only the fields asked for. Writes accept Markdown, check the task description layout and confirm what was stored. Lifecycle verbs (`task start`, `pause`, `block`, `unblock`, `finish`) apply the state, date and label rules, and `measure` reports payload sizes without writing. Run it with `mise run plane:cli -- <command>`. See [Plane CLI](docs/cli.md).
@@ -11,9 +33,17 @@ Tooling that connects a project and its coding agents to Plane Cloud through the
 - **Project installer:** connects another checkout to the hosted Plane MCP server (OAuth), installs the `plane-tasks` skill and makes Plane its authoritative task system. Plane Cloud is the default; a self-hosted Plane skill can be selected.
 - **GitHub Actions:** composite actions for a pull request gate and delivery evidence, plus example workflows that take explicit task IDs.
 
-## Get started
+## How releases are made
 
-Install [mise](https://mise.jdx.dev/), then run:
+Releases are automated with [release-please](https://github.com/googleapis/release-please). Merged pull requests with [Conventional Commits](https://www.conventionalcommits.org/) titles (`feat:`, `fix:`, `feat!:` for breaking changes) feed one open release pull request. That pull request bumps the version in `pyproject.toml` and `uv.lock` and writes the `CHANGELOG.md` section. Merging it publishes a GitHub release with a `vX.Y.Z` tag, the three MCP integration ZIP files and a `Pin:` line giving the release commit SHA.
+
+- [Latest release](https://github.com/newdave/plane-toolchain/releases/latest)
+- [How releases work, recovery and the dry run](CONTRIBUTING.md#releases-and-the-release-dry-run)
+- [Pinning a release in your workflows](docs/github-actions.md#pinning-a-release)
+
+## Develop from a clone
+
+You need a clone only to work on this repository or to run its CLI. Install [mise](https://mise.jdx.dev/), then run:
 
 ```sh
 mise trust
