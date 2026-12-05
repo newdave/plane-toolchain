@@ -14,6 +14,7 @@ from typing import Any
 from plane_toolchain import cli_commands, session
 from plane_toolchain.cli_commands import ReadbackError, UsageError, PartialWriteError
 from plane_toolchain.connection import ToolError, connection
+from plane_toolchain.lifecycle import ConflictError
 from plane_toolchain.ids import RELATION_TYPES
 from plane_toolchain.session import ROOT
 from plane_toolchain.settings import Settings
@@ -24,6 +25,11 @@ FAILED = "Plane MCP request failed; remote outcome must be checked"
 
 
 WRITES = {
+    ("task", "start"),
+    ("task", "pause"),
+    ("task", "block"),
+    ("task", "unblock"),
+    ("task", "finish"),
     ("task", "update"),
     ("task", "create"),
     ("comment", "add"),
@@ -103,6 +109,21 @@ def parser() -> argparse.ArgumentParser:
     )
     update.add_argument("--section", default=None)
     body(update, markdown=True)
+
+    for action in ("start", "pause", "block", "unblock", "finish"):
+        lifecycle = task.add_parser(action, parents=[common], help=f"{action} a task")
+        lifecycle.add_argument("ref", help="task UUID or identifier")
+        lifecycle.add_argument("--if-unchanged-since", default=None, metavar="TIMESTAMP")
+        if action == "pause":
+            lifecycle.add_argument("--done", required=True)
+            lifecycle.add_argument("--remaining", required=True)
+            lifecycle.add_argument("--next", dest="next_step", required=True)
+        if action == "block":
+            lifecycle.add_argument("--question", required=True)
+            lifecycle.add_argument("--option", dest="options", action="append", required=True)
+            lifecycle.add_argument("--keep-active", action="store_true")
+        if action == "finish":
+            lifecycle.add_argument("--done", action="store_true")
 
     comment = groups.add_parser("comment", help="comments").add_subparsers(
         dest="action", required=True
@@ -202,6 +223,7 @@ def classify(error: BaseException) -> tuple[int, str | None]:
     for kind, code, message in (
         (PartialWriteError, 5, None),
         (ReadbackError, 5, "write not confirmed by readback; check the remote state"),
+        (ConflictError, 6, "task changed since your read; read it again"),
         (UsageError, 2, None),
         (ToolError, 4, None),
     ):
@@ -294,10 +316,12 @@ def run_cli(
                 fail(130, "interrupted; remote outcome must be checked")
             return 130
         return fail(code, message or FAILED)
-    if (namespace.group, namespace.action) == ("page", "patch"):
-        out.write(data + "\n")
-    else:
-        out.write(json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+    rendered = (
+        data
+        if isinstance(data, str)
+        else json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False)
+    )
+    out.write(rendered + "\n")
     return 0
 
 

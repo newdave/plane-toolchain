@@ -121,6 +121,18 @@ def validate(namespace: argparse.Namespace) -> None:
     key = (namespace.group, namespace.action)
     if key in {("task", "show"), ("task", "update"), ("comment", "list"), ("comment", "add")}:
         task_reference(namespace.ref)
+    if key[0] == "task" and key[1] in {"start", "pause", "block", "unblock", "finish"}:
+        task_reference(namespace.ref)
+        if key[1] == "pause" and not all(
+            value.strip() for value in (namespace.done, namespace.remaining, namespace.next_step)
+        ):
+            raise UsageError("--done, --remaining and --next must not be empty")
+        if key[1] == "block" and (
+            not namespace.question.strip()
+            or len(namespace.options) < 2
+            or any(not option.strip() for option in namespace.options)
+        ):
+            raise UsageError("block needs a question and at least two non-empty options")
     if key == ("task", "create"):
         from plane_toolchain.write_commands import task_body
 
@@ -522,8 +534,31 @@ async def relation_plan_run(call: Call, project: str, namespace: argparse.Namesp
     return report
 
 
+async def task_lifecycle(call: Call, project: str, namespace: argparse.Namespace) -> str:
+    from plane_toolchain.lifecycle import LifecycleSession
+
+    if not hasattr(namespace, "lifecycle"):
+        namespace.lifecycle = LifecycleSession(call)
+    arguments = {
+        "if_unchanged_since": namespace.if_unchanged_since,
+        "explicit": getattr(namespace, "project", None),
+    }
+    fields = {
+        "pause": ("done", "remaining", "next_step"),
+        "block": ("question", "options", "keep_active"),
+        "finish": ("done",),
+    }.get(namespace.action, ())
+    arguments.update({field: getattr(namespace, field) for field in fields})
+    return await getattr(namespace.lifecycle, namespace.action)(project, namespace.ref, **arguments)
+
+
 HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaitable[Any]]] = {
     ("measure", "run"): measure_run,
+    ("task", "start"): task_lifecycle,
+    ("task", "pause"): task_lifecycle,
+    ("task", "block"): task_lifecycle,
+    ("task", "unblock"): task_lifecycle,
+    ("task", "finish"): task_lifecycle,
     ("task", "list"): task_list,
     ("task", "create"): task_create,
     ("task", "count"): task_count,
