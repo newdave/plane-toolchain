@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/newdave/plane-toolchain/security/advisories/new
+    about: Report security problems privately. Do not open a public issue.
+  - name: Documentation
+    url: https://github.com/newdave/plane-toolchain#documentation
+    about: Setup, configuration, the CLI and the GitHub Actions integration.

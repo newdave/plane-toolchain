@@ -1,6 +1,6 @@
 # Plane CLI
 
-`plane` is a thin command-line interface over the Plane MCP server. It lists and updates tasks, adds comments, creates Pages and adds task relations. Each command maps to existing MCP tools. It has no REST client of its own, so the server's permissions apply.
+`plane` is a thin command-line interface over the Plane MCP server. It lists, counts, creates and updates tasks, moves them through their lifecycle, adds comments, creates, patches and links Pages, adds task relations and measures payload sizes. Reads return Markdown and only the fields asked for; task bodies, task sections, comments and Pages can be written as Markdown. Each command maps to existing MCP tools. It has no REST client of its own, so the server's permissions apply.
 
 ## Install and run
 
@@ -97,11 +97,11 @@ The skill baseline reads `templates/project/skills/plane-tasks/SKILL.md` from th
 Lifecycle commands apply the project's state and date rules and return one plain-text line.
 
 ```sh
-plane task start PTC-12
-plane task pause PTC-12 --done "Changes tested" --remaining "Review" --next "Open PR"
-plane task block PTC-12 --question "Which option?" --option "A" --option "B"
-plane task unblock PTC-12
-plane task finish PTC-12 --done
+mise run plane:cli -- task start PTC-12
+mise run plane:cli -- task pause PTC-12 --done "Changes tested" --remaining "Review" --next "Open PR"
+mise run plane:cli -- task block PTC-12 --question "Which option?" --option "A" --option "B"
+mise run plane:cli -- task unblock PTC-12
+mise run plane:cli -- task finish PTC-12 --done
 ```
 
 `start` sets In Progress and today's start date, preserving a start date that is today or earlier. `pause` records Done, Remaining and Next in a comment and moves to Backlog. `block` records the question and options, adds `awaiting-decision` and moves to Backlog. `--keep-active` preserves its state. `unblock` removes that label and preserves the state. `finish` sets `target_date` to today and reports the previous date. Its `--done` flag also moves to Done. The caller confirms applicable acceptance and delivery gates before supplying that flag.
@@ -190,9 +190,14 @@ Lifecycle commands and `page patch` print one plain-text confirmation line to st
 | 6 | Task changed since the caller's snapshot |
 | 130 | Interrupted |
 
-## Readback
+## Write confirmation
 
-Raw-HTML `task update`, `page link` and `relation add` reread the remote state after writing. Markdown task writes, comments, Page creation and Page patching verify the stored create or update response. Page creation checks its identity, name, access, non-empty body and requested parent. A Page patch compares the expected elements and text across the full returned body. A mismatch exits 5 with `plane: write not confirmed by readback; check the remote state`. The write may still have happened. Check the remote state before resubmitting.
+Every write is confirmed before the command reports success. Decision [0007](decisions/0007-local-mcp-facade.md) sets the rule: a response that returns the stored object is the confirmation, and a call that returns nothing needs one read.
+
+- **From the write response:** `task create`, `task update --section`, `comment add`, `page create`, `page patch` and the lifecycle verbs check what they sent in the object the server returns. A lifecycle update whose response has no object gets one read.
+- **By a read after the write:** `task update` with `--name`, `--state`, `--priority`, `--html` or `--file`; `page link`; `relation add`; `relation plan --apply`; the `--module` step of `task create`; and the label change in `task block` and `task unblock`.
+
+Body comparisons ignore tags and whitespace, because Plane rewrites HTML when it saves. Page creation checks its identity, name, access, non-empty body and requested parent. A Page patch compares the expected elements and text across the full returned body. If a write is not confirmed, the CLI exits 5, normally with `plane: write not confirmed by readback; check the remote state`. The write may still have happened. Check the remote state before resubmitting.
 
 ## Limits
 
@@ -201,4 +206,5 @@ Raw-HTML `task update`, `page link` and `relation add` reread the remote state a
 - Relation tasks must all be in one project.
 - No retries. After a failed or uncertain write, check the remote state first.
 - Task comments and Pages accept HTML or the documented Markdown input options.
+- No `plane` command is installed on the path. Run the CLI through `mise run plane:cli --` or `python -m plane_toolchain.cli`.
 - `page` and `relation` need a server that advertises the `page` and `workitem_relation` tools, as Plane Cloud does. If the server lacks them, the CLI exits 4 with `Required MCP tool unavailable`.

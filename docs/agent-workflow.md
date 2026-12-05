@@ -49,7 +49,7 @@ An epic is a work item of the `Epic` type, and Cloud serves the work item type r
 
 ## Task lifecycle
 
-Reconcile status at start, pause, handoff and finish, and before a session ends. Apply it to the selected task or approved batch only.
+Reconcile status at start, pause, handoff and finish, and before a session ends. Apply it to the selected task or approved batch only. The [Plane CLI](cli.md) applies the state, date, comment and label rules below in one command for each transition: `task start`, `task pause`, `task block`, `task unblock` and `task finish`.
 
 1. Read and establish ownership. Read the task, then check recent sessions, PRs and worktrees. A branch or an open chat alone does not show current activity. If you cannot establish who is working on it, leave its state unchanged and report that.
 2. Start. Set In Progress when implementation or verification starts. Do not promote a backlog or every child of an umbrella task.
