@@ -1,0 +1,26 @@
+src/plane_toolchain/connection.py
+  s_f0610850bdf604::t_f0d01767a7c711 106-107,109-110
+  s_f0610850bdf604::t_1d2c25e4761f88 114-116
+  s_f0610850bdf604::t_8417597456db00 16-19
+tests/test_connection_transport.py
+  s_f0610850bdf604::t_e3017ace53cf5e 47,49
+  s_f0610850bdf604::t_f4f922a007cf56 101
+  s_f0610850bdf604::t_0f2bfd4139607e 102-103
+  s_f0610850bdf604::t_dc02dd8c94153f 97-100,104-105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "31fe2f1435161ae80c394acd67cd6bdadd7ca87e",
+  "prompts": {},
+  "sessions": {
+    "s_f0610850bdf604": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0425c8eb-fc90-4534-8370-906b5fec570d",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
