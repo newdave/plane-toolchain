@@ -11,6 +11,28 @@ mise run owner:project:revert -- /path/to/project
 
 Without mise, run `python3 /path/to/plane-toolchain/scripts/install_project.py apply /path/to/project`. Apply also accepts `--url`, `--workspace` and `--project` to seed the non-secret values. It never accepts the API key. When apply finishes it lists only the `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` values still missing from `config/local.env`, then points at `.plane/plane.sh enable`. The shim and the owner tasks run `uv` with `VIRTUAL_ENV` cleared, so an active unrelated virtualenv gives no uv warning.
 
+## What a consumer machine needs
+
+The installed `plane` MCP entry runs `bash .plane/plane.sh mcp`, which starts the toolchain's local stdio facade with `uv run --locked python -m plane_toolchain.facade` from the toolchain directory. The machine needs:
+
+- Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
+- The plane-toolchain directory, named by `PLANE_TOOLCHAIN` in `config/local.env`. Apply writes it.
+- A Plane API key, supplied as `PLANE_API_KEY` in the environment of the process that starts Plane: the MCP client's `env` setting, CI secrets, a container runtime or `sops exec-env`. The shim never stores it, and no shell profile edit is needed.
+
+mise is not required. The skill's shell form is `bash .plane/plane.sh cli <group> <action>`.
+
+`mcp` and `cli` find `PLANE_API_KEY` at launch in this order:
+
+1. The environment, used unchanged.
+2. A sops-encrypted file, when `sops` is on the path. The age key is `SOPS_AGE_KEY` or `SOPS_AGE_KEY_FILE` if set; otherwise the first existing of `${XDG_CONFIG_HOME:-$HOME/.config}/sops/age/keys.txt` and `$HOME/Library/Application Support/sops/age/keys.txt`. Candidate files, first one that decrypts and holds `PLANE_API_KEY` wins: `config/plane.enc.env` and `.plane/plane.enc.env` in the project, the same two in the main checkout when the project is a linked worktree, then `${XDG_CONFIG_HOME:-$HOME/.config}/plane-toolchain/plane.enc.env`, which is shared across projects.
+3. Otherwise they stop with one error naming `PLANE_API_KEY` and the paths tried.
+
+The key is exported only to the process the shim starts. It is never printed, written to disk or passed as an argument. With Plane disabled, the facade starts without a key and lists its tools.
+
+## Migrating from the hosted OAuth install
+
+Earlier installs registered the hosted server at `https://mcp.plane.so/http/mcp` and installed a long skill. To move one, run `revert` and then `apply` again. Revert still recognises the hosted entry, the long skill and the earlier shim and AGENTS.md block, so it restores the project's files exactly. Apply reports a hosted-era installation as outdated until you do. Then store the key and restart the client.
+
 ## Selecting self-hosted Plane
 
 Cloud remains the default. For self-hosted Plane, configure the project's `plane` HTTP MCP entry for both Claude and Codex in the owner's approved private configuration first, then select the platform explicitly.
@@ -35,7 +57,7 @@ The self-hosted skill discovers the server's advertised actions and describes kn
 | `.plane/install.json` | Receipt used by revert; commit it with the rest |
 | `AGENTS.md` | Appends a marked block making Plane authoritative for tasks, status and planning Pages |
 | `CLAUDE.md` | Created as `@AGENTS.md` if absent; gets the same block if it exists without that include |
-| `.mcp.json`, `.codex/config.toml` | Add a `plane` HTTP server at `https://mcp.plane.so/http/mcp`; each user signs in with OAuth. An earlier `.plane/plane.sh mcp` entry is still recognised by revert |
+| `.mcp.json`, `.codex/config.toml` | Add a `plane` stdio server that runs `bash .plane/plane.sh mcp` (the Codex entry forwards `PLANE_API_KEY`, `PLANE_TOOLCHAIN`, `SOPS_AGE_KEY`, `SOPS_AGE_KEY_FILE` and `XDG_CONFIG_HOME`). Revert also recognises the earlier hosted OAuth entry |
 | `.claude/settings.json`, `.codex/hooks.json` | Add a SessionStart hook that runs `.plane/plane.sh session` |
 | `.claude/skills/plane-tasks/SKILL.md`, `.agents/skills/plane-tasks/SKILL.md` | The `plane-tasks` agent skill (task lifecycle, blocked-by rules, `intake` decisions, Page edit rules, planning destinations, the `Plane-Tasks:` PR field), one copy per client. Source: `templates/project/skills/plane-tasks/SKILL.md`; longer reference: [agent workflow](agent-workflow.md) |
 | `.claude/settings.json` | Also adds `plane` to `enabledMcpjsonServers`, so Claude connects without an approval prompt |
@@ -66,8 +88,8 @@ Revert removes only artefacts that are still as installed. JSON files (`.mcp.jso
 Apply never calls Plane. The label is a separate, explicit owner step:
 
 ```sh
-export PLANE_API_KEY=...                              # environment only; never an argument
-mise run owner:project:label -- /path/to/project
+# PLANE_API_KEY must be in the command's environment (never an argument), for example via sops exec-env
+sops exec-env config/plane.enc.env 'mise run owner:project:label -- /path/to/project'
 ```
 
 It reads `PLANE_ENABLED`, `PLANE_WORKSPACE`, `PLANE_PROJECT` and `PLANE_API_URL` (the Plane REST base, for example `https://plane.example.com`) from the target's `config/local.env`; exported values take precedence. It refuses, before any network call, when the installation receipt is missing, Plane is disabled, a value is missing or invalid, or `PLANE_API_KEY` is not exported. The key is sent only as the `X-API-Key` header and is never printed or written. The step refuses HTTP redirects, so the key is never sent to another host or over plain http; set `PLANE_API_URL` to the final URL.

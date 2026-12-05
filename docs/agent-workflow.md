@@ -33,6 +33,10 @@ Why the work exists.
 
 `Files`, `Dependencies` and `Notes` are optional sections. Every new task gets a priority (`urgent`, `high`, `medium` or `low`), never `none`; when the owner gave none, choose one from the impact and urgency, and report it. Review the whole remote description before you replace it, and never rewrite it for a state-only change.
 
+## Short skill and local facade
+
+Installed projects load a short `plane-tasks` skill (under 4,000 bytes). It lists the verbs, Intake, planning destinations and the safety rules; the CLI verbs and the local facade enforce lifecycle, layout, priority and write verification in code. A write response that returns the stored object verifies the write, so no reread follows it; a call that returns nothing or fails is confirmed by a read before any retry ([ADR 0007](decisions/0007-local-mcp-facade.md)). The skill's "Task description layout" section must equal the text generated from the validator's layout definition; a test enforces it. To move an older installation to this skill and the facade entry, run `revert`, then `apply` (see [Installing into other projects](project-install.md#migrating-from-the-hosted-oauth-install)).
+
 ## What the official tools support on Plane Cloud
 
 The target is Plane Cloud and its hosted MCP server, which serves the official tools. Discover the server's tool schemas first, and report an unavailable action instead of retrying.
