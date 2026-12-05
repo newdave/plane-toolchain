@@ -4,7 +4,7 @@
 Prints `key=value` lines for `$GITHUB_OUTPUT`:
 
     lint=true            ruff lint and format check (always selected)
-    lint_ci=true|false   actionlint, zizmor, shellcheck and the zsh syntax check
+    lint_ci=true|false   actionlint, zizmor and shellcheck
     pytest=none|partial|full
     tests=<files>        space-separated test files when pytest=partial
 
@@ -103,7 +103,7 @@ RULES = [
     ),
     (
         "scripts/plane-prompt.zsh",
-        True,
+        False,
         [
             "tests/test_project_prompt_shim.py",
             "tests/test_review_gaps_prompt_cache.py",

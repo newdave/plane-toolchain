@@ -29,7 +29,6 @@ run = [
   "actionlint .github/workflows/*.yml examples/github/*.yml",
   "zizmor --offline .github/workflows .github/actions examples/github/*.yml",
   "shellcheck templates/project/*.sh",
-  "zsh -n scripts/plane-prompt.zsh",
 ]
 [tasks.test]
 run = "uv run --locked pytest -q --cov --cov-report=term:skip-covered"

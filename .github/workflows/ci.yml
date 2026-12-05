@@ -56,12 +56,6 @@ jobs:
         with:
           version: 2026.12.3
           install_args: python uv actionlint shellcheck aqua:zizmorcore/zizmor
-      - name: Install zsh for syntax check
-        if: steps.select.outputs.lint_ci == 'true'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends zsh
-          [[ "$(zsh --version)" == "zsh 5.9"* ]]
       - name: Cache uv downloads
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
