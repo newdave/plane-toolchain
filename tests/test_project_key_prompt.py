@@ -169,3 +169,29 @@ def test_revert_removes_a_created_key_file_and_keeps_a_preexisting_one(env, caps
     assert mine.read_text() == "ENC:PLANE_API_KEY=mine\n"
     installer["revert"](target)
     assert mine.read_text() == "ENC:PLANE_API_KEY=mine\n"
+
+
+def test_recipient_comes_from_the_key_file_comment_without_age_keygen(env, capsys, monkeypatch):
+    target, fake, home = env
+    age_key(home)
+    keys = home / ".config/sops/age/keys.txt"
+    keys.write_text(
+        "# created: x\n# public key: age1firstkey\nAGE-SECRET-KEY-A\n# public key: age1second\n"
+    )
+    (fake / "age-keygen").unlink()
+    install(target, capsys, monkeypatch)
+    assert "--age age1firstkey " in (fake / "sops-argv").read_text()
+
+
+def test_recipient_comment_in_sops_age_key_text(env, monkeypatch):
+    monkeypatch.setenv("SOPS_AGE_KEY", "# public key: age1fromenv\nAGE-SECRET-KEY-B\n")
+    assert installer["age_recipient"]() == "age1fromenv"
+
+
+def test_recipient_falls_back_to_age_keygen_and_fails_clearly(env, monkeypatch):
+    _, fake, home = env
+    age_key(home)
+    assert installer["age_recipient"]() == "age1fakerecipient"
+    (fake / "age-keygen").write_text("#!/bin/sh\nexit 1\n")
+    with pytest.raises(ValueError, match="Could not derive an age recipient"):
+        installer["age_recipient"]()

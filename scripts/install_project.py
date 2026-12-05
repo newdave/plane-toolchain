@@ -1203,16 +1203,25 @@ def create_age_key():
 
 
 def age_recipient():
+    """Recipient from the first `# public key: age1...` line, else `age-keygen -y`."""
     env = os.environ.get("SOPS_AGE_KEY")
     found = age_key_file()
     text = env if env else (found.read_text() if found else "")
-    done = subprocess.run(  # noqa: S603
-        [shutil.which("age-keygen"), "-y"], input=text, capture_output=True, text=True, check=False
+    match = re.search(r"^#\s*public key:\s*(age1[0-9a-z]+)\s*$", text, re.MULTILINE)
+    if match:
+        return match.group(1)
+    keygen = shutil.which("age-keygen")
+    done = (
+        subprocess.run(  # noqa: S603
+            [keygen, "-y"], input=text, capture_output=True, text=True, check=False
+        )
+        if keygen
+        else None
     )
-    recipient = done.stdout.strip().splitlines()[-1] if done.stdout.strip() else ""
-    if done.returncode != 0 or not recipient.startswith("age1"):
+    out = done.stdout.strip().splitlines() if done and done.returncode == 0 else []
+    if not out or not out[-1].startswith("age1"):
         raise ValueError("Could not derive an age recipient; no key saved")
-    return recipient
+    return out[-1]
 
 
 def save_key(target, key):
