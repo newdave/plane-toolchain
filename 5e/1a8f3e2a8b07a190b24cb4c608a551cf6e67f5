@@ -1,0 +1,35 @@
+.github/CODEOWNERS
+  s_89b3434cbcfd9e::t_c17970d41bfc0d 1-2
+.github/ISSUE_TEMPLATE/bug_report.yml
+  s_89b3434cbcfd9e::t_372da1e152eac3 1-56
+.github/ISSUE_TEMPLATE/config.yml
+  s_89b3434cbcfd9e::t_7ce004ec6afd73 1-8
+.github/ISSUE_TEMPLATE/feature_request.yml
+  s_89b3434cbcfd9e::t_2a18ff5d1b4065 1-30
+CHANGELOG.md
+  s_89b3434cbcfd9e::t_df572f4b45e995 11-12
+CODE_OF_CONDUCT.md
+  s_89b3434cbcfd9e::t_59ee25d00aa584 1-24
+CONTRIBUTING.md
+  s_89b3434cbcfd9e::t_3d702456856b00 3-4,21
+README.md
+  s_89b3434cbcfd9e::t_973559dc1077c7 3,5-7,10-11,34-36,39-49
+SUPPORT.md
+  s_89b3434cbcfd9e::t_3af6585f4eb39b 1-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5e1a8f3e2a8b07a190b24cb4c608a551cf6e67f5",
+  "prompts": {},
+  "sessions": {
+    "s_89b3434cbcfd9e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "38b014e0-07fd-4143-8267-d3476cbf2d2f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
