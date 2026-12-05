@@ -1,0 +1,35 @@
+CHANGELOG.md
+  s_89b3434cbcfd9e::t_893d5463a56064 13-14,30-31
+docs/cli.md
+  s_89b3434cbcfd9e::t_80595a82d4f347 3,128-130,135-141,179,197-198,200,204,208
+src/plane_toolchain/cli.py
+  s_89b3434cbcfd9e::t_1f05727b57a50c 37,152-163
+src/plane_toolchain/cli_commands.py
+  s_89b3434cbcfd9e::t_5928472d01c26c 190-192,194,199-221,396-416,572
+src/plane_toolchain/connection.py
+  s_89b3434cbcfd9e::t_ead7bc7d5833f9 64-71,74-77,122-125
+src/plane_toolchain/write_commands.py
+  s_89b3434cbcfd9e::t_1166cc2a4fe050 1,4,15,166-263
+tests/test_cli.py
+  s_89b3434cbcfd9e::t_3d7375dc30d794 512-513,532,541,548,554,740
+tests/test_connection_transport.py
+  s_89b3434cbcfd9e::t_701fc0a0e3def9 175-212
+tests/test_page_writes.py
+  s_89b3434cbcfd9e::t_3a5cdf2252e335 1-240
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "42f1f1c195a1c6b80937766acaa090c1639a3ca7",
+  "prompts": {},
+  "sessions": {
+    "s_89b3434cbcfd9e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "38b014e0-07fd-4143-8267-d3476cbf2d2f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
