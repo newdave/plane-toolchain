@@ -60,6 +60,25 @@ mise run plane:cli -- task update PTC-12 --file description.html
 
 `page show` returns just `name` and Markdown `description`, and accepts `--section`. `comment list` converts `comment_html` into Markdown `comment`, with `--all` available for a complete list. Unknown HTML elements are preserved and accompanied by an explicit notice. The supported conversion subset comprises headings, nested and ordered lists, code spans and blocks, bold text, links and tables. A shared `ReadSession(call)` keeps project state, label and member names cached for subsequent verbs in the same hosted session.
 
+### Markdown writes
+
+`task create` takes a name, an explicit priority and a UTF-8 Markdown body. `--md TEXT` supplies it directly, and `--md-file PATH` reads a file (`-` reads standard input).
+
+```sh
+mise run plane:cli -- task create --name "Add profile export" --priority high --md-file task.md
+mise run plane:cli -- task create --name "Add profile export" --priority high --md-file task.md --module 00000000-0000-0000-0000-000000000001 --blocked-by PTC-12
+mise run plane:cli -- task update PTC-12 --section Acceptance --md-file acceptance.md
+mise run plane:cli -- comment add PTC-12 --md "**Verified** the acceptance checks."
+```
+
+A new task requires level-two `Context`, `Scope` and `Acceptance` headings, in that order. Optional sections follow the shared layout definition: `Files` after Context, `Preconditions` after Scope, then `Dependencies` and `Notes` after Acceptance. Scope and Acceptance require lists. Unknown, duplicate or out-of-order section headings are refused. Priority must be urgent, high, medium or low. A description with more than 1,500 UTF-8 bytes of stripped text emits a warning.
+
+The Markdown subset supports headings, nested and ordered lists, code spans and blocks, bold text, links and tables. Raw HTML is escaped. Other Markdown constructs are refused with the resulting unsupported tag named. Creation validates the body before opening a connection, returns `id` and `sequence_id`, and confirms its stored fields from the create response. Module assignment is verified by listing module work items. Dependencies become blocked-by relations through the existing relation planner. A failed verification or follow-up reports the created task ID for recovery and makes no automatic retry.
+
+`task update --section` replaces only a layout section's body. It requires one Markdown input option, accepts no simultaneous name, state or priority change, and refuses level-one or level-two headings in the replacement. Existing unknown or duplicate section headings prevent the write. The response must preserve the parsed elements and text outside the changed section, including unknown HTML. Editor metadata and list paragraph wrappers are normalized for comparison. A missing or mismatching response fails verification.
+
+`comment add` accepts the same Markdown options and confirms its ID and comparable body from the create response. Its HTML options retain their meaning. `task update --html` and `--file` continue replacing the full HTML description and verifying it through a reread.
+
 Measurement (read-only):
 
 ```sh

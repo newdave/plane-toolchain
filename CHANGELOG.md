@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Markdown task writes (PTC-194): task creation with layout validation, module/dependency assignment, section updates and shared Markdown conversion. Raw HTML input options retain their existing meaning.
+
 - Lean read verbs (PTC-193) share a session cache and Markdown converter, project requested task fields, support section reads, bound lists with explicit complete pagination, and expose task counts from the CLI.
 
 - CLI (PTC-75): `task list --pql FILTER` passes a Plane Query Language filter through unchanged (Plane Cloud Pro).
@@ -19,6 +21,8 @@ All notable changes to this project are documented here. The format follows
 - SDK contract test (PTC-165): plane-sdk 0.3.3 is a locked dev dependency, and `tests/test_sdk_contract.py` asserts that every private SDK method `ce_tools.py` calls through `sdk_private` exists on the real client, so an SDK bump that removes one fails CI before deployment. A Renovate plane-sdk bump also fails the version-consistency test until `TESTED_VERSIONS` is bumped with it.
 
 ### Changed
+
+- Comment creation (PTC-194) verifies the stored body from its create response and accepts Markdown input.
 
 - Tests (PTC-107, PTC-109): exercise the Actions example and workflow installer in process, covering their validation, readback and refusal paths. Both scripts reach 100% coverage and the Cloud-only coverage floor rises from 93% to 96% (measured 96.57%). Pin shfmt 3.13.1 so the installer formatting compatibility test runs in CI.
 - plane-tasks skill (PTC-201): the skill now sends agents to the live tool schemas and `get_pql_reference`, keeping the two PQL notes that reference lacks. This reduces the skill from 19,246 to 15,083 bytes. Earlier installations report the skill outdated. Run revert, then apply, to get the new skill. Revert still accepts the old skill.
