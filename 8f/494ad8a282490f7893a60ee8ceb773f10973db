@@ -1,0 +1,23 @@
+.github/pull_request_template.md
+  s_f0610850bdf604::t_2c73272a7eae2c 3,7
+CHANGELOG.md
+  s_f0610850bdf604::t_c3f3a8f2554207 11,48
+CONTRIBUTING.md
+  s_f0610850bdf604::t_804265a049d267 33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8f494ad8a282490f7893a60ee8ceb773f10973db",
+  "prompts": {},
+  "sessions": {
+    "s_f0610850bdf604": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0425c8eb-fc90-4534-8370-906b5fec570d",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
