@@ -1,0 +1,46 @@
+CHANGELOG.md
+  s_d627f8a4dffcc2::t_1ea08fcd4794d9 12,26
+  s_d627f8a4dffcc2::t_01fe5cf879bb0b 27
+tests/test_cli.py
+  s_d627f8a4dffcc2::t_1ea08fcd4794d9 2,383,386-387,406,457-458,461,464-465,468,958-963
+src/plane_toolchain/lifecycle.py
+  s_d627f8a4dffcc2::t_1ea08fcd4794d9 141-142
+src/plane_toolchain/cli_commands.py
+  s_d627f8a4dffcc2::t_1ea08fcd4794d9 25-34,108-114,136-148,150-158,163-167,172-176,178-187,277-289,291-304,350-357,447-458,466,472,537
+tests/test_lifecycle.py
+  s_d627f8a4dffcc2::t_1ea08fcd4794d9 335-352
+docs/cli.md
+  s_d627f8a4dffcc2::t_1812520aeae399 63-81
+pyproject.toml
+  s_d627f8a4dffcc2::t_5baaba73adcdc4 17
+src/plane_toolchain/cli.py
+  s_d627f8a4dffcc2::t_a769ba8d48d532 15,34,45,49-51,91-98,109-110,137,212
+src/plane_toolchain/markdown.py
+  s_d627f8a4dffcc2::t_76e44c696c65f8 51-52,62-176
+src/plane_toolchain/relation_plan.py
+  s_d627f8a4dffcc2::t_532e4d475911d1 189,211-212
+src/plane_toolchain/write_commands.py
+  s_d627f8a4dffcc2::t_95060cf292b0d0 1-164
+tests/test_markdown_writes.py
+  s_d627f8a4dffcc2::t_8f7c4ac68fb046 1-94
+tests/test_write_commands.py
+  s_d627f8a4dffcc2::t_ff7f9ee3b938d8 1-372
+uv.lock
+  s_d627f8a4dffcc2::t_33fbe8a4f9d122 434-445,496-504,533,550
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "259d72b41fc3b7e897276a1303393093a0fd1331",
+  "prompts": {},
+  "sessions": {
+    "s_d627f8a4dffcc2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2450c-8402-7f32-93fb-37c1805a4054",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
