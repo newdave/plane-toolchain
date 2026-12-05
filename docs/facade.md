@@ -25,11 +25,11 @@ This `task` call replaces the Acceptance section.
 }
 ```
 
-`task create` needs `name`, `priority` and `markdown`. `page create` takes `name` and Markdown `body`, with optional `parent_id` and `access` (`0` or `1`). `page patch` takes `page_id`, `markdown`, and one of `section` or `append_section`. `comment add` takes `ref` and Markdown `body`.
+`task create` needs `name`, `priority` and `markdown`. `task update` accepts `name`, `state` and `priority` metadata together, or one Markdown section replacement. Its result contains verified task metadata. `page create` takes `name` and Markdown `body`, with optional `parent_id` and `access` (`0` or `1`). `page patch` takes `page_id`, `markdown`, and one of `section` or `append_section`. `comment add` takes `ref` and Markdown `body`.
 
 Lifecycle verbs accept `if_unchanged_since` to detect a changed task snapshot. `pause` needs `done`, `remaining` and `next_step` strings. `block` needs a `question` and an `options` list. `keep_active`, `finish`'s `done`, and relation plan `apply` take JSON booleans. The core validates JSON types before a write.
 
-`raw` takes separate `tool`, `action` and `arguments` values. For a hosted tool without an action parameter, use `action` equal to `read`. The hosted schema determines available tools, actions and argument types. Actions covered by a verb return the corresponding verb name. Sparse fields are required for supported work-item reads and module/cycle `list_workitems`. Page and project reads use their own action contracts.
+`raw` takes separate `tool`, `action` and `arguments` values. For a hosted tool without an action parameter, use `action` equal to `read`. The hosted schema determines available tools, actions and argument types. Updates covered by a verb return the corresponding verb name. Raw-only task or Page metadata updates remain available, and a mixture of covered and raw-only changes requires separate calls. Sparse fields are required for supported work-item reads and module/cycle `list_workitems`. Page and project reads use their own action contracts.
 
 ## Connection and recovery
 

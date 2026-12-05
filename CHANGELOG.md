@@ -10,6 +10,8 @@ All notable changes to this project are documented here. The format follows
 
 - GitHub releases now include downloadable MCP integration archives (PTC-202).
 
+- Facade validation (PTC-197): revalidate queued JSON arguments after an enable-switch change, expose verified task metadata updates, and keep raw-only task/Page updates reachable with explicit rejection of mixed covered/raw-only mutations.
+
 - Plane facade (PTC-197): five local stdio tools share the CLI verb core, enforce the enable switch and strict JSON arguments, reuse one hosted session, and expose a read-only schema contract check. Project client registrations use the facade and environment-only API-key authentication.
 
 - Community files: a code of conduct, a support guide, issue forms for bug reports and requests, and `CODEOWNERS`. The README now lists what the toolchain provides, the decision records and these files.

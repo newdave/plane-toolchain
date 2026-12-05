@@ -19,7 +19,7 @@ from plane_toolchain.connection import ToolError
 from plane_toolchain.facade import INSTRUCTIONS, create_server, main
 from plane_toolchain.persistent import DISABLED, PersistentSession
 from plane_toolchain.verbs import FacadeCore, VerbSession, check_contract
-from support_facade_host import ITEM, MARKDOWN, OTHER, PAGE, PROJECT, Host
+from support_facade_host import BODY, ITEM, MARKDOWN, OTHER, PAGE, PROJECT, STARTED, Host
 from support_facade_host import create_server as hosted_server
 
 ROOT = Path(__file__).parents[1]
@@ -47,6 +47,7 @@ CASES = [
         },
     ),
     ("task", "update", {"ref": ITEM, "section": "Scope", "markdown": "- Updated"}),
+    ("task", "update", {"ref": ITEM, "name": "Renamed", "priority": "low", "state": STARTED}),
     ("task", "start", {"ref": ITEM}),
     (
         "task",
@@ -69,6 +70,22 @@ CASES = [
     ("relation", "add", {"ref": ITEM, "others": [OTHER], "type": "start_before"}),
     ("relation", "plan", {"pairs": [{"blocked": "ABC-1", "blocker": "ABC-2"}], "apply": True}),
     ("raw", "retrieve", {"tool": "project", "arguments": {"project_id": PROJECT}}),
+    (
+        "raw",
+        "update",
+        {
+            "tool": "workitem",
+            "arguments": {"project_id": PROJECT, "workitem_id": ITEM, "assignees": [OTHER]},
+        },
+    ),
+    (
+        "raw",
+        "update",
+        {
+            "tool": "page",
+            "arguments": {"project_id": PROJECT, "page_id": PAGE, "name": "Renamed Page"},
+        },
+    ),
 ]
 BAD = [
     ("task", "finish", {"ref": ITEM, "done": "false"}),
@@ -87,6 +104,8 @@ BAD = [
     ("relation", "add", {"ref": ITEM, "others": []}),
     ("task", "show", {}),
     ("task", "unknown", {}),
+    ("task", "update", {"ref": ITEM, "priority": "invalid"}),
+    ("task", "update", {"ref": ITEM, "name": "X", "section": "Scope", "markdown": "- X"}),
 ]
 
 
@@ -187,6 +206,20 @@ def test_raw_is_action_aware_and_cannot_bypass_verbs(tmp_path):
         async with core:
             for tool, action, arguments, message in [
                 ("workitem", "retrieve", {}, "Use task show"),
+                ("workitem", "update", {"name": "New"}, "Use task update"),
+                ("page", "update", {"description_html": "<p>New</p>"}, "Use page patch"),
+                (
+                    "workitem",
+                    "update",
+                    {"name": "New", "assignees": [OTHER]},
+                    "Separate verb-covered",
+                ),
+                (
+                    "page",
+                    "update",
+                    {"name": "New", "description_html": "<p>New</p>"},
+                    "Separate verb-covered",
+                ),
                 ("missing", "list", {}, "Unknown hosted tool"),
                 ("project", "retrieve", {"action": "update"}, "Pass action separately"),
                 ("project", "retrieve", {"fields": "name"}, "does not accept fields"),
@@ -323,13 +356,17 @@ def test_real_stdio_covers_every_verb_and_rejects_unsafe_json(live_host, tmp_pat
     env, log = live_host
     path = tmp_path / "facade.stderr"
     with path.open("w") as stderr:
-        results = asyncio.run(stdio_calls(env, CASES + BAD, stderr))
+
+        def before_call(index):
+            if index == len(CASES):
+                completed = [json.loads(line) for line in log.read_text().splitlines()]
+                assert sum(call.get("initialize", False) for call in completed) == 1
+
+        results = asyncio.run(stdio_calls(env, CASES + BAD, stderr, before_call=before_call))
     assert all(not result.is_error for result in results[: len(CASES)]), [
         (case[:2], result.content) for case, result in zip(CASES, results) if result.is_error
     ]
     assert all(result.is_error for result in results[len(CASES) :])
-    calls = [json.loads(line) for line in log.read_text().splitlines()]
-    assert sum(call.get("initialize", False) for call in calls) == 1
     assert KEY not in path.read_text()
     assert KEY not in log.read_text()
 
@@ -509,3 +546,36 @@ def test_contract_cli_checks_real_hosted_listing(live_host, expected):
         assert result.returncode == 0
         assert json.loads(result.stdout)["status"] == "ok"
     assert KEY not in result.stdout + result.stderr
+
+
+def test_enabling_between_preflight_and_execution_keeps_strict_json_validation(tmp_path):
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        switches = iter(["false", "true"])
+
+        def environment():
+            return dict(ENV, PLANE_ENABLED=next(switches, "true"))
+
+        core.environment = environment
+        core.sessions.environment = environment
+        async with core:
+            with pytest.raises(ToolError, match="Invalid JSON type for done"):
+                await core.execute("task", "finish", {"ref": ITEM, "done": "false"})
+        assert not host.calls
+
+    asyncio.run(go())
+
+
+def test_task_metadata_update_reuses_cli_validation_and_keeps_html_private(tmp_path):
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        async with core:
+            result = await core.execute(
+                "task", "update", {"ref": ITEM, "name": "Renamed", "priority": "low"}
+            )
+        assert result["name"] == "Renamed"
+        assert result["priority"] == "low"
+        assert "description_html" not in result
+        assert host.item["description_html"] == BODY
+
+    asyncio.run(go())

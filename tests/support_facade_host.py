@@ -111,7 +111,13 @@ class Host:
                 )
                 return deepcopy(self.page)
             if action == "update":
-                self.page["description_html"] = args["description_html"]
+                self.page.update(
+                    {
+                        key: value
+                        for key, value in args.items()
+                        if key not in {"action", "project_id", "page_id"}
+                    }
+                )
                 return deepcopy(self.page)
             if action == "attach_to_workitem":
                 self.attached = [{"page": {"id": PAGE}}]
@@ -202,6 +208,7 @@ def create_server(host, *, missing_field=False):
         external_id: str | None = None,
         add_ids: str | None = None,
         workitem_ids: list[str] | None = None,
+        assignees: list[str] | None = None,
         relation_type: str | None = None,
     ):
         values = locals()
