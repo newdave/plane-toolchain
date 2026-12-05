@@ -9,7 +9,12 @@ description = "Plane Cloud task tooling and project integration helpers"
 requires-python = ">=3.12"
 license = "MIT"
 readme = "README.md"
-dependencies = ["mcp==2.3.*", "httpx2>=2.16,<3"]
+dependencies = [
+    "mcp==2.3.*",
+    "httpx2>=2.16,<3",
+    "markdownify==1.2.4",
+    "beautifulsoup4==4.15.0",
+]
 
 [dependency-groups]
 dev = [

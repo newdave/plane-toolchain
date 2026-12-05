@@ -157,14 +157,6 @@ def validate(namespace: argparse.Namespace) -> None:
         namespace.plan = relation_plan.validate(relation_plan.load(namespace.file))
 
 
-def paging(arguments: dict, namespace: argparse.Namespace) -> None:
-    """Copy the optional --per-page and --cursor options into the tool arguments."""
-    if namespace.per_page is not None:
-        arguments["per_page"] = namespace.per_page
-    if namespace.cursor is not None:
-        arguments["cursor"] = namespace.cursor
-
-
 async def measure_run(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     from plane_toolchain import measure
 
@@ -173,22 +165,38 @@ async def measure_run(call: Call, project: str, namespace: argparse.Namespace) -
     )
 
 
+def reader(call: Call, namespace: argparse.Namespace):
+    from plane_toolchain.lean_reads import ReadSession
+
+    if not hasattr(namespace, "reader"):
+        namespace.reader = ReadSession(call)
+    return namespace.reader
+
+
 async def task_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:
-    arguments: dict = {"action": "list", "project_id": project}
-    paging(arguments, namespace)
-    for option in ("pql", "fields"):
-        if getattr(namespace, option) is not None:
-            arguments[option] = getattr(namespace, option)
-    return await call("workitem", arguments)
+    return await reader(call, namespace).task_list(
+        project,
+        fields=namespace.fields,
+        per_page=namespace.per_page,
+        cursor=namespace.cursor,
+        pql=namespace.pql,
+        complete=namespace.complete,
+    )
+
+
+async def task_count(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await reader(call, namespace).task_count(
+        project, pql=namespace.pql, group_by=namespace.group_by
+    )
 
 
 async def task_show(call: Call, project: str, namespace: argparse.Namespace) -> Any:
-    project_id, workitem_id = await resolve_task(
-        call, project, namespace.ref, getattr(namespace, "project", None)
-    )
-    return await call(
-        "workitem",
-        {"action": "retrieve", "project_id": project_id, "workitem_id": workitem_id},
+    return await reader(call, namespace).task_show(
+        project,
+        namespace.ref,
+        fields=namespace.fields,
+        section=namespace.section,
+        explicit=getattr(namespace, "project", None),
     )
 
 
@@ -228,9 +236,13 @@ async def comment_list(call: Call, project: str, namespace: argparse.Namespace) 
     project_id, workitem_id = await resolve_task(
         call, project, namespace.ref, getattr(namespace, "project", None)
     )
-    arguments: dict = {"action": "list", "project_id": project_id, "workitem_id": workitem_id}
-    paging(arguments, namespace)
-    return await call("workitem_comment", arguments)
+    return await reader(call, namespace).comment_list(
+        project_id,
+        workitem_id,
+        per_page=namespace.per_page,
+        cursor=namespace.cursor,
+        complete=namespace.complete,
+    )
 
 
 async def comment_add(call: Call, project: str, namespace: argparse.Namespace) -> Any:
@@ -266,8 +278,8 @@ async def page_list(call: Call, project: str, namespace: argparse.Namespace) -> 
 
 
 async def page_show(call: Call, project: str, namespace: argparse.Namespace) -> Any:
-    return await call(
-        "page", {"action": "retrieve", "project_id": project, "page_id": namespace.page_id}
+    return await reader(call, namespace).page_show(
+        project, namespace.page_id, section=namespace.section
     )
 
 
@@ -402,6 +414,7 @@ async def relation_plan_run(call: Call, project: str, namespace: argparse.Namesp
 HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaitable[Any]]] = {
     ("measure", "run"): measure_run,
     ("task", "list"): task_list,
+    ("task", "count"): task_count,
     ("task", "show"): task_show,
     ("task", "update"): task_update,
     ("comment", "list"): comment_list,

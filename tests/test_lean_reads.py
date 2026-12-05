@@ -1,0 +1,255 @@
+import asyncio
+
+import pytest
+
+from plane_toolchain.lean_reads import ReadSession
+from plane_toolchain.markdown import to_markdown
+
+PROJECT = "00000000-0000-0000-0000-000000000001"
+
+
+class Hosted:
+    def __init__(self, *responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    async def __call__(self, name, arguments):
+        self.calls.append((name, arguments))
+        return self.responses.pop(0)
+
+
+def test_show_identifier_reads_once_projects_fields_and_names():
+    call = Hosted(
+        {
+            "project": PROJECT,
+            "id": "private",
+            "name": "Read",
+            "state": {"id": "state-id", "name": "Todo"},
+            "priority": "high",
+            "description_html": "<p>extra</p>",
+        }
+    )
+    result = asyncio.run(ReadSession(call).task_show(PROJECT, "PTC-12"))
+    assert result == {"name": "Read", "state": "Todo", "priority": "high"}
+    assert len(call.calls) == 1
+    assert call.calls[0][1]["action"] == "retrieve_by_identifier"
+    assert call.calls[0][1]["fields"] == "name,state,priority,project"
+
+
+def test_show_section_excludes_other_fields_and_sections():
+    call = Hosted(
+        {
+            "description_html": "<h2>Context</h2><p>private</p>"
+            "<h2>Acceptance</h2><ul><li>Works</li></ul><h3>Detail</h3><p>Yes</p>"
+            "<h2>Notes</h2><p>other</p>"
+        }
+    )
+    result = asyncio.run(ReadSession(call).task_show(PROJECT, "PTC-12", section="acceptance"))
+    assert result == {"description": "## Acceptance\n\n* Works\n\n### Detail\n\nYes"}
+    assert call.calls[0][1]["fields"] == "description_html,project"
+
+
+def test_page_show_returns_one_markdown_body():
+    call = Hosted(
+        {
+            "name": "Page",
+            "description_html": "<p>Hello <strong>there</strong></p>",
+            "description_binary": "x",
+            "description_json": {},
+            "description_stripped": "x",
+        }
+    )
+    assert asyncio.run(ReadSession(call).page_show(PROJECT, PROJECT)) == {
+        "name": "Page",
+        "description": "Hello **there**",
+    }
+
+
+def test_comment_list_bounds_and_converts():
+    call = Hosted(
+        {
+            "results": [{"id": "c", "comment_html": "<p>Hello</p>"}],
+            "next_page_results": True,
+            "next_cursor": "next",
+        }
+    )
+    result = asyncio.run(ReadSession(call).comment_list(PROJECT, PROJECT))
+    assert result["results"] == [{"id": "c", "comment": "Hello"}]
+    assert result["next_cursor"] == "next"
+    assert call.calls[0][1]["per_page"] == 100
+
+
+def test_all_pages_follow_explicit_signal_only():
+    call = Hosted(
+        {"results": [{"name": "One"}], "next_page_results": True, "next_cursor": "n"},
+        {"results": [{"name": "Two"}], "next_page_results": False, "next_cursor": "stale"},
+    )
+    result = asyncio.run(ReadSession(call).task_list(PROJECT, complete=True))
+    assert result == [{"name": "One"}, {"name": "Two"}]
+    assert len(call.calls) == 2
+
+
+def test_names_are_cached_for_subsequent_verbs():
+    call = Hosted(
+        {"state": "s", "labels": ["l"], "assignees": ["m"]},
+        {"results": [{"id": "s", "name": "Todo"}]},
+        {"results": [{"id": "l", "name": "Feature"}]},
+        [{"id": "m", "display_name": "Alex"}],
+        {"state": "s", "labels": ["l"], "assignees": ["m"]},
+    )
+
+    async def run():
+        reader = ReadSession(call)
+        first = await reader.task_show(PROJECT, PROJECT, fields="state,labels,assignees")
+        second = await reader.task_show(PROJECT, PROJECT, fields="state,labels,assignees")
+        assert first == second == {"state": "Todo", "labels": ["Feature"], "assignees": ["Alex"]}
+
+    asyncio.run(run())
+    assert len(call.calls) == 5
+
+
+@pytest.mark.parametrize(
+    ("html", "expected"),
+    [
+        ("<h1>Title</h1><h2>Section</h2>", "# Title\n\n## Section"),
+        (
+            "<ol><li>One<ul><li>Nested</li></ul></li><li>Two</li></ol>",
+            "1. One\n   * Nested\n2. Two",
+        ),
+        (
+            '<p><code>x</code> <strong>bold</strong> <a href="https://example.com">link</a></p>',
+            "`x` **bold** [link](https://example.com)",
+        ),
+        ("<pre><code>x &lt; y\n</code></pre>", "```\nx < y\n```"),
+        (
+            "<table><thead><tr><th>A</th></tr></thead><tbody><tr><td>B</td></tr></tbody></table>",
+            "| A |\n| --- |\n| B |",
+        ),
+    ],
+)
+def test_supported_constructs(html, expected):
+    assert to_markdown(html) == expected
+
+
+def test_unknown_element_and_descendants_are_preserved():
+    mention = '<mention-component data-id="m"><strong>Alex</strong></mention-component>'
+    output = to_markdown("<p>Hi " + mention + "</p>")
+    assert mention in output
+    assert "HTML preserved" in output
+
+
+def test_count_sends_filter_and_grouping_once():
+    call = Hosted({"count": 7})
+    assert asyncio.run(
+        ReadSession(call).task_count(PROJECT, pql='priority = "high"', group_by="state")
+    ) == {"count": 7}
+    assert call.calls == [
+        (
+            "workitem",
+            {
+                "action": "count",
+                "project_id": PROJECT,
+                "pql": 'priority = "high"',
+                "group_by": "state",
+            },
+        )
+    ]
+
+
+@pytest.mark.parametrize("html", ["<h2>Other</h2>", "<h2>Scope</h2><h2>Scope</h2>"])
+def test_section_refuses_missing_or_duplicate_heading(html):
+    with pytest.raises(ValueError, match="exactly one"):
+        to_markdown(html, "Scope")
+
+
+def test_show_validates_reference_before_call():
+    from plane_toolchain.cli_commands import UsageError
+
+    call = Hosted()
+    with pytest.raises(UsageError, match="Task must"):
+        asyncio.run(ReadSession(call).task_show(PROJECT, "invalid"))
+    assert not call.calls
+
+
+def test_explicit_project_refuses_incomplete_response():
+    from plane_toolchain.cli_commands import UsageError
+
+    call = Hosted({"name": "Task", "project": None})
+    with pytest.raises(UsageError, match="--project"):
+        asyncio.run(ReadSession(call).task_show(PROJECT, "PTC-12", explicit=PROJECT))
+
+
+def test_page_section_error_is_usage_error():
+    from plane_toolchain.cli_commands import UsageError
+
+    call = Hosted({"description_html": "<p>None</p>"})
+    with pytest.raises(UsageError, match="exactly one"):
+        asyncio.run(ReadSession(call).page_show(PROJECT, PROJECT, section="Scope"))
+
+
+def test_task_section_error_is_usage_error():
+    from plane_toolchain.cli_commands import UsageError
+
+    call = Hosted({"description_html": "<p>None</p>"})
+    with pytest.raises(UsageError, match="exactly one"):
+        asyncio.run(ReadSession(call).task_show(PROJECT, PROJECT, section="Scope"))
+
+
+@pytest.mark.parametrize("options", [{"per_page": 0}, {"complete": True, "cursor": "c"}])
+def test_invalid_list_options_do_not_call_host(options):
+    from plane_toolchain.cli_commands import UsageError
+
+    call = Hosted()
+    with pytest.raises(UsageError):
+        asyncio.run(ReadSession(call).task_list(PROJECT, **options))
+    assert not call.calls
+
+
+def test_partial_expansion_does_not_hide_uncached_names():
+    call = Hosted(
+        {"state": {"id": "s1", "name": "Todo"}},
+        {"state": "s2"},
+        {"results": [{"id": "s1", "name": "Todo"}, {"id": "s2", "name": "Done"}]},
+        {"state": "s1"},
+    )
+
+    async def run():
+        reader = ReadSession(call)
+        assert await reader.task_show(PROJECT, PROJECT, fields="state") == {"state": "Todo"}
+        assert await reader.task_show(PROJECT, PROJECT, fields="state") == {"state": "Done"}
+        assert await reader.task_show(PROJECT, PROJECT, fields="state") == {"state": "Todo"}
+
+    asyncio.run(run())
+    assert len(call.calls) == 4
+
+
+def test_name_lookup_member_envelope_and_unknown_id():
+    call = Hosted(
+        {"assignees": ["m"]},
+        {"results": [{"id": "m", "first_name": "Alex"}]},
+        {"assignees": ["missing"]},
+    )
+
+    async def run():
+        reader = ReadSession(call)
+        assert await reader.task_show(PROJECT, PROJECT, fields="assignees") == {
+            "assignees": ["Alex"]
+        }
+        assert await reader.task_show(PROJECT, PROJECT, fields="assignees") == {
+            "assignees": ["missing"]
+        }
+
+    asyncio.run(run())
+    assert len(call.calls) == 3
+
+
+def test_task_count_is_available_through_cli(tmp_path):
+    from test_cli import Fake, run
+
+    fake = Fake([{"count": 2}])
+    code, output, _ = run(["task", "count", "--pql", 'priority = "high"'], fake, tmp_path)
+    assert code == 0
+    assert "2" in output
+    assert fake.calls == [
+        ("workitem", {"action": "count", "project_id": PROJECT, "pql": 'priority = "high"'})
+    ]
