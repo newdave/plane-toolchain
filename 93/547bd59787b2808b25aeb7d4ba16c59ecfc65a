@@ -1,0 +1,32 @@
+CONTRIBUTING.md
+  s_f0610850bdf604::t_138aa98bc11bcb 45-62
+scripts/select-checks.py
+  s_f0610850bdf604::t_b6f4845aefbd94 53-57,66-70,89-93,99-103,177-178
+  s_f0610850bdf604::t_18501c7d9f0aa8 1-24,27-52,58-65,71-88,94-98,104-120,122-176,179-215
+  s_f0610850bdf604::t_d95685e184ec95 25-26,121
+.github/workflows/ci.yml
+  s_f0610850bdf604::t_9376541b1d53bb 87-89
+  s_f0610850bdf604::t_887a4524b2d625 47-53,60,72-75,77-86
+mise.toml
+  s_f0610850bdf604::t_887a4524b2d625 37-39
+  s_f0610850bdf604::t_d1cae523381a8b 40
+tests/test_select_checks.py
+  s_f0610850bdf604::t_2363629244aba2 1-136,143-146,148-183
+  s_f0610850bdf604::t_b6f4845aefbd94 137-142,147
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "93547bd59787b2808b25aeb7d4ba16c59ecfc65a",
+  "prompts": {},
+  "sessions": {
+    "s_f0610850bdf604": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0425c8eb-fc90-4534-8370-906b5fec570d",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
