@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Task lifecycle verbs (PTC-195) apply start, pause, block, unblock and finish transitions through the shared core, support optional snapshot conflict checks and recover partial comment/label/state transitions.
 - Markdown task writes (PTC-194): task creation with layout validation, module/dependency assignment, section updates and shared Markdown conversion. Raw HTML input options retain their existing meaning.
 
 - Lean read verbs (PTC-193) share a session cache and Markdown converter, project requested task fields, support section reads, bound lists with explicit complete pagination, and expose task counts from the CLI.

@@ -94,6 +94,24 @@ The baseline rows also report the hosted `tools/list` result, the installed temp
 The skill baseline reads `templates/project/skills/plane-tasks/SKILL.md` from this checkout. Record the Git revision with a published table so later skill edits remain distinguishable. Schema bytes describe the hosted listing, and do not establish how many schema tokens a particular client loads into model context.
 
 
+Lifecycle commands apply the project's state and date rules and return one plain-text line.
+
+```sh
+plane task start PTC-12
+plane task pause PTC-12 --done "Changes tested" --remaining "Review" --next "Open PR"
+plane task block PTC-12 --question "Which option?" --option "A" --option "B"
+plane task unblock PTC-12
+plane task finish PTC-12 --done
+```
+
+`start` sets In Progress and today's start date, preserving a start date that is today or earlier. `pause` records Done, Remaining and Next in a comment and moves to Backlog. `block` records the question and options, adds `awaiting-decision` and moves to Backlog. `--keep-active` preserves its state. `unblock` removes that label and preserves the state. `finish` sets `target_date` to today and reports the previous date. Its `--done` flag also moves to Done. The caller confirms applicable acceptance and delivery gates before supplying that flag.
+
+States resolve by case-insensitive name first, then the sole state in the matching group. Ambiguous candidates are reported. The project must already have the `awaiting-decision` label. An already completed transition prints `unchanged` and makes no write. A snapshot identifies each pause or block occurrence. Retries reuse its comment after a partial label or state failure. The same text in a later lifecycle cycle receives a new comment. Comments escape user text, and label operations preserve other labels.
+
+Every lifecycle verb accepts `--if-unchanged-since TIMESTAMP`. Read a snapshot with `task show REF --fields updated_at` and pass that exact timestamp to refuse a changed task before any write, with exit code 6. This is an optional best-effort check because Plane has no conditional write and its editor may update the timestamp while normalising HTML. Without the option the verb reads the current item and applies the transition.
+
+Lifecycle create/update responses verify the fields written. A response without an object receives one readback. Label management receives a readback because it returns no object.
+
 Comments (`comment list` takes `--per-page` and `--cursor`):
 
 ```sh
@@ -149,7 +167,7 @@ Body options: `--html TEXT` or `--file PATH`. Use `--file -` to read standard in
 
 ## Output
 
-On success the CLI prints one JSON document to standard output, with sorted keys and two-space indent. Nothing else goes to standard output. Errors are one line on standard error, prefixed `plane: `. The CLI never prints tracebacks, response bodies, headers or the key.
+Lifecycle commands print one plain-text confirmation line. Other commands print one JSON document to standard output, with sorted keys and two-space indent. Nothing else goes to standard output. Errors are one line on standard error, prefixed `plane: `. The CLI never prints tracebacks, response bodies, headers or the key.
 
 ## Exit codes
 
@@ -159,7 +177,8 @@ On success the CLI prints one JSON document to standard output, with sorted keys
 | 2 | Usage error |
 | 3 | Configuration error, including Plane disabled |
 | 4 | MCP, tool or transport failure, including a missing server tool |
-| 5 | Write not confirmed by readback |
+| 5 | Write not confirmed by response or readback |
+| 6 | Task changed since the caller's snapshot |
 | 130 | Interrupted |
 
 ## Readback
