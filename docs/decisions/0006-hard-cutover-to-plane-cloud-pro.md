@@ -1,6 +1,7 @@
 # 0006: Hard cutover to Plane Cloud Pro and the hosted MCP server
 
-- **Status:** Accepted
+- **Status:** Accepted; decision 1 and the first and third consequences are superseded by 0007
+  from the day the local facade ships (PTC-197)
 - **Date:** 2026-12-03
 - **Follow-up tasks:** PTC-75 (cut the toolchain and consumer projects over); PTC-79
   (decommission the CE instance) is done
