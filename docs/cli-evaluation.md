@@ -1,6 +1,6 @@
 # Live CLI evaluation and recommendation
 
-Historical record: this evaluation ran against the retired self-hosted CE instance. The toolchain now targets Plane Cloud (decision 0005).
+Historical record: this evaluation ran against the retired self-hosted CE instance. The toolchain now targets Plane Cloud only (decisions [0005](decisions/0005-plane-cloud-cutover.md) and [0006](decisions/0006-hard-cutover-to-plane-cloud-pro.md)), and the CLI described in [CLI](cli.md) is its own implementation, not one of the two tools compared here.
 
 Both CLIs were tested on 12 November 2026 against an authenticated Plane CE v1.4.3 deployment. Compatibility with custom endpoint names was not required: the comparison asked whether the CLIs could provide equivalent capabilities and let us remove the extensions.
 

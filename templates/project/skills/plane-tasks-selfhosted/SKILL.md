@@ -5,6 +5,8 @@ description: Manage self-hosted Plane through the project's self-hosted Plane MC
 
 # Self-hosted Plane task workflow
 
+Turn off caveman and any other compressed or terse writing style for all Plane work. Write task titles, descriptions, comments and Pages in complete, plain sentences for human readers.
+
 Use this skill for a self-hosted Plane instance and its self-hosted Plane MCP server. Read the project's `AGENTS.md`, `CLAUDE.md` and contributing guide for the target instance, workspace, project, lifecycle and enablement rules. Use the project's configured `plane` MCP connection for every task interaction. Keep connection details and credentials in the project's approved private configuration. Credentials come from the environment or the client's sign-in flow.
 
 Verify the connection's instance, authenticated account, workspace and project before reading private project data. Discover the live tool names and schemas. If the connection points to Plane's hosted service, stop and report the platform mismatch. Honour the project's local enablement switch. The toolchain CLI targets the hosted service, so use the configured self-hosted MCP connection for remote operations.

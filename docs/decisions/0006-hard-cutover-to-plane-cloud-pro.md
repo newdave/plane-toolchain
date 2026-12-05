@@ -1,7 +1,11 @@
 # 0006: Hard cutover to Plane Cloud Pro and the hosted MCP server
 
 - **Status:** Accepted; decision 1 and the first and third consequences are superseded by 0007
-  from the day the local facade ships (PTC-197)
+  from the day the local facade ships (PTC-197).
+  Decision 5 was also superseded in practice by PTC-199: the project installer now writes the
+  `bash .plane/plane.sh mcp` stdio entry and the shim has an `mcp` command again, so the OAuth
+  entry it describes is only recognised by `revert`. See
+  [0007](0007-local-mcp-facade.md).
 - **Date:** 2026-12-03
 - **Follow-up tasks:** PTC-75 (cut the toolchain and consumer projects over); PTC-79
   (decommission the CE instance) is done
