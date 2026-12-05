@@ -29,7 +29,7 @@ The workflows validate the toolchain revision before checkout and fetch that exa
 
 ## Pinning a release
 
-Each tagged release (`v0.x.y`, see `CHANGELOG.md`) lists its commit in the release notes as `Pin: <sha>`. Set `PLANE_TOOLCHAIN_REF` to that full 40-character commit SHA, not the tag. Tags can move; a SHA cannot.
+Releases are published by release-please (see [Releases](../CONTRIBUTING.md#releases-and-the-release-dry-run)). Each tagged release (`v0.x.y`, see `CHANGELOG.md` and the [releases page](https://github.com/newdave/plane-toolchain/releases)) lists its commit in the release notes as `Pin: <sha>`. Set `PLANE_TOOLCHAIN_REF` to that full 40-character commit SHA, not the tag. Tags can move; a SHA cannot.
 
 Renovate keeps the `uses:` action SHAs in your workflows current, but it cannot track `PLANE_TOOLCHAIN_REF`. Bump that variable by hand to the commit SHA printed as `Pin:` in the release notes.
 
