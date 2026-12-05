@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Lean read verbs (PTC-193) share a session cache and Markdown converter, project requested task fields, support section reads, bound lists with explicit complete pagination, and expose task counts from the CLI.
+
 - CLI (PTC-75): `task list --pql FILTER` passes a Plane Query Language filter through unchanged (Plane Cloud Pro).
 
 - Project installer (PTC-126, PTC-147): the installed shim has a `prompt` subcommand. `.plane/plane.sh prompt` prints a `source` line for `scripts/plane-prompt.zsh` with the project root and the toolchain path, so a consumer shell hook can run `eval "$(.plane/plane.sh prompt)"` instead of keeping a copy of the script. The status is read for the project (`PLANE_CONFIG_ROOT`) and the cache key follows the project's config files, now including `config/plane.enc.env`. Words are single-quoted, not `%q`-escaped, so zsh with `extendedglob` reads `^`, `#` and `~` in a path literally. The shim changed, so an installation made earlier reports it outdated; revert and apply again. Revert still accepts the old shim.
