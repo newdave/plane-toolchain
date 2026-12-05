@@ -1,0 +1,25 @@
+SECURITY.md
+  s_89b3434cbcfd9e::t_b1924b4b8bbc19 5-6
+docs/agent-workflow.md
+  s_89b3434cbcfd9e::t_2710703a204ea1 52
+docs/cli.md
+  s_89b3434cbcfd9e::t_6d24dd3e4d040a 3,100-104,184,186-191,199-200
+docs/configuration.md
+  s_89b3434cbcfd9e::t_e39c4f8e0ca61e 60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4c5a5bb055effb10406cd5632c25ee6d6ad09302",
+  "prompts": {},
+  "sessions": {
+    "s_89b3434cbcfd9e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "38b014e0-07fd-4143-8267-d3476cbf2d2f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
