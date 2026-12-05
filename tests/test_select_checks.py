@@ -1,0 +1,183 @@
+"""CI runs only the checks the changed paths need, and everything when unsure."""
+
+import importlib.util
+import subprocess
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).parents[1]
+SCRIPT = ROOT / "scripts/select-checks.py"
+spec = importlib.util.spec_from_file_location("select_checks", SCRIPT)
+sel = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sel)
+
+
+def pick(*paths):
+    lint_ci, mode, tests, _ = sel.select(list(paths))
+    return lint_ci, mode, tests
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "README.md",
+        "CONTRIBUTING.md",
+        "CHANGELOG.md",
+        "LICENSE",
+        "docs/architecture.md",
+        "docs/decisions/0007-local-mcp-facade.md",
+        ".github/ISSUE_TEMPLATE/bug_report.yml",
+        ".github/pull_request_template.md",
+    ],
+)
+def test_documentation_only_selects_no_pytest_and_no_workflow_lint(path):
+    assert pick(path) == (False, "none", [])
+
+
+@pytest.mark.parametrize(
+    "path",
+    [".github/workflows/ci.yml", ".github/rulesets/main.json", ".github/zizmor.yml"],
+)
+def test_workflow_files_select_workflow_lint_and_config_tests(path):
+    lint_ci, mode, tests = pick(path)
+    assert (lint_ci, mode) == (True, "partial")
+    assert {"tests/test_ci_config.py", "tests/test_release_config.py"} <= set(tests)
+
+
+def test_release_workflow_also_selects_the_archive_tests():
+    assert "tests/test_release_archives.py" in pick(".github/workflows/release.yml")[2]
+
+
+def test_installer_and_templates_select_the_project_tests():
+    for path in ("scripts/install_project.py", "templates/project/AGENTS.md"):
+        _, mode, tests = pick(path)
+        assert mode == "partial"
+        assert "tests/test_project_install.py" in tests
+    assert pick("templates/project/plane.sh")[0] is True
+
+
+def test_archive_script_selects_the_archive_tests():
+    assert pick("scripts/build-release-archives.sh") == (
+        True,
+        "partial",
+        ["tests/test_release_archives.py"],
+    )
+
+
+def test_changed_test_file_runs_that_file_only():
+    assert pick("tests/test_ids.py") == (False, "partial", ["tests/test_ids.py"])
+
+
+def test_removed_test_file_runs_everything():
+    assert pick("tests/test_gone_for_good.py")[1] == "full"
+
+
+def test_mixed_changes_take_the_union():
+    lint_ci, mode, tests = pick("README.md", ".github/workflows/ci.yml", "tests/test_ids.py")
+    assert (lint_ci, mode) == (True, "partial")
+    assert {"tests/test_ci_config.py", "tests/test_ids.py"} <= set(tests)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "src/plane_toolchain/cli.py",
+        "pyproject.toml",
+        "uv.lock",
+        "mise.toml",
+        ".pre-commit-config.yaml",
+        "release-please-config.json",
+        ".release-please-manifest.json",
+        "scripts/select-checks.py",
+        "tests/conftest.py",
+        "tests/fixtures/anything.json",
+        "something/nobody/mapped.txt",
+        "notes/extra.md",
+    ],
+)
+def test_source_dependency_and_unknown_paths_run_everything(path):
+    assert pick(path)[1] == "full"
+
+
+def test_unknown_path_overrides_a_docs_change():
+    assert pick("README.md", "brand-new-dir/file.txt")[1] == "full"
+
+
+def test_release_pull_request_runs_the_full_suite():
+    # release-please edits the version in pyproject.toml and uv.lock.
+    paths = ("CHANGELOG.md", ".release-please-manifest.json", "pyproject.toml", "uv.lock")
+    assert pick(*paths)[1] == "full"
+
+
+def test_every_mapped_test_file_exists():
+    for _, _, files in sel.RULES:
+        assert sel.expand(files), files
+
+
+def run_main(capsys, *argv):
+    sel.main(list(argv))
+    return dict(line.split("=", 1) for line in capsys.readouterr().out.splitlines())
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ("--event", "workflow_dispatch"),
+        ("--event", "workflow_dispatch", "--base", "a" * 40),
+        ("--event", "push", "--base", "0" * 40),
+        ("--event", "push", "--base", ""),
+        ("--event", "push", "--base", "f" * 40),  # not in the history, so the diff fails
+        ("--event", "pull_request", "--base", "e" * 40),
+    ],
+)
+def test_manual_zero_missing_and_unknown_base_run_everything(capsys, argv):
+    out = run_main(capsys, *argv)
+    assert (out["lint"], out["lint_ci"], out["pytest"], out["tests"]) == (
+        "true",
+        "true",
+        "full",
+        "",
+    )
+
+
+def test_diff_between_commits_selects_from_the_changed_paths(tmp_path, capsys, monkeypatch):
+    def run(*args):
+        return subprocess.run(  # noqa: S603 - fixed local fixture
+            args, cwd=tmp_path, check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    run("git", "init", "-q")
+    run("git", "config", "user.email", "t@example.com")
+    run("git", "config", "user.name", "t")
+    run("git", "config", "commit.gpgsign", "false")
+    (tmp_path / "a.txt").write_text("a")
+    run("git", "add", "a.txt")
+    run("git", "commit", "-qm", "base")
+    base = run("git", "rev-parse", "HEAD")
+    (tmp_path / "README.md").write_text("docs")
+    run("git", "add", "README.md")
+    run("git", "commit", "-qm", "docs")
+    monkeypatch.setattr(sel, "ROOT", tmp_path)
+    for event in ("pull_request", "push"):
+        out = run_main(capsys, "--event", event, "--base", base)
+        assert (out["lint_ci"], out["pytest"]) == ("false", "none")
+
+
+def test_ci_workflow_selects_checks_and_always_reports():
+    ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+    steps = ci["jobs"]["check"]["steps"]
+    select = next(s for s in steps if s.get("id") == "select")
+    assert "scripts/select-checks.py" in select["run"]
+    assert "${{" not in select["run"]
+    # The job itself is never conditional: the required `check` must always conclude.
+    assert "if" not in ci["jobs"]["check"]
+    by_name = {s["name"]: s for s in steps if "name" in s}
+    assert by_name["Check everything"]["run"] == "mise run check"
+    assert by_name["Check everything"]["if"] == "steps.select.outputs.pytest == 'full'"
+    partial = by_name["Run the selected tests"]
+    assert "test:partial" in partial["run"]
+    assert "${{" not in partial["run"]
+    mise = (ROOT / "mise.toml").read_text()
+    assert "--no-cov" in mise.split('[tasks."test:partial"]')[1].split("[tasks.")[0]
