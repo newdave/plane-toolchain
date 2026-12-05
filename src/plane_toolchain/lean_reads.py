@@ -88,7 +88,11 @@ class ReadSession:
         row = await self.call("workitem", arguments)
         actual = row.get("project") or project
         actual = actual.get("id") if isinstance(actual, dict) else actual
-        if explicit and (not row.get("project") or canonical(actual) != canonical(explicit)):
+        if (
+            explicit
+            and not is_uuid(ref)
+            and (not row.get("project") or canonical(actual) != canonical(explicit))
+        ):
             raise UsageError("Task is not in the --project given")
         return await self._task(actual, row, fields, section)
 
@@ -160,11 +164,12 @@ class ReadSession:
             arguments["cursor"] = cursor
         result = await self._list("workitem_comment", arguments, complete)
         rows = result.get("results", []) if isinstance(result, dict) else result
-        converted = [
-            {
-                **{key: value for key, value in row.items() if key != "comment_html"},
-                **({"comment": to_markdown(row["comment_html"])} if "comment_html" in row else {}),
-            }
-            for row in rows
-        ]
+        converted = []
+        for row in rows:
+            item = dict(row)
+            html = item.pop("comment_html", None)
+            if html is not None:
+                item.pop("comment_stripped", None)
+                item["comment"] = to_markdown(html)
+            converted.append(item)
         return {**result, "results": converted} if isinstance(result, dict) else converted
