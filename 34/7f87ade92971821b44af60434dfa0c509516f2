@@ -1,0 +1,19 @@
+scripts/select-checks.py
+  s_f0610850bdf604::t_d03b557ac728c5 7,106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "347f87ade92971821b44af60434dfa0c509516f2",
+  "prompts": {},
+  "sessions": {
+    "s_f0610850bdf604": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0425c8eb-fc90-4534-8370-906b5fec570d",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
