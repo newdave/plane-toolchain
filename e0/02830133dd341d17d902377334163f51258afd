@@ -1,0 +1,32 @@
+src/plane_toolchain/cli_commands.py
+  s_2cf2aa3af99592::t_b1de44a64b3e17 124-135,537-554,557-561
+docs/cli.md
+  s_2cf2aa3af99592::t_b1de44a64b3e17 97-114,189-190
+  s_2cf2aa3af99592::t_5abf92029305b8 179
+src/plane_toolchain/lifecycle.py
+  s_2cf2aa3af99592::t_b1de44a64b3e17 1-265
+tests/test_cli.py
+  s_2cf2aa3af99592::t_b1de44a64b3e17 2,852-967
+CHANGELOG.md
+  s_2cf2aa3af99592::t_b1de44a64b3e17 13
+src/plane_toolchain/cli.py
+  s_2cf2aa3af99592::t_b1de44a64b3e17 17,28-32,113-127,226,319-324
+tests/test_lifecycle.py
+  s_2cf2aa3af99592::t_b1de44a64b3e17 1-352
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e002830133dd341d17d902377334163f51258afd",
+  "prompts": {},
+  "sessions": {
+    "s_2cf2aa3af99592": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a244d6-7837-70c3-9712-fe8cbfce80bb",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
