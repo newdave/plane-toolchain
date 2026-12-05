@@ -19,41 +19,7 @@ Open work items in the project's workspace at `https://app.plane.so`. Use the pr
 
 Start with `member me`, `workspace retrieve` and `project list` to verify the account and project. Resolve a readable ID such as ENG-42 with `workitem retrieve_by_identifier`. Use UUIDs for other calls. Follow `next_cursor` until empty when a complete list is needed. For Pages, states, types, properties and templates, supply `project_id` for project scope or omit it for workspace scope.
 
-Select the resource and action below for the user's request. Discover the live tool schema for required fields, option values and permissions. If the workspace plan or role restricts an action, report the specific limitation. Use [Plane's MCP tool reference](https://developers.plane.so/dev-tools/mcp-server-tools) for action parameters and examples.
-
-- `workitem` (Work items) — list, list_archived, retrieve, retrieve_by_identifier, search, count, create, update, delete, archive, manage_assignee, manage_label
-- `workitem_comment` (Work item comments) — list, retrieve, create, update, delete
-- `workitem_activity` (Work item activity) — list, retrieve
-- `workitem_attachment` (Work item attachments) — list, read, download_url, upload_from_url, delete
-- `workitem_link` (Work item links) — list, retrieve, create, update, delete
-- `workitem_subscriber` (Work item subscribers) — list, manage
-- `workitem_relation` (Work item relations) — list, create, delete, list_definitions, create_definition, update_definition, delete_definition
-- `work_log` (Work logs) — list, create, update, delete
-- `workitem_type` (Work item types) — list, retrieve, resolve, create, update, delete, import_to_project
-- `workitem_property` (Work item properties) — list, retrieve, create, update, delete, manage_type_properties, list_options, retrieve_option, create_option, update_option, delete_option, get_value, set_value, delete_value
-- `project_estimate` (Project estimates) — retrieve, create, update, delete, link, list_points, create_points, update_point, delete_point
-- `cycle` (Cycles) — list, retrieve, create, update, delete, list_workitems, manage_workitems, transfer_workitems, complete, archive, unarchive
-- `module` (Modules) — list, retrieve, create, update, delete, list_workitems, manage_workitems, archive, unarchive
-- `milestone` (Milestones) — list, retrieve, create, update, delete, list_workitems, manage_workitems
-- `initiative` (Initiatives) — list, retrieve, create, update, delete, list_projects, add_projects, remove_projects, list_workitems, manage_workitems
-- `release` (Releases) — list, retrieve, create, update, delete, get_changelog, update_changelog, list_workitems, manage_workitems
-- `release_tag` (Release tags) — list, retrieve, create, update, delete
-- `release_label` (Release labels) — list, create, update, delete, attach, detach
-- `project` (Projects) — list, retrieve, create, update, delete, archive, unarchive, worklog_summary, get_features, update_features
-- `state` (Workflow states) — list, retrieve, create, update, delete
-- `label` (Labels) — list, retrieve, create, update, delete
-- `member` (Members and roles) — me, list_workspace, list_project, list_roles, retrieve_role
-- `workspace` (Workspace settings) — retrieve, get_features, update_features
-- `intake` (Intake queue) — list, retrieve, create, update, delete
-- `view` (Saved views) — list, retrieve, create, update, delete
-- `dashboard` (Dashboards) — list, retrieve, create, update, delete, copy, list_widget_types, list_widgets, retrieve_widget, create_widget, update_widget, delete_widget, get_chart, get_charts
-- `page` (Pages) — list, retrieve, create, update, archive, delete, set_collection, list_workitem_pages, attach_to_workitem, detach_from_workitem
-- `collection` (Page collections) — list, retrieve, create, update, delete, list_pages, search_pages, add_pages, remove_page, list_members, add_member, update_member, remove_member
-- `template` (Templates) — list, create, update, delete
-- `customer` (Customers) — list, retrieve, create, update, delete, list_workitems, manage_workitems
-- `customer_request` (Customer requests) — list, retrieve, create, update, delete
-- `customer_property` (Customer properties) — list, retrieve, create, update, delete, get_values, set_values
-- `get_pql_reference` (Query language) — Call directly with `detail="brief"` or `detail="full"` before composing PQL.
+The server has one tool per resource, named for it: `workitem`, `workitem_comment`, `workitem_relation`, `page`, `module`, `cycle`, `intake`, `state`, `label`, `member` and others. Your client lists them all. Before the first call to a tool, read its live schema for the actions, required fields and option values; do not guess them. If the workspace plan or role restricts an action, report the specific limitation. [Plane's MCP tool reference](https://developers.plane.so/dev-tools/mcp-server-tools) has parameters and examples.
 
 Use PQL for filtered counts and lists, including cycle and module membership queries. Resolve UUID-backed fields first. For an epic, resolve the Epic type with `workitem_type resolve`, use its UUID as `type_id` on the work item, and set children's `parent` to the epic's work item UUID. To list children, pass a filter such as `childOf("ENG-42")` to `workitem list`.
 
@@ -74,13 +40,12 @@ Read only what the decision needs. Each saving below was measured on a 189-item 
 - `page list` returns no Page bodies. List, then retrieve only the Page you need.
 - Page templates are a UI aid only: `page create` takes no template, so the agent sends the full body either way.
 
-### PQL quick reference
+### PQL notes
 
-- Fields: `priority` (`urgent`, `high`, `medium`, `low`, `none`), `stateGroup` (`backlog`, `unstarted`, `started`, `completed`, `cancelled`), `title ~`, `text ~`, `id = "ENG-11"`, `dueDate`, `startDate`, `createdAt`, `updatedAt`, and UUID fields `assignee`, `state`, `label`, `cycle`, `module`, `project`, `type`, `milestone`, `createdBy`, `mention`, `subscriber`.
-- Functions: `currentUser()` (OAuth connections only; with an access token use the member UUID from `member me`), `openStates()`, `closedStates()`, `activeStates()`, `activeCycle()`, `today()`, `daysAgo(n)`, `daysFromNow(n)`, `startOfWeek()`. No date arithmetic.
-- Predicates: `isOverdue()`, `hasNoAssignee()`, `isEpic()`, `hasChildren()`, `isTopLevel()`; relations `childOf("ENG-5")`, `parentOf`, `blockedBy`, `blocks`, `linkedTo`, `duplicateOf`.
-- Custom properties: `cf["<property uuid>"] = "<value>"`; an OPTION value is the option UUID. Get the ids with one `workitem_property list` call with no ids, match `display_name` locally, then `list_options`.
-- Example: `stateGroup IN openStates() AND assignee = currentUser() AND isOverdue()`.
+`get_pql_reference` is the reference for fields, functions and predicates. It does not say these:
+
+- `currentUser()` works on OAuth connections only. With an access token, use the member UUID from `member me`.
+- For `cf["<property uuid>"]`, get the ids with one `workitem_property list` call with no ids, match `display_name` locally, then `list_options`. An OPTION value is the option UUID.
 
 ## Recipes
 
