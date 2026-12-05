@@ -44,8 +44,9 @@ class Transport:
                 return None
 
         @asynccontextmanager
-        async def streamable(url, http_client):
+        async def streamable(url, http_client, max_sse_event_size):
             outer.seen["url"], outer.seen["client"] = url, http_client
+            outer.seen["max_sse_event_size"] = max_sse_event_size
             yield ("read", "write")
 
         class Session:
@@ -91,6 +92,15 @@ def test_connection_sends_bearer_and_workspace_headers_and_calls_the_tool(monkey
     assert transport.seen["url"] == "https://plane.example.com/mcp"
     assert transport.seen["initialized"] and transport.seen["streams"] == ("read", "write")
     assert transport.calls == [("workitem", {"a": 1})]
+
+
+def test_connection_uses_the_cloud_url_when_plane_mcp_url_is_unset(monkeypatch):
+    transport = Transport(monkeypatch)
+    env = {k: v for k, v in ENV.items() if k != "PLANE_MCP_URL"}
+    assert run_call(env=env) == {"id": "x"}
+    assert transport.seen["url"] == "https://mcp.plane.so/http/api-key/mcp"
+    # Long Pages exceed the SDK's 1 MiB event default; the limit stays bounded.
+    assert transport.seen["max_sse_event_size"] == 16 * 1024 * 1024
 
 
 def test_connection_refuses_a_tool_the_server_does_not_list(monkeypatch):
