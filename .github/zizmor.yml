@@ -1,0 +1,5 @@
+rules:
+  self-repository:
+    ignore:
+      # actionlint cannot parse the `$/` self-repository syntax yet, so ci.yml keeps `./`.
+      - ci.yml

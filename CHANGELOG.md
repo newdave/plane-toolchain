@@ -1,10 +1,14 @@
 # Changelog
 
-All notable changes to this project are documented here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
+All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) (0.x: minor releases may change behaviour).
+[release-please](https://github.com/googleapis/release-please) writes each release section
+from the Conventional Commits merged since the previous release, so do not edit it by hand.
 
-## [Unreleased]
+## Curated notes before release automation
+
+These notes were written by hand for the changes since v0.5.1 and are kept for reference. The
+first generated section covers the same commits; delete these notes after that release.
 
 ### Added
 

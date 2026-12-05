@@ -3,6 +3,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # release.yml dispatches this on the release-please pull request, which GITHUB_TOKEN opens
+  # without starting pull_request workflows.
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -13,6 +16,14 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
+      # A dispatched run posts the required `check`, so only the release branch may use it.
+      - name: Limit manual runs to the release pull request
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          [ "$REF" = "refs/heads/release-please--branches--main--components--plane-toolchain" ] \
+            || { echo "::error::workflow_dispatch runs only on the release-please branch"; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -52,3 +63,13 @@ jobs:
         run: mise run setup
       - name: Check
         run: mise run check
+  release:
+    needs: check
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+      checks: read
+    uses: ./.github/workflows/release.yml

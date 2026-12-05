@@ -89,13 +89,15 @@ def test_release_attaches_each_built_archive_after_the_tag_gates():
     import yaml
 
     workflow = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
-    steps = workflow["jobs"]["release"]["steps"]
+    steps = workflow["jobs"]["publish"]["steps"]
     names = [step.get("name") for step in steps]
     build = names.index("Build MCP integration archives")
-    publish = names.index("Create release")
+    publish = names.index("Publish release")
     assert names.index("Require a successful CI check on the tagged commit") < build < publish
     assert 'scripts/build-release-archives.sh "$RUNNER_TEMP/mcp-archives"' in steps[build]["run"]
     command = steps[publish]["run"]
-    assert 'gh release create "$TAG"' in command
-    for mode in ("cloud", "selfhosted", "stdio"):
-        assert f'"$assets/plane-mcp-{mode}-$TAG.zip"' in command
+    # The draft release gets its assets before it is published.
+    assert command.index("releases/$ID/assets?name=$name") < command.index("-F draft=false")
+    assert 'name="plane-mcp-$mode-$TAG.zip"' in command
+    assert "for mode in cloud selfhosted stdio" in command
+    assert '--input "$assets/$name"' in command
