@@ -1,0 +1,21 @@
+AGENTS.md
+  s_89b3434cbcfd9e::t_fdbbc3248bad64 7,9
+docs/agent-workflow.md
+  s_89b3434cbcfd9e::t_7a1d18318372d5 11,57,59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5cf92a1b0dec7e4e98473f2af27e3ee6922968eb",
+  "prompts": {},
+  "sessions": {
+    "s_89b3434cbcfd9e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "38b014e0-07fd-4143-8267-d3476cbf2d2f",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
