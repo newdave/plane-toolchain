@@ -12,7 +12,6 @@ from plane_toolchain.ids import IDENTIFIER, canonical, is_uuid
 
 Call = Callable[[str, dict], Awaitable[Any]]
 PAGE_SIZE = 100
-MAX_PAGES = 50
 
 
 class UsageError(Exception):
@@ -21,6 +20,16 @@ class UsageError(Exception):
 
 class ReadbackError(Exception):
     """A write was not confirmed by rereading; exit code 5."""
+
+
+class PartialWriteError(ReadbackError):
+    """A valid task identity is available after an incomplete create workflow."""
+
+    def __init__(self, task_id: str):
+        self.task_id = canonical(task_id)
+        super().__init__(
+            f"Task created with id {self.task_id}; verification or follow-up failed. Inspect it before retrying"
+        )
 
 
 def task_reference(ref: str) -> None:
@@ -96,6 +105,13 @@ def read_body(namespace: argparse.Namespace, option: str) -> str:
     return text
 
 
+def markdown_body(namespace: argparse.Namespace) -> str | None:
+    md, path = getattr(namespace, "md", None), getattr(namespace, "md_file", None)
+    if md is None and path is None:
+        return None
+    return read_body(argparse.Namespace(html=md, file=path), "--md or --md-file")
+
+
 def validate(namespace: argparse.Namespace) -> None:
     """Check arguments that need no connection; raise UsageError."""
     if getattr(namespace, "project", None) and not is_uuid(namespace.project):
@@ -117,19 +133,58 @@ def validate(namespace: argparse.Namespace) -> None:
             or any(not option.strip() for option in namespace.options)
         ):
             raise UsageError("block needs a question and at least two non-empty options")
+    if key == ("task", "create"):
+        from plane_toolchain.write_commands import task_body
+
+        namespace.markdown = markdown_body(namespace)
+        if namespace.markdown is None:
+            raise UsageError("--md or --md-file is required")
+        task_body(namespace.markdown)
+        if not namespace.name.strip():
+            raise UsageError("--name must not be empty")
+        if namespace.module and not is_uuid(namespace.module):
+            raise UsageError("--module must be a UUID")
+        if any(not IDENTIFIER.fullmatch(ref) for ref in namespace.blocked_by):
+            raise UsageError("Dependencies must be identifiers such as PTC-12")
     if key == ("task", "update"):
+        namespace.markdown = markdown_body(namespace)
+        if bool(namespace.section) != (namespace.markdown is not None):
+            raise UsageError(
+                "--section requires --md or --md-file, and Markdown updates require --section"
+            )
+        if namespace.section:
+            from plane_toolchain.write_commands import markdown_html
+
+            markdown_html(namespace.markdown)
         if getattr(namespace, "state", None) and not is_uuid(namespace.state):
             raise UsageError("--state must be a UUID")
         if getattr(namespace, "state", None):
             namespace.state = canonical(namespace.state)
-        has_body = namespace.html is not None or namespace.file is not None
+        has_body = (
+            namespace.html is not None
+            or namespace.file is not None
+            or namespace.markdown is not None
+        )
         if not has_body and not any(
             value is not None for value in (namespace.name, namespace.state, namespace.priority)
         ):
             raise UsageError("Nothing to update")
-        namespace.body = read_body(namespace, "--html or --file") if has_body else None
+        namespace.body = (
+            read_body(namespace, "--html or --file")
+            if has_body and namespace.markdown is None
+            else None
+        )
     if key == ("comment", "add"):
-        namespace.body = read_body(namespace, "--html or --file")
+        namespace.markdown = markdown_body(namespace)
+        namespace.body = (
+            read_body(namespace, "--html or --file")
+            if namespace.markdown is None
+            else namespace.markdown
+        )
+        if namespace.markdown is not None:
+            from plane_toolchain.write_commands import markdown_html
+
+            markdown_html(namespace.markdown)
     if key == ("page", "link"):
         task_reference(namespace.task)
     if key in {("page", "show"), ("page", "link")} and not is_uuid(namespace.page_id):
@@ -219,7 +274,34 @@ async def task_show(call: Call, project: str, namespace: argparse.Namespace) -> 
     )
 
 
+async def task_create(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    from plane_toolchain.write_commands import WriteSession
+
+    return await WriteSession(call).task_create(
+        project,
+        namespace.name,
+        namespace.priority,
+        namespace.markdown,
+        module=namespace.module,
+        dependencies=namespace.blocked_by,
+    )
+
+
 async def task_update(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    if namespace.section:
+        from plane_toolchain.write_commands import WriteSession
+
+        if any(
+            value is not None for value in (namespace.name, namespace.state, namespace.priority)
+        ):
+            raise UsageError("A section update cannot also change task fields")
+        return await WriteSession(call).task_update_section(
+            project,
+            namespace.ref,
+            namespace.section,
+            namespace.markdown,
+            explicit=getattr(namespace, "project", None),
+        )
     project_id, workitem_id = await resolve_task(
         call, project, namespace.ref, getattr(namespace, "project", None)
     )
@@ -265,31 +347,15 @@ async def comment_list(call: Call, project: str, namespace: argparse.Namespace) 
 
 
 async def comment_add(call: Call, project: str, namespace: argparse.Namespace) -> Any:
-    project_id, workitem_id = await resolve_task(
-        call, project, namespace.ref, getattr(namespace, "project", None)
+    from plane_toolchain.write_commands import WriteSession
+
+    return await WriteSession(call).comment_add(
+        project,
+        namespace.ref,
+        namespace.body,
+        markdown=namespace.markdown is not None,
+        explicit=getattr(namespace, "project", None),
     )
-    ids = {"project_id": project_id, "workitem_id": workitem_id}
-    created = await call(
-        "workitem_comment", {"action": "create", **ids, "comment_html": namespace.body}
-    )
-    wanted = created.get("id") if isinstance(created, dict) else None
-    if not wanted:
-        raise ReadbackError
-    cursor = None
-    for _ in range(MAX_PAGES):
-        arguments = {"action": "list", **ids, "per_page": PAGE_SIZE}
-        if cursor:
-            arguments["cursor"] = cursor
-        listing = await call("workitem_comment", arguments)
-        rows = listing.get("results", []) if isinstance(listing, dict) else listing
-        if any(isinstance(row, dict) and row.get("id") == wanted for row in rows):
-            return created
-        if not (isinstance(listing, dict) and listing.get("next_page_results")):
-            break
-        cursor = listing.get("next_cursor")
-        if not cursor:
-            break
-    raise ReadbackError
 
 
 async def page_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:
@@ -378,6 +444,18 @@ async def relation_add(call: Call, project: str, namespace: argparse.Namespace) 
         raise UsageError("Relation tasks must be distinct")
     if any(other != project_id for other, _ in resolved):
         raise UsageError("Relation tasks must be in one project")
+    return await write_relations(call, project_id, workitem_id, targets, namespace.type)
+
+
+async def write_relations(
+    call: Call, project_id: str, workitem_id: str, targets: list[str], kind: str
+) -> Any:
+    if kind == "blocked_by":
+        from plane_toolchain import relation_plan
+
+        verified = []
+        await relation_plan.apply(call, project_id, {workitem_id: targets}, verified=verified)
+        return verified[0]
     ids = {"project_id": project_id, "workitem_id": workitem_id}
     await call(
         "workitem_relation",
@@ -385,13 +463,13 @@ async def relation_add(call: Call, project: str, namespace: argparse.Namespace) 
             "action": "create",
             **ids,
             "workitem_ids": targets,
-            "relation_type": namespace.type,
+            "relation_type": kind,
         },
     )
     listing = await call("workitem_relation", {"action": "list", **ids})
     rows = []
     if isinstance(listing, dict):
-        rows = (listing.get("dependencies") or {}).get(namespace.type) or []
+        rows = (listing.get("dependencies") or {}).get(kind) or []
     found = {row.get("id") for row in rows if isinstance(row, dict)}
     if not set(targets) <= found:
         raise ReadbackError
@@ -456,6 +534,7 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("task", "unblock"): task_lifecycle,
     ("task", "finish"): task_lifecycle,
     ("task", "list"): task_list,
+    ("task", "create"): task_create,
     ("task", "count"): task_count,
     ("task", "show"): task_show,
     ("task", "update"): task_update,

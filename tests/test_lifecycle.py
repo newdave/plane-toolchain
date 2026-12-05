@@ -332,3 +332,21 @@ def test_identifier_without_a_project_fails_closed():
     with pytest.raises(ReadbackError):
         run(lifecycle.LifecycleSession(host.call).start(PROJECT, "PTC-7"))
     assert len(host.calls) == 1
+
+
+def test_comment_response_must_confirm_retry_metadata():
+    host = Hosted(state="active")
+
+    async def call(name, args):
+        result = await host.call(name, args)
+        if name == "workitem_comment" and args["action"] == "create":
+            result.pop("external_id")
+        return result
+
+    with pytest.raises(ReadbackError):
+        run(
+            lifecycle.LifecycleSession(call).pause(
+                PROJECT, TASK, done="A", remaining="B", next_step="C"
+            )
+        )
+    assert host.item["state"] == "active"

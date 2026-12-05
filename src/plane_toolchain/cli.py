@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from plane_toolchain import cli_commands, session
-from plane_toolchain.cli_commands import ReadbackError, UsageError
+from plane_toolchain.cli_commands import ReadbackError, UsageError, PartialWriteError
 from plane_toolchain.connection import ToolError, connection
 from plane_toolchain.lifecycle import ConflictError
 from plane_toolchain.ids import RELATION_TYPES
@@ -31,6 +31,7 @@ WRITES = {
     ("task", "unblock"),
     ("task", "finish"),
     ("task", "update"),
+    ("task", "create"),
     ("comment", "add"),
     ("page", "create"),
     ("page", "link"),
@@ -41,10 +42,13 @@ NOISY_LOGGERS = ("mcp", "httpx", "httpx2", "httpcore")
 PRIORITIES = ["urgent", "high", "medium", "low", "none"]
 
 
-def body(sub: argparse.ArgumentParser) -> None:
+def body(sub: argparse.ArgumentParser, *, markdown=False) -> None:
     group = sub.add_mutually_exclusive_group()
     group.add_argument("--html", default=None, help="HTML text")
     group.add_argument("--file", default=None, help="file with HTML text, - for stdin")
+    if markdown:
+        group.add_argument("--md", default=None, help="Markdown text")
+        group.add_argument("--md-file", default=None, help="UTF-8 Markdown file, - for stdin")
 
 
 def per_page(text: str) -> int:
@@ -84,6 +88,14 @@ def parser() -> argparse.ArgumentParser:
     show.add_argument("--fields", default="name,state,priority")
     show.add_argument("--section", default=None, help="return only this description heading")
 
+    create = task.add_parser("create", parents=[common], help="create a task from Markdown")
+    create.add_argument("--name", required=True)
+    create.add_argument("--priority", choices=PRIORITIES[:-1], required=True)
+    create.add_argument("--module", default=None, help="module UUID")
+    create.add_argument("--blocked-by", nargs="+", default=[], help="prerequisite task identifiers")
+    create.add_argument("--md", default=None)
+    create.add_argument("--md-file", default=None)
+
     update = task.add_parser("update", parents=[common], help="update a task")
     update.add_argument("ref", help="task UUID or identifier such as PTC-12")
     update.add_argument("--name", default=None)
@@ -94,7 +106,8 @@ def parser() -> argparse.ArgumentParser:
         default=None,
         help="new priority; 'none' only clears an existing priority and must never be set on a new task",
     )
-    body(update)
+    update.add_argument("--section", default=None)
+    body(update, markdown=True)
 
     for action in ("start", "pause", "block", "unblock", "finish"):
         lifecycle = task.add_parser(action, parents=[common], help=f"{action} a task")
@@ -121,7 +134,7 @@ def parser() -> argparse.ArgumentParser:
     comments.add_argument("--all", dest="complete", action="store_true")
     added = comment.add_parser("add", parents=[common], help="add a comment")
     added.add_argument("ref", help="task UUID or identifier such as PTC-12")
-    body(added)
+    body(added, markdown=True)
 
     page = groups.add_parser("page", help="project Pages").add_subparsers(
         dest="action", required=True
@@ -196,6 +209,7 @@ def classify(error: BaseException) -> tuple[int, str | None]:
     """Map a raised error, possibly a group, to (exit code, message)."""
     found = leaves(error)
     for kind, code, message in (
+        (PartialWriteError, 5, None),
         (ReadbackError, 5, "write not confirmed by readback; check the remote state"),
         (ConflictError, 6, "task changed since your read; read it again"),
         (UsageError, 2, None),

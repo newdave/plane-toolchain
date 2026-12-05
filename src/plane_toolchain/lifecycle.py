@@ -138,6 +138,8 @@ class LifecycleSession:
         if (
             not isinstance(result, dict)
             or not result.get("id")
+            or result.get("external_source") != source
+            or result.get("external_id") != digest
             or (
                 "comment_html" not in result or body_text(result["comment_html"]) != body_text(html)
             )
