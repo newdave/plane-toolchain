@@ -26,7 +26,7 @@ sh ~/.local/share/plane-mcp-cloud-v*/apply.sh /path/to/your/project
 
 The installer is safe to review and to undo. It writes these changes into your project:
 
-- A `plane` entry in `.mcp.json` and in `.codex/config.toml` that runs `bash .plane/plane.sh mcp`.
+- A `plane` entry that runs `bash .plane/plane.sh mcp` in `.mcp.json`, `.codex/config.toml`, `.grok/config.toml` and `.agents/mcp_config.json`.
 - A short `plane-tasks` skill under `.claude/skills` and `.agents/skills`.
 - A managed block in `AGENTS.md` that makes Plane the authoritative task system.
 - Hook and permission settings in `.claude/settings.json` and `.codex/hooks.json`.
@@ -77,6 +77,18 @@ If you already work in a clone, you can run the installer from it instead of usi
 3. Run `.plane/plane.sh enable` in the project, then restart the client.
 
 The machine needs Python 3.12 or newer and [uv](https://docs.astral.sh/uv/). It also needs this checkout, and mise is not required. See [Installing into other projects](docs/project-install.md).
+
+The installer supports four clients: Claude Code, Codex, Grok Build and Google Antigravity. All four read the managed `AGENTS.md` block and the skill in `.agents/skills`. Each client also gets a `plane` MCP entry in its own configuration file: `.mcp.json` for Claude Code, `.codex/config.toml` for Codex, `.grok/config.toml` for Grok Build and `.agents/mcp_config.json` for Antigravity.
+
+## Update an existing install
+
+After you download and unzip a newer release, refresh a project that is already installed with the `update.sh` script from the new release:
+
+```sh
+sh ~/.local/share/plane-mcp-cloud-vX.Y.Z/update.sh /path/to/your/project
+```
+
+From a clone, run `mise run owner:project:update -- /path/to/your/project` or `python3 scripts/install_project.py update /path/to/your/project` instead. The update replaces every installed file that still matches an earlier version, adds files that the new version introduces, and leaves any file you have edited unchanged and names it. It never changes your local settings or your saved API key. A later revert still restores the project exactly as it was before the first install.
 
 ## What it provides
 

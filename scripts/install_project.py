@@ -184,6 +184,14 @@ CODEX_BLOCK = (
     'env_vars = ["PLANE_API_KEY", "PLANE_TOOLCHAIN", "SOPS_AGE_KEY", "SOPS_AGE_KEY_FILE", "XDG_CONFIG_HOME"]\n'
     "# plane-toolchain:end\n"
 )
+# Grok Build reads project MCP servers from .grok/config.toml. No env block: the shim resolves the key.
+GROK_BLOCK = (
+    "# plane-toolchain:begin\n"
+    "[mcp_servers.plane]\n"
+    'command = "bash"\n'
+    'args = [".plane/plane.sh", "mcp"]\n'
+    "# plane-toolchain:end\n"
+)
 HOSTED_CODEX_BLOCK = (
     "# plane-toolchain:begin\n"
     "[mcp_servers.plane]\n"
@@ -202,6 +210,7 @@ DIRECTORIES = (
     "config",
     ".claude",
     ".codex",
+    ".grok",
     ".agents",
     ".claude/skills",
     ".agents/skills",
@@ -474,6 +483,20 @@ def remove_codex(text, created):
     raise Changed("plane MCP server changed since installation")
 
 
+def insert_grok(old):
+    if "plane" in tomllib.loads(old or "").get("mcp_servers", {}):
+        raise ValueError("already defines a plane MCP server")
+    text = separate(old) + GROK_BLOCK.replace("\n", eol(old))
+    tomllib.loads(text)
+    return text
+
+
+def remove_grok(text, created):
+    if not any(found in text for found in variants(GROK_BLOCK)):
+        raise Changed("plane MCP server changed since installation")
+    return strip(text, GROK_BLOCK, created)
+
+
 def insert_ignore(old):
     # Revert keeps the block while ignored local files remain, so an intact one is reused.
     if old is not None and any(found in old for found in variants(CONFIG_IGNORE)):
@@ -499,6 +522,7 @@ KINDS = {
     "hooks-json": (insert_hook, remove_hook),
     "settings-json": (insert_settings, remove_settings),
     "codex-toml": (insert_codex, remove_codex),
+    "grok-toml": (insert_grok, remove_grok),
 }
 
 
@@ -563,6 +587,8 @@ PLANNED = {
     ".claude/settings.json",
     ".codex/config.toml",
     ".codex/hooks.json",
+    ".grok/config.toml",
+    ".agents/mcp_config.json",
     *SKILL_PATHS,
     *SELFHOSTED_SKILL_PATHS,
 }
@@ -627,7 +653,14 @@ def plan(target, preapprove=True, platform="cloud"):
             "another Plane platform skill exists; revert or remove it before switching"
         )
     if platform == "cloud":
-        steps.extend([(".mcp.json", "mcp-json"), (".codex/config.toml", "codex-toml")])
+        steps.extend(
+            [
+                (".mcp.json", "mcp-json"),
+                (".codex/config.toml", "codex-toml"),
+                (".grok/config.toml", "grok-toml"),
+                (".agents/mcp_config.json", "mcp-json"),
+            ]
+        )
     else:
         selfhosted_connection(target)
     return steps + [
@@ -991,8 +1024,18 @@ def outdated(target, receipt):
             continue
         if entry["kind"] == "block" and BLOCK not in text and LEGACY_BLOCK in text:
             print(
-                f"{rel}: Plane block predates the awaiting-decision rule. Revert, then apply "
-                "again to get the current block."
+                f"{rel}: Plane block predates the awaiting-decision rule. Run update "
+                "to get the current block."
+            )
+        elif entry["kind"] == "block" and BLOCK not in text and HOSTED_BLOCK in text:
+            print(
+                f"{rel}: Plane block predates the local facade and its write-verification rule. "
+                "Run update to get the current block."
+            )
+        elif entry["kind"] == "block" and BLOCK not in text and HOSTED_BLOCK in text:
+            print(
+                f"{rel}: Plane block predates the local facade and its write-verification rule. "
+                "Revert, then apply again to get the current block."
             )
         elif entry["kind"] == "block" and BLOCK not in text and HOSTED_BLOCK in text:
             print(
@@ -1002,15 +1045,40 @@ def outdated(target, receipt):
         elif entry["kind"] == "block" and BLOCK not in text and PRE_CONFIG_BLOCK in text:
             print(
                 f"{rel}: Plane block still names .plane/ for local values (now config/). "
-                "Revert, then apply again to get the current block."
+                "Run update to get the current block."
             )
         if (
             entry["kind"] == "skill"
             and hashlib.sha256(text.encode()).hexdigest() in KNOWN_SKILL_SHA256
         ):
             print(
-                f"{rel}: skill is not the current version. Revert, then apply again "
-                "to update this installation."
+                f"{rel}: skill is not the current version. Run update to update this installation."
+            )
+        hosted = False
+        if entry["kind"] == "mcp-json":
+            try:
+                hosted = load(text).get("mcpServers", {}).get("plane") == HOSTED_MCP_ENTRY
+            except (ValueError, AttributeError):
+                pass
+        elif entry["kind"] == "codex-toml":
+            hosted = HOSTED_CODEX_BLOCK in text
+        if hosted:
+            print(
+                f"{rel}: plane entry is the hosted OAuth server, not the local facade. "
+                "Run update to update this installation."
+            )
+        hosted = False
+        if entry["kind"] == "mcp-json":
+            try:
+                hosted = load(text).get("mcpServers", {}).get("plane") == HOSTED_MCP_ENTRY
+            except (ValueError, AttributeError):
+                pass
+        elif entry["kind"] == "codex-toml":
+            hosted = HOSTED_CODEX_BLOCK in text
+        if hosted:
+            print(
+                f"{rel}: plane entry is the hosted OAuth server, not the local facade. "
+                "Revert, then apply again to update this installation."
             )
         hosted = False
         if entry["kind"] == "mcp-json":
@@ -1028,7 +1096,7 @@ def outdated(target, receipt):
         if entry["kind"] == "shim" and text != SHIM:
             if shim_digest(text) in SHIM_DIGESTS:
                 print(
-                    f"{rel}: shim is not the current version. Revert, then apply again "
+                    f"{rel}: shim is not the current version. Run update "
                     "to update this installation."
                 )
         if (
@@ -1046,6 +1114,156 @@ def outdated(target, receipt):
                     f"{rel}: plane is not pre-approved in enabledMcpjsonServers. Revert, then "
                     "apply again to update this installation."
                 )
+
+
+def swapped(text, old, new):
+    """Replace the first copy of an earlier managed block, matching the file's line endings."""
+    for found, replacement in zip(variants(old), variants(new), strict=True):
+        if found in text:
+            return text.replace(found, replacement, 1)
+    return None
+
+
+def refreshed(kind, text, created, kinds):
+    """The current version of an installed file's text; text itself when already current.
+    Raise Changed when the text matches no version this installer ever wrote."""
+    result = None
+    if kind == "shim":
+        digest = shim_digest(text)
+        if text == SHIM or (digest is not None and digest == shim_digest(SHIM)):
+            return text
+        if digest in KNOWN_SHIM_SHA256:
+            result = SHIM
+    elif kind == "skill":
+        if text in (SKILL, SKILL.replace("\n", "\r\n")):
+            return text
+        if sha256_text(text) in KNOWN_SKILL_SHA256:
+            result = SKILL.replace("\n", eol(text))
+    elif kind == "block":
+        if any(found in text for found in variants(BLOCK)):
+            return text
+        for old in (HOSTED_BLOCK, PRE_CONFIG_BLOCK, LEGACY_BLOCK):
+            result = swapped(text, old, BLOCK) or result
+    elif kind == "codex-toml":
+        if any(found in text for found in variants(CODEX_BLOCK)):
+            return text
+        for old in (HOSTED_CODEX_BLOCK, LEGACY_CODEX_BLOCK):
+            result = swapped(text, old, CODEX_BLOCK) or result
+    elif kind == "mcp-json":
+        data = load(text)
+        servers = data.get("mcpServers")
+        entry = servers.get("plane") if isinstance(servers, dict) else None
+        if entry == MCP_ENTRY:
+            return text
+        if entry == HOSTED_MCP_ENTRY:
+            servers["plane"] = MCP_ENTRY
+            result = dump(data)
+    else:
+        kinds[kind][1](text, created)  # raises when edited; nothing known to upgrade
+        return text
+    if result is None:
+        raise Changed("matches no version this installer wrote")
+    return result
+
+
+UPDATE_HINT = (
+    "left unchanged because it matches no version this installer wrote. Restore the installed "
+    "text or remove your edits, then run revert and apply again to refresh it."
+)
+
+
+def additions(target, receipt, kinds):
+    """(path, kind) pairs the current installer places that this receipt does not record."""
+    if receipt.get("platform", "cloud") == "selfhosted":
+        paths = [(rel, "skill-selfhosted") for rel in skill_paths(target, SELFHOSTED_SKILL_PATHS)]
+    else:
+        paths = [(rel, "skill") for rel in skill_paths(target, SKILL_PATHS)]
+        paths += [(".grok/config.toml", "grok-toml"), (".agents/mcp_config.json", "mcp-json")]
+    return [(rel, kind) for rel, kind in paths if rel not in receipt["entries"] and kind in kinds]
+
+
+def update(target):
+    """Bring an intact install up to the current files without reverting it.
+
+    Files that equal an earlier installer version are replaced, files the current installer adds
+    are installed, and anything edited is left alone and named. Receipt entries for files that
+    already existed stay as they are, so revert still restores the original project. Never
+    touches config/local.env or the encrypted key."""
+    target = target.resolve(strict=True)
+    receipt_path = guard(target, RECEIPT)
+    if not receipt_path.exists():
+        raise ValueError("No installation receipt; run apply first")
+    receipt = json.loads(receipt_path.read_text())
+    entries = receipt.get("entries")
+    if receipt.get("version") != 1 or not isinstance(entries, dict) or not entries:
+        raise ValueError("Invalid installation receipt")
+    if not set(entries) <= PLANNED:
+        raise ValueError("Invalid installation receipt")
+    if receipt.get("reverting") is True:
+        raise ValueError("A revert was interrupted; run revert again to finish it")
+    if receipt.get("pending") is True:
+        raise ValueError("Installation was interrupted; run apply again to finish it")
+    kinds = installation_kinds(receipt)
+    changes, added, notes = {}, {}, []
+    for rel, entry in entries.items():
+        if not isinstance(entry, dict) or entry.get("kind") not in kinds:
+            raise ValueError("Invalid installation receipt")
+        text = read(guard(target, rel))
+        if text is None:
+            notes.append(f"{rel}: missing; update leaves it alone.")
+            continue
+        try:
+            new = refreshed(entry["kind"], text, entry.get("created") is True, kinds)
+        except (ValueError, tomllib.TOMLDecodeError):
+            notes.append(f"{rel}: {UPDATE_HINT}")
+            continue
+        if new != text:
+            changes[rel] = new
+    for rel, kind in additions(target, receipt, kinds):
+        try:
+            old = read(guard(target, rel))
+            changes[rel] = kinds[kind][0](old)
+        except (ValueError, tomllib.TOMLDecodeError) as error:
+            notes.append(f"{rel}: not added, {error}.")
+            continue
+        added[rel] = {"kind": kind, "created": old is None, "before": fingerprint(old)}
+    if not changes:
+        print("Plane integration already up to date; nothing changed.")
+        for note in notes:
+            print(note)
+        return
+    directories = list(receipt.get("directories", []))
+    for rel in added:
+        for parent in reversed(Path(rel).parents):
+            name = parent.as_posix()
+            if (
+                name in DIRECTORIES
+                and name not in directories
+                and not (target / name).exists()
+                and not linked(target, name)
+            ):
+                directories.append(name)
+    final = {**receipt, "directories": directories, "entries": {**entries, **added}}
+    if added:
+        # Record new files first, as pending, so a crash leaves something revert can finish.
+        marked = {k: {**v, "done": True} for k, v in entries.items()}
+        pending = {**final, "entries": {**marked, **added}, "pending": True}
+        write(receipt_path, json.dumps(pending, indent=2) + "\n")
+    for rel, text in changes.items():
+        write(target / rel, text)
+        if rel in added:
+            added[rel]["done"] = True
+            write(receipt_path, json.dumps(pending, indent=2) + "\n")
+    for entry in added.values():
+        entry.pop("before", None)
+        entry.pop("done", None)
+    if added:
+        write(receipt_path, json.dumps(final, indent=2) + "\n")
+    for rel in changes:
+        print(f"{'Added' if rel in added else 'Updated'} {rel}")
+    for note in notes:
+        print(note)
+    print("Updated Plane integration; review the diff before committing.")
 
 
 def revert(target):
@@ -1302,7 +1520,7 @@ def remove_created_key(target, receipt):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("operation", choices=["apply", "revert", "label"])
+    parser.add_argument("operation", choices=["apply", "update", "revert", "label"])
     parser.add_argument("target", type=Path, help="target project checkout")
     parser.add_argument(
         "--platform",
@@ -1340,6 +1558,8 @@ def main(argv=None):
                 args.target.resolve(strict=True),
                 not args.no_key_prompt and sys.stdin.isatty(),
             )
+        elif args.operation == "update":
+            update(args.target)
         elif args.operation == "label":
             label(args.target)
         else:

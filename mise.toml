@@ -77,6 +77,9 @@ env = { VIRTUAL_ENV = false }
 [tasks."owner:project:apply"]
 run = "uv run --locked python scripts/install_project.py apply"
 env = { VIRTUAL_ENV = false }
+[tasks."owner:project:update"]
+run = "uv run --locked python scripts/install_project.py update"
+env = { VIRTUAL_ENV = false }
 [tasks."owner:project:label"]
 run = "uv run --locked python scripts/install_project.py label"
 env = { VIRTUAL_ENV = false }
