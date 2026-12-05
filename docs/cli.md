@@ -19,7 +19,7 @@ The CLI reads the values in [configuration](configuration.md):
 | Variable | Purpose |
 | --- | --- |
 | `PLANE_ENABLED` | Literal `true` to permit remote access |
-| `PLANE_MCP_URL` | HTTPS MCP endpoint, for example `https://plane.example.com/http/api-key/mcp` |
+| `PLANE_MCP_URL` | Optional HTTPS MCP endpoint. When unset it is `https://mcp.plane.so/http/api-key/mcp`, which is right for Plane Cloud |
 | `PLANE_WORKSPACE` | Workspace slug, for example `example-workspace` |
 | `PLANE_PROJECT` | Default project UUID, for example `00000000-0000-0000-0000-000000000001` |
 | `PLANE_API_KEY` | Secret API key |
@@ -32,7 +32,7 @@ Exported values win. A non-secret value that is not exported falls back to these
 
 A project installed by `scripts/install_project.py` (it has `.plane/plane.sh`) reads only the main checkout's `config/local.env`, then its own `config/local.env`. Until a project moves its values, `.plane/local.env` is read in the same way, but only while no `config/local.env` exists; the two are never merged.
 
-`PLANE_ENABLED` falls back to the `plane:enable` switch. The API key must be in the environment. It is never read from arguments or files, and never printed. The CLI does not decrypt `config/plane.enc.env`. To keep the key out of argv, decrypt into the command's environment:
+`PLANE_ENABLED` falls back to the `plane:enable` switch. The API key must be in the environment. It is never read from arguments or files, and never printed. The CLI itself does not decrypt `config/plane.enc.env`, although the `.plane/plane.sh cli` shim in an installed project does, as described in [project install](project-install.md). To keep the key out of argv, decrypt into the command's environment:
 
 ```sh
 sops exec-env config/plane.enc.env 'mise run plane:cli -- task list'

@@ -1,6 +1,6 @@
 # Installing into other projects
 
-`scripts/install_project.py` connects another checkout to Plane Cloud's hosted MCP server and makes Plane its authoritative task system. It uses only the Python standard library, so the target project needs no dependencies of its own.
+`scripts/install_project.py` connects another checkout to Plane Cloud through a local stdio MCP server and makes Plane its authoritative task system. The local server calls Plane Cloud's hosted API-key endpoint on the agent's behalf. It uses only the Python standard library, so the target project needs no dependencies of its own.
 
 ```sh
 mise run setup                                        # in this checkout, once
@@ -9,7 +9,7 @@ mise run owner:project:label -- /path/to/project      # optional, needs PLANE_AP
 mise run owner:project:revert -- /path/to/project
 ```
 
-Without mise, run `python3 /path/to/plane-toolchain/scripts/install_project.py apply /path/to/project`. Apply also accepts `--url`, `--workspace` and `--project` to seed the non-secret values. It never accepts the API key. When apply finishes it lists only the `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` values still missing from `config/local.env`, then points at `.plane/plane.sh enable`. The shim and the owner tasks run `uv` with `VIRTUAL_ENV` cleared, so an active unrelated virtualenv gives no uv warning.
+Without mise, run `python3 /path/to/plane-toolchain/scripts/install_project.py apply /path/to/project`. Apply also accepts `--url`, `--workspace` and `--project` to seed the non-secret values. It never accepts the API key. When apply finishes it lists the `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` values still missing from `config/local.env`, then points at `.plane/plane.sh enable`. On Plane Cloud you can leave `PLANE_MCP_URL` unset, because the default is `https://mcp.plane.so/http/api-key/mcp`. Only a self-hosted setup needs its own endpoint. Web and Page links on Plane Cloud use `https://app.plane.so`. The shim and the owner tasks run `uv` with `VIRTUAL_ENV` cleared, so an active unrelated virtualenv gives no uv warning.
 
 ## What a consumer machine needs
 
@@ -53,7 +53,7 @@ The self-hosted skill discovers the server's advertised actions and describes kn
 
 | Path | Change |
 | --- | --- |
-| `.plane/plane.sh` | Shim with `session`, `status`, `prompt`, `enable` and `disable` commands |
+| `.plane/plane.sh` | Shim with `mcp`, `cli`, `session`, `status`, `prompt`, `enable` and `disable` commands. `mcp` starts the local MCP server and `cli` runs the Plane CLI, both with the API key resolved as described above |
 | `config/.gitignore` | Appends a marked block that ignores local values, encrypted keys and switch state; created if absent |
 | `config/local.env` | Created if absent: toolchain path, `PLANE_ENABLED=false` and seeded values; mode 0600; ignored. An existing file is left as it is |
 | `.plane/install.json` | Receipt used by revert; commit it with the rest |
@@ -102,7 +102,7 @@ Revert never deletes the label, because work items may still use it. It drops th
 
 ## Connection values
 
-The shim sets `PLANE_CONFIG_ROOT` to the target project. The session reader then reads `PLANE_ENABLED`, `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` only from the target's `config/local.env`; exported values still take precedence. It does not read the target's `.env` or its other `config/` files. Agents need no key: they sign in to the hosted MCP server with OAuth. Owner tasks that call Plane (`owner:project:label`) take `PLANE_API_KEY` from the environment, as described in [configuration](configuration.md).
+The shim sets `PLANE_CONFIG_ROOT` to the target project. The session reader then reads `PLANE_ENABLED`, `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` only from the target's `config/local.env`; exported values still take precedence. It does not read the target's `.env` or its other `config/` files. The agent's MCP client needs no key of its own, because `.plane/plane.sh mcp` resolves `PLANE_API_KEY` as described above. Owner tasks that call Plane (`owner:project:label`) take `PLANE_API_KEY` from the environment, as described in [configuration](configuration.md).
 
 `PLANE_TOOLCHAIN` in `config/local.env`, or exported, locates this checkout. The shim drops a trailing ` # comment` and one pair of single or double quotes around it. Unlike the session reader, it does not trim spaces around the value. Each developer's machine sets its own path, so committed files contain no absolute paths.
 

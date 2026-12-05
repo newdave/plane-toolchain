@@ -18,7 +18,7 @@ Set these GitHub Actions repository variables through your normal repository con
 | --- | --- |
 | `PLANE_ENABLED` | `true` to allow the example jobs |
 | `PLANE_TOOLCHAIN_REF` | Reviewed full 40-character commit SHA from this repository |
-| `PLANE_MCP_URL` | Hosted HTTPS streamable HTTP endpoint |
+| `PLANE_MCP_URL` | Hosted HTTPS streamable HTTP endpoint; on Plane Cloud this is `https://mcp.plane.so/http/api-key/mcp` |
 | `PLANE_WORKSPACE` | Workspace slug |
 | `PLANE_PROJECT` | Project UUID |
 | `PLANE_DONE_STATE_ID` | UUID of that project's completed state; completion example only |
@@ -132,10 +132,10 @@ jobs:
     if: vars.PLANE_ENABLED == 'true'
     runs-on: ubuntu-26.04
     steps:
-      - uses: newdave/plane-toolchain/.github/actions/plane-pr-gate@<40-character-sha> # v0.5.1
+      - uses: newdave/plane-toolchain/.github/actions/plane-pr-gate@<40-character-sha> # v0.6.0
         with:
           plane-api-key: ${{ secrets.PLANE_API_KEY }}
-          mcp-url: https://plane.example.com/mcp
+          mcp-url: https://mcp.plane.so/http/api-key/mcp
           workspace: example
           project: 00000000-0000-4000-8000-000000000001
           task-source: example-github
@@ -147,10 +147,10 @@ Evidence step at the end of a same-repo CI job. It must not fail the job:
 ```yaml
       - if: always() && vars.PLANE_ENABLED == 'true'
         continue-on-error: true
-        uses: newdave/plane-toolchain/.github/actions/plane-evidence@<40-character-sha> # v0.5.1
+        uses: newdave/plane-toolchain/.github/actions/plane-evidence@<40-character-sha> # v0.6.0
         with:
           plane-api-key: ${{ secrets.PLANE_API_KEY }}
-          mcp-url: https://plane.example.com/mcp
+          mcp-url: https://mcp.plane.so/http/api-key/mcp
           workspace: example
           project: 00000000-0000-4000-8000-000000000001
           task-source: example-github
