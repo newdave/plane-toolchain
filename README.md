@@ -5,6 +5,7 @@ Tooling that connects a project and its coding agents to Plane Cloud through the
 ## What it provides
 
 - **Plane CLI:** task, comment, Page and relation commands over the hosted MCP server. Reads return Markdown and only the fields asked for. Writes accept Markdown, check the task description layout and confirm what was stored. Lifecycle verbs (`task start`, `pause`, `block`, `unblock`, `finish`) apply the state, date and label rules, and `measure` reports payload sizes without writing. Run it with `mise run plane:cli -- <command>`. See [Plane CLI](docs/cli.md).
+- **Local MCP facade:** this checkout's Codex and Claude registrations expose five stdio tools over the same verb core, with an enforced enable switch and environment-only API-key authentication. See [facade tools](docs/facade.md).
 - **Project controls:** `mise run plane:enable`, `plane:disable` and offline `plane:status`.
 - **Agent integration:** a zsh prompt badge and shared SessionStart status for Codex and Claude.
 - **Project installer:** connects another checkout to the hosted Plane MCP server (OAuth), installs the `plane-tasks` skill and makes Plane its authoritative task system. Plane Cloud is the default; a self-hosted Plane skill can be selected.
@@ -31,7 +32,7 @@ Follow [configuration](docs/configuration.md) before enabling remote access. Sta
 - [Agent workflow guide](docs/agent-workflow.md)
 - [GitHub Actions integration](docs/github-actions.md)
 - [Plane CLI](docs/cli.md)
-- [Decision records](docs/decisions/), newest last. [0006](docs/decisions/0006-hard-cutover-to-plane-cloud-pro.md) records the move to Plane Cloud and [0007](docs/decisions/0007-local-mcp-facade.md) the planned local MCP facade and the write verification rule.
+- [Decision records](docs/decisions/), newest last. [0006](docs/decisions/0006-hard-cutover-to-plane-cloud-pro.md) records the move to Plane Cloud and [0007](docs/decisions/0007-local-mcp-facade.md) the local MCP facade and the write verification rule.
 - [Live CLI evaluation and recommendation](docs/cli-evaluation.md) (historical)
 - [Changelog](CHANGELOG.md)
 

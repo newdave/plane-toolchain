@@ -47,9 +47,19 @@ These tasks change only `PLANE_ENABLED` in ignored `config/local.env`. They pres
 
 ## Codex and Claude
 
-`.mcp.json` and `.codex/config.toml` connect both clients to Plane Cloud's hosted MCP server at `https://mcp.plane.so/http/mcp` over Streamable HTTP. Sign in once with OAuth: `/mcp` in Claude Code, `codex mcp login plane` in Codex. No key or local bridge is involved, and the OAuth account's own Plane permissions apply.
+`.mcp.json` and `.codex/config.toml` start the project-local stdio facade with `mise exec -- uv run --locked python -m plane_toolchain.facade`. Run the client from this checkout or a directory beneath it so mise and uv discover the project. The facade reads the checkout's existing local configuration and honours its enable switch for every call. Its five tools share the CLI's verb core and call Plane Cloud's hosted API-key endpoint. [ADR 0007](decisions/0007-local-mcp-facade.md) records this authentication boundary.
 
-Both clients have project SessionStart hooks calling the same offline status reporter. Restart a session to load new hooks or MCP configuration. The `PLANE_ENABLED` switch is advisory for agents: the hooks and the `plane-tasks` skill tell them to skip Plane while it is disabled. The CLI refuses remote access while disabled.
+Supply `PLANE_API_KEY` in the client process environment. The Codex entry explicitly forwards it and the non-secret Plane overrides through `env_vars`. Claude's stdio child inherits the launching process environment. An encrypted environment can be injected at launch, for example `sops exec-env config/plane.enc.env 'codex'` or `sops exec-env config/plane.enc.env 'claude'`. Keep the encrypted environment's endpoint on `https://mcp.plane.so/http/api-key/mcp`. The key is read only from the environment.
+
+The read-only hosted contract check runs before using a new upstream tool version.
+
+```sh
+mise exec -- uv run --locked python -m plane_toolchain.facade --check-contract
+```
+
+The check compares the tool, action and argument names the verb core uses with the hosted `tools/list` response and exits non-zero on a missing contract. See [facade tools](facade.md) for arguments, connection recovery and the registration rollback.
+
+Both clients have project SessionStart hooks calling the same offline status reporter. Restart a session to load MCP configuration or new hooks. `PLANE_ENABLED` is enforced by the facade and the CLI. A user-level Plane connector can coexist with this project's registration.
 
 ## Shell prompt
 

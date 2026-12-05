@@ -530,6 +530,7 @@ source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "httpx2" },
+    { name = "jsonschema" },
     { name = "markdown-it-py" },
     { name = "markdownify" },
     { name = "mcp" },
@@ -547,6 +548,7 @@ dev = [
 requires-dist = [
     { name = "beautifulsoup4", specifier = "==4.15.0" },
     { name = "httpx2", specifier = ">=2.16,<3" },
+    { name = "jsonschema", specifier = ">=4.26,<5" },
     { name = "markdown-it-py", specifier = "==4.3.0" },
     { name = "markdownify", specifier = "==1.2.4" },
     { name = "mcp", specifier = "==2.3.*" },

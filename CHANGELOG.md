@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Plane facade (PTC-197): five local stdio tools share the CLI verb core, enforce the enable switch and strict JSON arguments, reuse one hosted session, and expose a read-only schema contract check. Project client registrations use the facade and environment-only API-key authentication.
+
 - Community files: a code of conduct, a support guide, issue forms for bug reports and requests, and `CODEOWNERS`. The README now lists what the toolchain provides, the decision records and these files.
 - Documentation refresh: the CLI guide describes how each write is confirmed (decision 0007), shows the lifecycle commands through `mise run plane:cli`, and no longer says comments are HTML only. The contributing, configuration and workflow guides use the same verification rule, and the security policy names the latest release as supported.
 - Page section patching (PTC-196) accepts Markdown replacements and appended sections, preserves other Page elements and text, and verifies the stored update response.
