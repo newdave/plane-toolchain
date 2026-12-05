@@ -1,0 +1,23 @@
+scripts/build-release-archives.sh
+  s_f0610850bdf604::t_c3e8cc8c6144b6 16,72-73,78-79,81
+  s_f0610850bdf604::t_03ad0d02a39d81 74,77,80
+  s_f0610850bdf604::t_dd73810de0969c 75-76
+tests/test_release_archives.py
+  s_f0610850bdf604::t_1f74fb0ecf8fc3 7,105-117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9dcfd58aa3e3a4b6e89c60506fc9b95f63f06672",
+  "prompts": {},
+  "sessions": {
+    "s_f0610850bdf604": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0425c8eb-fc90-4534-8370-906b5fec570d",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
