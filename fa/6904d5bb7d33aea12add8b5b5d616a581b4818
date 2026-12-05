@@ -1,0 +1,32 @@
+docs/project-install.md
+  s_2cf2aa3af99592::t_51f5e3a50e88f0 14-15,17-18,20-21,23,25,27
+  s_2cf2aa3af99592::t_f6f5cd0990d9cd 16,19,22,24,26
+templates/project/skills/plane-tasks-selfhosted/SKILL.md
+  s_2cf2aa3af99592::t_91e6a24b7fe8c6 1-13,15-57
+  s_2cf2aa3af99592::t_51f5e3a50e88f0 14
+tests/test_project_selfhosted.py
+  s_2cf2aa3af99592::t_51f5e3a50e88f0 2-19,28,32-39,43-44,46-48,50,61-62,74,83-97,99-101,105,109-110,115,117-123,126-137,139-142
+  s_2cf2aa3af99592::t_f6f5cd0990d9cd 1,20-27,29-31,40-42,45,49,51-60,63-73,75-82,98,102-104,106-108,111-114,116,124-125,138,143-150
+scripts/install_project.py
+  s_2cf2aa3af99592::t_e0153da2a06125 610-613,634-637,640-642,647-655,660-662
+  s_2cf2aa3af99592::t_b6552e4cbc5ea1 603-606,618-633,638-639,643-646,657-659,732,736-738,741-744,763-766,769,772,800,805,816,934-935
+  s_2cf2aa3af99592::t_96ffe75b6e5898 599
+  s_2cf2aa3af99592::t_cd5a5382c068d1 54-56,60,600-602,656,1079-1083,1100-1105
+  s_2cf2aa3af99592::t_1caaca6f7333ce 57-59,184-185,541,566,569,571,573,585,597-598,617,663-664,672,676,693
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fa6904d5bb7d33aea12add8b5b5d616a581b4818",
+  "prompts": {},
+  "sessions": {
+    "s_2cf2aa3af99592": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a244d6-7837-70c3-9712-fe8cbfce80bb",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
