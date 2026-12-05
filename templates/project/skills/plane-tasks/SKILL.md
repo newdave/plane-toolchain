@@ -31,6 +31,15 @@ Use these `##` headings in this order; unmarked ones are required. Scope and Acc
 - `## Dependencies` (optional)
 - `## Notes` (optional)
 
+## When
+
+- `task start` only when implementation or verification begins; never for backlog work or every child of an umbrella task.
+- `task pause` when work stops and nobody continues it. Record what is done, what remains and the next step.
+- Blocked on a human decision: `task block` with the exact question and at least two options. It posts the comment, adds `awaiting-decision` and leaves In Progress unless `keep_active`. When answered, `task unblock` and resume.
+- `task finish --done` only when acceptance and the project's merge and deployment gates are met. Otherwise `task finish` without `--done`, and keep the task out of Done.
+- Dependencies: `relation add` blocked_by from the dependent task. Description text is not a dependency.
+- Reconcile status at start, pause, handoff and finish, including before the session ends.
+
 ## Intake
 
 Put unapproved or discovered scope in Intake with `raw`, after a duplicate check. Record the problem, the evidence and the proposed outcome. Intake is not approval; do not start the work. Owner-approved work goes to Backlog.

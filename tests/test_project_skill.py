@@ -264,3 +264,19 @@ def test_revert_leaves_a_directory_swapped_for_a_symlink(tmp_path):
     with pytest.raises(ValueError, match="removed since installation|symlink"):
         revert(tmp_path)
     assert elsewhere.is_dir()
+
+
+def test_skill_says_when_to_use_the_lifecycle_verbs():
+    text = TEMPLATE.read_text()
+    assert len(TEMPLATE.read_bytes()) < 4_000
+    for needed in (
+        "## When",
+        "`task block`",
+        "`task unblock`",
+        "awaiting-decision",
+        "`task finish --done`",
+        "merge and deployment gates",
+        "`relation add` blocked_by",
+        "before the session ends",
+    ):
+        assert needed in text, needed
