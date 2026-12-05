@@ -885,7 +885,6 @@ def apply(target, values=None, toolchain=SOURCE, preapprove=True, platform=None)
         entry.pop("done", None)
     write(receipt_path, json.dumps(receipt, indent=2) + "\n")
     print("Installed Plane integration; review the diff before committing.")
-    print("Next: run 'mise run setup' in the toolchain.")
     missing = missing_values(seeded if seeded is not None else local.read_text())
     if missing:
         names = ", ".join(missing[:-1]) + (" and " if len(missing) > 1 else "") + missing[-1]
@@ -1033,6 +1032,11 @@ def outdated(target, receipt):
                 f"{rel}: Plane block predates the local facade and its write-verification rule. "
                 "Run update to get the current block."
             )
+        elif entry["kind"] == "block" and BLOCK not in text and HOSTED_BLOCK in text:
+            print(
+                f"{rel}: Plane block predates the local facade and its write-verification rule. "
+                "Revert, then apply again to get the current block."
+            )
         elif entry["kind"] == "block" and BLOCK not in text and PRE_CONFIG_BLOCK in text:
             print(
                 f"{rel}: Plane block still names .plane/ for local values (now config/). "
@@ -1057,6 +1061,19 @@ def outdated(target, receipt):
             print(
                 f"{rel}: plane entry is the hosted OAuth server, not the local facade. "
                 "Run update to update this installation."
+            )
+        hosted = False
+        if entry["kind"] == "mcp-json":
+            try:
+                hosted = load(text).get("mcpServers", {}).get("plane") == HOSTED_MCP_ENTRY
+            except (ValueError, AttributeError):
+                pass
+        elif entry["kind"] == "codex-toml":
+            hosted = HOSTED_CODEX_BLOCK in text
+        if hosted:
+            print(
+                f"{rel}: plane entry is the hosted OAuth server, not the local facade. "
+                "Revert, then apply again to update this installation."
             )
         if entry["kind"] == "shim" and text != SHIM:
             if shim_digest(text) in SHIM_DIGESTS:

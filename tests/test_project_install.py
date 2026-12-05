@@ -998,7 +998,10 @@ def test_mise_has_no_global_virtual_env_unset():
 
 def next_step(tmp_path, capsys, values):
     apply(tmp_path, values)
-    return capsys.readouterr().out.split("Next:", 1)[1]
+    out = capsys.readouterr().out
+    # A release ZIP needs no mise, so the hint must not send users to it.
+    assert "mise" not in out
+    return out.split("review the diff before committing.", 1)[1]
 
 
 def test_hint_names_only_missing_values(tmp_path, capsys):
