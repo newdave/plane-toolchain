@@ -1,0 +1,23 @@
+docs/decisions/0007-local-mcp-facade.md
+  s_89b3434cbcfd9e::t_c6e94625e0f159 1-78
+CHANGELOG.md
+  s_89b3434cbcfd9e::t_26292b5df67549 21
+docs/decisions/0006-hard-cutover-to-plane-cloud-pro.md
+  s_89b3434cbcfd9e::t_f4350c86292760 3-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1545aa2158a53e9b09ae06dd3656a22c9c4f8684",
+  "prompts": {},
+  "sessions": {
+    "s_89b3434cbcfd9e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "38b014e0-07fd-4143-8267-d3476cbf2d2f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
