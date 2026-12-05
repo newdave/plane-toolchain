@@ -7,6 +7,8 @@ description: Manage Plane Cloud work through the local plane facade or CLI. Use 
 
 Project `AGENTS.md` and `CLAUDE.md` win when stricter. Run `bash .plane/plane.sh status` first; if Plane is disabled, skip Plane work.
 
+Turn off caveman and any other compressed or terse writing style for all Plane work. Write task titles, descriptions, comments and Pages in complete, plain sentences for human readers.
+
 ## Verbs
 
 The verbs enforce lifecycle, labels, layout, priority and Markdown conversion. Use them, not raw calls.

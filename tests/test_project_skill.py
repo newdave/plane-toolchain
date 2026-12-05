@@ -280,3 +280,9 @@ def test_skill_says_when_to_use_the_lifecycle_verbs():
         "before the session ends",
     ):
         assert needed in text, needed
+
+
+def test_skill_turns_off_caveman_for_plane_work():
+    text = TEMPLATE.read_text()
+    assert "Turn off caveman" in text
+    assert "complete, plain sentences" in text
