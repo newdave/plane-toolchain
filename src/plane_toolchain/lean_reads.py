@@ -139,7 +139,16 @@ class ReadSession:
             arguments["pql"] = pql
         if group_by:
             arguments["group_by"] = group_by
-        return await self.call("workitem", arguments)
+        result = await self.call("workitem", arguments)
+        empty = isinstance(result, dict) and (
+            result.get("total_count") == 0 or result.get("count") == 0
+        )
+        if not result or empty:
+            # The hosted count reports zero for a project the key cannot see. A minimal
+            # project-scoped list raises the access error instead of a false zero.
+            probe = {"action": "list", "project_id": project, "fields": "id", "per_page": 1}
+            await self.call("workitem", probe)
+        return result
 
     async def page_show(self, project: str, page_id: str, *, section=None):
         page = await self.call(

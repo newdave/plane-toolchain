@@ -13,7 +13,7 @@ from typing import Any
 
 from plane_toolchain import cli_commands, session
 from plane_toolchain.cli_commands import ReadbackError, UsageError, PartialWriteError
-from plane_toolchain.connection import ToolError, connection
+from plane_toolchain.connection import ACCESS_REFUSED, ToolError, connection
 from plane_toolchain.lifecycle import ConflictError
 from plane_toolchain.ids import RELATION_TYPES
 from plane_toolchain.session import ROOT
@@ -232,6 +232,8 @@ def classify(error: BaseException) -> tuple[int, str | None]:
             return code, message or str(hits[0])
     if any(isinstance(leaf, KeyboardInterrupt) for leaf in found):
         return 130, None
+    if any(getattr(getattr(leaf, "response", None), "status_code", None) == 403 for leaf in found):
+        return 4, ACCESS_REFUSED
     return 4, FAILED
 
 

@@ -260,3 +260,23 @@ def test_uuid_show_with_explicit_project_does_not_require_redundant_response_fie
     assert asyncio.run(ReadSession(call).task_show(PROJECT, PROJECT, explicit=PROJECT)) == {
         "name": "Task"
     }
+
+
+def test_count_zero_probes_project_access_and_surfaces_error():
+    class Denied(Hosted):
+        async def __call__(self, name, arguments):
+            self.calls.append((name, arguments))
+            if arguments["action"] == "list":
+                raise ValueError("Plane refused access")
+            return {"total_count": 0}
+
+    call = Denied()
+    with pytest.raises(ValueError, match="refused access"):
+        asyncio.run(ReadSession(call).task_count(PROJECT))
+    assert [args["action"] for _, args in call.calls] == ["count", "list"]
+    assert call.calls[1][1]["per_page"] == 1
+
+
+def test_count_zero_for_accessible_project_is_kept():
+    call = Hosted({"total_count": 0}, {"results": []})
+    assert asyncio.run(ReadSession(call).task_count(PROJECT)) == {"total_count": 0}
