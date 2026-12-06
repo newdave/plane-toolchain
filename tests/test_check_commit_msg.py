@@ -63,3 +63,49 @@ def test_violations_finds_trailer_in_multiline_message():
     msg = "feat: x (PTC-1)\n\nbody\n\nCo-authored-by: Claude <noreply@anthropic.com>\n"
     assert check.violations(msg) == ["Co-authored-by: Claude <noreply@anthropic.com>"]
     assert check.violations("feat: x\n\nCo-authored-by: Human <h@example.com>\n") == []
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "feat: add the update command",
+        "fix(cli): surface Plane 403 errors (PTC-210)",
+        "feat(install)!: short skill and local facade entry",
+        "docs: bring every document up to date (PTC-208)",
+        "chore(main): release 0.8.0",
+        "chore(deps): update dependency jdx/mise to v2026.12.4",
+        "ci: run only the checks the changed paths need",
+        "revert: undo the facade default\n\nbody text\n",
+    ],
+)
+def test_conventional_titles_pass(title):
+    assert check.conventional_violation(title) is None
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Surface Plane 403 errors; set and show external ids on tasks (#189)",
+        "fix cli errors",
+        "Fix: capital type",
+        "fix(cli):no space after the colon",
+        "feat:",
+        "WIP",
+        "",
+    ],
+)
+def test_other_titles_are_reported_with_their_text(title):
+    assert check.conventional_violation(title) == title.strip()
+
+
+def test_main_requires_a_conventional_title_only_when_asked(tmp_path, capsys):
+    plain = tmp_path / "plain"
+    plain.write_text("Surface Plane 403 errors (#189)\n")
+    assert check.main([str(plain)]) == 0
+    assert check.main(["--conventional", str(plain)]) == 1
+    message = capsys.readouterr().err
+    assert "Surface Plane 403 errors (#189)" in message
+    assert "fix(cli): surface 403 errors" in message
+    ok = tmp_path / "ok"
+    ok.write_text("fix(cli): surface Plane 403 errors\n\nbody\n")
+    assert check.main(["--conventional", str(ok)]) == 0
