@@ -37,14 +37,16 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           msg="$RUNNER_TEMP/commit-msg.txt"
-          for sha in $(git rev-list --no-merges "$BASE_SHA..$HEAD_SHA"); do
+          # Merge commits, such as an "update branch" merge, are not squashed into the history.
+          mapfile -t commits < <(git rev-list --no-merges "$BASE_SHA..$HEAD_SHA")
+          for sha in "${commits[@]}"; do
             git log -1 --format=%B "$sha" > "$msg"
             python3 scripts/check-commit-msg.py "$msg" || { echo "Bad commit message in $sha" >&2; exit 1; }
           done
           # A single-commit pull request is squash merged under that commit's title; otherwise the
           # pull request title is used. release-please reads that title, so both must be conventional.
-          if [ "$(git rev-list --no-merges --count "$BASE_SHA..$HEAD_SHA")" -eq 1 ]; then
-            git log -1 --format=%B "$HEAD_SHA" > "$msg"
+          if [ "${#commits[@]}" -eq 1 ]; then
+            git log -1 --format=%B "${commits[0]}" > "$msg"
             python3 scripts/check-commit-msg.py --conventional "$msg" \
               || { echo "The only commit becomes the squash commit; give it a conventional title" >&2; exit 1; }
           fi
