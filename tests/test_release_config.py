@@ -32,8 +32,10 @@ def test_release_please_bumps_the_files_that_carry_the_version():
 
 
 def test_releases_are_drafted_then_published_after_the_gate():
-    # A draft has no tag, so no tag exists until publish verifies CI and attaches the archives.
+    # GitHub tags a draft only when it is published. Without a tag at draft time, release-please
+    # cannot find the previous release and the next release pull request lists the whole history.
     assert PACKAGE["draft"] is True
+    assert PACKAGE["force-tag-creation"] is True
     release = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
     assert set(release[True]) == {"workflow_call"}
     publish = release["jobs"]["publish"]
