@@ -1,0 +1,41 @@
+docs/cli.md
+  s_adf9cc542ad893::t_ea6b5d499b5d7b 59
+docs/facade.md
+  s_adf9cc542ad893::t_923c17a8cbf57b 28
+src/plane_toolchain/cli.py
+  s_adf9cc542ad893::t_91397b647919af 89,97-98,112-113
+src/plane_toolchain/cli_commands.py
+  s_adf9cc542ad893::t_786355d3647b39 168,309-310,314-316,321,334
+src/plane_toolchain/facade.py
+  s_adf9cc542ad893::t_24715c69abeddc 40
+src/plane_toolchain/lean_reads.py
+  s_adf9cc542ad893::t_339f7c7b76eef5 11,74
+src/plane_toolchain/verbs.py
+  s_adf9cc542ad893::t_b01e72e1601c54 29-36,46-47,110-128,263-264,269,280-281,290-294
+src/plane_toolchain/write_commands.py
+  s_adf9cc542ad893::t_027e335367902e 59-68,93-94,103
+templates/project/skills/plane-tasks/SKILL.md
+  s_adf9cc542ad893::t_eb1195d591a049 19
+tests/test_cli.py
+  s_adf9cc542ad893::t_f36eab243dd5a9 146,164
+tests/test_lean_reads.py
+  s_adf9cc542ad893::t_4e60f8004d18f0 33,36-44
+tests/test_write_commands.py
+  s_adf9cc542ad893::t_d13b76489f10ef 373-405
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "290e3313120f6b41b54f172572e49ba15a887a0e",
+  "prompts": {},
+  "sessions": {
+    "s_adf9cc542ad893": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6698f55-4d01-476d-870c-9c7bcdd608b7",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
