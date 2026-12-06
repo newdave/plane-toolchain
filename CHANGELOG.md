@@ -85,6 +85,20 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.8.0](https://github.com/newdave/plane-toolchain/compare/v0.7.0...v0.8.0) (2026-12-06)
+
+
+### Added
+
+* **cli:** set and show external_id and external_source on tasks (PTC-211) ([1ad8071](https://github.com/newdave/plane-toolchain/commit/1ad80719fa6a5c6c39ed7f28a9d42846c57938ee))
+
+
+### Fixed
+
+* **ci:** read the real commit when the pull request head is a merge ([#191](https://github.com/newdave/plane-toolchain/issues/191)) ([b6edfba](https://github.com/newdave/plane-toolchain/commit/b6edfba412d32d774dcf4e34e73b978c0802dc9c))
+* **cli:** surface Plane HTTP 403 errors with a fixed message and stop task count returning 0 for an inaccessible project (PTC-210) ([1ad8071](https://github.com/newdave/plane-toolchain/commit/1ad80719fa6a5c6c39ed7f28a9d42846c57938ee))
+* **release:** find the previous release and require conventional titles (PTC-212) ([#190](https://github.com/newdave/plane-toolchain/issues/190)) ([fdbcc8a](https://github.com/newdave/plane-toolchain/commit/fdbcc8a16b4d7b754f33cdd0e225209ecb8a1e71))
+
 ## [0.7.0](https://github.com/newdave/plane-toolchain/compare/v0.6.0...v0.7.0) (2026-12-05)
 
 
