@@ -8,6 +8,7 @@ from plane_toolchain.ids import canonical, is_uuid
 from plane_toolchain.markdown import to_markdown
 
 DEFAULT_FIELDS = "name,state,priority"
+SHOW_FIELDS = "id,name,state,priority,external_id,external_source"
 MAX_PAGE_SIZE = 100
 
 
@@ -70,7 +71,7 @@ class ReadSession:
         return result
 
     async def task_show(
-        self, project: str, ref: str, *, fields=DEFAULT_FIELDS, section=None, explicit=None
+        self, project: str, ref: str, *, fields=SHOW_FIELDS, section=None, explicit=None
     ) -> dict:
         task_reference(ref)
         fields = "description_html" if section else fields

@@ -56,7 +56,16 @@ class WriteSession:
         self.call = call
 
     async def task_create(
-        self, project: str, name: str, priority: str, markdown: str, *, module=None, dependencies=()
+        self,
+        project: str,
+        name: str,
+        priority: str,
+        markdown: str,
+        *,
+        module=None,
+        dependencies=(),
+        external_id=None,
+        external_source=None,
     ):
         if not name.strip():
             raise UsageError("--name must not be empty")
@@ -81,6 +90,8 @@ class WriteSession:
                 raise UsageError("Module not found in project")
         warn_size(html)
         sent = {"name": name, "priority": priority, "description_html": html}
+        external = {"external_id": external_id, "external_source": external_source}
+        sent.update({key: value for key, value in external.items() if value is not None})
         created = await self.call("workitem", {"action": "create", "project_id": project, **sent})
         uuid = created.get("id") if isinstance(created, dict) else None
         if not uuid or not is_uuid(uuid):
@@ -89,6 +100,7 @@ class WriteSession:
             created.get("name") != name
             or created.get("priority") != priority
             or structure(created.get("description_html") or "") != structure(html)
+            or any(created.get(key) != value for key, value in sent.items() if key in external)
         ):
             raise PartialWriteError(uuid)
         try:

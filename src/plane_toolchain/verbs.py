@@ -26,7 +26,14 @@ CONTRACT = {
         "retrieve": {"project_id", "workitem_id", "fields", "expand"},
         "list": {"project_id", "fields", "per_page", "cursor", "pql", "expand"},
         "count": {"project_id", "pql", "group_by"},
-        "create": {"project_id", "name", "priority", "description_html"},
+        "create": {
+            "project_id",
+            "name",
+            "priority",
+            "description_html",
+            "external_id",
+            "external_source",
+        },
         "update": {
             "project_id",
             "workitem_id",
@@ -36,6 +43,8 @@ CONTRACT = {
             "state",
             "start_date",
             "target_date",
+            "external_id",
+            "external_source",
         },
         "manage_label": {"project_id", "workitem_id", "add_label_id", "remove_label_id"},
     },
@@ -98,8 +107,25 @@ ARGUMENTS = {
     ("task", "show"): {"ref", "fields", "section"},
     ("task", "list"): {"fields", "per_page", "cursor", "pql", "complete"},
     ("task", "count"): {"pql", "group_by"},
-    ("task", "create"): {"name", "priority", "markdown", "module", "dependencies"},
-    ("task", "update"): {"ref", "section", "markdown", "name", "state", "priority"},
+    ("task", "create"): {
+        "name",
+        "priority",
+        "markdown",
+        "module",
+        "dependencies",
+        "external_id",
+        "external_source",
+    },
+    ("task", "update"): {
+        "ref",
+        "section",
+        "markdown",
+        "name",
+        "state",
+        "priority",
+        "external_id",
+        "external_source",
+    },
     ("task", "start"): {"ref", "if_unchanged_since"},
     ("task", "pause"): {"ref", "done", "remaining", "next_step", "if_unchanged_since"},
     ("task", "block"): {"ref", "question", "options", "keep_active", "if_unchanged_since"},
@@ -234,11 +260,13 @@ class VerbSession:
         section=None,
         markdown=None,
         explicit=None,
+        external_id=None,
+        external_source=None,
     ):
         if priority is not None and priority not in PRIORITIES:
             raise UsageError("Invalid task priority")
         if (section is not None or markdown is not None) and any(
-            value is not None for value in (name, state, priority)
+            value is not None for value in (name, state, priority, external_id, external_source)
         ):
             raise UsageError("A section update cannot also change task fields")
         namespace = argparse.Namespace(
@@ -249,6 +277,8 @@ class VerbSession:
             name=name,
             state=state,
             priority=priority,
+            external_id=external_id,
+            external_source=external_source,
             section=section,
             md=markdown,
             md_file=None,
@@ -257,7 +287,11 @@ class VerbSession:
         )
         cli_commands.validate(namespace)
         result = await cli_commands.task_update(self.call, project, namespace)
-        return {key: result[key] for key in ("id", "name", "state", "priority") if key in result}
+        return {
+            key: result[key]
+            for key in ("id", "name", "state", "priority", "external_id", "external_source")
+            if key in result
+        }
 
     async def page_list(self, project):
         return await paginated(self.call, "page", {"action": "list", "project_id": project})

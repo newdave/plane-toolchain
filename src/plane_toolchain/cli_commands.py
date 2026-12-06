@@ -165,9 +165,7 @@ def validate(namespace: argparse.Namespace) -> None:
             or namespace.file is not None
             or namespace.markdown is not None
         )
-        if not has_body and not any(
-            value is not None for value in (namespace.name, namespace.state, namespace.priority)
-        ):
+        if not has_body and all(getattr(namespace, field) is None for field in TASK_FIELDS):
             raise UsageError("Nothing to update")
         namespace.body = (
             read_body(namespace, "--html or --file")
@@ -308,16 +306,19 @@ async def task_create(call: Call, project: str, namespace: argparse.Namespace) -
         namespace.markdown,
         module=namespace.module,
         dependencies=namespace.blocked_by,
+        external_id=namespace.external_id,
+        external_source=namespace.external_source,
     )
+
+
+TASK_FIELDS = ("name", "state", "priority", "external_id", "external_source")
 
 
 async def task_update(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     if namespace.section:
         from plane_toolchain.write_commands import WriteSession
 
-        if any(
-            value is not None for value in (namespace.name, namespace.state, namespace.priority)
-        ):
+        if any(getattr(namespace, field) is not None for field in TASK_FIELDS):
             raise UsageError("A section update cannot also change task fields")
         return await WriteSession(call).task_update_section(
             project,
@@ -330,7 +331,7 @@ async def task_update(call: Call, project: str, namespace: argparse.Namespace) -
         call, project, namespace.ref, getattr(namespace, "project", None)
     )
     sent: dict = {}
-    for field in ("name", "state", "priority"):
+    for field in TASK_FIELDS:
         if getattr(namespace, field) is not None:
             sent[field] = getattr(namespace, field)
     if namespace.body is not None:

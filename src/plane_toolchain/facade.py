@@ -37,7 +37,7 @@ def create_server(core):
         action: str,
         arguments: dict[str, Any],
     ) -> Any:
-        """Task verbs. Optional project UUID. show(ref,fields?,section?). list(fields?,pql?,per_page?,cursor?,complete?). count(pql?,group_by?). create(name,priority,markdown,module?,dependencies?). update(ref,name?/state?/priority? or section,markdown). start/unblock(ref). pause(ref,done,remaining,next_step). block(ref,question,options,keep_active?). finish(ref,done?). Lifecycle accepts if_unchanged_since."""
+        """Task verbs. Optional project UUID. show(ref,fields?,section?). list(fields?,pql?,per_page?,cursor?,complete?). count(pql?,group_by?). create(name,priority,markdown,module?,dependencies?,external_id?,external_source?). update(ref,name?/state?/priority?/external_id?/external_source? or section,markdown). start/unblock(ref). pause(ref,done,remaining,next_step). block(ref,question,options,keep_active?). finish(ref,done?). Lifecycle accepts if_unchanged_since."""
         return await invoke("task", action, arguments)
 
     @server.tool(structured_output=False)

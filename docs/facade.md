@@ -25,7 +25,7 @@ This `task` call replaces the Acceptance section.
 }
 ```
 
-`task create` needs `name`, `priority` and `markdown`. `task update` accepts `name`, `state` and `priority` metadata together, or one Markdown section replacement. Its result contains verified task metadata. `page create` takes `name` and Markdown `body`, with optional `parent_id` and `access` (`0` or `1`). `page patch` takes `page_id`, `markdown`, and one of `section` or `append_section`. `comment add` takes `ref` and Markdown `body`.
+`task create` needs `name`, `priority` and `markdown`. `task create` and `task update` also accept `external_id` and `external_source`. `task update` accepts `name`, `state`, `priority` and external-ID metadata together, or one Markdown section replacement. Its result contains verified task metadata. `page create` takes `name` and Markdown `body`, with optional `parent_id` and `access` (`0` or `1`). `page patch` takes `page_id`, `markdown`, and one of `section` or `append_section`. `comment add` takes `ref` and Markdown `body`.
 
 Lifecycle verbs accept `if_unchanged_since` to detect a changed task snapshot. `pause` needs `done`, `remaining` and `next_step` strings. `block` needs a `question` and an `options` list. `keep_active`, `finish`'s `done`, and relation plan `apply` take JSON booleans. The core validates JSON types before a write.
 

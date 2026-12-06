@@ -30,10 +30,18 @@ def test_show_identifier_reads_once_projects_fields_and_names():
         }
     )
     result = asyncio.run(ReadSession(call).task_show(PROJECT, "PTC-12"))
-    assert result == {"name": "Read", "state": "Todo", "priority": "high"}
+    assert result == {"name": "Read", "state": "Todo", "priority": "high", "id": "private"}
     assert len(call.calls) == 1
     assert call.calls[0][1]["action"] == "retrieve_by_identifier"
-    assert call.calls[0][1]["fields"] == "name,state,priority,project"
+    assert call.calls[0][1]["fields"] == (
+        "id,name,state,priority,external_id,external_source,project"
+    )
+
+
+def test_show_includes_external_fields_when_set():
+    row = {"project": PROJECT, "id": "t", "name": "N", "external_id": "x1", "external_source": "gh"}
+    result = asyncio.run(ReadSession(Hosted(row)).task_show(PROJECT, "PTC-12"))
+    assert result == {"id": "t", "name": "N", "external_id": "x1", "external_source": "gh"}
 
 
 def test_show_section_excludes_other_fields_and_sections():

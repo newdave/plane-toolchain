@@ -86,7 +86,7 @@ def parser() -> argparse.ArgumentParser:
     show = task.add_parser("show", parents=[common], help="show one task")
     show.add_argument("ref", help="task UUID or identifier such as PTC-12")
 
-    show.add_argument("--fields", default="name,state,priority")
+    show.add_argument("--fields", default="id,name,state,priority,external_id,external_source")
     show.add_argument("--section", default=None, help="return only this description heading")
 
     create = task.add_parser("create", parents=[common], help="create a task from Markdown")
@@ -94,6 +94,8 @@ def parser() -> argparse.ArgumentParser:
     create.add_argument("--priority", choices=PRIORITIES[:-1], required=True)
     create.add_argument("--module", default=None, help="module UUID")
     create.add_argument("--blocked-by", nargs="+", default=[], help="prerequisite task identifiers")
+    create.add_argument("--external-id", default=None, help="id of the task in an outside system")
+    create.add_argument("--external-source", default=None, help="name of that outside system")
     create.add_argument("--md", default=None)
     create.add_argument("--md-file", default=None)
 
@@ -107,6 +109,8 @@ def parser() -> argparse.ArgumentParser:
         default=None,
         help="new priority; 'none' only clears an existing priority and must never be set on a new task",
     )
+    update.add_argument("--external-id", default=None, help="id of the task in an outside system")
+    update.add_argument("--external-source", default=None, help="name of that outside system")
     update.add_argument("--section", default=None)
     body(update, markdown=True)
 
