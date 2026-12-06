@@ -1,0 +1,26 @@
+scripts/check-commit-msg.py
+  s_f0610850bdf604::t_fd34e99595e727 21-23
+  s_f0610850bdf604::t_5670fa35863e01 1-6
+  s_f0610850bdf604::t_27921a61d33069 39-49,51-55,58-66
+tests/test_check_commit_msg.py
+  s_f0610850bdf604::t_32deda1d270b59 98
+  s_f0610850bdf604::t_92f7797b5aa2a0 66-97,99-111
+.github/workflows/ci.yml
+  s_f0610850bdf604::t_3f8a173abc41dc 44-50,52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "145a2304c677ed0f47c9e76ecf4b34e6981a4fcc",
+  "prompts": {},
+  "sessions": {
+    "s_f0610850bdf604": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0425c8eb-fc90-4534-8370-906b5fec570d",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
