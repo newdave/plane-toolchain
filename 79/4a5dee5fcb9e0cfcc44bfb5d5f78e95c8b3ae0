@@ -1,0 +1,24 @@
+.github/workflows/ci.yml
+  s_f0610850bdf604::t_fed8547243edb3 40-42,48-49
+tests/test_ci_commit_check.py
+  s_f0610850bdf604::t_56a9e5aba018fc 41-42
+  s_f0610850bdf604::t_762f43285bad32 57-62
+  s_f0610850bdf604::t_ce3f1e0add94e0 1-19,22-40,43-56,63-113
+  s_f0610850bdf604::t_be0ef7c2f22b0e 20-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "794a5dee5fcb9e0cfcc44bfb5d5f78e95c8b3ae0",
+  "prompts": {},
+  "sessions": {
+    "s_f0610850bdf604": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0425c8eb-fc90-4534-8370-906b5fec570d",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
