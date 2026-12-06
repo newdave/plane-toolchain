@@ -4,7 +4,7 @@ import asyncio
 from types import SimpleNamespace
 
 import pytest
-from plane_toolchain.connection import decode, paced
+from plane_toolchain.connection import ACCESS_REFUSED, AccessError, ToolError, decode, paced
 
 
 def test_pacing_serialises_calls_and_does_not_retry_uncertain_writes():
@@ -40,3 +40,22 @@ def test_error_result_is_never_treated_as_data():
         decode(SimpleNamespace(is_error=True, structured_content={"result": "error"}))
     with pytest.raises(ValueError):
         decode(SimpleNamespace(is_error=False, structured_content={"result": "API error"}))
+
+
+def _error(text):
+    return SimpleNamespace(
+        is_error=True, content=[SimpleNamespace(type="text", text=text)], structured_content=None
+    )
+
+
+def test_forbidden_maps_to_fixed_access_message_without_remote_text():
+    with pytest.raises(AccessError) as caught:
+        decode(_error("HTTP 403: Forbidden: secret-project-detail"))
+    assert str(caught.value) == ACCESS_REFUSED
+    assert "secret" not in str(caught.value)
+
+
+def test_unrecognised_error_keeps_generic_message():
+    with pytest.raises(ToolError, match="remote outcome must be checked") as caught:
+        decode(_error("HTTP 500: boom"))
+    assert not isinstance(caught.value, AccessError)

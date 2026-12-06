@@ -72,6 +72,16 @@ class PageWriteError(ToolError):
     """A known Page refusal whose fixed message contains no remote values."""
 
 
+FORBIDDEN = "HTTP 403: Forbidden"
+ACCESS_REFUSED = (
+    "Plane refused access (HTTP 403): check PLANE_PROJECT and that the API key can see that project"
+)
+
+
+class AccessError(ToolError):
+    """Plane refused access; the fixed message contains no remote values."""
+
+
 def decode(result, *, page_write=False) -> Any:
     """Unwrap FastMCP union results without mistaking an API error for data."""
     if result.is_error:
@@ -79,6 +89,11 @@ def decode(result, *, page_write=False) -> Any:
             block.type == "text" and PAGE_DOCUMENT_REFUSED in block.text for block in result.content
         ):
             raise PageWriteError(PAGE_DOCUMENT_REFUSED)
+        if any(
+            block.type == "text" and FORBIDDEN in block.text
+            for block in getattr(result, "content", None) or []
+        ):
+            raise AccessError(ACCESS_REFUSED)
         raise ToolError("Plane MCP tool failed; remote outcome must be checked")
     data = result.structured_content
     if data is None:

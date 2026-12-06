@@ -30,10 +30,18 @@ def test_show_identifier_reads_once_projects_fields_and_names():
         }
     )
     result = asyncio.run(ReadSession(call).task_show(PROJECT, "PTC-12"))
-    assert result == {"name": "Read", "state": "Todo", "priority": "high"}
+    assert result == {"name": "Read", "state": "Todo", "priority": "high", "id": "private"}
     assert len(call.calls) == 1
     assert call.calls[0][1]["action"] == "retrieve_by_identifier"
-    assert call.calls[0][1]["fields"] == "name,state,priority,project"
+    assert call.calls[0][1]["fields"] == (
+        "id,name,state,priority,external_id,external_source,project"
+    )
+
+
+def test_show_includes_external_fields_when_set():
+    row = {"project": PROJECT, "id": "t", "name": "N", "external_id": "x1", "external_source": "gh"}
+    result = asyncio.run(ReadSession(Hosted(row)).task_show(PROJECT, "PTC-12"))
+    assert result == {"id": "t", "name": "N", "external_id": "x1", "external_source": "gh"}
 
 
 def test_show_section_excludes_other_fields_and_sections():
@@ -260,3 +268,23 @@ def test_uuid_show_with_explicit_project_does_not_require_redundant_response_fie
     assert asyncio.run(ReadSession(call).task_show(PROJECT, PROJECT, explicit=PROJECT)) == {
         "name": "Task"
     }
+
+
+def test_count_zero_probes_project_access_and_surfaces_error():
+    class Denied(Hosted):
+        async def __call__(self, name, arguments):
+            self.calls.append((name, arguments))
+            if arguments["action"] == "list":
+                raise ValueError("Plane refused access")
+            return {"total_count": 0}
+
+    call = Denied()
+    with pytest.raises(ValueError, match="refused access"):
+        asyncio.run(ReadSession(call).task_count(PROJECT))
+    assert [args["action"] for _, args in call.calls] == ["count", "list"]
+    assert call.calls[1][1]["per_page"] == 1
+
+
+def test_count_zero_for_accessible_project_is_kept():
+    call = Hosted({"total_count": 0}, {"results": []})
+    assert asyncio.run(ReadSession(call).task_count(PROJECT)) == {"total_count": 0}

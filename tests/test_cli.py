@@ -143,7 +143,7 @@ def test_task_show_resolves_lowercase_identifier(tmp_path):
             {
                 "action": "retrieve_by_identifier",
                 "workitem_identifier": "PTC-12",
-                "fields": "name,state,priority,project",
+                "fields": "id,name,state,priority,external_id,external_source,project",
                 "expand": "state",
             },
         )
@@ -161,7 +161,7 @@ def test_task_show_uuid_uses_default_project(tmp_path):
                 "action": "retrieve",
                 "project_id": PROJECT,
                 "workitem_id": OTHER,
-                "fields": "name,state,priority",
+                "fields": "id,name,state,priority,external_id,external_source",
                 "expand": "state",
             },
         )
@@ -966,3 +966,23 @@ def test_lifecycle_cli_dispatches_all_verbs(
     assert (code, err) == (0, "")
     assert out.count("\n") == 1 and out.startswith(PROJECT)
     assert [args["action"] for name, args in fake.calls] == expected_actions
+
+
+def test_forbidden_surfaces_access_message_on_read_and_write(tmp_path):
+    from plane_toolchain.connection import ACCESS_REFUSED, AccessError
+
+    for argv in (["task", "list"], ["task", "update", OTHER, "--name", "x"]):
+        fake = Fake(error=AccessError(ACCESS_REFUSED))
+        code, _, err = run(argv, fake, tmp_path)
+        assert code == 4 and ACCESS_REFUSED in err
+
+
+def test_http_403_leaf_maps_to_access_message():
+    from plane_toolchain.cli import classify
+    from plane_toolchain.connection import ACCESS_REFUSED
+    from types import SimpleNamespace
+
+    error = RuntimeError("x")
+    error.response = SimpleNamespace(status_code=403)
+    assert classify(error) == (4, ACCESS_REFUSED)
+    assert classify(RuntimeError("x"))[1].startswith("Plane MCP request failed")

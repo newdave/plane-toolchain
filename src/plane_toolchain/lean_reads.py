@@ -8,6 +8,7 @@ from plane_toolchain.ids import canonical, is_uuid
 from plane_toolchain.markdown import to_markdown
 
 DEFAULT_FIELDS = "name,state,priority"
+SHOW_FIELDS = "id,name,state,priority,external_id,external_source"
 MAX_PAGE_SIZE = 100
 
 
@@ -70,7 +71,7 @@ class ReadSession:
         return result
 
     async def task_show(
-        self, project: str, ref: str, *, fields=DEFAULT_FIELDS, section=None, explicit=None
+        self, project: str, ref: str, *, fields=SHOW_FIELDS, section=None, explicit=None
     ) -> dict:
         task_reference(ref)
         fields = "description_html" if section else fields
@@ -139,7 +140,16 @@ class ReadSession:
             arguments["pql"] = pql
         if group_by:
             arguments["group_by"] = group_by
-        return await self.call("workitem", arguments)
+        result = await self.call("workitem", arguments)
+        empty = isinstance(result, dict) and (
+            result.get("total_count") == 0 or result.get("count") == 0
+        )
+        if not result or empty:
+            # The hosted count reports zero for a project the key cannot see. A minimal
+            # project-scoped list raises the access error instead of a false zero.
+            probe = {"action": "list", "project_id": project, "fields": "id", "per_page": 1}
+            await self.call("workitem", probe)
+        return result
 
     async def page_show(self, project: str, page_id: str, *, section=None):
         page = await self.call(

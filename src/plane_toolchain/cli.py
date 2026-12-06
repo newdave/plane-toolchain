@@ -13,7 +13,7 @@ from typing import Any
 
 from plane_toolchain import cli_commands, session
 from plane_toolchain.cli_commands import ReadbackError, UsageError, PartialWriteError
-from plane_toolchain.connection import ToolError, connection
+from plane_toolchain.connection import ACCESS_REFUSED, ToolError, connection
 from plane_toolchain.lifecycle import ConflictError
 from plane_toolchain.ids import RELATION_TYPES
 from plane_toolchain.session import ROOT
@@ -86,7 +86,7 @@ def parser() -> argparse.ArgumentParser:
     show = task.add_parser("show", parents=[common], help="show one task")
     show.add_argument("ref", help="task UUID or identifier such as PTC-12")
 
-    show.add_argument("--fields", default="name,state,priority")
+    show.add_argument("--fields", default="id,name,state,priority,external_id,external_source")
     show.add_argument("--section", default=None, help="return only this description heading")
 
     create = task.add_parser("create", parents=[common], help="create a task from Markdown")
@@ -94,6 +94,8 @@ def parser() -> argparse.ArgumentParser:
     create.add_argument("--priority", choices=PRIORITIES[:-1], required=True)
     create.add_argument("--module", default=None, help="module UUID")
     create.add_argument("--blocked-by", nargs="+", default=[], help="prerequisite task identifiers")
+    create.add_argument("--external-id", default=None, help="id of the task in an outside system")
+    create.add_argument("--external-source", default=None, help="name of that outside system")
     create.add_argument("--md", default=None)
     create.add_argument("--md-file", default=None)
 
@@ -107,6 +109,8 @@ def parser() -> argparse.ArgumentParser:
         default=None,
         help="new priority; 'none' only clears an existing priority and must never be set on a new task",
     )
+    update.add_argument("--external-id", default=None, help="id of the task in an outside system")
+    update.add_argument("--external-source", default=None, help="name of that outside system")
     update.add_argument("--section", default=None)
     body(update, markdown=True)
 
@@ -232,6 +236,8 @@ def classify(error: BaseException) -> tuple[int, str | None]:
             return code, message or str(hits[0])
     if any(isinstance(leaf, KeyboardInterrupt) for leaf in found):
         return 130, None
+    if any(getattr(getattr(leaf, "response", None), "status_code", None) == 403 for leaf in found):
+        return 4, ACCESS_REFUSED
     return 4, FAILED
 
 
