@@ -85,6 +85,26 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.7.0](https://github.com/newdave/plane-toolchain/compare/v0.6.0...v0.7.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **install:** short plane-tasks skill and local facade entry (PTC-199) ([#182](https://github.com/newdave/plane-toolchain/issues/182))
+
+### Added
+
+* **install:** short plane-tasks skill and local facade entry (PTC-199) ([#182](https://github.com/newdave/plane-toolchain/issues/182)) ([a972129](https://github.com/newdave/plane-toolchain/commit/a9721297012586a30f4ec3aac8380382a375b75b))
+* **install:** update an existing install in place (PTC-207) ([#184](https://github.com/newdave/plane-toolchain/issues/184)) ([f4afdb3](https://github.com/newdave/plane-toolchain/commit/f4afdb3ce6c83c678844526abfae3f8ce33ccb0d))
+* **measure:** compare the facade with the hosted baseline (PTC-198) ([#181](https://github.com/newdave/plane-toolchain/issues/181)) ([04e3dc7](https://github.com/newdave/plane-toolchain/commit/04e3dc76ecce41cd83bd5401e3a8784056f671f0))
+
+
+### Documentation
+
+* **agents:** require documentation updates with every code change ([#183](https://github.com/newdave/plane-toolchain/issues/183)) ([6d62d7d](https://github.com/newdave/plane-toolchain/commit/6d62d7d76d3babebb0f5c254712ebb3ff83d2f8d))
+* bring every document up to date (PTC-208) ([#185](https://github.com/newdave/plane-toolchain/issues/185)) ([19cec95](https://github.com/newdave/plane-toolchain/commit/19cec95940cbb54bb168e798696650b087e71f1c))
+* lead the README with which release download to pick ([#180](https://github.com/newdave/plane-toolchain/issues/180)) ([a7b8297](https://github.com/newdave/plane-toolchain/commit/a7b8297fe5ba6d2919c71c7d9d142042eb889f4c))
+
 ## [0.6.0](https://github.com/newdave/plane-toolchain/compare/v0.5.1...v0.6.0) (2026-12-05)
 
 
