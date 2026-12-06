@@ -1,0 +1,21 @@
+CONTRIBUTING.md
+  s_f0610850bdf604::t_06c36c54bed3f4 42
+  s_f0610850bdf604::t_e2c9429be32e4e 29
+  s_f0610850bdf604::t_d1bb1cb13eb817 31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0235ad8e451ca77bb3d447c0c8db96d94ceb15a8",
+  "prompts": {},
+  "sessions": {
+    "s_f0610850bdf604": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0425c8eb-fc90-4534-8370-906b5fec570d",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
