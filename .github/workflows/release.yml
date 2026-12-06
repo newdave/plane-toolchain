@@ -1,9 +1,11 @@
 name: release
 # Called by ci.yml after `check` passes on a push to the default branch. release-please keeps one
 # release pull request open; merging it bumps the version, and the next call here declares the
-# release as a draft. The publish job gates the draft on a green `check`, attaches the archives
-# and only then publishes it, so a tag never exists for an unverified commit. publish looks for the
-# draft on every call, so a failed publish is retried by the next push to the default branch.
+# release as a draft and tags it at once (`force-tag-creation`), so that release-please finds the
+# previous release when it builds the next release pull request. Without the tag it would list the
+# whole history. The release stays a draft, which users cannot see, until the publish job has
+# checked for a green `check`, attached the archives and published it. publish looks for the draft
+# on every call, so a failed publish is retried by the next push to the default branch.
 on:
   workflow_call:
 permissions: {}
@@ -67,7 +69,7 @@ jobs:
           set -euo pipefail
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -n1)
           tag="v$version"
-          # A draft release has no tag yet, so find it by name in the list.
+          # Drafts appear only in the release list, so find this one there by its tag name.
           gh api --paginate "repos/$REPO/releases?per_page=100" \
             --jq ".[] | select(.tag_name == \"$tag\" and .draft) | {id, body}" > "$RUNNER_TEMP/draft.json"
           if [ ! -s "$RUNNER_TEMP/draft.json" ]; then
@@ -134,7 +136,7 @@ jobs:
             gh api -X POST "https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=$name" \
               -H "Content-Type: application/zip" --input "$assets/$name" --jq .name
           done
-          # The draft gets its assets before it is published, which creates the tag at $SHA.
+          # The draft gets its assets before it is published. The tag already exists at $SHA.
           gh api -X PATCH "repos/$REPO/releases/$ID" -f target_commitish="$SHA" \
             -F body=@"$RUNNER_TEMP/notes.md" -F draft=false --jq .html_url
       - name: Verify the published release

@@ -41,9 +41,15 @@ jobs:
             git log -1 --format=%B "$sha" > "$msg"
             python3 scripts/check-commit-msg.py "$msg" || { echo "Bad commit message in $sha" >&2; exit 1; }
           done
-          # Squash merge builds the commit message from the PR title and body.
+          # A single-commit pull request is squash merged under that commit's title; otherwise the
+          # pull request title is used. release-please reads that title, so both must be conventional.
+          if [ "$(git rev-list --no-merges --count "$BASE_SHA..$HEAD_SHA")" -eq 1 ]; then
+            git log -1 --format=%B "$HEAD_SHA" > "$msg"
+            python3 scripts/check-commit-msg.py --conventional "$msg" \
+              || { echo "The only commit becomes the squash commit; give it a conventional title" >&2; exit 1; }
+          fi
           printf '%s\n\n%s\n' "$PR_TITLE" "$PR_BODY" > "$msg"
-          python3 scripts/check-commit-msg.py "$msg" || { echo "Bad PR title or body" >&2; exit 1; }
+          python3 scripts/check-commit-msg.py --conventional "$msg" || { echo "Bad PR title or body" >&2; exit 1; }
       - name: Select checks
         id: select
         env:
