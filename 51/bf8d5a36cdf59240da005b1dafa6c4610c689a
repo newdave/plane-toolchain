@@ -1,0 +1,73 @@
+.agents/skills/verify-before-done/SKILL.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-18
+.agents/skills/github-workflow-automation/SKILL.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-36
+.agents/skills/change-review/SKILL.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-18
+.agents/skills/github-workflow-optimizer/references/change-gating.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-179
+.agents/skills/github-workflow-optimizer/scripts/run_history.py
+  s_3dd2ceea83d7fd::t_8da97700e93783 51-52
+  s_3dd2ceea83d7fd::t_87bc38acd6e835 15,31-40,53-56,94-103,110-114,147-164,173-178,181-183,186-187,199-201,203-205,207-209,212-223,228-233,238-241,253-257,259-261,268-273,278-287,294-295
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-14,16-30,41-50,57-93,104-109,115-146,165-172,179-180,184-185,188-198,202,206,210-211,224-227,234-237,242-252,258,262-267,274-277,288-293,296-310
+.agents/skills/github-workflow-automation/examples/smart-tests.yml
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-56
+.agents/skills/github-workflow-optimizer/SKILL.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-201
+.agents/skills/github-workflow-automation/examples/pr-review.yml
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-62
+.agents/skills/github-workflow-automation/examples/issue-triage.yml
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-26
+.agents/skills/plan-first/SKILL.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-16
+.agents/skills/tdd-loop/SKILL.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-15
+.agents/skills/github-workflow-optimizer/references/right-sizing.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-128
+.agents/skills/ship-branch/SKILL.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-68
+.agents/skills/github-workflow-automation/references/maintenance.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-71
+.agents/skills/github-workflow-optimizer/references/reuse.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-157
+.agents/skills/gha-workflow-review/SKILL.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-19
+.agents/skills/github-workflow-optimizer/references/caching.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-79
+.agents/skills/systematic-debugging/SKILL.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-18
+.claude/skills/change-review
+  s_3dd2ceea83d7fd::t_bb7ed01145d0d9 1
+.claude/skills/gha-workflow-review
+  s_3dd2ceea83d7fd::t_c44ca1f756b2b3 1
+.claude/skills/github-workflow-automation
+  s_3dd2ceea83d7fd::t_296c3684b57d04 1
+.claude/skills/github-workflow-optimizer
+  s_3dd2ceea83d7fd::t_61033e2813e44b 1
+.claude/skills/plan-first
+  s_3dd2ceea83d7fd::t_480b9cdcdf4c42 1
+.claude/skills/ship-branch
+  s_3dd2ceea83d7fd::t_591732b4c95deb 1
+.claude/skills/systematic-debugging
+  s_3dd2ceea83d7fd::t_1662bc882dd3aa 1
+.claude/skills/tdd-loop
+  s_3dd2ceea83d7fd::t_84d1ad3ae0a81e 1
+.claude/skills/verify-before-done
+  s_3dd2ceea83d7fd::t_41a7f411091086 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "51bf8d5a36cdf59240da005b1dafa6c4610c689a",
+  "prompts": {},
+  "sessions": {
+    "s_3dd2ceea83d7fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "37719ba0-525d-41aa-93d6-2d2c4a1c2542",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
