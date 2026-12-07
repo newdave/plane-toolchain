@@ -12,6 +12,23 @@ mise run plane:cli -- task list
 
 The same entry point is `python -m plane_toolchain.cli`. Arguments after `--` go to the CLI.
 
+## Make a first read
+
+These steps check the whole path from this checkout to Plane before you change anything.
+
+1. Find the workspace slug and the UUID of the project you want to read.
+2. Add `PLANE_WORKSPACE` and `PLANE_PROJECT` to the ignored `config/local.env`, one literal `KEY=value` per line. The default endpoint already points to Plane Cloud.
+3. Supply `PLANE_API_KEY` in the environment, or keep it in `config/plane.enc.env` for sops to decrypt. Never put the key in `config/local.env`.
+4. Turn the local switch on, check it, and ask for one task:
+
+```sh
+mise run plane:enable
+mise run plane:status
+sops exec-env config/plane.enc.env 'mise run plane:cli -- task list --per-page 1'
+```
+
+`plane:status` prints `enabled` when the switch is on. The list makes the first authenticated request. A JSON result with an empty list is still a success for an empty project. Run `mise run plane:disable` to turn access off again.
+
 ## Configuration
 
 The CLI reads the values in [configuration](configuration.md):
