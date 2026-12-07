@@ -841,6 +841,8 @@ def apply(target, values=None, toolchain=SOURCE, preapprove=True, platform=None)
         platform = recorded_platform
         if receipt.get("reverting") is True:
             raise ValueError("A revert was interrupted; run revert again to finish it")
+        if receipt.get("updating") is True:
+            raise ValueError(UPDATE_INTERRUPTED)
         if receipt.get("pending") is not True:
             reverted(target, receipt)
             print("Plane integration already installed")
@@ -1216,8 +1218,13 @@ UPDATE_HINT = (
 )
 
 
-def installed_receipt(target):
-    """(receipt path, receipt, kinds) of a finished installation; refuse anything else."""
+UPDATE_INTERRUPTED = "An update was interrupted; run update again to finish it"
+
+
+def installed_receipt(target, resume_update=False):
+    """(receipt path, receipt, kinds) of a finished installation; refuse anything else.
+
+    With resume_update, the pending receipt of an interrupted update is returned as well."""
     receipt_path = guard(target, RECEIPT)
     if not receipt_path.exists():
         raise ValueError("No installation receipt; run apply first")
@@ -1229,7 +1236,10 @@ def installed_receipt(target):
         raise ValueError("Invalid installation receipt")
     if receipt.get("reverting") is True:
         raise ValueError("A revert was interrupted; run revert again to finish it")
-    if receipt.get("pending") is True:
+    if receipt.get("pending") is True and receipt.get("updating") is True:
+        if not resume_update:
+            raise ValueError(UPDATE_INTERRUPTED)
+    elif receipt.get("pending") is True:
         raise ValueError("Installation was interrupted; run apply again to finish it")
     kinds = installation_kinds(receipt)
     for entry in entries.values():
@@ -1272,6 +1282,28 @@ def additions(target, receipt, kinds):
     return [(rel, kind) for rel, kind in paths if rel not in receipt["entries"] and kind in kinds]
 
 
+def settled_update(target, receipt):
+    """The finished receipt an interrupted update leaves behind, before update runs again.
+
+    A file the update was adding stays recorded once it was written, and is dropped while it
+    still has its earlier content, so the repeated update adds it afresh. Everything else was
+    installed before the update began and keeps its entry."""
+    adding = receipt.get("adding")
+    if not isinstance(adding, list) or not set(adding) <= set(receipt["entries"]):
+        raise ValueError("Invalid installation receipt")
+    entries = {}
+    for rel, entry in receipt["entries"].items():
+        entry = {k: v for k, v in entry.items() if k not in ("done", "before")}
+        if rel in adding:
+            before = receipt["entries"][rel].get("before", False)
+            text = read(guard(target, rel))
+            if text is None or fingerprint(text) == before:
+                continue
+        entries[rel] = entry
+    settled = {k: v for k, v in receipt.items() if k not in ("pending", "updating", "adding")}
+    return {**settled, "entries": entries}
+
+
 def update(target):
     """Bring an intact install up to the current files without reverting it.
 
@@ -1281,7 +1313,11 @@ def update(target):
     config/local.env it only rewrites an absolute PLANE_TOOLCHAIN that names this toolchain to the
     relative form; it never touches the other values or the encrypted key."""
     target = target.resolve(strict=True)
-    receipt_path, receipt, kinds = installed_receipt(target)
+    receipt_path, receipt, kinds = installed_receipt(target, resume_update=True)
+    if receipt.get("pending") is True:
+        receipt = settled_update(target, receipt)
+        write(receipt_path, json.dumps(receipt, indent=2) + "\n")
+        print("Finishing an interrupted update")
     entries = receipt["entries"]
     changes, added, notes = {}, {}, []
     for rel, entry in entries.items():
@@ -1316,9 +1352,17 @@ def update(target):
     directories = new_directories(target, receipt, added)
     final = {**receipt, "directories": directories, "entries": {**entries, **added}}
     if added:
-        # Record new files first, as pending, so a crash leaves something revert can finish.
+        # Record new files first, as pending, so a crash leaves something revert can finish
+        # and a repeated update can settle. Existing entries are marked done: they are installed
+        # files whose earlier and current versions both revert.
         marked = {k: {**v, "done": True} for k, v in entries.items()}
-        pending = {**final, "entries": {**marked, **added}, "pending": True}
+        pending = {
+            **final,
+            "entries": {**marked, **added},
+            "pending": True,
+            "updating": True,
+            "adding": sorted(added),
+        }
         write(receipt_path, json.dumps(pending, indent=2) + "\n")
     for rel, text in changes.items():
         write(target / rel, text)
