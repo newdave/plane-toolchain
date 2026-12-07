@@ -31,6 +31,8 @@ ENV = {
     "PLANE_WORKSPACE": "example",
     "PLANE_API_KEY": KEY,
 }
+# This repository starts its own facade through the launcher template, run in place.
+LAUNCHER = "templates/project/plane.sh"
 CASES = [
     ("task", "show", {"ref": ITEM}),
     ("task", "list", {}),
@@ -388,8 +390,13 @@ def test_registrations_use_same_startup_and_codex_env_boundary():
     claude = json.loads((ROOT / ".mcp.json").read_text())["mcpServers"]["plane"]
     codex = tomllib.loads((ROOT / ".codex/config.toml").read_text())["mcp_servers"]["plane"]
     assert claude["command"] == codex["command"] == "mise"
-    assert claude["args"] == codex["args"]
+    # The launcher installed projects use finds PLANE_API_KEY in the environment or through sops.
+    # It is found from the checkout root, so a client started in a subdirectory still works.
+    launch = f'exec bash "$(git rev-parse --show-toplevel)/{LAUNCHER}" mcp'
+    assert claude["args"] == codex["args"] == ["exec", "--", "bash", "-c", launch]
+    assert (ROOT / LAUNCHER).is_file()
     assert set(ENV) <= set(codex["env_vars"])
+    assert {"SOPS_AGE_KEY", "SOPS_AGE_KEY_FILE", "XDG_CONFIG_HOME"} <= set(codex["env_vars"])
     assert "url" not in claude and "url" not in codex
 
 

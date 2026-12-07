@@ -3,7 +3,13 @@
     "plane": {
       "type": "stdio",
       "command": "mise",
-      "args": ["exec", "--", "uv", "run", "--locked", "python", "-m", "plane_toolchain.facade"]
+      "args": [
+        "exec",
+        "--",
+        "bash",
+        "-c",
+        "exec bash \"$(git rev-parse --show-toplevel)/templates/project/plane.sh\" mcp"
+      ]
     }
   }
 }
