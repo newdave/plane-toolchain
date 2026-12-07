@@ -99,3 +99,5 @@ jobs:
       actions: write
       checks: read
     uses: ./.github/workflows/release.yml
+    secrets:
+      RELEASE_PLEASE_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
