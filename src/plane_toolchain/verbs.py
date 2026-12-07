@@ -73,6 +73,9 @@ CONTRACT = {
         "list_workitems": {"project_id", "module_id", "fields", "cursor", "per_page"},
     },
 }
+# Words in a hosted action name that mark it as destroying or hiding data.
+DESTRUCTIVE = frozenset({"archive", "unarchive", "delete", "remove", "destroy"})
+
 COVERED = {
     "workitem": {
         "list": "task list",
@@ -208,7 +211,23 @@ class VerbSession:
             self.listing = await self.call("tools/list", {})
         return self.listing
 
-    async def raw(self, tool, action, arguments):
+    async def raw(self, tool, action, arguments, configured=None, project=None, destructive=False):
+        # Destructive hosted actions need an explicit flag, so a misled client cannot archive or
+        # delete through raw by accident; Pages and relations are removed only on request.
+        if DESTRUCTIVE & set(action.split("_")) and destructive is not True:
+            raise UsageError("Destructive hosted action; pass destructive true only when asked")
+        # Like the verbs, raw works in the configured project unless the caller names another.
+        expected = project or configured
+        given = arguments.get("project_id") if isinstance(arguments, dict) else None
+        if given is not None and expected:
+            try:
+                same = canonical(str(given)) == canonical(expected)
+            except ValueError:
+                same = False
+            if not same:
+                raise UsageError(
+                    "raw project_id differs from the configured project; pass project to name it"
+                )
         replacement = COVERED.get(tool, {}).get(action)
         if action == "update" and tool in {"workitem", "page"}:
             identity = {"project_id", "workitem_id", "page_id"}
@@ -359,7 +378,7 @@ class VerbSession:
 
     async def execute(self, group, action, arguments, project):
         if group == "raw":
-            return await self.raw(action=action, **arguments)
+            return await self.raw(action=action, configured=project, **arguments)
         if group == "contract":
             return check_contract(await self.schemas())
         # The switch can change after preflight. Validate again at the owned

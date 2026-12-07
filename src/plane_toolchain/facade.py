@@ -56,9 +56,19 @@ def create_server(core):
         return await invoke("relation", action, arguments)
 
     @server.tool(structured_output=False)
-    async def raw(action: str, tool: str, arguments: dict[str, Any]) -> Any:
-        """One hosted action without a verb. Use read for a hosted tool without action. Pass only that action's supported arguments. Sparse read fields are required where supported."""
-        return await invoke("raw", action, {"tool": tool, "arguments": arguments})
+    async def raw(
+        action: str,
+        tool: str,
+        arguments: dict[str, Any],
+        project: str | None = None,
+        destructive: bool = False,
+    ) -> Any:
+        """One hosted action without a verb. Use read for a hosted tool without action. Pass only that action's supported arguments. Sparse read fields are required where supported. project_id must be the configured project unless project names the same UUID. Archive, delete and remove actions need destructive true and only on the owner's request."""
+        return await invoke(
+            "raw",
+            action,
+            {"tool": tool, "arguments": arguments, "project": project, "destructive": destructive},
+        )
 
     return server
 
