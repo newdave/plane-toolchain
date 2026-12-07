@@ -1,0 +1,23 @@
+tests/test_project_doctor.py
+  s_05684ba353c23d::t_f61594fccf6f01 460-481
+templates/project/plane.sh
+  s_05684ba353c23d::t_c2a17ecfe6d53c 48-51,53
+docs/project-install.md
+  s_05684ba353c23d::t_042b2c5073a77f 196
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "39c6e4f4c26a202bb2940d24662dbbb90076c129",
+  "prompts": {},
+  "sessions": {
+    "s_05684ba353c23d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6c829919-1630-4c8b-b1fa-acf66ed940cd",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
