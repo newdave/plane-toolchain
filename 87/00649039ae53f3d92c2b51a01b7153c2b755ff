@@ -1,0 +1,23 @@
+README.md
+  s_05684ba353c23d::t_2a8e0fea831172 93-107
+docs/agent-workflow.md
+  s_05684ba353c23d::t_6dd1d0c2f0f3e9 13
+docs/project-install.md
+  s_05684ba353c23d::t_fae2ff52ad7057 96-137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8700649039ae53f3d92c2b51a01b7153c2b755ff",
+  "prompts": {},
+  "sessions": {
+    "s_05684ba353c23d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6c829919-1630-4c8b-b1fa-acf66ed940cd",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
