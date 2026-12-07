@@ -61,6 +61,30 @@ def test_ci_calls_release_only_on_pushes_after_check():
     assert f"refs/heads/{branch}" in (ROOT / ".github/workflows/ci.yml").read_text()
 
 
+def test_release_please_uses_the_optional_token_and_falls_back_to_github_token():
+    ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+    release = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
+    # ci.yml forwards the secret explicitly; `secrets: inherit` would hand over every secret.
+    assert ci["jobs"]["release"]["secrets"] == {
+        "RELEASE_PLEASE_TOKEN": "${{ secrets.RELEASE_PLEASE_TOKEN }}"
+    }
+    declared = release[True]["workflow_call"]["secrets"]
+    assert declared == {"RELEASE_PLEASE_TOKEN": {"required": False}}
+    # GitHub expression text the workflow must contain; none of these strings is a credential.
+    when_configured = "${{ secrets.RELEASE_PLEASE_TOKEN != '' }}"
+    configured_or_default = "${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}"
+    default_only = "${{ github.token }}"
+    job = release["jobs"]["release-please"]
+    assert job["env"]["HAS_RELEASE_TOKEN"] == when_configured
+    steps = job["steps"]
+    action = next(s for s in steps if s.get("uses", "").startswith("googleapis/release-please"))
+    assert action["with"]["token"] == configured_or_default
+    # With the token the release pull request starts its own CI, so the dispatch is skipped.
+    dispatch = next(s for s in steps if s.get("name") == "Run CI on the release pull request")
+    assert dispatch["if"] == "env.HAS_RELEASE_TOKEN != 'true'"
+    assert dispatch["env"]["GH_TOKEN"] == default_only
+
+
 def test_ruleset_still_requires_the_check_the_release_pr_dispatch_provides():
     rules = json.loads((ROOT / ".github/rulesets/main.json").read_text())["rules"]
     required = next(r for r in rules if r["type"] == "required_status_checks")
