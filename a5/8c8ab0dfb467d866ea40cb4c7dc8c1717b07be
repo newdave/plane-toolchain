@@ -1,0 +1,41 @@
+.claude/skills/plan-first
+  s_3dd2ceea83d7fd::t_480b9cdcdf4c42 1
+.claude/skills/verify-before-done
+  s_3dd2ceea83d7fd::t_41a7f411091086 1
+.agents/skills/tdd-loop/SKILL.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-15
+.claude/skills/ship-branch
+  s_3dd2ceea83d7fd::t_591732b4c95deb 1
+.agents/skills/verify-before-done/SKILL.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-18
+.claude/skills/systematic-debugging
+  s_3dd2ceea83d7fd::t_1662bc882dd3aa 1
+.agents/skills/change-review/SKILL.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-18
+.agents/skills/plan-first/SKILL.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-16
+.claude/skills/tdd-loop
+  s_3dd2ceea83d7fd::t_84d1ad3ae0a81e 1
+.claude/skills/change-review
+  s_3dd2ceea83d7fd::t_bb7ed01145d0d9 1
+.agents/skills/ship-branch/SKILL.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-68
+.agents/skills/systematic-debugging/SKILL.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a58c8ab0dfb467d866ea40cb4c7dc8c1717b07be",
+  "prompts": {},
+  "sessions": {
+    "s_3dd2ceea83d7fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "37719ba0-525d-41aa-93d6-2d2c4a1c2542",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
