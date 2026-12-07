@@ -315,17 +315,20 @@ def test_shim_reports_status_and_tolerates_missing_toolchain(tmp_path):
 
 @pytest.mark.parametrize("quote", ['"', "'", ""])
 def test_shim_strips_quotes_around_plane_toolchain(tmp_path, quote):
-    apply(tmp_path)
+    # The toolchain is deployed outside the project (PTC-221).
+    project = tmp_path / "project"
+    project.mkdir()
+    apply(project)
     toolchain = tmp_path / "tool chain"
     (toolchain / "src/plane_toolchain").mkdir(parents=True)
     shutil.copy(
         ROOT / "src/plane_toolchain/session.py", toolchain / "src/plane_toolchain/session.py"
     )
-    local = tmp_path / "config/local.env"
+    local = project / "config/local.env"
     local.write_text(f"PLANE_TOOLCHAIN={quote}{toolchain}{quote}\nPLANE_ENABLED=false\n")
     env = {k: v for k, v in os.environ.items() if not k.startswith("PLANE_")}
     result = subprocess.run(  # noqa: S603 - fixed local shim
-        ["bash", str(tmp_path / ".plane/plane.sh"), "status"],  # noqa: S607
+        ["bash", str(project / ".plane/plane.sh"), "status"],  # noqa: S607
         env=env,
         capture_output=True,
         text=True,
@@ -335,7 +338,10 @@ def test_shim_strips_quotes_around_plane_toolchain(tmp_path, quote):
 
 
 def test_shim_strips_quotes_from_an_exported_plane_toolchain(tmp_path):
-    apply(tmp_path)
+    # The toolchain is deployed outside the project (PTC-221).
+    project = tmp_path / "project"
+    project.mkdir()
+    apply(project)
     toolchain = tmp_path / "tool"
     (toolchain / "src/plane_toolchain").mkdir(parents=True)
     shutil.copy(
@@ -344,7 +350,7 @@ def test_shim_strips_quotes_from_an_exported_plane_toolchain(tmp_path):
     env = {k: v for k, v in os.environ.items() if not k.startswith("PLANE_")}
     env["PLANE_TOOLCHAIN"] = f'"{toolchain}"'
     result = subprocess.run(  # noqa: S603 - fixed local shim
-        ["bash", str(tmp_path / ".plane/plane.sh"), "status"],  # noqa: S607
+        ["bash", str(project / ".plane/plane.sh"), "status"],  # noqa: S607
         env=env,
         capture_output=True,
         text=True,
@@ -742,7 +748,7 @@ def test_revert_refuses_one_word_edit_of_the_shim_in_every_style(tmp_path, style
 
 def test_known_shim_digests_are_earlier_versions_only():
     known = installer["KNOWN_SHIM_SHA256"]
-    assert len(known) == 12
+    assert len(known) == 13
     assert installer["shim_digest"](installer["SHIM"]) not in known
     assert installer["shim_digest"](installer["SHIM"]) in installer["SHIM_DIGESTS"]
     assert known <= installer["SHIM_DIGESTS"]
@@ -950,7 +956,10 @@ def test_non_list_enabled_servers_refused(tmp_path):
 
 
 def test_shim_clears_virtual_env_for_uv(tmp_path):
-    apply(tmp_path)
+    # The toolchain is deployed outside the project (PTC-221).
+    project = tmp_path / "project"
+    project.mkdir()
+    apply(project)
     toolchain = tmp_path / "tc"
     (toolchain / "src/plane_toolchain").mkdir(parents=True)
     (toolchain / "src/plane_toolchain/session.py").write_text("")
@@ -966,7 +975,7 @@ def test_shim_clears_virtual_env_for_uv(tmp_path):
         "VIRTUAL_ENV": "/somewhere/else",
         "PLANE_TOOLCHAIN": str(toolchain),
     }
-    subprocess.run([str(tmp_path / ".plane/plane.sh"), "enable"], env=env, check=True)  # noqa: S603
+    subprocess.run([str(project / ".plane/plane.sh"), "enable"], env=env, check=True)  # noqa: S603
     assert out.read_text().strip() == "unset"
 
 

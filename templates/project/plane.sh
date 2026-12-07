@@ -10,10 +10,18 @@ root="$(cd "$here/.." && pwd)"
 toolchain="${PLANE_TOOLCHAIN:-}"
 # The toolchain checkout runs this template in place as its own launcher. That checkout is then
 # both the project and the toolchain. An installed copy always lives in .plane/, never here.
+inplace=""
 if [[ "$here" == */templates/project && -f "$here/../../src/plane_toolchain/session.py" ]]; then
   root="$(cd "$here/../.." && pwd)"
   toolchain="${toolchain:-$root}"
+  inplace=1
 fi
+# A value read from a file the repository controls could run the repository's own code with
+# the API key. Only a regular local.env that git does not track may name the toolchain.
+untracked() {
+  [[ -f "$2" && ! -L "$2" ]] || return 1
+  ! git -C "$1" ls-files --error-unmatch -- "$2" >/dev/null 2>&1
+}
 export PLANE_CONFIG_ROOT="$root"
 # In a linked worktree the main checkout's file is read first (in place, never copied);
 # the worktree's own file overrides it. Symlinks and a non-".git" common dir get no fallback.
@@ -26,11 +34,11 @@ if dirs="$(git -C "$root" rev-parse --absolute-git-dir --path-format=absolute --
 fi
 for rel in .plane/local.env config/local.env; do
   shared="$main/$rel"
-  if [[ -n "$main" && -f "$shared" && ! -L "$shared" ]]; then
+  if [[ -n "$main" ]] && untracked "$main" "$shared"; then
     real="$(cd -P "$(dirname "$shared")" && pwd)"
     [[ "$real" == "$(cd -P "$main" && pwd)/$(dirname "$rel")" ]] && files+=("$shared")
   fi
-  [[ -f "$root/$rel" ]] && files+=("$root/$rel")
+  untracked "$root" "$root/$rel" && files+=("$root/$rel")
 done
 # A relative PLANE_TOOLCHAIN is relative to the checkout whose local.env holds it (both files
 # sit two levels down), so a linked worktree resolves the main checkout's value from main.
@@ -54,12 +62,19 @@ case "$toolchain" in
 \'*\') toolchain="${toolchain#\'}" toolchain="${toolchain%\'}" ;;
 esac
 [[ -n "$toolchain" && "$toolchain" != /* ]] && toolchain="$base/$toolchain"
-# Last resort: a toolchain checkout (or a symlink to one) placed at .plane/toolchain.
-if [[ -z "$toolchain" && -f "$here/toolchain/src/plane_toolchain/session.py" ]]; then
-  toolchain="$here/toolchain"
+missing="plane-toolchain not found; set PLANE_TOOLCHAIN in config/local.env"
+# The toolchain is deployed outside every project. One that resolves inside this project or its
+# main checkout is refused, except the toolchain checkout running its own launcher in place.
+if [[ -n "$toolchain" && -z "$inplace" ]] && real="$(cd -P "$toolchain" 2>/dev/null && pwd)"; then
+  for owner in "$root" ${main:+"$main"}; do
+    owner="$(cd -P "$owner" && pwd)"
+    if [[ "$real" == "$owner" || "$real" == "$owner"/* ]]; then
+      missing="refusing PLANE_TOOLCHAIN inside the project ($real); deploy plane-toolchain outside it"
+      toolchain=""
+    fi
+  done
 fi
-session="$toolchain/src/plane_toolchain/session.py"
-missing="plane-toolchain not found; set PLANE_TOOLCHAIN in config/local.env or place it at .plane/toolchain"
+session="${toolchain:-/nonexistent}/src/plane_toolchain/session.py"
 # Finds PLANE_API_KEY. The environment wins. Otherwise sops decrypts the first candidate file
 # that holds it: the project's, the main checkout's (in a linked worktree), then the user-level
 # one shared across projects. The key stays in a shell variable; it is never printed, written
