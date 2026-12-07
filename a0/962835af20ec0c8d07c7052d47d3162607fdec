@@ -1,0 +1,23 @@
+CONTRIBUTING.md
+  s_3dd2ceea83d7fd::t_ce35d24f66c927 27-30
+AGENTS.md
+  s_3dd2ceea83d7fd::t_ce35d24f66c927 7-8
+.codegraph/.gitignore
+  s_3dd2ceea83d7fd::t_162cac7aa5cc3a 1-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a0962835af20ec0c8d07c7052d47d3162607fdec",
+  "prompts": {},
+  "sessions": {
+    "s_3dd2ceea83d7fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "37719ba0-525d-41aa-93d6-2d2c4a1c2542",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
