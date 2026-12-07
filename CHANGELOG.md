@@ -85,6 +85,13 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.9.1](https://github.com/newdave/plane-toolchain/compare/v0.9.0...v0.9.1) (2026-12-07)
+
+
+### Documentation
+
+* add a guide table, a first-read walkthrough and a facade read example (PTC-217) ([#199](https://github.com/newdave/plane-toolchain/issues/199)) ([1adfa03](https://github.com/newdave/plane-toolchain/commit/1adfa038ff6884ac0162e854e3f9eacd556bbb47))
+
 ## [0.9.0](https://github.com/newdave/plane-toolchain/compare/v0.8.1...v0.9.0) (2026-12-07)
 
 
