@@ -63,7 +63,7 @@ def test_fresh_install_idempotent_and_clean_revert(tmp_path):
     assert os.access(tmp_path / ".plane/plane.sh", os.X_OK)
     local = tmp_path / "config/local.env"
     assert local.stat().st_mode & 0o777 == 0o600
-    assert f"PLANE_TOOLCHAIN={ROOT}" in local.read_text()
+    assert f"PLANE_TOOLCHAIN={os.path.relpath(ROOT, tmp_path.resolve())}\n" in local.read_text()
     assert "PLANE_WORKSPACE=demo" in local.read_text()
     assert "local.env" in (tmp_path / "config/.gitignore").read_text()
     assert not (tmp_path / ".plane/local.env").exists()
@@ -742,7 +742,7 @@ def test_revert_refuses_one_word_edit_of_the_shim_in_every_style(tmp_path, style
 
 def test_known_shim_digests_are_earlier_versions_only():
     known = installer["KNOWN_SHIM_SHA256"]
-    assert len(known) == 11
+    assert len(known) == 12
     assert installer["shim_digest"](installer["SHIM"]) not in known
     assert installer["shim_digest"](installer["SHIM"]) in installer["SHIM_DIGESTS"]
     assert known <= installer["SHIM_DIGESTS"]
