@@ -1,0 +1,29 @@
+tests/test_facade.py
+  s_05684ba353c23d::t_0a9cdd0adc2c92 289
+  s_05684ba353c23d::t_fdb636698efead 252
+  s_05684ba353c23d::t_2c30c9e94d1b37 244-251,253-288,290-293
+src/plane_toolchain/facade.py
+  s_05684ba353c23d::t_f8509878890597 59-71
+src/plane_toolchain/verbs.py
+  s_05684ba353c23d::t_5d449391bb882e 381
+  s_05684ba353c23d::t_4efa33cd3c4fc4 76-78
+  s_05684ba353c23d::t_f1a32bff1caa31 214-230
+docs/facade.md
+  s_05684ba353c23d::t_fdb636698efead 44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ba59494d5971d6e197f157c990a7138ea3952a5a",
+  "prompts": {},
+  "sessions": {
+    "s_05684ba353c23d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6c829919-1630-4c8b-b1fa-acf66ed940cd",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
