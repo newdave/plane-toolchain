@@ -116,6 +116,19 @@ The installer adds the skill that suits the project's platform: `plane-tasks` fo
 
 ## Documentation
 
+Start with the guide for the job in hand:
+
+| To do this | Read |
+| --- | --- |
+| Connect, upgrade or remove a project integration | [Installing into other projects](docs/project-install.md) |
+| Set up credentials, enable access or check the local switch | [Configuration and client integration](docs/configuration.md) |
+| Work with tasks, comments, Pages and dependencies from a terminal | [Plane CLI](docs/cli.md) |
+| Call the five facade tools or recover from a failed request | [Local MCP facade](docs/facade.md) |
+| Gate a pull request or attach deployment evidence | [GitHub Actions integration](docs/github-actions.md) |
+| Understand how agents select, verify and complete work | [Agent workflow guide](docs/agent-workflow.md) |
+
+All guides:
+
 - [Configuration and client integration](docs/configuration.md)
 - [Installing into other projects](docs/project-install.md)
 - [Agent workflow guide](docs/agent-workflow.md)
