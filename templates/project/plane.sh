@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installed by plane-toolchain scripts/install_project.py; revert it with the same script.
-# Usage: .plane/plane.sh mcp|cli|session|status|prompt|enable|disable
+# Usage: .plane/plane.sh mcp|cli|session|status|prompt|enable|disable|doctor|skills
 set +x
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -148,8 +148,25 @@ enable | disable)
   cd "$toolchain"
   exec env -u VIRTUAL_ENV uv run --locked python -m plane_toolchain.config "$1"
   ;;
+doctor | skills)
+  # The installer owns the receipt, so it diagnoses the installation and manages its skill.
+  installer="$toolchain/scripts/install_project.py"
+  [[ -f "$installer" ]] || {
+    echo "$missing" >&2
+    exit 1
+  }
+  case "$#:$*" in
+  "1:doctor") exec python3 "$installer" doctor "$root" ;;
+  "2:doctor --fix") exec python3 "$installer" doctor "$root" --fix ;;
+  "2:skills install" | "2:skills uninstall" | "2:skills update")
+    exec python3 "$installer" "skills-$2" "$root"
+    ;;
+  esac
+  echo "Usage: .plane/plane.sh doctor [--fix] | skills install|uninstall|update" >&2
+  exit 2
+  ;;
 *)
-  echo "Usage: .plane/plane.sh mcp|cli|session|status|prompt|enable|disable" >&2
+  echo "Usage: .plane/plane.sh mcp|cli|session|status|prompt|enable|disable|doctor|skills" >&2
   exit 2
   ;;
 esac
