@@ -1,0 +1,26 @@
+README.md
+  s_f0610850bdf604::t_19ba764c118bd7 69
+docs/facade.md
+  s_f0610850bdf604::t_17cf3045678c8c 3
+docs/configuration.md
+  s_f0610850bdf604::t_b5e8f979e02b96 50
+  s_f0610850bdf604::t_b5a7bb8bf7be21 52
+AGENTS.md
+  s_f0610850bdf604::t_a8729c44732f2b 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8b843e48f5dfe85e020b0647d09b7de488d393a8",
+  "prompts": {},
+  "sessions": {
+    "s_f0610850bdf604": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0425c8eb-fc90-4534-8370-906b5fec570d",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
