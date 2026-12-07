@@ -391,10 +391,12 @@ def test_registrations_use_same_startup_and_codex_env_boundary():
     codex = tomllib.loads((ROOT / ".codex/config.toml").read_text())["mcp_servers"]["plane"]
     assert claude["command"] == codex["command"] == "mise"
     # The launcher installed projects use finds PLANE_API_KEY in the environment or through sops.
-    # It is found from the checkout root, so a client started in a subdirectory still works.
-    launch = f'exec bash "$(git rev-parse --show-toplevel)/{LAUNCHER}" mcp'
+    # mise sets PLANE_TOOLCHAIN to the checkout root, so a client started in a subdirectory, or in
+    # the extracted stdio release where there is no git repository, still finds the launcher.
+    launch = f'exec bash "$PLANE_TOOLCHAIN/{LAUNCHER}" mcp'
     assert claude["args"] == codex["args"] == ["exec", "--", "bash", "-c", launch]
     assert (ROOT / LAUNCHER).is_file()
+    assert 'PLANE_TOOLCHAIN = "{{config_root}}"' in (ROOT / "mise.toml").read_text()
     assert set(ENV) <= set(codex["env_vars"])
     assert {"SOPS_AGE_KEY", "SOPS_AGE_KEY_FILE", "XDG_CONFIG_HOME"} <= set(codex["env_vars"])
     assert "url" not in claude and "url" not in codex

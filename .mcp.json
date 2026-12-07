@@ -8,7 +8,7 @@
         "--",
         "bash",
         "-c",
-        "exec bash \"$(git rev-parse --show-toplevel)/templates/project/plane.sh\" mcp"
+        "exec bash \"$PLANE_TOOLCHAIN/templates/project/plane.sh\" mcp"
       ]
     }
   }
