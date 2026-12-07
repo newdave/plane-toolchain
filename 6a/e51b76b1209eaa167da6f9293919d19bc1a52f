@@ -1,0 +1,27 @@
+CONTRIBUTING.md
+  s_3dd2ceea83d7fd::t_7930643d135f45 29
+.codex/config.toml
+  s_3dd2ceea83d7fd::t_85c1b39dca2a4e 5-8
+.mcp.json
+  s_3dd2ceea83d7fd::t_85c1b39dca2a4e 13-20
+.claude/settings.json
+  s_3dd2ceea83d7fd::t_85c1b39dca2a4e 17-21
+tests/test_repository_mcp.py
+  s_3dd2ceea83d7fd::t_453e9a20926202 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6ae51b76b1209eaa167da6f9293919d19bc1a52f",
+  "prompts": {},
+  "sessions": {
+    "s_3dd2ceea83d7fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "37719ba0-525d-41aa-93d6-2d2c4a1c2542",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
