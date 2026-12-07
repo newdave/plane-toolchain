@@ -62,7 +62,45 @@ case "$toolchain" in
 \'*\') toolchain="${toolchain#\'}" toolchain="${toolchain%\'}" ;;
 esac
 [[ -n "$toolchain" && "$toolchain" != /* ]] && toolchain="$base/$toolchain"
-missing="plane-toolchain not found; set PLANE_TOOLCHAIN in config/local.env"
+# Without PLANE_TOOLCHAIN, the usual user-level deployment locations are searched in order.
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+# Succeeds when dotted version $1 is greater than $2 (non-digits in a part are ignored).
+newer() {
+  local a="$1" b="$2" x y
+  while [[ -n "$a" || -n "$b" ]]; do
+    x="${a%%.*}" y="${b%%.*}"
+    if [[ "$a" == *.* ]]; then a="${a#*.}"; else a=""; fi
+    if [[ "$b" == *.* ]]; then b="${b#*.}"; else b=""; fi
+    x="${x//[!0-9]/}" y="${y//[!0-9]/}"
+    if ((10#${x:-0} != 10#${y:-0})); then
+      ((10#${x:-0} > 10#${y:-0}))
+      return
+    fi
+  done
+  return 1
+}
+# The newest extracted release archive, plane-mcp-<platform>-v<version>, in the data directory.
+newest_release() {
+  local dir best="" version=""
+  for dir in "$data"/plane-mcp-*-v*; do
+    [[ -f "$dir/src/plane_toolchain/session.py" ]] || continue
+    if [[ -z "$best" ]] || newer "${dir##*-v}" "$version"; then
+      best="$dir"
+      version="${dir##*-v}"
+    fi
+  done
+  printf '%s' "$best"
+}
+locations=("$data/plane-toolchain" "$(newest_release)" "$HOME/Projects/plane-toolchain" "$HOME/src/plane-toolchain")
+if [[ -z "$toolchain" ]]; then
+  for candidate in "${locations[@]}"; do
+    if [[ -n "$candidate" && -f "$candidate/src/plane_toolchain/session.py" ]]; then
+      toolchain="$candidate"
+      break
+    fi
+  done
+fi
+missing="plane-toolchain not found; set PLANE_TOOLCHAIN in config/local.env, or deploy it at $data/plane-toolchain, $data/plane-mcp-*-v<version>, $HOME/Projects/plane-toolchain or $HOME/src/plane-toolchain"
 # The toolchain is deployed outside every project. One that resolves inside this project or its
 # main checkout is refused, except the toolchain checkout running its own launcher in place.
 if [[ -n "$toolchain" && -z "$inplace" ]] && real="$(cd -P "$toolchain" 2>/dev/null && pwd)"; then

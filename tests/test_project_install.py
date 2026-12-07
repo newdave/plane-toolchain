@@ -409,6 +409,9 @@ def test_installed_worktree_shim_reads_toolchain_from_main(tmp_path):
     if not bash:
         pytest.skip("bash unavailable")
     env = {k: v for k, v in os.environ.items() if not k.startswith("PLANE_")}
+    # An empty home, so the shim's default toolchain locations (PTC-231) find nothing.
+    env.pop("XDG_DATA_HOME", None)
+    env["HOME"] = str(tmp_path / "home")
     shim = str(wt / ".plane/plane.sh")
     result = subprocess.run(  # noqa: S603 - fixed local shim
         [bash, shim, "status"], env=env, capture_output=True, text=True, check=False
@@ -748,7 +751,7 @@ def test_revert_refuses_one_word_edit_of_the_shim_in_every_style(tmp_path, style
 
 def test_known_shim_digests_are_earlier_versions_only():
     known = installer["KNOWN_SHIM_SHA256"]
-    assert len(known) == 13
+    assert len(known) == 14
     assert installer["shim_digest"](installer["SHIM"]) not in known
     assert installer["shim_digest"](installer["SHIM"]) in installer["SHIM_DIGESTS"]
     assert known <= installer["SHIM_DIGESTS"]
