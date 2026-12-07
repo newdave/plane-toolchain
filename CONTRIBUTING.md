@@ -26,7 +26,7 @@ The Actions examples remain under `examples/github/` so they are not active by d
 
 ## Code index
 
-The repository is indexed with [CodeGraph](https://github.com/colbymchenry/codegraph). The index is a local SQLite database in `.codegraph/` that each contributor builds on their own machine, and it is never committed. Only `.codegraph/.gitignore` is tracked, so the database, daemon files and logs stay out of git. Run `codegraph explore "<symbol names or a question>"` to read the relevant source and its callers in one step, and prefer it to searching files by hand.
+The repository is indexed with [CodeGraph](https://github.com/colbymchenry/codegraph). The index is a local SQLite database in `.codegraph/` that each contributor builds on their own machine, and it is never committed. Only `.codegraph/.gitignore` is tracked, so the database, daemon files and logs stay out of git. A fresh clone has no index: run `codegraph init` once to build it, and `codegraph status` to check it. Then run `codegraph explore "<symbol names or a question>"` to read the relevant source and its callers in one step, and prefer it to searching files by hand.
 
 ## Releases and the release dry run
 

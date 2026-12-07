@@ -4,7 +4,7 @@ Use `mise run check` before committing. Work on a branch; review the full staged
 
 Documentation is a first-class part of every change. When code changes behaviour, setup, configuration or output, update the affected documentation in the same pull request, including `README.md`, which is the repository's front page. Write documentation in complete, plain sentences for human readers; never use compressed or terse styles such as caveman.
 
-This repository is indexed with CodeGraph. Query it with `codegraph_explore` (or `codegraph explore "<symbols or question>"` in a shell) before you grep or read files to find or understand code. The index lives in `.codegraph/`; only its `.gitignore` is committed, so the database stays local to each machine.
+This repository uses CodeGraph for code navigation. When the checkout has a built index (`codegraph status` reports one), query it with `codegraph_explore`, or `codegraph explore "<symbols or question>"` in a shell, before you grep or read files to find or understand code. If the index is missing, run `codegraph init` once to build it. The index lives in `.codegraph/`; only its `.gitignore` is committed, so the database stays local to each machine.
 
 Keep all agent configuration project-scoped. Never modify user-level settings. Never print, write or commit plaintext secrets. Credentials are environment-only. Do not deploy or change live hosts without explicit authority.
 
