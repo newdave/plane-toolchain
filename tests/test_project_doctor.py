@@ -457,3 +457,25 @@ def test_main_dispatches_doctor_and_skills(project, monkeypatch, home):
     assert exit_.value.code == 0
     main(["skills-uninstall", str(target)])
     assert not (target / CLAUDE_SKILL).exists()
+
+
+def test_shim_falls_back_to_a_toolchain_inside_plane(project, home):
+    target, _ = project
+    (target / "config/local.env").write_text("PLANE_ENABLED=false\n")
+    env = {"HOME": str(home), "PATH": os.environ["PATH"]}
+    shim = str(target / ".plane/plane.sh")
+
+    def status():
+        return subprocess.run(  # noqa: S603 - fixed local shim
+            ["bash", shim, "status"],  # noqa: S607
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    assert status().returncode == 1
+    (target / ".plane/toolchain").symlink_to(ROOT)
+    result = status()
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "disabled"

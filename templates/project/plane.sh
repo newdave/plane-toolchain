@@ -45,8 +45,12 @@ case "$toolchain" in
 \"*\") toolchain="${toolchain#\"}" toolchain="${toolchain%\"}" ;;
 \'*\') toolchain="${toolchain#\'}" toolchain="${toolchain%\'}" ;;
 esac
+# Last resort: a toolchain checkout (or a symlink to one) placed at .plane/toolchain.
+if [[ -z "$toolchain" && -f "$here/toolchain/src/plane_toolchain/session.py" ]]; then
+  toolchain="$here/toolchain"
+fi
 session="$toolchain/src/plane_toolchain/session.py"
-missing="plane-toolchain not found; set PLANE_TOOLCHAIN in config/local.env"
+missing="plane-toolchain not found; set PLANE_TOOLCHAIN in config/local.env or place it at .plane/toolchain"
 # Finds PLANE_API_KEY. The environment wins. Otherwise sops decrypts the first candidate file
 # that holds it: the project's, the main checkout's (in a linked worktree), then the user-level
 # one shared across projects. The key stays in a shell variable; it is never printed, written
