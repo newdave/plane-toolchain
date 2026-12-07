@@ -94,6 +94,48 @@ def test_connection_sends_bearer_and_workspace_headers_and_calls_the_tool(monkey
     assert transport.calls == [("workitem", {"a": 1})]
 
 
+def test_connection_refuses_redirects_explicitly(monkeypatch):
+    transport = Transport(monkeypatch)
+    run_call()
+    http = transport.seen["http"]
+    assert http["follow_redirects"] is False
+    assert http["event_hooks"] == {"response": [conn.refuse_redirect]}
+
+
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+def test_a_redirect_fails_without_following_it(status):
+    seen = []
+
+    def handler(request):
+        seen.append(str(request.url))
+        if request.url.host == "plane.example.com":
+            return conn.httpx2.Response(status, headers={"Location": "https://elsewhere.test/"})
+        return conn.httpx2.Response(200, json={})
+
+    async def go():
+        async with conn.httpx2.AsyncClient(
+            transport=conn.httpx2.MockTransport(handler),
+            follow_redirects=False,
+            event_hooks={"response": [conn.refuse_redirect]},
+        ) as http:
+            await http.post("https://plane.example.com/mcp", json={})
+
+    with pytest.raises(conn.ToolError, match="answered with a redirect"):
+        asyncio.run(go())
+    assert seen == ["https://plane.example.com/mcp"]
+
+
+def test_a_normal_response_passes_the_redirect_check():
+    async def go():
+        async with conn.httpx2.AsyncClient(
+            transport=conn.httpx2.MockTransport(lambda request: conn.httpx2.Response(200)),
+            event_hooks={"response": [conn.refuse_redirect]},
+        ) as http:
+            return (await http.get("https://plane.example.com/mcp")).status_code
+
+    assert asyncio.run(go()) == 200
+
+
 def test_connection_uses_the_cloud_url_when_plane_mcp_url_is_unset(monkeypatch):
     transport = Transport(monkeypatch)
     env = {k: v for k, v in ENV.items() if k != "PLANE_MCP_URL"}

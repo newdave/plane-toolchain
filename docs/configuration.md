@@ -27,7 +27,7 @@ Inject these values into the process environment using your secret manager or CI
 | `PLANE_PROJECT` | Project UUID; resolve it with the authenticated MCP project tool |
 | `PLANE_API_KEY` | Secret Plane Cloud API key for a user with the required project access. Read from the environment only |
 
-The client needs the hosted MCP endpoint, not the Plane web URL. HTTP is allowed only for loopback development. Keys are never accepted in URL query strings or command arguments.
+The client needs the hosted MCP endpoint, not the Plane web URL. HTTP is allowed only for loopback development. Keys are never accepted in URL query strings or command arguments. The client never follows a redirect: every request carries the API key, so a 3xx answer from the endpoint fails the call with "Plane MCP endpoint answered with a redirect; check PLANE_MCP_URL" instead of sending the key to another address.
 
 The CLI reads the non-secret values (`PLANE_ENABLED`, `PLANE_MCP_URL`, `PLANE_WORKSPACE`, `PLANE_PROJECT`) from ignored `config/local.env` as literal text; exported values take precedence. `PLANE_MCP_URL` is ignored when it comes from `config/defaults.env` or any file git tracks, because the API key is sent to it. `PLANE_API_KEY` is read from the environment only. To keep it in SOPS-encrypted `config/plane.enc.env`, inject it per command: `sops exec-env config/plane.enc.env 'mise run plane:cli -- task list'`.
 

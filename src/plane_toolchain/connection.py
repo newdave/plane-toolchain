@@ -114,6 +114,13 @@ def configuration(env: Mapping[str, str] | None = None) -> Settings:
     return settings
 
 
+async def refuse_redirect(response: httpx2.Response) -> None:
+    """Fail a redirect instead of returning it: the request carried the bearer key, and a
+    redirect could only send the next one somewhere the configured URL does not name."""
+    if response.is_redirect:
+        raise ToolError("Plane MCP endpoint answered with a redirect; check PLANE_MCP_URL")
+
+
 @asynccontextmanager
 async def connection(env: Mapping[str, str] | None = None):
     """Yield an MCP tool caller; never log transport bodies or authentication."""
@@ -125,7 +132,12 @@ async def connection(env: Mapping[str, str] | None = None):
         "x-workspace-slug": settings.workspace,
     }
     async with (
-        httpx2.AsyncClient(headers=headers, timeout=60) as http,
+        httpx2.AsyncClient(
+            headers=headers,
+            timeout=60,
+            follow_redirects=False,
+            event_hooks={"response": [refuse_redirect]},
+        ) as http,
         streamable_http_client(
             settings.url, http_client=http, max_sse_event_size=MAX_SSE_EVENT_SIZE
         ) as streams,
