@@ -241,6 +241,56 @@ def test_raw_is_action_aware_and_cannot_bypass_verbs(tmp_path):
     asyncio.run(go())
 
 
+def test_raw_stays_in_the_configured_project_unless_another_is_named(tmp_path):
+    other = "11111111-2222-4333-8444-555555555555"
+
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        async with core:
+            for arguments in ({"project_id": other}, {"project_id": "not-a-uuid"}):
+                with pytest.raises(ToolError, match="differs from the configured project"):
+                    await core.execute("raw", "retrieve", dict(tool="project", arguments=arguments))
+            assert host.calls == []
+            await core.execute(
+                "raw", "retrieve", dict(tool="project", arguments={"project_id": PROJECT.upper()})
+            )
+            await core.execute(
+                "raw",
+                "retrieve",
+                dict(tool="project", arguments={"project_id": other}, project=other),
+            )
+            with pytest.raises(ToolError, match="differs from the configured project"):
+                await core.execute(
+                    "raw",
+                    "retrieve",
+                    dict(tool="project", arguments={"project_id": other}, project=PROJECT),
+                )
+        assert [call["tool"] for call in host.calls] == ["project", "project"]
+
+    asyncio.run(go())
+
+
+@pytest.mark.parametrize("action", ["archive", "unarchive", "delete", "bulk_delete", "remove"])
+def test_raw_refuses_destructive_actions_without_the_flag(tmp_path, action):
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        async with core:
+            arguments = {"project_id": PROJECT, "page_id": PAGE}
+            with pytest.raises(ToolError, match="Destructive hosted action"):
+                await core.execute("raw", action, dict(tool="page", arguments=arguments))
+            with pytest.raises(ToolError, match="Destructive hosted action"):
+                await core.execute(
+                    "raw", action, dict(tool="page", arguments=arguments, destructive="yes")
+                )
+            assert host.calls == []
+            await core.execute(
+                "raw", action, dict(tool="page", arguments=arguments, destructive=True)
+            )
+        assert [call["arguments"]["action"] for call in host.calls] == [action]
+
+    asyncio.run(go())
+
+
 def test_disabled_hot_switch_closes_session_and_reenable_connects(tmp_path):
     async def go():
         env = dict(ENV)
