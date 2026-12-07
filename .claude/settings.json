@@ -14,5 +14,9 @@
         ]
       }
     ]
-  }
+  },
+  "enabledMcpjsonServers": [
+    "plane",
+    "codegraph"
+  ]
 }

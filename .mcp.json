@@ -10,6 +10,14 @@
         "-c",
         "exec bash \"$PLANE_TOOLCHAIN/templates/project/plane.sh\" mcp"
       ]
+    },
+    "codegraph": {
+      "type": "stdio",
+      "command": "codegraph",
+      "args": [
+        "serve",
+        "--mcp"
+      ]
     }
   }
 }

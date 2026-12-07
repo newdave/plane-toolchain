@@ -26,7 +26,7 @@ The Actions examples remain under `examples/github/` so they are not active by d
 
 ## Code index
 
-The repository is indexed with [CodeGraph](https://github.com/colbymchenry/codegraph). The index is a local SQLite database in `.codegraph/` that each contributor builds on their own machine, and it is never committed. Only `.codegraph/.gitignore` is tracked, so the database, daemon files and logs stay out of git. A fresh clone has no index: run `codegraph init` once to build it, and `codegraph status` to check it. Then run `codegraph explore "<symbol names or a question>"` to read the relevant source and its callers in one step, and prefer it to searching files by hand.
+The repository is indexed with [CodeGraph](https://github.com/colbymchenry/codegraph). The index is a local SQLite database in `.codegraph/` that each contributor builds on their own machine, and it is never committed. Only `.codegraph/.gitignore` is tracked, so the database, daemon files and logs stay out of git. A fresh clone has no index: run `codegraph init` once to build it, and `codegraph status` to check it. `.mcp.json` and `.codex/config.toml` register `codegraph serve --mcp` next to the `plane` facade, and `.claude/settings.json` approves both servers, so every Claude Code and Codex session in this repository starts them without a prompt. Then run `codegraph explore "<symbol names or a question>"` to read the relevant source and its callers in one step, and prefer it to searching files by hand.
 
 ## Agent skills
 
