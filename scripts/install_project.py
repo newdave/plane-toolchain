@@ -124,6 +124,8 @@ KNOWN_SKILL_SHA256 = {
 KNOWN_SHIM_SHA256 = {
     # Shim before a relative PLANE_TOOLCHAIN was resolved against its local.env (PTC-220).
     "f2c82108546e283659d8648ae7e44903a93e324db78ac3583509c71a8141658e",
+    # Shim before it kept the age key variables from the toolchain (PTC-225).
+    "6051b24ed9fb52f628e2fcfe8e69e5012f0ae6d23bce669319e197ec4ac72420",
     # Shim before it searched the usual deployment locations (PTC-231).
     "f648c432964de26a1a003f8e5c54635909f73e7840a86c64d99f880593ef8433",
     # Shim before it refused a toolchain inside the project (PTC-221).
