@@ -4,6 +4,8 @@ Stdlib only, so an external checkout can run it with any python3 >= 3.11:
 
     python3 /path/to/plane-toolchain/scripts/install_project.py apply .
     python3 /path/to/plane-toolchain/scripts/install_project.py label .
+    python3 /path/to/plane-toolchain/scripts/install_project.py doctor . [--fix]
+    python3 /path/to/plane-toolchain/scripts/install_project.py skills-install .
     python3 /path/to/plane-toolchain/scripts/install_project.py revert .
 
 Every change is recorded in .plane/install.json. Apply never overwrites existing
@@ -120,6 +122,8 @@ KNOWN_SKILL_SHA256 = {
 # First run test_current_shim_is_line_safe and the whitespace-guard tests on that template: a
 # digest is only safe to record if `shim_is_line_safe` is True for it.
 KNOWN_SHIM_SHA256 = {
+    # Shim before the doctor and skills subcommands (PTC-217, PTC-218).
+    "06e35aa39cf39e63486edf24ae0cdebb36f50af9534c146d6f453f6895fdc732",
     # Shim before it could run in place as the toolchain checkout's own launcher (PTC-214).
     "d09dd4abb03946afcd8df8735c01283003413aabfeed09b0e24f675681007efa",
     # Shim before the mcp and cli subcommands returned (PTC-199).
@@ -782,12 +786,18 @@ def local_path(target):
 
 def missing_values(text):
     """Names of the settings still unset or empty in local.env text (values are never shown)."""
+    found = env_values(text)
+    return [name for name in SETTING_NAMES if not found.get(name)]
+
+
+def env_values(text):
+    """The PLANE_ assignments in local.env text, normalised as the shim and session read them."""
     found = {}
     for line in text.splitlines():
         match = re.fullmatch(r"\s*(?:export\s+)?(PLANE_[A-Z_]+)=(.*?)\s*", line)
         if match:
             found[match[1]] = match[2].split(" #", 1)[0].strip().strip("\"'")
-    return [name for name in SETTING_NAMES if not found.get(name)]
+    return found
 
 
 def apply(target, values=None, toolchain=SOURCE, preapprove=True, platform=None):
@@ -808,7 +818,8 @@ def apply(target, values=None, toolchain=SOURCE, preapprove=True, platform=None)
         if receipt.get("pending") is not True:
             reverted(target, receipt)
             print("Plane integration already installed")
-            outdated(target, receipt)
+            for note in outdated(target, receipt):
+                print(note)
             return
         entries = receipt.get("entries")
         if not isinstance(entries, dict) or not set(entries) <= PLANNED:
@@ -993,7 +1004,8 @@ def label(target, env=None, client=None):
         raise ValueError("Installation was interrupted; run apply again to finish it")
     if receipt.get("platform") == "selfhosted":
         raise ValueError("For selfhosted label setup, use the configured self-hosted MCP server")
-    outdated(target, receipt)
+    for note in outdated(target, receipt):
+        print(note)
     base, workspace, project, key = settings(target, os.environ if env is None else env)
     request = (client or http_client)(base, key)
     path = f"/api/v1/workspaces/{workspace}/projects/{project}/labels/"
@@ -1019,33 +1031,34 @@ def label(target, env=None, client=None):
 
 
 def outdated(target, receipt):
-    """Say so when an intact install predates the current files; never rewrite anything."""
+    """Notes on an intact install that predates the current files; never rewrite anything."""
+    notes = []
     for rel, entry in receipt["entries"].items():
         text = read(target / rel)
         if text is None:
             continue
         if entry["kind"] == "block" and BLOCK not in text and LEGACY_BLOCK in text:
-            print(
+            notes.append(
                 f"{rel}: Plane block predates the awaiting-decision rule. Run update "
                 "to get the current block."
             )
         elif entry["kind"] == "block" and BLOCK not in text and HOSTED_BLOCK in text:
-            print(
+            notes.append(
                 f"{rel}: Plane block predates the local facade and its write-verification rule. "
                 "Run update to get the current block."
             )
         elif entry["kind"] == "block" and BLOCK not in text and HOSTED_BLOCK in text:
-            print(
+            notes.append(
                 f"{rel}: Plane block predates the local facade and its write-verification rule. "
                 "Revert, then apply again to get the current block."
             )
         elif entry["kind"] == "block" and BLOCK not in text and HOSTED_BLOCK in text:
-            print(
+            notes.append(
                 f"{rel}: Plane block predates the local facade and its write-verification rule. "
                 "Revert, then apply again to get the current block."
             )
         elif entry["kind"] == "block" and BLOCK not in text and PRE_CONFIG_BLOCK in text:
-            print(
+            notes.append(
                 f"{rel}: Plane block still names .plane/ for local values (now config/). "
                 "Run update to get the current block."
             )
@@ -1053,7 +1066,7 @@ def outdated(target, receipt):
             entry["kind"] == "skill"
             and hashlib.sha256(text.encode()).hexdigest() in KNOWN_SKILL_SHA256
         ):
-            print(
+            notes.append(
                 f"{rel}: skill is not the current version. Run update to update this installation."
             )
         hosted = False
@@ -1065,7 +1078,7 @@ def outdated(target, receipt):
         elif entry["kind"] == "codex-toml":
             hosted = HOSTED_CODEX_BLOCK in text
         if hosted:
-            print(
+            notes.append(
                 f"{rel}: plane entry is the hosted OAuth server, not the local facade. "
                 "Run update to update this installation."
             )
@@ -1078,7 +1091,7 @@ def outdated(target, receipt):
         elif entry["kind"] == "codex-toml":
             hosted = HOSTED_CODEX_BLOCK in text
         if hosted:
-            print(
+            notes.append(
                 f"{rel}: plane entry is the hosted OAuth server, not the local facade. "
                 "Revert, then apply again to update this installation."
             )
@@ -1091,13 +1104,13 @@ def outdated(target, receipt):
         elif entry["kind"] == "codex-toml":
             hosted = HOSTED_CODEX_BLOCK in text
         if hosted:
-            print(
+            notes.append(
                 f"{rel}: plane entry is the hosted OAuth server, not the local facade. "
                 "Revert, then apply again to update this installation."
             )
         if entry["kind"] == "shim" and text != SHIM:
             if shim_digest(text) in SHIM_DIGESTS:
-                print(
+                notes.append(
                     f"{rel}: shim is not the current version. Run update "
                     "to update this installation."
                 )
@@ -1109,13 +1122,14 @@ def outdated(target, receipt):
             try:
                 servers = load(text).get("enabledMcpjsonServers")
             except ValueError:
-                print(f"{rel}: not a JSON object; cannot check the pre-approval of plane.")
+                notes.append(f"{rel}: not a JSON object; cannot check the pre-approval of plane.")
                 continue
             if not isinstance(servers, list) or "plane" not in servers:
-                print(
+                notes.append(
                     f"{rel}: plane is not pre-approved in enabledMcpjsonServers. Revert, then "
                     "apply again to update this installation."
                 )
+    return notes
 
 
 def swapped(text, old, new):
@@ -1174,12 +1188,58 @@ UPDATE_HINT = (
 )
 
 
+def installed_receipt(target):
+    """(receipt path, receipt, kinds) of a finished installation; refuse anything else."""
+    receipt_path = guard(target, RECEIPT)
+    if not receipt_path.exists():
+        raise ValueError("No installation receipt; run apply first")
+    receipt = json.loads(receipt_path.read_text())
+    entries = receipt.get("entries") if isinstance(receipt, dict) else None
+    if not isinstance(entries, dict) or receipt.get("version") != 1 or not entries:
+        raise ValueError("Invalid installation receipt")
+    if not set(entries) <= PLANNED:
+        raise ValueError("Invalid installation receipt")
+    if receipt.get("reverting") is True:
+        raise ValueError("A revert was interrupted; run revert again to finish it")
+    if receipt.get("pending") is True:
+        raise ValueError("Installation was interrupted; run apply again to finish it")
+    kinds = installation_kinds(receipt)
+    for entry in entries.values():
+        if not isinstance(entry, dict) or entry.get("kind") not in kinds:
+            raise ValueError("Invalid installation receipt")
+    return receipt_path, receipt, kinds
+
+
+def new_directories(target, receipt, rels):
+    """The receipt's created directories plus those that writing rels will create."""
+    directories = list(receipt.get("directories", []))
+    for rel in rels:
+        for parent in reversed(Path(rel).parents):
+            name = parent.as_posix()
+            if (
+                name in DIRECTORIES
+                and name not in directories
+                and not (target / name).exists()
+                and not linked(target, name)
+            ):
+                directories.append(name)
+    return directories
+
+
+def platform_skill(receipt):
+    """(kind, candidate paths) of the skill for the recorded platform."""
+    if receipt.get("platform", "cloud") == "selfhosted":
+        return "skill-selfhosted", SELFHOSTED_SKILL_PATHS
+    return "skill", SKILL_PATHS
+
+
 def additions(target, receipt, kinds):
     """(path, kind) pairs the current installer places that this receipt does not record."""
-    if receipt.get("platform", "cloud") == "selfhosted":
-        paths = [(rel, "skill-selfhosted") for rel in skill_paths(target, SELFHOSTED_SKILL_PATHS)]
-    else:
-        paths = [(rel, "skill") for rel in skill_paths(target, SKILL_PATHS)]
+    kind, skills = platform_skill(receipt)
+    paths = []
+    if receipt.get("skills") != "uninstalled":
+        paths = [(rel, kind) for rel in skill_paths(target, skills)]
+    if kind == "skill":
         paths += [(".grok/config.toml", "grok-toml"), (".agents/mcp_config.json", "mcp-json")]
     return [(rel, kind) for rel, kind in paths if rel not in receipt["entries"] and kind in kinds]
 
@@ -1192,24 +1252,10 @@ def update(target):
     already existed stay as they are, so revert still restores the original project. Never
     touches config/local.env or the encrypted key."""
     target = target.resolve(strict=True)
-    receipt_path = guard(target, RECEIPT)
-    if not receipt_path.exists():
-        raise ValueError("No installation receipt; run apply first")
-    receipt = json.loads(receipt_path.read_text())
-    entries = receipt.get("entries")
-    if receipt.get("version") != 1 or not isinstance(entries, dict) or not entries:
-        raise ValueError("Invalid installation receipt")
-    if not set(entries) <= PLANNED:
-        raise ValueError("Invalid installation receipt")
-    if receipt.get("reverting") is True:
-        raise ValueError("A revert was interrupted; run revert again to finish it")
-    if receipt.get("pending") is True:
-        raise ValueError("Installation was interrupted; run apply again to finish it")
-    kinds = installation_kinds(receipt)
+    receipt_path, receipt, kinds = installed_receipt(target)
+    entries = receipt["entries"]
     changes, added, notes = {}, {}, []
     for rel, entry in entries.items():
-        if not isinstance(entry, dict) or entry.get("kind") not in kinds:
-            raise ValueError("Invalid installation receipt")
         text = read(guard(target, rel))
         if text is None:
             notes.append(f"{rel}: missing; update leaves it alone.")
@@ -1234,17 +1280,7 @@ def update(target):
         for note in notes:
             print(note)
         return
-    directories = list(receipt.get("directories", []))
-    for rel in added:
-        for parent in reversed(Path(rel).parents):
-            name = parent.as_posix()
-            if (
-                name in DIRECTORIES
-                and name not in directories
-                and not (target / name).exists()
-                and not linked(target, name)
-            ):
-                directories.append(name)
+    directories = new_directories(target, receipt, added)
     final = {**receipt, "directories": directories, "entries": {**entries, **added}}
     if added:
         # Record new files first, as pending, so a crash leaves something revert can finish.
@@ -1334,6 +1370,417 @@ def revert(target):
         print("Kept ignored local files in .plane/: " + ", ".join(kept))
     if kept_config:
         print("Kept ignored local files in config/: " + ", ".join(kept_config))
+
+
+SKILL_KINDS = ("skill", "skill-selfhosted")
+
+
+def write_receipt(path, receipt):
+    write(path, json.dumps(receipt, indent=2) + "\n")
+
+
+def stray_skills(target, receipt):
+    """Copies of the other platform's skill, which would load beside the recorded one."""
+    _, paths = platform_skill(receipt)
+    other = SELFHOSTED_SKILL_PATHS if paths == SKILL_PATHS else SKILL_PATHS
+    return [rel for rel in other if (target / rel).is_file()]
+
+
+def skills(target, action):
+    """Install, uninstall or update the platform skill of an intact installation.
+
+    Every copy is recorded in the receipt, so revert stays exact. Uninstall removes only
+    unchanged copies and records the choice, so update does not add the skill back."""
+    if action not in ("install", "uninstall", "update"):
+        raise ValueError("skills action must be install, uninstall or update")
+    target = target.resolve(strict=True)
+    receipt_path, receipt, kinds = installed_receipt(target)
+    entries = receipt["entries"]
+    kind, paths = platform_skill(receipt)
+    recorded = [rel for rel, entry in entries.items() if entry["kind"] in SKILL_KINDS]
+    changes, notes = {}, []
+    if action == "install":
+        receipt.pop("skills", None)
+        added = []
+        for rel in skill_paths(target, paths):
+            text = read(guard(target, rel))
+            if rel in entries:
+                if text is None:  # removed by hand, or an interrupted install
+                    changes[rel] = kinds[kind][0](None)
+            elif text is not None:
+                notes.append(f"{rel}: exists but is not recorded; left unchanged.")
+            else:
+                changes[rel] = kinds[kind][0](None)
+                added.append(rel)
+        receipt["directories"] = new_directories(target, receipt, added)
+        for rel in added:
+            entries[rel] = {"kind": kind, "created": True}
+        # The receipt goes first: a rerun restores any recorded copy it cannot find.
+        write_receipt(receipt_path, receipt)
+        for rel, text in changes.items():
+            write(target / rel, text)
+            print(f"Installed {rel}")
+        if not changes:
+            print("Plane skill already installed; nothing changed.")
+    elif action == "uninstall":
+        removed = []
+        for rel in recorded:
+            path = target / rel
+            text = read(guard(target, rel))
+            if text is not None:
+                try:
+                    kinds[entries[rel]["kind"]][1](text, True)
+                except ValueError:
+                    notes.append(f"{rel}: changed since installation; left in place.")
+                    continue
+                path.unlink()
+                print(f"Removed {rel}")
+                if path.parent.relative_to(target).as_posix() in receipt.get("directories", []):
+                    try:
+                        path.parent.rmdir()
+                    except OSError:
+                        pass
+            removed.append(rel)
+        # Files go first: a rerun drops any recorded copy that is already gone.
+        for rel in removed:
+            del entries[rel]
+        receipt["skills"] = "uninstalled"
+        write_receipt(receipt_path, receipt)
+        if not removed:
+            print("No Plane skill is installed; nothing changed.")
+    else:
+        for rel in recorded:
+            text = read(guard(target, rel))
+            if text is None:
+                notes.append(f"{rel}: missing; run skills install to restore it.")
+                continue
+            try:
+                new = refreshed(entries[rel]["kind"], text, True, kinds)
+            except ValueError:
+                notes.append(f"{rel}: {UPDATE_HINT}")
+                continue
+            if new != text:
+                changes[rel] = new
+        for rel, text in changes.items():
+            write(target / rel, text)
+            print(f"Updated {rel}")
+        if not recorded:
+            print("No Plane skill is installed; run skills install to add it.")
+        elif not changes:
+            print("Plane skill already up to date; nothing changed.")
+    for rel in stray_skills(target, receipt):
+        notes.append(f"{rel}: skill for the other platform also loads here; remove it.")
+    for note in notes:
+        print(note)
+
+
+def main_checkout(target):
+    """The main checkout when target is a linked git worktree, else None."""
+    argv = ["git", "-C", str(target), "rev-parse", "--absolute-git-dir", "--git-common-dir"]
+    try:
+        result = subprocess.run(argv, capture_output=True, text=True, check=False)  # noqa: S603
+    except OSError:
+        return None
+    lines = result.stdout.splitlines()
+    if result.returncode != 0 or len(lines) != 2:
+        return None
+    gitdir, common = Path(lines[0]).resolve(), (target / lines[1]).resolve()
+    if gitdir == common or common.name != ".git":
+        return None
+    return common.parent
+
+
+def plane_like(name, entry):
+    """Whether an MCP server entry is a Plane server, by its name or by what it runs."""
+    text = json.dumps(entry, default=str).lower()
+    marks = ("plane.so", "plane.sh", "plane_toolchain", "plane-mcp")
+    return "plane" in name.lower() or any(mark in text for mark in marks)
+
+
+def servers_in(path):
+    """{name: entry} of the MCP servers a client config file registers; {} when absent."""
+    text = read(path)
+    if text is None:
+        return {}
+    if path.suffix == ".toml":
+        servers = tomllib.loads(text).get("mcp_servers")
+    else:
+        servers = load(text).get("mcpServers")
+    return servers if isinstance(servers, dict) else {}
+
+
+def installation_findings(target):
+    """Findings about the receipt, the managed files and the platform skill."""
+    if not (target / RECEIPT).exists():
+        if (target / ".plane/plane.sh").exists():
+            return [
+                (
+                    "problem",
+                    ".plane/plane.sh exists without .plane/install.json, so this installation "
+                    "cannot be updated or reverted. Remove the Plane files by hand, then run apply.",
+                )
+            ]
+        return [("problem", "No Plane installation found; run apply.")]
+    try:
+        _, receipt, _ = installed_receipt(target)
+    except (ValueError, OSError) as error:
+        return [("problem", f"{RECEIPT}: {error}.")]
+    found = []
+    for rel, entry in receipt["entries"].items():
+        try:
+            reverted(target, {**receipt, "entries": {rel: entry}})
+        except ValueError as error:
+            found.append(("problem", f"{error}; revert refuses until the text is restored."))
+    found += [("problem", note) for note in outdated(target, receipt)]
+    if receipt.get("skills") != "uninstalled":
+        try:
+            wanted = skill_paths(target, platform_skill(receipt)[1])
+        except ValueError as error:
+            found.append(("problem", str(error)))
+            wanted = []
+        found += [
+            ("problem", f"{rel}: Plane skill not installed; run '.plane/plane.sh skills install'.")
+            for rel in wanted
+            if rel not in receipt["entries"]
+        ]
+    found += [
+        ("problem", f"{rel}: skill for the other platform loads here too. Remove its directory.")
+        for rel in stray_skills(target, receipt)
+    ]
+    return found
+
+
+def local_findings(target, env, installed):
+    """Findings about local.env layers, plaintext keys, the toolchain and the environment."""
+    found = []
+    main = main_checkout(target)
+    layers = [p for p in (main and main / "config/local.env", target / "config/local.env") if p]
+    values = {}
+    for path in layers:
+        if path.is_file():
+            values.update(env_values(path.read_text()))
+    legacy = target / ".plane/local.env"
+    if legacy.is_file() and (target / "config/local.env").is_file():
+        old = env_values(legacy.read_text())
+        differ = sorted(k for k, v in old.items() if k != "PLANE_API_KEY" and values.get(k) != v)
+        if differ:
+            found.append(
+                (
+                    "problem",
+                    ".plane/local.env is ignored because config/local.env exists, but it sets "
+                    f"{', '.join(differ)} differently. Move the values you want into "
+                    "config/local.env, then delete .plane/local.env.",
+                )
+            )
+        else:
+            found.append(
+                (
+                    "problem",
+                    ".plane/local.env is ignored because config/local.env exists, and it adds "
+                    "nothing. Delete it, or run doctor --fix.",
+                )
+            )
+    elif installed and not legacy.is_file() and not any(p.is_file() for p in layers):
+        found.append(
+            (
+                "problem",
+                "config/local.env is missing. Create it with PLANE_TOOLCHAIN, PLANE_WORKSPACE, "
+                "PLANE_PROJECT and PLANE_ENABLED, as docs/project-install.md describes.",
+            )
+        )
+    for rel in ("config/local.env", ".plane/local.env", ".env"):
+        path = target / rel
+        if path.is_file() and env_values(path.read_text()).get("PLANE_API_KEY"):
+            found.append(
+                (
+                    "problem",
+                    f"{rel} holds a plaintext PLANE_API_KEY. Move the key into "
+                    "config/plane.enc.env with sops, delete the line, and rotate the key if the "
+                    "file was ever shared.",
+                )
+            )
+    toolchain = env.get("PLANE_TOOLCHAIN") or values.get("PLANE_TOOLCHAIN")
+    if toolchain and not (Path(toolchain) / "src/plane_toolchain/session.py").is_file():
+        found.append(
+            ("problem", f"PLANE_TOOLCHAIN does not name a plane-toolchain checkout: {toolchain}")
+        )
+    names = (
+        "PLANE_TOOLCHAIN",
+        "PLANE_MCP_URL",
+        "PLANE_WORKSPACE",
+        "PLANE_PROJECT",
+        "PLANE_ENABLED",
+    )
+    found += [
+        (
+            "warning",
+            f"{name} is set in the environment and overrides a different value in "
+            "config/local.env. Unset it to use the project's value.",
+        )
+        for name in names
+        if name in env and name in values and env[name] != values[name]
+    ]
+    return found
+
+
+def project_server_findings(target):
+    """Findings about Plane servers registered beside, or switched off against, 'plane'."""
+    found = []
+    for rel in (".mcp.json", ".codex/config.toml", ".grok/config.toml", ".agents/mcp_config.json"):
+        try:
+            servers = servers_in(target / rel)
+        except (ValueError, tomllib.TOMLDecodeError):
+            found.append(("problem", f"{rel}: cannot be parsed, so its servers were not checked."))
+            continue
+        found += [
+            (
+                "problem",
+                f"{rel}: server '{name}' is a second Plane server beside 'plane', so agents see "
+                "two sets of Plane tools. Remove it.",
+            )
+            for name, entry in servers.items()
+            if name != "plane" and plane_like(name, entry)
+        ]
+    for rel in (".claude/settings.json", ".claude/settings.local.json"):
+        try:
+            disabled = load(read(target / rel)).get("disabledMcpjsonServers")
+        except ValueError:
+            continue
+        if isinstance(disabled, list) and "plane" in disabled:
+            found.append(
+                ("problem", f"{rel}: disabledMcpjsonServers turns off the plane server. Remove it.")
+            )
+    return found
+
+
+def user_findings(target, env, home):
+    """Findings about user-level servers and skills. Doctor reports these and never edits them."""
+    found = []
+    claude_dir = Path(env["CLAUDE_CONFIG_DIR"]) if env.get("CLAUDE_CONFIG_DIR") else None
+    try:
+        data = load(read((claude_dir or home) / ".claude.json"))
+    except (ValueError, OSError):
+        data = {}
+    servers = data.get("mcpServers")
+    found += [
+        (
+            "warning",
+            f"Claude Code user-scope server '{name}' is a Plane server that loads in every "
+            f"project. Remove it with: claude mcp remove {name} -s user",
+        )
+        for name, entry in (servers if isinstance(servers, dict) else {}).items()
+        if plane_like(name, entry)
+    ]
+    projects = data.get("projects")
+    local = projects.get(str(target)) if isinstance(projects, dict) else None
+    local = local if isinstance(local, dict) else {}
+    servers = local.get("mcpServers")
+    for name, entry in (servers if isinstance(servers, dict) else {}).items():
+        if name == "plane":
+            found.append(
+                (
+                    "problem",
+                    "Claude Code local-scope server 'plane' replaces this project's .mcp.json "
+                    "entry. Remove it in this project with: claude mcp remove plane -s local",
+                )
+            )
+        elif plane_like(name, entry):
+            found.append(
+                (
+                    "warning",
+                    f"Claude Code local-scope server '{name}' is a second Plane server here. "
+                    f"Remove it in this project with: claude mcp remove {name} -s local",
+                )
+            )
+    disabled = local.get("disabledMcpjsonServers")
+    if isinstance(disabled, list) and "plane" in disabled:
+        found.append(
+            (
+                "problem",
+                "Claude Code has turned off this project's plane server. Turn it on again "
+                "with /mcp, or run: claude mcp reset-project-choices",
+            )
+        )
+    codex_home = Path(env["CODEX_HOME"]) if env.get("CODEX_HOME") else home / ".codex"
+    try:
+        servers = servers_in(codex_home / "config.toml")
+    except (ValueError, OSError, tomllib.TOMLDecodeError):
+        servers = {}
+    found += [
+        (
+            "warning",
+            f"Codex user-level server '{name}' is a Plane server that loads in every project. "
+            f"Remove it with: codex mcp remove {name}",
+        )
+        for name, entry in servers.items()
+        if plane_like(name, entry)
+    ]
+    for skills_dir in (
+        (claude_dir or home / ".claude") / "skills",
+        home / ".agents/skills",
+        codex_home / "skills",
+    ):
+        if skills_dir.is_dir():
+            found += [
+                (
+                    "warning",
+                    f"User-level skill {path} loads in every project and can contradict this "
+                    "project's Plane skill. Remove that directory.",
+                )
+                for path in sorted(skills_dir.iterdir())
+                if path.name.startswith("plane") and (path / "SKILL.md").is_file()
+            ]
+    return found
+
+
+def redundant_legacy(target):
+    """.plane/local.env when config/local.env makes it unused and it holds nothing else."""
+    legacy, config = target / ".plane/local.env", target / "config/local.env"
+    if legacy.is_symlink() or not legacy.is_file() or not config.is_file():
+        return None
+    old, new = env_values(legacy.read_text()), env_values(config.read_text())
+    if "PLANE_API_KEY" in old or any(new.get(k) != v for k, v in old.items()):
+        return None
+    return legacy
+
+
+def doctor(target, fix=False, env=None, home=None):
+    """Report conflicting Plane configuration; return 1 while a problem remains, else 0.
+
+    A problem breaks Plane work or makes it unpredictable; a warning is a likely surprise the
+    owner may have chosen. Secret values are never shown. --fix applies only repairs inside the
+    project that lose nothing: update refreshes stale installed files, and an unused
+    .plane/local.env that holds no other value is deleted. User-level files are never changed."""
+    target = target.resolve(strict=True)
+    env = os.environ if env is None else env
+    home = Path.home() if home is None else home
+    if fix:
+        try:
+            receipt = installed_receipt(target)[1]
+        except (ValueError, OSError):
+            receipt = None
+        if receipt is not None and outdated(target, receipt):
+            update(target)
+        legacy = redundant_legacy(target)
+        if legacy is not None:
+            legacy.unlink()
+            print("Removed .plane/local.env, which config/local.env made unused.")
+    installation = installation_findings(target)
+    installed = (target / RECEIPT).exists()
+    findings = (
+        installation
+        + local_findings(target, env, installed)
+        + project_server_findings(target)
+        + user_findings(target, env, home)
+    )
+    for level, message in findings:
+        print(f"{level}: {message}")
+    problems = sum(level == "problem" for level, _ in findings)
+    if findings:
+        print(f"{problems} problem(s), {len(findings) - problems} warning(s).")
+    else:
+        print("No conflicting Plane configuration found.")
+    return 1 if problems else 0
 
 
 KEY_FILE = "config/plane.enc.env"
@@ -1522,7 +1969,19 @@ def remove_created_key(target, receipt):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("operation", choices=["apply", "update", "revert", "label"])
+    parser.add_argument(
+        "operation",
+        choices=[
+            "apply",
+            "update",
+            "revert",
+            "label",
+            "doctor",
+            "skills-install",
+            "skills-uninstall",
+            "skills-update",
+        ],
+    )
     parser.add_argument("target", type=Path, help="target project checkout")
     parser.add_argument(
         "--platform",
@@ -1541,6 +2000,11 @@ def main(argv=None):
         "--no-key-prompt",
         action="store_true",
         help="apply only: never ask for the Plane API key",
+    )
+    parser.add_argument(
+        "--fix",
+        action="store_true",
+        help="doctor only: apply the repairs inside the project that lose nothing",
     )
     args = parser.parse_args(argv)
     try:
@@ -1564,6 +2028,10 @@ def main(argv=None):
             update(args.target)
         elif args.operation == "label":
             label(args.target)
+        elif args.operation == "doctor":
+            sys.exit(doctor(args.target, fix=args.fix))
+        elif args.operation.startswith("skills-"):
+            skills(args.target, args.operation.removeprefix("skills-"))
         else:
             revert(args.target)
     except (ValueError, OSError) as error:
