@@ -1,0 +1,29 @@
+.agents/skills/documentation-writer/SKILL.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-46
+.claude/skills/writing-for-agents
+  s_3dd2ceea83d7fd::t_b0c244e23eeae7 1
+.claude/skills/documentation-writer
+  s_3dd2ceea83d7fd::t_64082750910174 1
+.agents/skills/writing-for-agents/SKILL.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-82
+.agents/skills/writing-for-agents/agents/openai.yaml
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-3
+.agents/skills/writing-for-agents/SKILL-MECHANICS.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c428c69db61e340646a2bb6167c1704e17d1ce95",
+  "prompts": {},
+  "sessions": {
+    "s_3dd2ceea83d7fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "37719ba0-525d-41aa-93d6-2d2c4a1c2542",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
