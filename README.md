@@ -24,7 +24,7 @@ unzip plane-mcp-cloud-*.zip -d ~/.local/share   # keep this directory; the insta
 sh ~/.local/share/plane-mcp-cloud-v*/apply.sh /path/to/your/project
 ```
 
-Keep the extracted toolchain outside your projects, as above. The installed shim refuses to run a toolchain that lies inside the project, so a pull request cannot point it at code in the repository.
+Keep the extracted toolchain outside your projects, as above. The installed shim refuses to run a toolchain that lies inside the project, so a pull request cannot point it at code in the repository. When `PLANE_TOOLCHAIN` is not set, the shim looks in `~/.local/share/plane-toolchain`, then the newest `~/.local/share/plane-mcp-*-v<version>`, then `~/Projects/plane-toolchain` and `~/src/plane-toolchain`. [Project install](docs/project-install.md#toolchain-location) describes the search.
 
 The installer is safe to review and to undo. It writes these changes into your project:
 

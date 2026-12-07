@@ -195,7 +195,18 @@ Revert never deletes the label, because work items may still use it. It drops th
 
 The shim sets `PLANE_CONFIG_ROOT` to the target project. The session reader then reads `PLANE_ENABLED`, `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` only from the target's `config/local.env`; exported values still take precedence. It does not read the target's `.env` or its other `config/` files. The agent's MCP client needs no key of its own, because `.plane/plane.sh mcp` resolves `PLANE_API_KEY` as described above. Owner tasks that call Plane (`owner:project:label`) take `PLANE_API_KEY` from the environment, as described in [configuration](configuration.md).
 
+## Toolchain location
+
 `PLANE_TOOLCHAIN` in `config/local.env`, or exported, locates this checkout. The shim drops a trailing ` # comment` and one pair of single or double quotes around it. Unlike the session reader, it does not trim spaces around the value. Apply writes the path relative to the project, for example `../plane-toolchain`, so the file names no absolute path and keeps working when the project and the toolchain move together. The shim and doctor resolve a relative value against the checkout whose `local.env` holds it, so a linked worktree that reads the main checkout's file still finds the toolchain. An exported relative value is resolved against the project. An absolute value from an older install still works. The toolchain is deployed outside every project, for example as `~/src/plane-toolchain` or a sibling checkout, and the shim enforces that. It reads `PLANE_TOOLCHAIN` only from a regular `local.env` that git does not track, so a symlinked or committed `local.env` is ignored. It refuses a toolchain whose real path lies inside the project or its main checkout, whether the value came from `local.env` or the environment, and says so. A pull request therefore cannot point the shim, which may decrypt your API key, at code inside the repository. The only exception is the plane-toolchain checkout itself, which runs `templates/project/plane.sh` in place as its own launcher.
+
+When `PLANE_TOOLCHAIN` is neither exported nor set in an untracked `local.env`, the shim searches the usual deployment locations in this order and uses the first that holds a toolchain:
+
+1. `${XDG_DATA_HOME:-$HOME/.local/share}/plane-toolchain`.
+2. The newest extracted release archive in that directory, named `plane-mcp-<platform>-v<version>`, where the README's install steps unzip it. Versions are compared numerically, so `v0.10.0` is newer than `v0.9.1`.
+3. `$HOME/Projects/plane-toolchain`.
+4. `$HOME/src/plane-toolchain`.
+
+The inside-the-project rule applies to these locations too. When none of them holds a toolchain, the error names every location searched.
 
 `.plane/plane.sh prompt` prints one line, `source '<toolchain>/scripts/plane-prompt.zsh' '<project>' '<toolchain>'`, for a zsh hook that shows `[Plane:<state>]` in the prompt. Run it as `eval "$(.plane/plane.sh prompt)"` (for example in a mise `hooks.enter` script), in place of a local copy of the script. The state is the project's, and the script's cache re-reads it when the project's `config/local.env`, `config/plane.enc.env`, `.env` or the deprecated `.plane/local.env` changes, or after 30 seconds. Each word is single-quoted, with an embedded `'` written as `'\''`, so a path containing spaces, quotes, `^`, `#` or `~` is read literally even with `extendedglob` set. The command exits 1 with a message when the toolchain is not found. Removing the hook is `_plane_toolchain_prompt_remove`.
 
