@@ -68,16 +68,17 @@ Install mise, review mise.toml, then run these commands from the extracted direc
 Open Claude or Codex in that directory to use its project registration. To start the
 same server directly:
 
-    mise exec -- uv run --locked python -m plane_toolchain.facade
+    mise exec -- bash templates/project/plane.sh mcp
 
 Set the checkout switch, workspace and hosted API-key endpoint as described in
-docs/configuration.md. Supply PLANE_API_KEY in the launching process environment.
+docs/configuration.md. The launcher takes PLANE_API_KEY from the environment, or
+decrypts it with sops from config/plane.enc.env.
 See docs/facade.md for the verb reference and hosted contract check.
 INSTALL
 )
 git archive --format=zip --prefix="$name/" --add-virtual-file="$name/INSTALL.md:$install" \
   -o "$staging/$name.zip" "$revision" "${runtime[@]}" .mcp.json .codex/config.toml \
-  docs/configuration.md docs/cli.md docs/facade.md
+  templates/project/plane.sh docs/configuration.md docs/cli.md docs/facade.md
 
 # Secrets must never ship: refuse any archive that lists an env or key file.
 for archive in "$staging/"*.zip; do

@@ -66,7 +66,7 @@ mise run check
 mise run plane:status
 ```
 
-Follow [configuration](docs/configuration.md) before enabling remote access. Status reports the checkout switch; it does not claim the server is reachable. The prompt hook requires an activated mise zsh shell. Session hooks take effect in new client sessions.
+Follow [configuration](docs/configuration.md) before enabling remote access. Status reports the checkout switch; it does not claim the server is reachable. Claude Code and Codex sessions opened in the clone start the Plane MCP server through `templates/project/plane.sh mcp`, which finds `PLANE_API_KEY` in the same way as an installed project: from the environment, or from `config/plane.enc.env` decrypted with sops. The prompt hook requires an activated mise zsh shell. Session hooks take effect in new client sessions.
 
 ## Install into another project from a clone
 

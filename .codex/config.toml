@@ -1,4 +1,4 @@
 [mcp_servers.plane]
 command = "mise"
-args = ["exec", "--", "uv", "run", "--locked", "python", "-m", "plane_toolchain.facade"]
-env_vars = ["PLANE_API_KEY", "PLANE_ENABLED", "PLANE_MCP_URL", "PLANE_WORKSPACE", "PLANE_PROJECT", "PLANE_CONFIG_ROOT"]
+args = ["exec", "--", "bash", "-c", "exec bash \"$PLANE_TOOLCHAIN/templates/project/plane.sh\" mcp"]
+env_vars = ["PLANE_API_KEY", "PLANE_ENABLED", "PLANE_MCP_URL", "PLANE_WORKSPACE", "PLANE_PROJECT", "PLANE_TOOLCHAIN", "SOPS_AGE_KEY", "SOPS_AGE_KEY_FILE", "XDG_CONFIG_HOME"]

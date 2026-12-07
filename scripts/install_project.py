@@ -120,6 +120,8 @@ KNOWN_SKILL_SHA256 = {
 # First run test_current_shim_is_line_safe and the whitespace-guard tests on that template: a
 # digest is only safe to record if `shim_is_line_safe` is True for it.
 KNOWN_SHIM_SHA256 = {
+    # Shim before it could run in place as the toolchain checkout's own launcher (PTC-214).
+    "d09dd4abb03946afcd8df8735c01283003413aabfeed09b0e24f675681007efa",
     # Shim before the mcp and cli subcommands returned (PTC-199).
     "8ce63ed6b77567cf6d17243e43514cabab03d26f1a12fceb9bd155d5d40e8785",
     # PTC-48 shim (before the worktree fallback), as committed.

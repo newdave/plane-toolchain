@@ -3,11 +3,18 @@
 # Usage: .plane/plane.sh mcp|cli|session|status|prompt|enable|disable
 set +x
 set -euo pipefail
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-export PLANE_CONFIG_ROOT="$root"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+root="$(cd "$here/.." && pwd)"
 # Exported PLANE_TOOLCHAIN wins; otherwise read the literal line from ignored config/local.env
 # (or, until it is moved, .plane/local.env, read first so config/local.env overrides it).
 toolchain="${PLANE_TOOLCHAIN:-}"
+# The toolchain checkout runs this template in place as its own launcher. That checkout is then
+# both the project and the toolchain. An installed copy always lives in .plane/, never here.
+if [[ "$here" == */templates/project && -f "$here/../../src/plane_toolchain/session.py" ]]; then
+  root="$(cd "$here/../.." && pwd)"
+  toolchain="${toolchain:-$root}"
+fi
+export PLANE_CONFIG_ROOT="$root"
 # In a linked worktree the main checkout's file is read first (in place, never copied);
 # the worktree's own file overrides it. Symlinks and a non-".git" common dir get no fallback.
 files=()

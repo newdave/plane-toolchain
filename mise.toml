@@ -9,6 +9,9 @@ shfmt = "3.15.0"
 [env]
 # uv follows the mise interpreter, so .venv matches CI; one pin, updated by Renovate
 UV_PYTHON = { value = "{{ tools.python.version }}", tools = true }
+# This checkout is the toolchain. The MCP registrations start the launcher from here, so they
+# work from any subdirectory, in a linked worktree and in the extracted stdio release.
+PLANE_TOOLCHAIN = "{{config_root}}"
 
 [hooks.enter]
 shell = "zsh"

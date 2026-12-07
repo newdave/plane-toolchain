@@ -57,7 +57,9 @@ def test_release_archives_install_or_launch_from_extracted_files(tmp_path, monke
                 tomllib.loads((bundle / ".codex/config.toml").read_text())["mcp_servers"]["plane"],
             ):
                 assert config["command"]
-                assert "plane_toolchain.facade" in " ".join(config.get("args", []))
+                # The registration starts the shipped launcher, which then starts the facade.
+                assert "templates/project/plane.sh" in " ".join(config.get("args", []))
+            assert (bundle / "templates/project/plane.sh").is_file()
             assert asyncio.run(asyncio.wait_for(list_packaged_tools(bundle), timeout=30)) == {
                 "task",
                 "page",
