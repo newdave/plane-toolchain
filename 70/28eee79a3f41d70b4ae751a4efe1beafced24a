@@ -1,0 +1,23 @@
+docs/facade.md
+  s_3dd2ceea83d7fd::t_314cbd9a6eae39 15-26
+docs/cli.md
+  s_3dd2ceea83d7fd::t_314cbd9a6eae39 15-31
+README.md
+  s_3dd2ceea83d7fd::t_314cbd9a6eae39 104-116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7028eee79a3f41d70b4ae751a4efe1beafced24a",
+  "prompts": {},
+  "sessions": {
+    "s_3dd2ceea83d7fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "37719ba0-525d-41aa-93d6-2d2c4a1c2542",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
