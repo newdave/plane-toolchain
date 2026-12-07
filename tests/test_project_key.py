@@ -32,8 +32,19 @@ tail -c +5 "$file"
     "uv": """#!/bin/sh
 printf %s "$PLANE_API_KEY" >"$FAKE_DIR/child-key"
 printf '%s\\n' "$*" >"$FAKE_DIR/child-argv"
+pwd -P >"$FAKE_DIR/child-cwd"
+printf %s "$PLANE_CONFIG_ROOT" >"$FAKE_DIR/child-root"
 """,
 }
+
+
+def make_fakes(tmp_path):
+    fake = tmp_path / "fake"
+    fake.mkdir()
+    for name, body in FAKES.items():
+        (fake / name).write_text(body)
+        (fake / name).chmod(fake.stat().st_mode | stat.S_IXUSR)
+    return fake
 
 
 @pytest.fixture
@@ -41,12 +52,7 @@ def project(tmp_path):
     target = tmp_path / "project"
     target.mkdir()
     installer["apply"](target)
-    fake = tmp_path / "fake"
-    fake.mkdir()
-    for name, body in FAKES.items():
-        (fake / name).write_text(body)
-        (fake / name).chmod(fake.stat().st_mode | stat.S_IXUSR)
-    return target, fake
+    return target, make_fakes(tmp_path)
 
 
 def run(project, *args, **extra):
@@ -214,3 +220,63 @@ def test_the_shim_has_no_secret_store_or_key_subcommand():
     text = (ROOT / "templates/project/plane.sh").read_text()
     for word in ("security ", "secret-tool", "pbpaste", "xclip", "keychain", "key set"):
         assert word not in text
+
+
+def toolchain_checkout(where):
+    """A tree shaped like a toolchain checkout, holding the current launcher template."""
+    launcher = where / "templates/project/plane.sh"
+    launcher.parent.mkdir(parents=True)
+    launcher.write_text((ROOT / "templates/project/plane.sh").read_text())
+    session = where / "src/plane_toolchain/session.py"
+    session.parent.mkdir(parents=True)
+    session.write_text("print('enabled')\n")
+    return launcher
+
+
+def launch(fake, script, *args, **extra):
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("PLANE_", "SOPS_", "XDG_"))}
+    env.update(PATH=f"{fake}:{os.environ['PATH']}", FAKE_DIR=str(fake), HOME=str(fake / "home"))
+    env.update(extra)
+    return subprocess.run(  # noqa: S603
+        ["bash", str(script), *args],  # noqa: S607
+        env=env,
+        cwd=fake,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_the_template_run_in_place_treats_its_toolchain_checkout_as_the_project(tmp_path):
+    # This repository registers `templates/project/plane.sh mcp` for itself; it is not installed.
+    checkout = tmp_path / "toolchain"
+    launcher = toolchain_checkout(checkout)
+    fake = make_fakes(tmp_path)
+    age(fake)
+    enc(checkout / "config/plane.enc.env", f"PLANE_API_KEY={OTHER}\n")
+    result = launch(fake, launcher, "mcp")
+    assert result.returncode == 0, result.stderr
+    assert (fake / "child-key").read_text() == OTHER
+    assert calls(fake) == [str(checkout / "config/plane.enc.env")]
+    assert Path((fake / "child-cwd").read_text().strip()) == checkout.resolve()
+    assert Path((fake / "child-root").read_text()) == checkout.resolve()
+    assert "plane_toolchain.facade" in (fake / "child-argv").read_text()
+    assert OTHER not in result.stdout + result.stderr
+
+
+def test_an_installed_project_inside_a_toolchain_checkout_keeps_its_own_root(tmp_path):
+    checkout = tmp_path / "toolchain"
+    toolchain_checkout(checkout)
+    target = checkout / "project"
+    target.mkdir()
+    installer["apply"](target)
+    fake = make_fakes(tmp_path)
+    age(fake)
+    enc(target / "config/plane.enc.env", f"PLANE_API_KEY={OTHER}\n")
+    result = launch(
+        fake, target / ".plane/plane.sh", "mcp", PLANE_TOOLCHAIN=str(ROOT), PLANE_ENABLED="true"
+    )
+    assert result.returncode == 0, result.stderr
+    assert (fake / "child-key").read_text() == OTHER
+    assert Path((fake / "child-root").read_text()) == target.resolve()
+    assert Path((fake / "child-cwd").read_text().strip()) == ROOT.resolve()
