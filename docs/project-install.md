@@ -93,7 +93,48 @@ Run `update` to bring an installation made by an earlier version up to date with
 
 For each file in the receipt, update compares the installed content with every version this installer has written. A file that equals an earlier version is replaced with the current one. A file that already equals the current version is left alone. A file that matches no known version, because you edited it, is left unchanged and named in the output, together with the route to refresh it: restore the installed text or remove your edits, or run revert and then apply again. Update also installs files that the current version adds and the old installation lacks, such as the Grok Build and Antigravity entries, and records them in the receipt.
 
-Update keeps the receipt's record of the original project, so a later `revert` still restores your project exactly as it was before the first apply. It never reads or changes `config/local.env` or `config/plane.enc.env`, and it never asks for a key. Running it a second time changes nothing and says so. It stops without writing when there is no receipt or an apply or revert was interrupted. Update does not add a missing `plane` pre-approval to `.claude/settings.json`; the report names it, and revert then apply adds it.
+Update keeps the receipt's record of the original project, so a later `revert` still restores your project exactly as it was before the first apply. It never reads or changes `config/local.env` or `config/plane.enc.env`, and it never asks for a key. Running it a second time changes nothing and says so. It stops without writing when there is no receipt or an apply or revert was interrupted. Update does not add a missing `plane` pre-approval to `.claude/settings.json`; the report names it, and revert then apply adds it. Update also leaves out the skill after `skills uninstall`, described below.
+
+## Managing the Plane skill
+
+The installed shim manages the platform skill of an existing installation:
+
+```sh
+bash .plane/plane.sh skills install    # add the skill, or restore a copy that was deleted
+bash .plane/plane.sh skills uninstall  # remove the skill
+bash .plane/plane.sh skills update     # refresh the skill to the current version
+```
+
+The skill follows the platform recorded in `.plane/install.json`: `plane-tasks` for Plane Cloud and `plane-tasks-selfhosted` for self-hosted Plane. It goes to `.claude/skills/<name>/SKILL.md` for Claude Code and `.agents/skills/<name>/SKILL.md` for the other clients, or to a single shared copy when one skills directory is a symlink to the other, exactly as apply places it.
+
+Each command records what it does in the receipt, so `revert` still restores the project exactly. `install` refuses to overwrite a skill file that the receipt does not record and names it instead. `uninstall` deletes only copies that still match a version the installer wrote, names any copy you have edited and leaves it in place, and records the choice so that a later `update` does not add the skill back. Running `install` again clears that choice. `update` refreshes copies that match an earlier version and names any copy you have edited. Every command is safe to repeat. All three stop without writing when there is no receipt or an apply or revert was interrupted. Restart the client after a change so it loads the new skill list.
+
+## Diagnosing conflicting configuration
+
+Run `bash .plane/plane.sh doctor` in an installed project, or `python3 scripts/install_project.py doctor /path/to/project` from a checkout, to find Plane configuration that conflicts with the project's own. The doctor reads files only, makes no network call and never prints a secret value. It prints one line per finding with the step that repairs it, then a count. It exits with status 1 when a problem remains and 0 otherwise.
+
+A problem is something that makes Plane work fail or behave unpredictably in this project:
+
+- The receipt is missing, invalid or records an interrupted apply or revert, or `.plane/plane.sh` exists without a receipt.
+- An installed file was edited or removed since installation, so revert would refuse it, or an installed file is an earlier version that update can refresh.
+- The platform skill is missing, or the skill for the other platform is also present, so the agent loads two contradictory sets of instructions.
+- `.plane/local.env` still exists beside `config/local.env`, which makes it unused. When it sets values that differ, the doctor names them so that you can move what you want before you delete the file.
+- `config/local.env` is missing.
+- `config/local.env`, `.plane/local.env` or `.env` holds a plaintext `PLANE_API_KEY`.
+- `PLANE_TOOLCHAIN` does not name a plane-toolchain checkout.
+- A project MCP file (`.mcp.json`, `.codex/config.toml`, `.grok/config.toml` or `.agents/mcp_config.json`) registers a second Plane server beside `plane`, so agents see two sets of Plane tools.
+- `.claude/settings.json` or `.claude/settings.local.json` lists `plane` in `disabledMcpjsonServers`.
+- Claude Code has a local-scope `plane` server for this project, which replaces the `.mcp.json` entry, or has recorded a choice to turn the project's `plane` server off.
+
+A warning is a likely surprise that you may have chosen on purpose, so it does not change the exit status:
+
+- An environment variable such as `PLANE_WORKSPACE` or `PLANE_TOOLCHAIN` overrides a different value in `config/local.env`.
+- A Plane server is registered at user level for Claude Code (`~/.claude.json`) or Codex (`~/.codex/config.toml`), or as a second local-scope server for this project. A user-level server loads in every project beside the project's own registration.
+- A skill whose name starts with `plane` sits in `~/.claude/skills`, `~/.agents/skills` or `~/.codex/skills`, where it loads in every project. The doctor honours `CLAUDE_CONFIG_DIR` and `CODEX_HOME`.
+
+A server counts as a Plane server when its name contains `plane`, or when it points at `plane.so`, runs a `plane.sh` shim, or runs the `plane_toolchain` or `plane-mcp` modules.
+
+`doctor --fix` first applies the repairs that lose nothing and stay inside the project, then reports what remains. It runs `update` when an installed file is an earlier version, and it deletes `.plane/local.env` when `config/local.env` makes it unused and every value in it already matches `config/local.env`. It never deletes a file that holds a key or a different value, never edits a file you changed, and never changes user-level configuration. For user-level findings it prints the command to run yourself, such as `claude mcp remove <name> -s user` or `codex mcp remove <name>`.
 
 ## What apply changes
 

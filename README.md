@@ -90,6 +90,21 @@ sh ~/.local/share/plane-mcp-cloud-vX.Y.Z/update.sh /path/to/your/project
 
 From a clone, run `mise run owner:project:update -- /path/to/your/project` or `python3 scripts/install_project.py update /path/to/your/project` instead. The update replaces every installed file that still matches an earlier version, adds files that the new version introduces, and leaves any file you have edited unchanged and names it. It never changes your local settings or your saved API key. A later revert still restores the project exactly as it was before the first install.
 
+## Diagnose conflicting Plane configuration
+
+A project can pick up more than one Plane configuration: a second Plane MCP server, a user-level Plane server or skill that loads in every project, both the Cloud and the self-hosted skill, an old `.plane/local.env` beside `config/local.env`, or environment variables that override the project's values. Run the doctor in the project to list them:
+
+```sh
+bash .plane/plane.sh doctor        # report problems and warnings
+bash .plane/plane.sh doctor --fix  # also apply the repairs that lose nothing
+```
+
+Each finding names the file and the exact step that repairs it. The command exits with status 1 while a problem remains. A warning, such as a user-level Plane server, does not change the exit status, because you may have chosen it on purpose. The doctor never changes files outside the project and never prints secret values. See [Diagnosing conflicting configuration](docs/project-install.md#diagnosing-conflicting-configuration).
+
+## Manage the Plane skill
+
+The installer adds the skill that suits the project's platform: `plane-tasks` for Plane Cloud, or `plane-tasks-selfhosted` for self-hosted Plane. Run `bash .plane/plane.sh skills install`, `skills uninstall` or `skills update` in the project to add it, remove it, or refresh it to the version of the plane-toolchain checkout the project uses. See [Managing the Plane skill](docs/project-install.md#managing-the-plane-skill).
+
 ## What it provides
 
 - **Plane CLI:** task, comment, Page and relation commands over the hosted MCP server. Reads return Markdown and only the fields asked for. Writes accept Markdown, check the task description layout and confirm what was stored. Lifecycle verbs (`task start`, `pause`, `block`, `unblock`, `finish`) apply the state, date and label rules, and `measure` reports payload sizes without writing. Run it with `mise run plane:cli -- <command>`. See [Plane CLI](docs/cli.md).
