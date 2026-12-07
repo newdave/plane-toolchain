@@ -1,0 +1,31 @@
+.codex/config.toml
+  s_f0610850bdf604::t_54502a3db1f135 3
+tests/test_facade.py
+  s_f0610850bdf604::t_4e2c0174ffb111 394-396,399
+tests/test_release_archives.py
+  s_f0610850bdf604::t_832d41a88c176a 60-62
+docs/configuration.md
+  s_f0610850bdf604::t_f103a7f1148900 50
+.mcp.json
+  s_f0610850bdf604::t_eb8584147bd361 11
+scripts/build-release-archives.sh
+  s_f0610850bdf604::t_fa6c22e68f9c38 71,74-75,81
+mise.toml
+  s_f0610850bdf604::t_a4c6060f08e739 12-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c6541a283dc2574eae224f321bd01c282a0a6522",
+  "prompts": {},
+  "sessions": {
+    "s_f0610850bdf604": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0425c8eb-fc90-4534-8370-906b5fec570d",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
