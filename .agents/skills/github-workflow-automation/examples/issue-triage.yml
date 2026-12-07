@@ -1,0 +1,26 @@
+name: Issue triage
+on:
+  issues:
+    types: [opened]
+permissions: {}
+concurrency:
+  group: issue-triage-${{ github.event.issue.number }}
+  cancel-in-progress: false
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const title = context.payload.issue.title.toLowerCase();
+            const labels = title.startsWith('bug:') ? ['bug']
+              : title.startsWith('feature:') ? ['enhancement'] : [];
+            if (labels.length) {
+              await github.rest.issues.addLabels({
+                ...context.repo, issue_number: context.issue.number, labels
+              });
+            }

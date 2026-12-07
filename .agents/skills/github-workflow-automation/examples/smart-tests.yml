@@ -1,0 +1,56 @@
+name: Selected tests
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: selected-tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      suites: ${{ steps.select.outputs.suites }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: select
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          git diff --name-only "$BASE_SHA" "$HEAD_SHA" > changed.txt
+          suites=$(jq -Rsc '
+            split("\n") | map(select(length > 0)) |
+            if any(.[]; test("^((src|tests)/(api|frontend|database)/|docs/)") | not) then ["all"]
+            else [
+              (if any(.[]; startswith("src/api/") or startswith("tests/api/")) then "api" else empty end),
+              (if any(.[]; startswith("src/frontend/") or startswith("tests/frontend/")) then "frontend" else empty end),
+              (if any(.[]; startswith("src/database/") or startswith("tests/database/")) then "database", "api" else empty end)
+            ] | unique | if length == 0 then ["all"] else . end end
+          ' changed.txt)
+          printf 'suites=%s\n' "$suites" >> "$GITHUB_OUTPUT"
+  test:
+    needs: select
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        suite: ${{ fromJSON(needs.select.outputs.suites) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: npm ci
+      - env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          case "$SUITE" in
+            all) npm test ;;
+            api|frontend|database) npm test -- --suite "$SUITE" ;;
+            *) exit 1 ;;
+          esac
