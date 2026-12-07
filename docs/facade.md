@@ -1,6 +1,6 @@
 # Local Plane facade
 
-This project's client registrations launch `python -m plane_toolchain.facade` through mise and uv. The five stdio tools share the existing CLI implementations. Task descriptions, Page bodies and comments use the shared Markdown converter. Metadata remains structured JSON.
+This project's client registrations run `templates/project/plane.sh mcp` through mise. The launcher finds `PLANE_API_KEY` in the environment or decrypts it with sops, and then starts `python -m plane_toolchain.facade` with uv. The five stdio tools share the existing CLI implementations. Task descriptions, Page bodies and comments use the shared Markdown converter. Metadata remains structured JSON.
 
 | Tool | Actions |
 | --- | --- |
