@@ -124,6 +124,8 @@ KNOWN_SKILL_SHA256 = {
 KNOWN_SHIM_SHA256 = {
     # Shim before a relative PLANE_TOOLCHAIN was resolved against its local.env (PTC-220).
     "f2c82108546e283659d8648ae7e44903a93e324db78ac3583509c71a8141658e",
+    # Shim before it refused a toolchain inside the project (PTC-221).
+    "845e9721677c7e558b250494e8994537d9a526d6f90f7f84c233992594739d58",
     # Shim before the doctor and skills subcommands (PTC-217, PTC-218).
     "06e35aa39cf39e63486edf24ae0cdebb36f50af9534c146d6f453f6895fdc732",
     # Shim before it could run in place as the toolchain checkout's own launcher (PTC-214).
@@ -1579,6 +1581,19 @@ def installation_findings(target):
     return found
 
 
+def tracked(target, rel):
+    """Whether git tracks rel in the checkout at target; False outside a git checkout."""
+    try:
+        result = subprocess.run(  # noqa: S603 - fixed argv
+            ["git", "-C", str(target), "ls-files", "--error-unmatch", "--", rel],  # noqa: S607
+            capture_output=True,
+            check=False,
+        )
+    except OSError:
+        return False
+    return result.returncode == 0
+
+
 def local_findings(target, env, installed):
     """Findings about local.env layers, plaintext keys, the toolchain and the environment."""
     found = []
@@ -1639,6 +1654,35 @@ def local_findings(target, env, installed):
         found.append(
             ("problem", f"PLANE_TOOLCHAIN does not name a plane-toolchain checkout: {toolchain}")
         )
+    elif toolchain:
+        real = (base / toolchain).resolve()
+        owners = [target.resolve(), *([main.resolve()] if main else [])]
+        if any(real == owner or real.is_relative_to(owner) for owner in owners):
+            found.append(
+                (
+                    "problem",
+                    f"PLANE_TOOLCHAIN resolves inside the project ({toolchain}), so the shim "
+                    "refuses it. Deploy plane-toolchain outside the project and point "
+                    "PLANE_TOOLCHAIN there.",
+                )
+            )
+    for rel in ("config/local.env", ".plane/local.env"):
+        path = target / rel
+        if path.is_symlink():
+            found.append(
+                (
+                    "problem",
+                    f"{rel} is a symlink, so the shim ignores it. Replace it with a regular file.",
+                )
+            )
+        elif path.is_file() and tracked(target, rel):
+            found.append(
+                (
+                    "problem",
+                    f"{rel} is tracked by git, so the shim ignores it. Stop tracking it with: "
+                    f"git rm --cached {rel}",
+                )
+            )
     names = (
         "PLANE_TOOLCHAIN",
         "PLANE_MCP_URL",

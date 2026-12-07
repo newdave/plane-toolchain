@@ -24,6 +24,8 @@ unzip plane-mcp-cloud-*.zip -d ~/.local/share   # keep this directory; the insta
 sh ~/.local/share/plane-mcp-cloud-v*/apply.sh /path/to/your/project
 ```
 
+Keep the extracted toolchain outside your projects, as above. The installed shim refuses to run a toolchain that lies inside the project, so a pull request cannot point it at code in the repository.
+
 The installer is safe to review and to undo. It writes these changes into your project:
 
 - A `plane` entry that runs `bash .plane/plane.sh mcp` in `.mcp.json`, `.codex/config.toml`, `.grok/config.toml` and `.agents/mcp_config.json`.
