@@ -1,0 +1,19 @@
+CONTRIBUTING.md
+  s_3dd2ceea83d7fd::t_6548adb08c9cbc 31-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "dac9a40d216b186c9ea4ebbff303403ffc4c94a3",
+  "prompts": {},
+  "sessions": {
+    "s_3dd2ceea83d7fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "37719ba0-525d-41aa-93d6-2d2c4a1c2542",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
