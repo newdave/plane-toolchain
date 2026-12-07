@@ -1,0 +1,29 @@
+.agents/skills/project-memory/SKILL.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-27
+.agents/skills/process-backlog/SKILL.md
+  s_3dd2ceea83d7fd::t_65676cbb950f2c 1-59
+.agents/skills/plane-tasks
+  s_3dd2ceea83d7fd::t_01c7df3723e0e2 1
+.claude/skills/plane-tasks
+  s_3dd2ceea83d7fd::t_932c1d7079f27b 1
+.claude/skills/process-backlog
+  s_3dd2ceea83d7fd::t_fe93038d20b32d 1
+.claude/skills/project-memory
+  s_3dd2ceea83d7fd::t_c78dee9162be3c 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "be6bb56ece1423fb375e13c9ebf2361f3ab5f842",
+  "prompts": {},
+  "sessions": {
+    "s_3dd2ceea83d7fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "37719ba0-525d-41aa-93d6-2d2c4a1c2542",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
