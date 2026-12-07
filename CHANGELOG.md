@@ -85,6 +85,18 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.9.0](https://github.com/newdave/plane-toolchain/compare/v0.8.1...v0.9.0) (2026-12-07)
+
+
+### Added
+
+* **mcp:** register CodeGraph and pre-approve this repository's servers (PTC-215) ([#198](https://github.com/newdave/plane-toolchain/issues/198)) ([21e18c9](https://github.com/newdave/plane-toolchain/commit/21e18c9af3c6872b78b5443dc86d6e4ff14c2c49))
+
+
+### Documentation
+
+* make CodeGraph part of the project (PTC-215) ([#195](https://github.com/newdave/plane-toolchain/issues/195)) ([f86dcb2](https://github.com/newdave/plane-toolchain/commit/f86dcb20f50969d8c0f4c42b89cd006f5d240310))
+
 ## [0.8.1](https://github.com/newdave/plane-toolchain/compare/v0.8.0...v0.8.1) (2026-12-07)
 
 
