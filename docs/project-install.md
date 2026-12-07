@@ -17,7 +17,7 @@ Without mise, run `python3 /path/to/plane-toolchain/scripts/install_project.py a
 The installed `plane` MCP entry runs `bash .plane/plane.sh mcp`, which starts the toolchain's local stdio facade with `uv run --locked python -m plane_toolchain.facade` from the toolchain directory. The machine needs:
 
 - Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
-- The plane-toolchain directory, named by `PLANE_TOOLCHAIN` in `config/local.env`. Apply writes it.
+- The plane-toolchain directory, named by `PLANE_TOOLCHAIN` in `config/local.env`. Apply writes it as a path relative to the project.
 - A Plane API key, supplied as `PLANE_API_KEY` in the environment of the process that starts Plane: the MCP client's `env` setting, CI secrets, a container runtime or `sops exec-env`. The shim never stores it, and no shell profile edit is needed.
 
 mise is not required. The skill's shell form is `bash .plane/plane.sh cli <group> <action>`.
@@ -41,7 +41,7 @@ Earlier installs registered the hosted server at `https://mcp.plane.so/http/mcp`
 The installed `plane` MCP entry runs `bash .plane/plane.sh mcp`, which starts the toolchain's local stdio facade with `uv run --locked python -m plane_toolchain.facade` from the toolchain directory. The machine needs:
 
 - Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
-- The plane-toolchain directory, named by `PLANE_TOOLCHAIN` in `config/local.env`. Apply writes it.
+- The plane-toolchain directory, named by `PLANE_TOOLCHAIN` in `config/local.env`. Apply writes it as a path relative to the project.
 - A Plane API key, supplied as `PLANE_API_KEY` in the environment of the process that starts Plane: the MCP client's `env` setting, CI secrets, a container runtime or `sops exec-env`. The shim never stores it, and no shell profile edit is needed.
 
 mise is not required. The skill's shell form is `bash .plane/plane.sh cli <group> <action>`.
@@ -93,7 +93,7 @@ Run `update` to bring an installation made by an earlier version up to date with
 
 For each file in the receipt, update compares the installed content with every version this installer has written. A file that equals an earlier version is replaced with the current one. A file that already equals the current version is left alone. A file that matches no known version, because you edited it, is left unchanged and named in the output, together with the route to refresh it: restore the installed text or remove your edits, or run revert and then apply again. Update also installs files that the current version adds and the old installation lacks, such as the Grok Build and Antigravity entries, and records them in the receipt.
 
-Update keeps the receipt's record of the original project, so a later `revert` still restores your project exactly as it was before the first apply. It never reads or changes `config/local.env` or `config/plane.enc.env`, and it never asks for a key. Running it a second time changes nothing and says so. It stops without writing when there is no receipt or an apply or revert was interrupted. Update does not add a missing `plane` pre-approval to `.claude/settings.json`; the report names it, and revert then apply adds it. Update also leaves out the skill after `skills uninstall`, described below.
+Update keeps the receipt's record of the original project, so a later `revert` still restores your project exactly as it was before the first apply. In `config/local.env` it changes one thing only: an absolute `PLANE_TOOLCHAIN` that names the toolchain running the update becomes the relative form that apply now writes. Every other line stays exactly as it was. It never reads or changes `config/plane.enc.env`, and it never asks for a key. Running it a second time changes nothing and says so. It stops without writing when there is no receipt or an apply or revert was interrupted. Update does not add a missing `plane` pre-approval to `.claude/settings.json`; the report names it, and revert then apply adds it. Update also leaves out the skill after `skills uninstall`, described below.
 
 ## Managing the Plane skill
 
@@ -193,7 +193,7 @@ Revert never deletes the label, because work items may still use it. It drops th
 
 The shim sets `PLANE_CONFIG_ROOT` to the target project. The session reader then reads `PLANE_ENABLED`, `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` only from the target's `config/local.env`; exported values still take precedence. It does not read the target's `.env` or its other `config/` files. The agent's MCP client needs no key of its own, because `.plane/plane.sh mcp` resolves `PLANE_API_KEY` as described above. Owner tasks that call Plane (`owner:project:label`) take `PLANE_API_KEY` from the environment, as described in [configuration](configuration.md).
 
-`PLANE_TOOLCHAIN` in `config/local.env`, or exported, locates this checkout. The shim drops a trailing ` # comment` and one pair of single or double quotes around it. Unlike the session reader, it does not trim spaces around the value. Each developer's machine sets its own path, so committed files contain no absolute paths. When neither is set, the shim falls back to a checkout, or a symlink to one, at `.plane/toolchain`. The installer does not create it and does not ignore it in git, so add `.plane/toolchain` to your own ignore file before you place a checkout there.
+`PLANE_TOOLCHAIN` in `config/local.env`, or exported, locates this checkout. The shim drops a trailing ` # comment` and one pair of single or double quotes around it. Unlike the session reader, it does not trim spaces around the value. Apply writes the path relative to the project, for example `../plane-toolchain`, so the file names no absolute path and keeps working when the project and the toolchain move together. The shim and doctor resolve a relative value against the checkout whose `local.env` holds it, so a linked worktree that reads the main checkout's file still finds the toolchain. An exported relative value is resolved against the project. An absolute value from an older install still works. When neither is set, the shim falls back to a checkout, or a symlink to one, at `.plane/toolchain`. The installer does not create it and does not ignore it in git, so add `.plane/toolchain` to your own ignore file before you place a checkout there.
 
 `.plane/plane.sh prompt` prints one line, `source '<toolchain>/scripts/plane-prompt.zsh' '<project>' '<toolchain>'`, for a zsh hook that shows `[Plane:<state>]` in the prompt. Run it as `eval "$(.plane/plane.sh prompt)"` (for example in a mise `hooks.enter` script), in place of a local copy of the script. The state is the project's, and the script's cache re-reads it when the project's `config/local.env`, `config/plane.enc.env`, `.env` or the deprecated `.plane/local.env` changes, or after 30 seconds. Each word is single-quoted, with an embedded `'` written as `'\''`, so a path containing spaces, quotes, `^`, `#` or `~` is read literally even with `extendedglob` set. The command exits 1 with a message when the toolchain is not found. Removing the hook is `_plane_toolchain_prompt_remove`.
 

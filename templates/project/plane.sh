@@ -32,19 +32,28 @@ for rel in .plane/local.env config/local.env; do
   fi
   [[ -f "$root/$rel" ]] && files+=("$root/$rel")
 done
+# A relative PLANE_TOOLCHAIN is relative to the checkout whose local.env holds it (both files
+# sit two levels down), so a linked worktree resolves the main checkout's value from main.
+base="$root"
+source_file=""
 if [[ -z "$toolchain" ]]; then
   for file in ${files[@]+"${files[@]}"}; do
     while IFS= read -r line || [[ -n "$line" ]]; do
-      [[ "$line" == PLANE_TOOLCHAIN=* ]] && toolchain="${line#PLANE_TOOLCHAIN=}"
+      if [[ "$line" == PLANE_TOOLCHAIN=* ]]; then
+        toolchain="${line#PLANE_TOOLCHAIN=}"
+        source_file="$file"
+      fi
     done <"$file"
   done
 fi
+[[ -n "$source_file" ]] && base="$(cd "$(dirname "$source_file")/.." && pwd)"
 # Same normalising as the session reader: drop a trailing " # comment", then one pair of quotes.
 toolchain="${toolchain%% #*}"
 case "$toolchain" in
 \"*\") toolchain="${toolchain#\"}" toolchain="${toolchain%\"}" ;;
 \'*\') toolchain="${toolchain#\'}" toolchain="${toolchain%\'}" ;;
 esac
+[[ -n "$toolchain" && "$toolchain" != /* ]] && toolchain="$base/$toolchain"
 # Last resort: a toolchain checkout (or a symlink to one) placed at .plane/toolchain.
 if [[ -z "$toolchain" && -f "$here/toolchain/src/plane_toolchain/session.py" ]]; then
   toolchain="$here/toolchain"

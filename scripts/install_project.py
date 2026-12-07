@@ -122,6 +122,8 @@ KNOWN_SKILL_SHA256 = {
 # First run test_current_shim_is_line_safe and the whitespace-guard tests on that template: a
 # digest is only safe to record if `shim_is_line_safe` is True for it.
 KNOWN_SHIM_SHA256 = {
+    # Shim before a relative PLANE_TOOLCHAIN was resolved against its local.env (PTC-220).
+    "f2c82108546e283659d8648ae7e44903a93e324db78ac3583509c71a8141658e",
     # Shim before the doctor and skills subcommands (PTC-217, PTC-218).
     "06e35aa39cf39e63486edf24ae0cdebb36f50af9534c146d6f453f6895fdc732",
     # Shim before it could run in place as the toolchain checkout's own launcher (PTC-214).
@@ -777,6 +779,26 @@ def local_env(toolchain, values):
     )
 
 
+def relative_toolchain(toolchain, target):
+    """The toolchain as a path relative to the project, so local.env names no absolute path.
+
+    plane.sh and doctor resolve it against the checkout that holds the local.env file."""
+    return os.path.relpath(Path(toolchain).resolve(), target)
+
+
+def with_relative_toolchain(text, target):
+    """local.env text with an absolute PLANE_TOOLCHAIN for this toolchain made relative.
+
+    Only that line changes; a value naming another toolchain is left as it is."""
+    lines = text.splitlines(keepends=True)
+    for index, line in enumerate(lines):
+        value = env_values(line).get("PLANE_TOOLCHAIN")
+        if value and os.path.isabs(value) and Path(value).resolve() == SOURCE:
+            ending = line[len(line.rstrip("\r\n")) :]
+            lines[index] = f"PLANE_TOOLCHAIN={relative_toolchain(SOURCE, target)}{ending}"
+    return "".join(lines)
+
+
 def local_path(target):
     """config/local.env; .plane/local.env only for an install not yet moved (never both)."""
     config = guard(target, "config/local.env")
@@ -882,7 +904,9 @@ def apply(target, values=None, toolchain=SOURCE, preapprove=True, platform=None)
             reverted(target, {**resumed, "entries": done, "pending": False})
     local = local_path(target)
     shown = local.relative_to(target).as_posix()
-    seeded = None if local.exists() else local_env(toolchain, values or {})
+    seeded = (
+        None if local.exists() else local_env(relative_toolchain(toolchain, target), values or {})
+    )
     # The pending receipt goes first, so a crash or OSError midway leaves something revert
     # (or a repeat apply) can finish from; the final receipt replaces it last.
     receipt = {"version": 1, "directories": created, "entries": entries, **metadata}
@@ -1249,8 +1273,9 @@ def update(target):
 
     Files that equal an earlier installer version are replaced, files the current installer adds
     are installed, and anything edited is left alone and named. Receipt entries for files that
-    already existed stay as they are, so revert still restores the original project. Never
-    touches config/local.env or the encrypted key."""
+    already existed stay as they are, so revert still restores the original project. In
+    config/local.env it only rewrites an absolute PLANE_TOOLCHAIN that names this toolchain to the
+    relative form; it never touches the other values or the encrypted key."""
     target = target.resolve(strict=True)
     receipt_path, receipt, kinds = installed_receipt(target)
     entries = receipt["entries"]
@@ -1275,6 +1300,10 @@ def update(target):
             notes.append(f"{rel}: not added, {error}.")
             continue
         added[rel] = {"kind": kind, "created": old is None, "before": fingerprint(old)}
+    local = local_path(target)
+    text = read(local)
+    if text is not None and (moved := with_relative_toolchain(text, target)) != text:
+        changes[local.relative_to(target).as_posix()] = moved
     if not changes:
         print("Plane integration already up to date; nothing changed.")
         for note in notes:
@@ -1556,9 +1585,14 @@ def local_findings(target, env, installed):
     main = main_checkout(target)
     layers = [p for p in (main and main / "config/local.env", target / "config/local.env") if p]
     values = {}
+    # A relative PLANE_TOOLCHAIN is relative to the checkout whose local.env holds it.
+    base = target
     for path in layers:
         if path.is_file():
-            values.update(env_values(path.read_text()))
+            layer = env_values(path.read_text())
+            if layer.get("PLANE_TOOLCHAIN"):
+                base = path.parent.parent
+            values.update(layer)
     legacy = target / ".plane/local.env"
     if legacy.is_file() and (target / "config/local.env").is_file():
         old = env_values(legacy.read_text())
@@ -1600,7 +1634,8 @@ def local_findings(target, env, installed):
                 )
             )
     toolchain = env.get("PLANE_TOOLCHAIN") or values.get("PLANE_TOOLCHAIN")
-    if toolchain and not (Path(toolchain) / "src/plane_toolchain/session.py").is_file():
+    base = target if env.get("PLANE_TOOLCHAIN") else base
+    if toolchain and not (base / toolchain / "src/plane_toolchain/session.py").is_file():
         found.append(
             ("problem", f"PLANE_TOOLCHAIN does not name a plane-toolchain checkout: {toolchain}")
         )

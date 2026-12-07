@@ -88,7 +88,7 @@ After you download and unzip a newer release, refresh a project that is already 
 sh ~/.local/share/plane-mcp-cloud-vX.Y.Z/update.sh /path/to/your/project
 ```
 
-From a clone, run `mise run owner:project:update -- /path/to/your/project` or `python3 scripts/install_project.py update /path/to/your/project` instead. The update replaces every installed file that still matches an earlier version, adds files that the new version introduces, and leaves any file you have edited unchanged and names it. It never changes your local settings or your saved API key. A later revert still restores the project exactly as it was before the first install.
+From a clone, run `mise run owner:project:update -- /path/to/your/project` or `python3 scripts/install_project.py update /path/to/your/project` instead. The update replaces every installed file that still matches an earlier version, adds files that the new version introduces, and leaves any file you have edited unchanged and names it. It never changes your saved API key, and in your local settings it only turns an absolute toolchain path into the relative form that a new install writes. A later revert still restores the project exactly as it was before the first install.
 
 ## Diagnose conflicting Plane configuration
 
