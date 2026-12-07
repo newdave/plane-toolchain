@@ -124,11 +124,12 @@ candidates+=("$cfg/plane-toolchain/plane.enc.env")
 find_key() {
   [[ -n "${PLANE_API_KEY:-}" ]] && return 0
   tried=()
-  local file out line age
-  if [[ -z "${SOPS_AGE_KEY:-}" && -z "${SOPS_AGE_KEY_FILE:-}" ]]; then
+  local file out line age agefile="${SOPS_AGE_KEY_FILE:-}"
+  # The default age key file is given to sops alone, never exported to the toolchain.
+  if [[ -z "${SOPS_AGE_KEY:-}" && -z "$agefile" ]]; then
     for age in "$cfg/sops/age/keys.txt" "$HOME/Library/Application Support/sops/age/keys.txt"; do
       if [[ -f "$age" ]]; then
-        export SOPS_AGE_KEY_FILE="$age"
+        agefile="$age"
         break
       fi
     done
@@ -137,7 +138,11 @@ find_key() {
   for file in "${candidates[@]}"; do
     [[ -f "$file" ]] || continue
     tried+=("$file")
-    out="$(sops decrypt --input-type dotenv --output-type dotenv "$file" 2>/dev/null)" || continue
+    if [[ -n "$agefile" ]]; then
+      out="$(SOPS_AGE_KEY_FILE="$agefile" sops decrypt --input-type dotenv --output-type dotenv "$file" 2>/dev/null)" || continue
+    else
+      out="$(sops decrypt --input-type dotenv --output-type dotenv "$file" 2>/dev/null)" || continue
+    fi
     while IFS= read -r line; do
       if [[ "$line" == PLANE_API_KEY=?* ]]; then
         PLANE_API_KEY="${line#PLANE_API_KEY=}"
@@ -149,7 +154,8 @@ find_key() {
   return 1
 }
 # Starts a toolchain module with the key in the child's environment. A disabled switch needs no
-# key: the facade and the CLI report it themselves.
+# key: the facade and the CLI report it themselves. The age key variables, which unlock the
+# encrypted key file, are only for sops and are removed before the toolchain starts.
 run_toolchain() {
   local module="$1"
   shift
@@ -162,7 +168,7 @@ run_toolchain() {
     exit 1
   fi
   cd "$toolchain"
-  exec env -u VIRTUAL_ENV uv run --locked python -m "plane_toolchain.$module" "$@"
+  exec env -u VIRTUAL_ENV -u SOPS_AGE_KEY -u SOPS_AGE_KEY_FILE uv run --locked python -m "plane_toolchain.$module" "$@"
 }
 case "${1:-}" in
 session)

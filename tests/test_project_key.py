@@ -34,6 +34,7 @@ printf %s "$PLANE_API_KEY" >"$FAKE_DIR/child-key"
 printf '%s\\n' "$*" >"$FAKE_DIR/child-argv"
 pwd -P >"$FAKE_DIR/child-cwd"
 printf %s "$PLANE_CONFIG_ROOT" >"$FAKE_DIR/child-root"
+env | grep '^SOPS_' >"$FAKE_DIR/child-sops" || true
 """,
 }
 
@@ -177,6 +178,20 @@ def test_age_key_search_order(project):
     run(project, "cli", SOPS_AGE_KEY_FILE=str(explicit))
     assert (fake / "age-used").read_text().strip() == str(explicit)
     assert run(project, "cli", SOPS_AGE_KEY="AGE-SECRET-KEY-Y")[1] == OTHER
+
+
+@pytest.mark.parametrize("command", ["cli", "mcp"])
+def test_age_key_variables_never_reach_the_toolchain(project, command):
+    target, fake = project
+    enc(target / "config/plane.enc.env", f"PLANE_API_KEY={OTHER}\n")
+    default = age(fake)
+    explicit = age(fake, "explicit.txt")
+    for extra in ({}, {"SOPS_AGE_KEY_FILE": str(explicit)}, {"SOPS_AGE_KEY": "AGE-SECRET-KEY-Y"}):
+        result, child = run(project, command, **extra)
+        assert child == OTHER, result.stderr
+        assert (fake / "child-sops").read_text() == ""
+    run(project, command)
+    assert (fake / "age-used").read_text().strip() == str(default)
 
 
 def test_missing_age_key_or_sops_fails_naming_the_key_and_paths_only(project):
