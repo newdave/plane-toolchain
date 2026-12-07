@@ -12,6 +12,18 @@ This project's client registrations run `templates/project/plane.sh mcp` through
 
 Each verb takes `action` and an `arguments` object. The descriptions returned by `tools/list` name each action's arguments. An optional `project` UUID selects an explicit project, otherwise the configured project is used. References accept task UUIDs or identifiers such as `ABC-12`. Lists retain pagination unless `complete` is explicitly `true`.
 
+This `task` call reads one task's name and priority. It changes nothing, so it is a safe way to check a new client connection.
+
+```json
+{
+  "action": "show",
+  "arguments": {
+    "ref": "ABC-12",
+    "fields": "name,priority"
+  }
+}
+```
+
 This `task` call replaces the Acceptance section.
 
 ```json
