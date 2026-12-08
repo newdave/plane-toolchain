@@ -1,14 +1,17 @@
 """Set, remove and report the Plane Actions variables and secret on a GitHub repository.
 
-    github_plane_config.py apply CHECKOUT REPO   # needs PLANE_MCP_URL, PLANE_WORKSPACE,
+    github_plane_config.py apply CHECKOUT REPO [--force-secret]
+                                                 # needs PLANE_MCP_URL, PLANE_WORKSPACE,
                                                  # PLANE_PROJECT and PLANE_API_KEY in the env
-    github_plane_config.py revert CHECKOUT [REPO]
+    github_plane_config.py revert CHECKOUT [REPO] [--force-secret]
     github_plane_config.py check REPO
 
 REPO is [HOST[:PORT]/]OWNER/REPO and is always passed to gh with -R, never taken from
 `gh repo set-default`. The API key is read from the environment and goes to
 `gh secret set` on stdin: never argv, a file or output. Variable values also go on stdin.
 The receipt lives in a git-ignored directory of CHECKOUT because it names the repository.
+It records the secret's update time from GitHub, so a secret rotated after apply is neither
+overwritten nor deleted unless the owner passes --force-secret.
 """
 
 import hashlib
@@ -31,6 +34,7 @@ REPO = re.compile(
     r"/)?"
     r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*"
 )
+RECEIPT_KEYS = {"repo", "variables", "secret", "secret_updated_at"}
 HASH = re.compile(r"[0-9a-f]{64}")
 
 
@@ -65,11 +69,14 @@ def gh(repo, *args, data=None):
 
 
 def listing(repo):
-    """Return ({variable name: value}, {secret names}) currently on repo."""
+    """Return ({variable name: value}, {secret name: update time}) currently on repo."""
     try:
         variables = json.loads(gh(repo, "variable", "list", "--json", "name,value"))
-        secret_list = json.loads(gh(repo, "secret", "list", "--json", "name"))
-        return {v["name"]: v["value"] for v in variables}, {s["name"] for s in secret_list}
+        secret_list = json.loads(gh(repo, "secret", "list", "--json", "name,updatedAt"))
+        return (
+            {v["name"]: v["value"] for v in variables},
+            {s["name"]: s["updatedAt"] for s in secret_list},
+        )
     except (json.JSONDecodeError, KeyError, TypeError):
         raise ValueError("Unexpected gh output") from None
 
@@ -88,7 +95,10 @@ def load(path):
         raise ValueError("Invalid receipt") from None
     if (
         not isinstance(saved, dict)
-        or set(saved) != {"repo", "variables", "secret"}
+        or not {"repo", "variables", "secret"} <= set(saved) <= RECEIPT_KEYS
+        or not (
+            saved.get("secret_updated_at") is None or isinstance(saved["secret_updated_at"], str)
+        )
         or not isinstance(saved["repo"], str)
         or not REPO.fullmatch(saved["repo"])
         or not isinstance(saved["secret"], bool)
@@ -130,7 +140,19 @@ def save(path, saved):
     write_private(path, json.dumps(saved, indent=2) + "\n")
 
 
-def apply(target, repo, env):
+def secret_unchanged(saved, secret_names, force, action):
+    """Refuse to touch a secret whose update time differs from the one recorded at apply."""
+    if force or SECRET_NAME not in secret_names:
+        return
+    recorded = saved.get("secret_updated_at")
+    if recorded is None or secret_names[SECRET_NAME] != recorded:
+        raise ValueError(
+            f"The secret changed since apply, or its update time was never recorded; "
+            f"refusing to {action} it. Pass --force-secret to override"
+        )
+
+
+def apply(target, repo, env, force=False):
     settings = Settings.from_env(dict(env, PLANE_ENABLED="true"))
     values = {
         "PLANE_ENABLED": "true",
@@ -152,17 +174,29 @@ def apply(target, repo, env):
             raise ValueError(f"{name} changed since apply; refusing to overwrite")
     if SECRET_NAME in secret_names and not (saved and saved["secret"]):
         raise ValueError("The secret already exists and was not set by apply; refusing")
+    if saved and saved["secret"]:
+        secret_unchanged(saved, secret_names, force, "overwrite")
     # Record every name before setting any, so an interrupted apply can be reverted. The secret
     # is recorded up front too: apply refused a pre-existing one, so revert only removes ours.
     hashes = {name: digest(value) for name, value in values.items()}
-    save(path, {"repo": repo, "variables": hashes, "secret": True})
+    updated = saved.get("secret_updated_at") if saved else None
+    save(
+        path,
+        {"repo": repo, "variables": hashes, "secret": True, "secret_updated_at": updated},
+    )
     for name, value in values.items():
         gh(repo, "variable", "set", name, data=value)
     gh(repo, "secret", "set", SECRET_NAME, data=settings.key)
+    # Record the update time GitHub gives the secret, so a later rotation is detectable.
+    updated = listing(repo)[1].get(SECRET_NAME)
+    save(
+        path,
+        {"repo": repo, "variables": hashes, "secret": True, "secret_updated_at": updated},
+    )
     print(f"Set {len(values)} variables and the secret on {repo}")
 
 
-def revert(target, repo):
+def revert(target, repo, force=False):
     path = receipt_path(target)
     if not path.exists():
         print("No receipt; nothing removed")
@@ -175,6 +209,8 @@ def revert(target, repo):
     for name, value in saved["variables"].items():
         if name in current and digest(current[name]) != value:
             raise ValueError(f"{name} changed since apply; refusing removal")
+    if saved["secret"]:
+        secret_unchanged(saved, secret_names, force, "delete")
     for name in saved["variables"]:
         if name in current:
             gh(repo, "variable", "delete", name)
@@ -192,14 +228,20 @@ def check(repo):
 
 
 def main(argv, env):
-    usage = "Expected apply CHECKOUT REPO, revert CHECKOUT [REPO] or check REPO"
+    usage = (
+        "Expected apply CHECKOUT REPO [--force-secret], "
+        "revert CHECKOUT [REPO] [--force-secret] or check REPO"
+    )
     if not argv:
         raise ValueError(usage)
     operation, rest = argv[0], argv[1:]
+    force = operation in ("apply", "revert") and "--force-secret" in rest
+    if force:
+        rest = [word for word in rest if word != "--force-secret"]
     if operation == "apply" and len(rest) == 2:
-        apply(Path(rest[0]).resolve(strict=True), repository(rest[1]), env)
+        apply(Path(rest[0]).resolve(strict=True), repository(rest[1]), env, force)
     elif operation == "revert" and len(rest) in (1, 2):
-        revert(Path(rest[0]).resolve(strict=True), repository(rest[1]) if rest[1:] else None)
+        revert(Path(rest[0]).resolve(strict=True), repository(rest[1]) if rest[1:] else None, force)
     elif operation == "check" and len(rest) == 1:
         check(repository(rest[0]))
     else:
