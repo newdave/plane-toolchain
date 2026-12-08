@@ -227,7 +227,7 @@ def classify(error: BaseException) -> tuple[int, str | None]:
     for kind, code, message in (
         (PartialWriteError, 5, None),
         (ReadbackError, 5, "write not confirmed by readback; check the remote state"),
-        (ConflictError, 6, "task changed since your read; read it again"),
+        (ConflictError, 6, None),
         (UsageError, 2, None),
         (ToolError, 4, None),
     ):

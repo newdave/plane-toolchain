@@ -19,13 +19,20 @@ def patch_args(*extra):
     return ["page", "patch", PAGE, "--section", "Risks", "--md", MD, *extra]
 
 
-def test_patch_replaces_nested_section_and_verifies_response_without_reread(tmp_path):
-    fake = Fake([{"id": PAGE, "description_html": OLD}, {"id": PAGE, "description_html": NEW}])
+def test_patch_replaces_nested_section_and_verifies_response_after_one_precheck(tmp_path):
+    fake = Fake(
+        [
+            {"id": PAGE, "description_html": OLD},
+            {"id": PAGE, "description_html": OLD},
+            {"id": PAGE, "description_html": NEW},
+        ]
+    )
     code, out, err = run(patch_args(), fake, tmp_path)
     assert (code, err) == (0, "")
-    assert len(fake.calls) == 2
+    assert [a["action"] for _, a in fake.calls] == ["retrieve", "retrieve", "update"]
     assert fake.calls[0] == ("page", {"action": "retrieve", "project_id": PROJECT, "page_id": PAGE})
-    tool, sent = fake.calls[1]
+    assert fake.calls[1] == fake.calls[0]
+    tool, sent = fake.calls[2]
     assert tool == "page" and sent["action"] == "update"
     assert set(sent) == {"action", "project_id", "page_id", "description_html"}
     assert structure(sent["description_html"]) == structure(NEW)
@@ -35,12 +42,18 @@ def test_patch_replaces_nested_section_and_verifies_response_without_reread(tmp_
 def test_patch_append_preserves_existing_sections(tmp_path):
     old = "<h2>First</h2><p>Keep</p>"
     new = old + "<h2>A &amp; B</h2><p>New</p>\n"
-    fake = Fake([{"description_html": old}, {"id": PAGE, "description_html": new}])
+    fake = Fake(
+        [
+            {"description_html": old},
+            {"description_html": old},
+            {"id": PAGE, "description_html": new},
+        ]
+    )
     code, _, _ = run(
         ["page", "patch", PAGE, "--append-section", "A & B", "--md", "New"], fake, tmp_path
     )
     assert code == 0
-    assert structure(fake.calls[1][1]["description_html"]) == structure(new)
+    assert structure(fake.calls[2][1]["description_html"]) == structure(new)
 
 
 @pytest.mark.parametrize(
@@ -87,9 +100,15 @@ def test_locked_or_archived_page_has_no_write(tmp_path, flags, reason):
     ],
 )
 def test_patch_detects_changed_sibling_elements_text_or_identity(tmp_path, returned):
-    fake = Fake([{"description_html": OLD}, {"id": PAGE, "description_html": returned}])
+    fake = Fake(
+        [
+            {"description_html": OLD},
+            {"description_html": OLD},
+            {"id": PAGE, "description_html": returned},
+        ]
+    )
     code, _, _ = run(patch_args(), fake, tmp_path)
-    assert code == 5 and len(fake.calls) == 2
+    assert code == 5 and len(fake.calls) == 3
 
 
 class Refused(Fake):
@@ -109,7 +128,7 @@ class Refused(Fake):
 def test_refused_patch_preserves_pending_markdown_without_untrusted_errors_or_retry(tmp_path):
     fake = Refused()
     code, out, err = run(patch_args(), fake, tmp_path)
-    assert code == 4 and out == "" and len(fake.calls) == 2
+    assert code == 4 and out == "" and len(fake.calls) == 3
     assert "Pending Markdown:\n" + MD in err
     assert "remote outcome" in err and "untrusted bearer" not in err
 
@@ -119,7 +138,13 @@ def test_patch_reads_markdown_file_and_stdin(tmp_path, monkeypatch):
     path.write_text(MD)
     for args in (["--md-file", str(path)], ["--md-file", "-"]):
         monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(MD.encode())))
-        fake = Fake([{"description_html": OLD}, {"id": PAGE, "description_html": NEW}])
+        fake = Fake(
+            [
+                {"description_html": OLD},
+                {"description_html": OLD},
+                {"id": PAGE, "description_html": NEW},
+            ]
+        )
         assert run(["page", "patch", PAGE, "--section", "Risks", *args], fake, tmp_path)[0] == 0
 
 
@@ -191,7 +216,7 @@ def test_shared_write_session_has_page_methods_without_namespace():
         return {"id": PAGE, "description_html": NEW}
 
     value = asyncio.run(WriteSession(call).page_patch(PROJECT, PAGE, MD, section="Risks"))
-    assert isinstance(value, str) and len(calls) == 2
+    assert isinstance(value, str) and len(calls) == 3
 
 
 def test_known_document_refusal_keeps_safe_reason_and_pending_markdown(tmp_path):
@@ -210,7 +235,7 @@ def test_known_document_refusal_keeps_safe_reason_and_pending_markdown(tmp_path)
 
     fake = DocumentRefused()
     code, _, err = run(patch_args(), fake, tmp_path)
-    assert code == 4 and len(fake.calls) == 2
+    assert code == 4 and len(fake.calls) == 3
     assert PAGE_DOCUMENT_REFUSED in err and "Pending Markdown:\n" + MD in err
 
 
@@ -218,9 +243,9 @@ def test_known_document_refusal_keeps_safe_reason_and_pending_markdown(tmp_path)
     "response", [None, {"id": PAGE, "description_html": []}, {"id": OTHER, "description_html": NEW}]
 )
 def test_patch_refuses_unverifiable_response_without_retry(tmp_path, response):
-    fake = Fake([{"description_html": OLD}, response])
+    fake = Fake([{"description_html": OLD}, {"description_html": OLD}, response])
     code, _, _ = run(patch_args(), fake, tmp_path)
-    assert code == 5 and len(fake.calls) == 2
+    assert code == 5 and len(fake.calls) == 3
 
 
 def test_empty_patch_body_rejected_by_shared_core_without_calls():
@@ -238,3 +263,17 @@ def test_interrupted_patch_reports_unknown_outcome_without_retry(tmp_path):
     fake = Fake(error=KeyboardInterrupt())
     code, _, err = run(patch_args(), fake, tmp_path)
     assert code == 130 and "remote outcome must be checked" in err and len(fake.calls) == 1
+
+
+@pytest.mark.parametrize("change", ["body", "updated_at"])
+def test_patch_refuses_a_page_changed_between_the_read_and_the_write(tmp_path, change):
+    first = {"id": PAGE, "description_html": OLD, "updated_at": "t1"}
+    latest = dict(first)
+    if change == "body":
+        latest["description_html"] = OLD.replace("Old", "Edited elsewhere")
+    else:
+        latest["updated_at"] = "t2"
+    fake = Fake([first, latest])
+    code, _, err = run(patch_args(), fake, tmp_path)
+    assert code == 6 and "Page changed since it was read" in err
+    assert [a["action"] for _, a in fake.calls] == ["retrieve", "retrieve"]
