@@ -1,0 +1,23 @@
+CONTRIBUTING.md
+  s_8ec3a6c39aa740::t_817716c76d3a9f 60,62,67,72
+scripts/select-checks.py
+  s_8ec3a6c39aa740::t_c159aa58667364 12,40,95-105,208-213
+tests/test_select_checks.py
+  s_8ec3a6c39aa740::t_8457585bc63091 61-67,172-176
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fc0cc971a81dfad1ea4a6697d2cf3ee022f75d98",
+  "prompts": {},
+  "sessions": {
+    "s_8ec3a6c39aa740": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39c7ab16-9051-4023-8d1c-2e47ad01fdab",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
