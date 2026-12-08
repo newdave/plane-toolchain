@@ -1,7 +1,7 @@
 """A stateful fake `gh` for variable and secret commands; it logs argv and stdin.
 
 install(directory, state) writes an executable `gh` into directory. The fake keeps its
-variables and secret names in state/vars.json and appends one JSON line per call to
+variables, secret names and secret update times in state/vars.json and appends one JSON line per call to
 state/calls.jsonl, so tests can assert on what was passed and on which stream.
 """
 
@@ -25,7 +25,7 @@ if "{fail}" in args:
 if kind == "variable" and action == "list":
     print(json.dumps([{{"name": k, "value": v}} for k, v in db["variables"].items()]))
 elif kind == "secret" and action == "list":
-    print(json.dumps([{{"name": k}} for k in db["secrets"]]))
+    print(json.dumps([{{"name": k, "updatedAt": db.get("secret_times", {{}}).get(k, "T0")}} for k in db["secrets"]]))
 elif kind == "variable" and action == "set":
     db["variables"][name] = data
 elif kind == "variable" and action == "delete":
@@ -33,6 +33,8 @@ elif kind == "variable" and action == "delete":
 elif kind == "secret" and action == "set":
     db["secrets"] = sorted(set(db["secrets"]) | {{name}})
     db["secret_value_len"] = len(data)
+    db["clock"] = db.get("clock", 0) + 1
+    db.setdefault("secret_times", {{}})[name] = "T%d" % db["clock"]
 elif kind == "secret" and action == "delete":
     db["secrets"].remove(name)
 else:

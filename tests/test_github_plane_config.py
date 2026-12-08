@@ -285,3 +285,53 @@ def test_usage_errors(world):
     for argv in ([], ["apply"], ["apply", str(world.checkout)], ["check"], ["frob", "x"]):
         with pytest.raises(ValueError, match="Expected"):
             main(argv, {})
+
+
+def rotate_secret(world):
+    """Simulate the owner rotating the secret in GitHub after apply."""
+    db = world.db()
+    db["secret_times"]["PLANE_API_KEY"] = "rotated"
+    (world.state / "vars.json").write_text(json.dumps(db))
+
+
+def test_apply_records_the_secret_update_time_without_the_key(world):
+    main(["apply", str(world.checkout), REPOSITORY], ENV)
+    saved = json.loads(world.receipt.read_text())
+    assert saved["secret_updated_at"] == world.db()["secret_times"]["PLANE_API_KEY"]
+    assert KEY not in world.receipt.read_text()
+
+
+def test_revert_keeps_a_secret_rotated_after_apply_unless_forced(world):
+    main(["apply", str(world.checkout), REPOSITORY], ENV)
+    rotate_secret(world)
+    with pytest.raises(ValueError, match="secret changed since apply"):
+        main(["revert", str(world.checkout)], {})
+    assert world.db()["secrets"] == ["PLANE_API_KEY"]
+    assert len(world.db()["variables"]) == 4
+    assert world.receipt.exists()
+    assert not any(c["argv"][:2] == ["secret", "delete"] for c in world.calls())
+    main(["revert", str(world.checkout), "--force-secret"], {})
+    assert world.db()["secrets"] == []
+    assert not world.receipt.exists()
+
+
+def test_reapply_refuses_to_overwrite_a_rotated_secret_unless_forced(world):
+    main(["apply", str(world.checkout), REPOSITORY], ENV)
+    rotate_secret(world)
+    sets = lambda: [c for c in world.calls() if c["argv"][:2] == ["secret", "set"]]  # noqa: E731
+    with pytest.raises(ValueError, match="refusing to overwrite"):
+        main(["apply", str(world.checkout), REPOSITORY], ENV)
+    assert len(sets()) == 1
+    main(["apply", str(world.checkout), REPOSITORY, "--force-secret"], ENV)
+    assert len(sets()) == 2
+    assert json.loads(world.receipt.read_text())["secret_updated_at"] == "T2"  # noqa: S105 - a timestamp
+
+
+def test_receipt_without_a_recorded_secret_time_is_not_deleted_without_the_flag(world):
+    main(["apply", str(world.checkout), REPOSITORY], ENV)
+    saved = json.loads(world.receipt.read_text())
+    del saved["secret_updated_at"]
+    world.receipt.write_text(json.dumps(saved))
+    with pytest.raises(ValueError, match="never recorded"):
+        main(["revert", str(world.checkout)], {})
+    assert world.db()["secrets"] == ["PLANE_API_KEY"]
