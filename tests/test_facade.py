@@ -534,6 +534,109 @@ def test_persistent_owner_survives_cancelled_caller_and_transport_owner():
     asyncio.run(go())
 
 
+def test_settled_refusals_keep_the_connection_open_and_transport_errors_close_it():
+    from plane_toolchain.cli_commands import ReadbackError, UsageError
+    from plane_toolchain.lifecycle import ConflictError
+
+    async def go():
+        attempts = []
+
+        @asynccontextmanager
+        async def connect(values):
+            attempts.append(1)
+            yield len(attempts)
+
+        def refuse(error):
+            async def operation(call, project):
+                raise error
+
+            return operation
+
+        async def result(call, project):
+            return call
+
+        async with PersistentSession(lambda: ENV, connect=connect) as owner:
+            assert await owner.run(result) == 1
+            for error in (UsageError("x"), ConflictError("x"), ReadbackError("x")):
+                with pytest.raises(type(error)):
+                    await owner.run(refuse(error))
+                assert await owner.run(result) == 1
+            with pytest.raises(ToolError):
+                await owner.run(refuse(ToolError("transport")))
+            assert await owner.run(result) == 2
+        assert len(attempts) == 2
+
+    asyncio.run(go())
+
+
+def test_a_usage_error_through_the_core_does_not_reopen_the_session(tmp_path):
+    async def go():
+        core, host, opened = unit_core(tmp_path)
+        async with core:
+            await core.execute("task", "show", {"ref": ITEM})
+            with pytest.raises(ToolError, match="Destructive hosted action"):
+                await core.execute("raw", "delete", dict(tool="page", arguments={}))
+            await core.execute("task", "show", {"ref": ITEM})
+        assert len(opened) == 1
+
+    asyncio.run(go())
+
+
+def test_one_tool_call_reads_the_configuration_once(tmp_path, monkeypatch):
+    from plane_toolchain import verbs
+
+    reads = []
+    real = verbs.environment
+
+    def counting(env, root):
+        reads.append(1)
+        return real(env, root)
+
+    monkeypatch.setattr(verbs, "environment", counting)
+
+    async def go():
+        core, host, opened = unit_core(tmp_path)
+        async with core:
+            await core.execute("task", "show", {"ref": ITEM})
+            assert len(reads) == 1
+            await core.execute("task", "show", {"ref": ITEM})
+            assert len(reads) == 2
+
+    asyncio.run(go())
+
+
+def test_requests_that_were_never_sent_are_not_reported_as_uncertain():
+    async def go():
+        ready, release = asyncio.Event(), asyncio.Event()
+
+        @asynccontextmanager
+        async def connect(env):
+            yield None
+
+        async def dies(call, project):
+            ready.set()
+            await release.wait()
+            raise asyncio.CancelledError
+
+        async def never(call, project):
+            raise AssertionError("must not run")
+
+        async with PersistentSession(lambda: ENV, connect=connect) as owner:
+            active = asyncio.create_task(owner.run(dies))
+            await ready.wait()
+            queued = asyncio.create_task(owner.run(never))
+            await asyncio.sleep(0)
+            release.set()
+            with pytest.raises(ToolError, match="remote outcome"):
+                await active
+            with pytest.raises(ToolError) as caught:
+                await queued
+            assert "remote outcome" not in str(caught.value)
+            assert "nothing changed" in str(caught.value)
+
+    asyncio.run(go())
+
+
 def test_raw_schema_validation_and_actionless_tools():
     async def go():
         host = Host()
@@ -641,20 +744,21 @@ def test_contract_cli_checks_real_hosted_listing(live_host, expected):
     assert KEY not in result.stdout + result.stderr
 
 
-def test_enabling_between_preflight_and_execution_keeps_strict_json_validation(tmp_path):
+def test_one_configuration_reading_decides_validation_and_connection(tmp_path):
     async def go():
         core, host, _ = unit_core(tmp_path)
-        switches = iter(["false", "true"])
+        readings = []
 
         def environment():
-            return dict(ENV, PLANE_ENABLED=next(switches, "true"))
+            readings.append(1)
+            return dict(ENV)
 
         core.environment = environment
         core.sessions.environment = environment
         async with core:
             with pytest.raises(ToolError, match="Invalid JSON type for done"):
                 await core.execute("task", "finish", {"ref": ITEM, "done": "false"})
-        assert not host.calls
+        assert len(readings) == 1 and not host.calls
 
     asyncio.run(go())
 
