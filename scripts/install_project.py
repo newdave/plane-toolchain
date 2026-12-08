@@ -791,16 +791,37 @@ def relative_toolchain(toolchain, target):
     return os.path.relpath(Path(toolchain).resolve(), target)
 
 
-def with_relative_toolchain(text, target):
-    """local.env text with an absolute PLANE_TOOLCHAIN for this toolchain made relative.
+RELEASE_DIRECTORY = re.compile(r"plane-mcp-[a-z]+-v(\d+(?:\.\d+)*)")
 
-    Only that line changes; a value naming another toolchain is left as it is."""
+
+def release_version(path):
+    """The numeric version of a plane-mcp-<platform>-v<version> directory name, else None."""
+    found = RELEASE_DIRECTORY.fullmatch(Path(str(path)).name)
+    return tuple(int(part) for part in found[1].split(".")) if found else None
+
+
+def with_relative_toolchain(text, target, notes=None):
+    """local.env text with PLANE_TOOLCHAIN brought up to the toolchain that is running.
+
+    An absolute value for this toolchain becomes relative. A value that names another extracted
+    release directory (plane-mcp-<platform>-v<version>) is repointed to this toolchain, so the
+    shim does not keep running the release that the owner just replaced; each such change adds
+    a line to notes. Any other value, and every other line, is left as it is."""
     lines = text.splitlines(keepends=True)
     for index, line in enumerate(lines):
         value = env_values(line).get("PLANE_TOOLCHAIN")
-        if value and os.path.isabs(value) and Path(value).resolve() == SOURCE:
+        if not value:
+            continue
+        resolved = Path(value) if os.path.isabs(value) else target / value
+        current = resolved.resolve() == SOURCE
+        if (os.path.isabs(value) and current) or (
+            not current and release_version(value) is not None
+        ):
             ending = line[len(line.rstrip("\r\n")) :]
-            lines[index] = f"PLANE_TOOLCHAIN={relative_toolchain(SOURCE, target)}{ending}"
+            relative = relative_toolchain(SOURCE, target)
+            lines[index] = f"PLANE_TOOLCHAIN={relative}{ending}"
+            if notes is not None and not current:
+                notes.append(f"PLANE_TOOLCHAIN now names this release ({relative}), not {value}.")
     return "".join(lines)
 
 
@@ -1287,8 +1308,9 @@ def update(target):
     Files that equal an earlier installer version are replaced, files the current installer adds
     are installed, and anything edited is left alone and named. Receipt entries for files that
     already existed stay as they are, so revert still restores the original project. In
-    config/local.env it only rewrites an absolute PLANE_TOOLCHAIN that names this toolchain to the
-    relative form; it never touches the other values or the encrypted key."""
+    config/local.env it only rewrites PLANE_TOOLCHAIN: an absolute value that names this toolchain
+    becomes relative, and a value that names another extracted release directory is repointed to
+    this toolchain. It never touches the other values or the encrypted key."""
     target = target.resolve(strict=True)
     receipt_path, receipt, kinds = installed_receipt(target, resume_update=True)
     if receipt.get("pending") is True:
@@ -1319,7 +1341,7 @@ def update(target):
         added[rel] = {"kind": kind, "created": old is None, "before": fingerprint(old)}
     local = local_path(target)
     text = read(local)
-    if text is not None and (moved := with_relative_toolchain(text, target)) != text:
+    if text is not None and (moved := with_relative_toolchain(text, target, notes)) != text:
         changes[local.relative_to(target).as_posix()] = moved
     if not changes:
         print("Plane integration already up to date; nothing changed.")
@@ -1687,6 +1709,25 @@ def local_findings(target, env, installed):
                     f"PLANE_TOOLCHAIN resolves inside the project ({toolchain}), so the shim "
                     "refuses it. Deploy plane-toolchain outside the project and point "
                     "PLANE_TOOLCHAIN there.",
+                )
+            )
+    if toolchain and release_version(toolchain) is not None:
+        release = (base / toolchain).resolve()
+        newer = sorted(
+            (
+                (release_version(sibling), sibling.name)
+                for sibling in release.parent.glob("plane-mcp-*-v*")
+                if (sibling / "src/plane_toolchain/session.py").is_file()
+                and release_version(sibling) is not None
+                and release_version(sibling) > release_version(release)
+            ),
+        )
+        if newer:
+            found.append(
+                (
+                    "warning",
+                    f"PLANE_TOOLCHAIN names {release.name}, but {newer[-1][1]} is present. Run "
+                    "that release's update.sh for this project to use it.",
                 )
             )
     for rel in ("config/local.env", ".plane/local.env"):
