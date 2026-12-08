@@ -1,0 +1,27 @@
+tests/test_github_evidence.py
+  s_856bc2ec6e84f4::t_706e64ee1dcc19 214,264
+  s_856bc2ec6e84f4::t_3bdbeb3372808b 542-575
+src/plane_toolchain/github_evidence_cli.py
+  s_856bc2ec6e84f4::t_706e64ee1dcc19 28-32,73-93,95,124,223,419-420,605,621-663,666-667,670-671,684
+src/plane_toolchain/github_evidence.py
+  s_856bc2ec6e84f4::t_706e64ee1dcc19 221,223,232-260
+  s_856bc2ec6e84f4::t_86c3909e7f652d 261-262
+tests/test_github_evidence_cli.py
+  s_856bc2ec6e84f4::t_50dd943d476786 1046-1191
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "80ac3b0bfda963f656e3095bbe5fff6afba56308",
+  "prompts": {},
+  "sessions": {
+    "s_856bc2ec6e84f4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f392706d-da6c-4cc6-870d-770e672efd02",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
