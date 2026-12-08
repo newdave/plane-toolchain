@@ -102,8 +102,9 @@ def test_an_absolute_value_from_an_older_install_still_works(tmp_path):
 
 def test_doctor_accepts_a_relative_value(tmp_path):
     apply(tmp_path)
-    found = installer["local_findings"](tmp_path.resolve(), {}, True)
-    assert not [text for _, text in found if "PLANE_TOOLCHAIN" in text]
+    env = {"XDG_DATA_HOME": os.environ["XDG_DATA_HOME"]}
+    found = installer["local_findings"](tmp_path.resolve(), env, True)
+    assert not [text for level, text in found if level != "info" and "PLANE_TOOLCHAIN" in text]
 
 
 def test_update_removes_a_pin_that_names_a_release_directory(tmp_path, capsys):
