@@ -1,0 +1,73 @@
+"""One env-file normaliser: session.py, the installer and the shim read a line the same way (PTC-243)."""
+
+import json
+import os
+import runpy
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+installer = runpy.run_path(str(ROOT / "scripts/install_project.py"))
+
+from plane_toolchain.session import assignments, unread_lines  # noqa: E402
+
+# (line, value every reader must get). The toolchain value is a path that exists in the test.
+CASES = [
+    ("PLANE_TOOLCHAIN=../tc", "../tc"),
+    ("PLANE_TOOLCHAIN='../tc'", "../tc"),
+    ('PLANE_TOOLCHAIN="../tc"', "../tc"),
+    ("export PLANE_TOOLCHAIN=../tc", "../tc"),
+    ("  PLANE_TOOLCHAIN=../tc", "../tc"),
+    ('\texport   PLANE_TOOLCHAIN="../tc"', "../tc"),
+    ("PLANE_TOOLCHAIN=../tc # comment", "../tc"),
+    ('PLANE_TOOLCHAIN="../tc"   ', "../tc"),
+    ("PLANE_TOOLCHAIN=../tc   ", "../tc"),
+    # One pair only: a doubled pair keeps the inner one, so the path does not exist.
+    ("PLANE_TOOLCHAIN=\"'../tc'\"", "'../tc'"),
+    ('PLANE_TOOLCHAIN="../tc', '"../tc'),
+]
+
+
+@pytest.mark.parametrize(("line", "value"), CASES)
+def test_every_parser_reads_the_line_the_same_way(line, value, tmp_path):
+    bash = shutil.which("bash")
+    if not bash:
+        pytest.skip("bash unavailable")
+    assert assignments(line + "\n", ("PLANE_TOOLCHAIN",)) == [("PLANE_TOOLCHAIN", value)]
+    assert installer["env_values"](line + "\n") == {"PLANE_TOOLCHAIN": value}
+
+    project = tmp_path / "project"
+    (project / "config").mkdir(parents=True)
+    (project / ".plane").mkdir()
+    shutil.copy(ROOT / "templates/project/plane.sh", project / ".plane/plane.sh")
+    toolchain = tmp_path / "tc/src/plane_toolchain"
+    toolchain.mkdir(parents=True)
+    shutil.copy(ROOT / "src/plane_toolchain/session.py", toolchain / "session.py")
+    (project / "config/local.env").write_text(line + "\nPLANE_ENABLED=false\n")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PLANE_")}
+    done = subprocess.run(  # noqa: S603 - fixed local shim
+        [bash, str(project / ".plane/plane.sh"), "session"],
+        env=env,
+        cwd=project,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    message = json.loads(done.stdout)["systemMessage"]
+    assert ("invalid" not in message) == (value == "../tc"), message
+
+
+def test_doctor_helper_flags_lines_the_readers_do_not_read():
+    text = (
+        "PLANE_WORKSPACE=ok\n"
+        "PLANE_PROJECT = spaced\n"
+        'PLANE_TOOLCHAIN="unpaired\n'
+        "export PLANE_ENABLED=true\n"
+        "# PLANE_NOTE = comment\n"
+    )
+    assert unread_lines(text) == [(2, "PLANE_PROJECT"), (3, "PLANE_TOOLCHAIN")]

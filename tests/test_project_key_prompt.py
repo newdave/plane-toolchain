@@ -195,3 +195,22 @@ def test_recipient_falls_back_to_age_keygen_and_fails_clearly(env, monkeypatch):
     (fake / "age-keygen").write_text("#!/bin/sh\nexit 1\n")
     with pytest.raises(ValueError, match="Could not derive an age recipient"):
         installer["age_recipient"]()
+
+
+def test_a_linked_worktree_finds_the_main_checkouts_key_without_prompting(env, capsys, monkeypatch):
+    import subprocess
+
+    main, _, home = env
+    git = ["git", "-c", "user.name=T", "-c", "user.email=t@example.com"]
+    subprocess.run([*git, "init", "-q", "-b", "main", str(main)], check=True)  # noqa: S603
+    (main / "config").mkdir()
+    (main / "config/plane.enc.env").write_text(f"ENC:PLANE_API_KEY={KEY}\n")
+    (main / "README.md").write_text("x\n")
+    subprocess.run([*git, "-C", str(main), "add", "README.md"], check=True)  # noqa: S603
+    subprocess.run([*git, "-C", str(main), "commit", "-q", "-m", "x"], check=True)  # noqa: S603
+    linked = main.parent / "linked"
+    subprocess.run([*git, "-C", str(main), "worktree", "add", "-q", str(linked)], check=True)  # noqa: S603
+    age_key(home)
+    prompts, out = install(linked, capsys, monkeypatch)
+    assert prompts == []
+    assert SKIP_NOTE not in out.out
