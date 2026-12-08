@@ -1,0 +1,83 @@
+CONTRIBUTING.md
+  s_8ec3a6c39aa740::t_69d336022ba954 31-48,85
+docs/project-install.md
+  s_8ec3a6c39aa740::t_4f075fe9a83d04 13-14
+scripts/build-release-archives.sh
+  s_8ec3a6c39aa740::t_dcd34b0953648f 20
+scripts/install_project.py
+  s_8ec3a6c39aa740::t_692db86a50a8ce 18-20,22
+scripts/plane_install/__init__.py
+  s_8ec3a6c39aa740::t_56c913d18f84bc 1
+scripts/plane_install/apply.py
+  s_8ec3a6c39aa740::t_ac782fed4b7d4f 1-128
+scripts/plane_install/cli.py
+  s_8ec3a6c39aa740::t_81e6a1baa04ef9 1-90
+scripts/plane_install/constants.py
+  s_8ec3a6c39aa740::t_e27df3c0b58108 1-237
+scripts/plane_install/doctor.py
+  s_8ec3a6c39aa740::t_112c60dbea1b0a 1-399
+scripts/plane_install/key.py
+  s_8ec3a6c39aa740::t_3f968a132c3e8d 1-200
+scripts/plane_install/kinds.py
+  s_8ec3a6c39aa740::t_7bb4039d3fccac 1-331
+scripts/plane_install/label.py
+  s_8ec3a6c39aa740::t_c623ea8fed754c 1-111
+scripts/plane_install/localenv.py
+  s_8ec3a6c39aa740::t_731cfa5f85da90 1-96
+scripts/plane_install/receipt.py
+  s_8ec3a6c39aa740::t_af68a2ceb03513 1-243
+scripts/plane_install/revert.py
+  s_8ec3a6c39aa740::t_bac6ba49030bfd 1-75
+scripts/plane_install/skills.py
+  s_8ec3a6c39aa740::t_1eb812d1c2028f 1-108
+scripts/plane_install/update.py
+  s_8ec3a6c39aa740::t_3dba11e8faf69d 1-359
+scripts/select-checks.py
+  s_8ec3a6c39aa740::t_9f4eab1a87b762 89-148,154
+tests/support_installer.py
+  s_8ec3a6c39aa740::t_6524ff49e79f23 1-39
+tests/test_project_doctor.py
+  s_8ec3a6c39aa740::t_3e26401450ac92 9,12
+tests/test_project_env_parser.py
+  s_8ec3a6c39aa740::t_da2c4b46964c84 11,15
+tests/test_project_install.py
+  s_8ec3a6c39aa740::t_4ce1461ea65167 14,20
+tests/test_project_key.py
+  s_8ec3a6c39aa740::t_dd375dc7c76888 11,14
+tests/test_project_key_prompt.py
+  s_8ec3a6c39aa740::t_44a0a3f4f08fc0 8,11
+tests/test_project_prompt_shim.py
+  s_8ec3a6c39aa740::t_d10d8cca13b541 9,12
+tests/test_project_selfhosted.py
+  s_8ec3a6c39aa740::t_15c8131d4b6a5d 7,10
+tests/test_project_skill.py
+  s_8ec3a6c39aa740::t_b3f03d5acd2cde 8,13
+tests/test_project_toolchain_outside.py
+  s_8ec3a6c39aa740::t_dca12dba0af240 8,11
+tests/test_project_toolchain_path.py
+  s_8ec3a6c39aa740::t_6aab00d4879ce1 10,13
+tests/test_project_update.py
+  s_8ec3a6c39aa740::t_2835bbbdeadce1 8,11
+tests/test_project_update_resume.py
+  s_8ec3a6c39aa740::t_4335b37ac80f8d 7,10
+tests/test_release_archives.py
+  s_8ec3a6c39aa740::t_9cfbd53ce892b7 78-80
+tests/test_select_checks.py
+  s_8ec3a6c39aa740::t_04a2fdb175e529 61-101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b2569363e754251605248f7c566a64e8aad149ec",
+  "prompts": {},
+  "sessions": {
+    "s_8ec3a6c39aa740": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39c7ab16-9051-4023-8d1c-2e47ad01fdab",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
