@@ -1,0 +1,23 @@
+docs/project-install.md
+  s_8ec3a6c39aa740::t_5c479cfa77c67c 215
+src/plane_toolchain/config.py
+  s_8ec3a6c39aa740::t_f9aedd8ee354b2 76-84
+tests/test_config.py
+  s_8ec3a6c39aa740::t_15a6be68785d69 84-107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c5b4d280d694a8bb158d58301dac45858fab6087",
+  "prompts": {},
+  "sessions": {
+    "s_8ec3a6c39aa740": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39c7ab16-9051-4023-8d1c-2e47ad01fdab",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
