@@ -73,9 +73,12 @@ if __name__ == "__main__":
         and not Path(root, "config/local.env").exists()
     ):
         home = ".plane"
-    set_enabled(
-        Path(root, home, "local.env") if root else Path("config/local.env"),
-        sys.argv[1] in {"apply", "enable"},
-        restore=sys.argv[1] != "disable",
-        backup=Path(root, home, "enable-backup.json") if root else None,
-    )
+    try:
+        set_enabled(
+            Path(root, home, "local.env") if root else Path("config/local.env"),
+            sys.argv[1] in {"apply", "enable"},
+            restore=sys.argv[1] != "disable",
+            backup=Path(root, home, "enable-backup.json") if root else None,
+        )
+    except (ValueError, OSError) as error:
+        sys.exit(f"plane {sys.argv[1]} failed: {error}")
