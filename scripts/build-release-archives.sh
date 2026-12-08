@@ -2,6 +2,11 @@
 # Run from the checked-out release revision. git archive reads committed blobs only.
 set -euo pipefail
 
+if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' >/dev/null 2>&1; then
+  echo "build-release-archives.sh needs Python 3.11 or newer as python3 on the path." >&2
+  exit 1
+fi
+
 output=${1:?usage: build-release-archives.sh OUTPUT_DIRECTORY}
 revision=$(git rev-parse HEAD)
 version=$(git show "$revision:pyproject.toml" | python3 -c 'import sys, tomllib; print(tomllib.loads(sys.stdin.read())["project"]["version"])')
@@ -41,12 +46,20 @@ INSTALL
   apply=$(cat <<APPLY
 #!/bin/sh
 set -eu
+if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' >/dev/null 2>&1; then
+  echo "apply.sh needs Python 3.11 or newer as python3 on the path." >&2
+  exit 1
+fi
 exec python3 "\$(dirname "\$0")/scripts/install_project.py" apply "\$@" --platform $platform
 APPLY
 )
   update=$(cat <<UPDATE
 #!/bin/sh
 set -eu
+if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' >/dev/null 2>&1; then
+  echo "update.sh needs Python 3.11 or newer as python3 on the path." >&2
+  exit 1
+fi
 exec python3 "\$(dirname "\$0")/scripts/install_project.py" update "\$@"
 UPDATE
 )
