@@ -17,6 +17,7 @@ from mcp.client.stdio import StdioServerParameters, stdio_client
 
 from plane_toolchain.connection import ToolError
 from plane_toolchain.facade import INSTRUCTIONS, create_server, main
+from plane_toolchain.cli_commands import UsageError
 from plane_toolchain.persistent import DISABLED, PersistentSession
 from plane_toolchain.verbs import FacadeCore, VerbSession, check_contract
 from support_facade_host import BODY, ITEM, MARKDOWN, OTHER, PAGE, PROJECT, STARTED, Host
@@ -776,3 +777,26 @@ def test_task_metadata_update_reuses_cli_validation_and_keeps_html_private(tmp_p
         assert host.item["description_html"] == BODY
 
     asyncio.run(go())
+
+
+@pytest.mark.parametrize(
+    "url,accepted",
+    [
+        (None, True),
+        ("https://mcp.plane.so/http/api-key/mcp", True),
+        ("http://127.0.0.1:1/mcp", True),
+        ("http://localhost:1/mcp", True),
+        ("https://plane.example.com/mcp", False),
+        ("https://mcp.plane.so.evil.example/http/api-key/mcp", False),
+    ],
+)
+def test_facade_endpoint_policy_is_cloud_or_loopback_only(tmp_path, url, accepted):
+    env = {k: v for k, v in ENV.items() if k != "PLANE_MCP_URL"}
+    if url:
+        env["PLANE_MCP_URL"] = url
+    core = FacadeCore(env=env, root=tmp_path)
+    if accepted:
+        assert core.environment()["PLANE_ENABLED"] == "true"
+    else:
+        with pytest.raises(UsageError, match="Facade requires the hosted Plane API-key endpoint"):
+            core.environment()
