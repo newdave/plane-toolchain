@@ -4,7 +4,15 @@ import asyncio
 from types import SimpleNamespace
 
 import pytest
-from plane_toolchain.connection import ACCESS_REFUSED, AccessError, ToolError, decode, paced
+from plane_toolchain.connection import (
+    ACCESS_REFUSED,
+    AccessError,
+    RateLimited,
+    ServerError,
+    ToolError,
+    decode,
+    paced,
+)
 
 
 def test_pacing_serialises_calls_and_does_not_retry_uncertain_writes():
@@ -59,3 +67,27 @@ def test_unrecognised_error_keeps_generic_message():
     with pytest.raises(ToolError, match="remote outcome must be checked") as caught:
         decode(_error("HTTP 500: boom"))
     assert not isinstance(caught.value, AccessError)
+
+
+@pytest.mark.parametrize(
+    "text,kind,status",
+    [
+        ("HTTP 429: Too Many Requests: key=secret", RateLimited, 429),
+        ("HTTP 503: upstream secret detail", ServerError, 503),
+    ],
+)
+def test_hosted_status_text_is_classified_with_a_fixed_message(text, kind, status):
+    with pytest.raises(kind) as caught:
+        decode(_error(text))
+    assert caught.value.status == status
+    assert str(caught.value) == (
+        f"Plane MCP tool failed (HTTP {status}); remote outcome must be checked"
+    )
+    assert "secret" not in str(caught.value)
+
+
+@pytest.mark.parametrize("text", ["HTTP 404: Not Found", "failed with HTTP 500 later", "boom"])
+def test_other_tool_errors_stay_generic(text):
+    with pytest.raises(ToolError) as caught:
+        decode(_error(text))
+    assert type(caught.value) is ToolError
