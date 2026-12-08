@@ -1,0 +1,25 @@
+docs/agent-workflow.md
+  s_8ec3a6c39aa740::t_201f36fe606c52 107
+docs/github-actions.md
+  s_8ec3a6c39aa740::t_f27e94e198cd11 112
+src/plane_toolchain/github_evidence.py
+  s_8ec3a6c39aa740::t_97a5fac98850b7 96-98
+tests/test_github_evidence.py
+  s_8ec3a6c39aa740::t_ec10c4322144c2 36,40-48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bb12747c12647a8221cc951fa7ce1d53b7cb4706",
+  "prompts": {},
+  "sessions": {
+    "s_8ec3a6c39aa740": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39c7ab16-9051-4023-8d1c-2e47ad01fdab",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
