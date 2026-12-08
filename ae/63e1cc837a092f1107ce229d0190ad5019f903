@@ -1,0 +1,30 @@
+.agents/plugins/plane/plugin.json
+  s_05684ba353c23d::t_aaf34759960c6a 1-3
+docs/configuration.md
+  s_05684ba353c23d::t_aaf34759960c6a 48,50,62
+tests/test_repository_mcp.py
+  s_05684ba353c23d::t_aaf34759960c6a 9-18,28-39
+  s_05684ba353c23d::t_420839da842705 40-41
+README.md
+  s_05684ba353c23d::t_aaf34759960c6a 71,113
+AGENTS.md
+  s_05684ba353c23d::t_aaf34759960c6a 13
+.agents/plugins/plane/mcp_config.json
+  s_05684ba353c23d::t_aaf34759960c6a 1-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ae63e1cc837a092f1107ce229d0190ad5019f903",
+  "prompts": {},
+  "sessions": {
+    "s_05684ba353c23d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6c829919-1630-4c8b-b1fa-acf66ed940cd",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
