@@ -1,0 +1,27 @@
+docs/cli.md
+  s_8ec3a6c39aa740::t_31fb21741c8811 78
+src/plane_toolchain/connection.py
+  s_8ec3a6c39aa740::t_28159547f5d528 6,102-135,148-152
+src/plane_toolchain/github_evidence_cli.py
+  s_8ec3a6c39aa740::t_61bbdec618d1d1 20,239-240
+tests/test_connection.py
+  s_8ec3a6c39aa740::t_7a99f718ced0f6 7-15,70-93
+tests/test_github_evidence_cli.py
+  s_8ec3a6c39aa740::t_a1e6e8190f8554 229-267
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "099e540f48dbcc974bac36ed0cee0d657818e39e",
+  "prompts": {},
+  "sessions": {
+    "s_8ec3a6c39aa740": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39c7ab16-9051-4023-8d1c-2e47ad01fdab",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
