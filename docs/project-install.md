@@ -144,7 +144,7 @@ A server counts as a Plane server when its name contains `plane`, or when it poi
 
 | Path | Change |
 | --- | --- |
-| `.plane/plane.sh` | Shim with `mcp`, `cli`, `session`, `status`, `prompt`, `enable` and `disable` commands. `mcp` starts the local MCP server and `cli` runs the Plane CLI, both with the API key resolved as described above |
+| `.plane/plane.sh` | Shim with `mcp`, `cli`, `session`, `status`, `prompt`, `enable`, `disable`, `doctor` and `skills` commands. `mcp` starts the local MCP server and `cli` runs the Plane CLI, both with the API key resolved as described above. `doctor` (optionally `--fix`) reports conflicting Plane configuration, and `skills install`, `skills uninstall` and `skills update` manage the installed skill, as described below |
 | `config/.gitignore` | Appends a marked block that ignores local values, encrypted keys and switch state; created if absent |
 | `config/local.env` | Created if absent: toolchain path, `PLANE_ENABLED=false` and seeded values; mode 0600; ignored. An existing file is left as it is |
 | `.plane/install.json` | Receipt used by revert; commit it with the rest |
