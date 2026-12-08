@@ -9,7 +9,7 @@ Prints `key=value` lines for `$GITHUB_OUTPUT`:
     tests=<files>        space-separated test files when pytest=partial
 
 The reasons go to stderr. Any doubt selects everything: an unknown path, a manual run, an
-all-zero or missing base commit, or a diff that cannot be computed. Only the full run enforces
+all-zero or missing base commit, or a diff that cannot be computed. Every push runs everything. Only the full run enforces
 the coverage floor, so a partial run never replaces it for changes to the code under test.
 """
 
@@ -37,6 +37,7 @@ RULES = [
     # Tests read these documents.
     ("docs/github-actions.md", False, ["tests/test_github_actions.py"]),
     ("docs/decisions/0002-*.md", False, ["tests/test_github_actions.py"]),
+    ("docs/agent-workflow.md", False, ["tests/test_project_skill.py"]),
     # Workflow files, rulesets and linter configuration.
     (
         ".github/workflows/release.yml",
@@ -91,7 +92,17 @@ RULES = [
         False,
         ["tests/test_project_*.py", "tests/test_release_archives.py"],
     ),
-    ("templates/*", True, ["tests/test_project_*.py", "tests/test_release_archives.py"]),
+    # The facade tests run templates/project/plane.sh as their launcher.
+    (
+        "templates/*",
+        True,
+        [
+            "tests/test_project_*.py",
+            "tests/test_release_archives.py",
+            "tests/test_facade.py",
+            "tests/test_session.py",
+        ],
+    ),
     ("apply.sh", True, ["tests/test_project_*.py"]),
     ("update.sh", True, ["tests/test_project_*.py"]),
     ("scripts/build-release-archives.sh", True, ["tests/test_release_archives.py"]),
@@ -194,7 +205,12 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     paths = changed_paths(args.event, args.base, args.head)
-    if paths is None:
+    if args.event == "push":
+        # A pull request may have passed with a partial run, so the merge to main is the
+        # backstop that runs everything and enforces the coverage floor.
+        lint_ci, mode, tests = True, "full", []
+        print("push: run everything", file=sys.stderr)
+    elif paths is None:
         lint_ci, mode, tests = True, "full", []
         print(f"event {args.event}: changes unknown, run everything", file=sys.stderr)
     elif not paths:
