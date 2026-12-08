@@ -58,6 +58,13 @@ def test_installer_and_templates_select_the_project_tests():
     assert pick("templates/project/plane.sh")[0] is True
 
 
+def test_launcher_and_agent_workflow_select_the_tests_that_read_them():
+    _, mode, tests = pick("templates/project/plane.sh")
+    assert mode == "partial"
+    assert {"tests/test_facade.py", "tests/test_session.py"} <= set(tests)
+    assert pick("docs/agent-workflow.md") == (False, "partial", ["tests/test_project_skill.py"])
+
+
 def test_archive_script_selects_the_archive_tests():
     assert pick("scripts/build-release-archives.sh") == (
         True,
@@ -162,7 +169,11 @@ def test_diff_between_commits_selects_from_the_changed_paths(tmp_path, capsys, m
     monkeypatch.setattr(sel, "ROOT", tmp_path)
     for event in ("pull_request", "push"):
         out = run_main(capsys, "--event", event, "--base", base)
-        assert (out["lint_ci"], out["pytest"]) == ("false", "none")
+        if event == "pull_request":
+            assert (out["lint_ci"], out["pytest"]) == ("false", "none")
+        else:
+            # Every push to main runs the whole suite, whatever the diff.
+            assert (out["lint_ci"], out["pytest"]) == ("true", "full")
 
 
 def test_ci_workflow_selects_checks_and_always_reports():
