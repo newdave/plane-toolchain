@@ -1,14 +1,14 @@
 """The installer's optional encrypted-key prompt (PTC-199)."""
 
 import json
-import runpy
 import stat
 from pathlib import Path
 
 import pytest
+from support_installer import load_installer
 
 ROOT = Path(__file__).resolve().parents[1]
-installer = runpy.run_path(str(ROOT / "scripts/install_project.py"))
+installer = load_installer()
 KEY = "plane_api_PROMPTVALUE789"
 SKIP_NOTE = "No Plane API key saved"
 

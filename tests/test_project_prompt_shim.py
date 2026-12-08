@@ -1,15 +1,15 @@
 """The installed shim's prompt subcommand emits the prompt hook for the consumer project."""
 
 import os
-import runpy
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+from support_installer import load_installer
 
 ROOT = Path(__file__).resolve().parents[1]
-apply = runpy.run_path(str(ROOT / "scripts/install_project.py"))["apply"]
+apply = load_installer()["apply"]
 # A space, a quote and the zsh extendedglob characters.
 ODD = "pro ject's ^#~ dir"
 

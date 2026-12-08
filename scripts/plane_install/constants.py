@@ -1,0 +1,237 @@
+"""Paths, template text and the fixed names the installer writes into a project."""
+
+from pathlib import Path
+
+
+SOURCE = Path(__file__).resolve().parents[2]
+
+TEMPLATES = SOURCE / "templates/project"
+
+RECEIPT = ".plane/install.json"
+
+MARKER = "<!-- plane-toolchain:begin"
+
+BLOCK = (TEMPLATES / "AGENTS.md").read_text()
+
+# Block as installed before the values moved from .plane/ to config/. Revert accepts it, and
+# apply reports it as outdated without rewriting it.
+PRE_CONFIG_BLOCK = (TEMPLATES / "AGENTS.md.pre-config").read_text()
+
+# Block as installed before the verification rule of decision 0007 (PTC-199).
+HOSTED_BLOCK = (TEMPLATES / "AGENTS.md.v7").read_text()
+
+# Plane block as installed by PTC-48, before the awaiting-decision rule. Installs made then
+# still carry it: revert accepts it, and apply reports it as outdated without rewriting it.
+LEGACY_BLOCK = (
+    "<!-- plane-toolchain:begin (managed by scripts/install_project.py; edit outside this block) -->\n"
+    "## Task management: Plane\n"
+    "\n"
+    "Plane is the authoritative system for this project's scope, acceptance criteria, dependencies and status.\n"
+    "\n"
+    "- Use the `plane` MCP server for every task read and write. Reread each write to verify it.\n"
+    "- Do not keep a parallel backlog in repository files, TODO comments or agent todo lists.\n"
+    '- Treat "tasks" or "the queue" as this project\'s Plane work items.\n'
+    "- Move a work item to In Progress only while it is actively worked on.\n"
+    "- Move it to Done only when its acceptance criteria are met. A merged PR alone is not Done.\n"
+    "- Store specs, plans and other planning narratives as project Pages, not repository files.\n"
+    "- Keep Plane endpoints, project IDs and credentials out of committed files. Non-secret values go in ignored `.plane/local.env`. The API key comes from the environment or SOPS-encrypted `.plane/plane.enc.env`.\n"
+    "- Check the local switch with `.plane/plane.sh status`. Change it with `.plane/plane.sh enable` or `disable`.\n"
+    "<!-- plane-toolchain:end -->\n"
+)
+
+SHIM = (TEMPLATES / "plane.sh").read_text()
+
+SKILL = (TEMPLATES / "skills/plane-tasks/SKILL.md").read_text(encoding="utf-8")
+
+SELFHOSTED_SKILL = (TEMPLATES / "skills/plane-tasks-selfhosted/SKILL.md").read_text(
+    encoding="utf-8"
+)
+
+SELFHOSTED_SKILL_PATHS = (
+    ".claude/skills/plane-tasks-selfhosted/SKILL.md",
+    ".agents/skills/plane-tasks-selfhosted/SKILL.md",
+)
+
+# One copy per client: Claude Code reads .claude/skills, Codex and other agents .agents/skills.
+SKILL_PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-tasks/SKILL.md")
+
+# Earlier plane-tasks skill versions, so revert and the outdated notice still recognise an
+# installation from an earlier release. Each is the SHA-256 of a previously committed
+# templates/project/skills/plane-tasks/SKILL.md (git log --follow on main), in LF and CRLF
+# form; the current template is excluded (it matches by text). TO ADD A VERSION: when SKILL.md
+# changes, keep the outgoing template here (both forms) with a fixture under tests/fixtures;
+# the test checks the set equals exactly the digests of the fixture forms.
+KNOWN_SKILL_SHA256 = {
+    # Long hosted-MCP skill (PTC-198), LF.
+    "83fa94ade7f0665f8d849179a9b823c173e69a38cdda475529c2658b93c089ac",
+    # Long hosted-MCP skill, CRLF.
+    "fadbd947fec8c2db0659a0e8bb1a9da0ccd01b3284cd1222c2fc14967df675fc",
+    # Full tool catalogue skill (PTC-190), LF.
+    "53c74e3ec0df8c365c78eedb9ec188fff893e4a74afbaf2b5c075c7fe7295dd0",
+    # Full tool catalogue skill, CRLF.
+    "d8a9a658e9d887bd1eef0a82ce366adea2a844b0afc78e0bd519dd2b797e4bbf",
+    # Lean reads skill (PTC-189), LF.
+    "726efabe28fa5554d49dca5b03b8db51a06552a8247517c36b64db1eb41ca1c9",
+    # Lean reads skill, CRLF.
+    "abe715f92f0b8abe3961f7f49361528c0fcd1b0afaa037b4f3c77284cba4fc9a",
+    # Plane Cloud Pro skill (PTC-75), LF.
+    "5796b8674d94d2d7e9f10b2941040c81c5d0b9fbbf9b9e2e545703201ae0759f",
+    # Plane Cloud Pro skill, CRLF.
+    "1749ee0b6e4fb5947f0b4d1a882b001c6345033c2a1756d10a2aaafebf54213e",
+    # First Cloud skill (ad8644d), LF.
+    "248a0feff78a70394e99b6f6da1fefb8fdae833f1f41ab5bf3fe03692050e181",
+    # First Cloud skill, CRLF.
+    "7131abc289f8668a908d0c2db068b412ecd40d8577103d9c0d6c924f2df7ef8e",
+    # Last CE skill (34b8e33), LF.
+    "19063f559d055c70e1d792d3a53acd425d556de52e7dfd45c68850ce83fd1517",
+    # Last CE skill, CRLF.
+    "43c93174a65ea6998093a20a4cec6381d54ba244f65a33765e12c54833f062ac",
+    # Earlier released skill (c72e54e), LF.
+    "e85070da2d1bddcba43c2b68b59a15314d1b8139cbba7c907e5780a4e05a3e91",
+    # Latest released skill, CRLF.
+    "39e41b28499fa858e4de94c22dcef0e709cb4290919829c436e09b23e37c90d8",
+    # Earlier released skill (18027bb), LF.
+    "99d85ad66741ab203e914781c8f8cdbff905574489d923d066234669f8e827d4",
+    # Earlier released skill, CRLF.
+    "9714c20986a5d2ec4c91772619dae8cfbf91ef9df2ceed3bf15e314ee8389e0b",
+    # First Cloud skill (ad8644d), LF.
+    "248a0feff78a70394e99b6f6da1fefb8fdae833f1f41ab5bf3fe03692050e181",
+    # First Cloud skill, CRLF.
+    "7131abc289f8668a908d0c2db068b412ecd40d8577103d9c0d6c924f2df7ef8e",
+}
+
+# SHA-256 of `shim_digest` (shim text with line endings, indentation and trailing blanks
+# normalised) for every earlier shim version revert and the outdated notice accept. A target
+# shfmt hook can re-indent the shim in any style (`-i N`, tabs, `-ci`); all of them hash the same.
+# Any real content change hashes differently and is refused: `git checkout` (or reconcile by
+# hand) .plane/plane.sh before revert. The current template is matched by SHIM_DIGESTS (its exact text by `text != content`).
+# shfmt also splits one-line `{ ...; }` blocks, so the raw legacy and pre-shfmt shims differ
+# from their shfmt forms. TO ADD A VERSION: when plane.sh changes, record the outgoing
+# template's `shim_digest` here with a comment naming the version; it needs no fixture files.
+# First run test_current_shim_is_line_safe and the whitespace-guard tests on that template: a
+# digest is only safe to record if `shim_is_line_safe` is True for it.
+KNOWN_SHIM_SHA256 = {
+    # Shim before a relative PLANE_TOOLCHAIN was resolved against its local.env (PTC-220).
+    "f2c82108546e283659d8648ae7e44903a93e324db78ac3583509c71a8141658e",
+    # Shim before it kept the age key variables from the toolchain (PTC-225).
+    "6051b24ed9fb52f628e2fcfe8e69e5012f0ae6d23bce669319e197ec4ac72420",
+    # Shim before it searched the usual deployment locations (PTC-231).
+    "f648c432964de26a1a003f8e5c54635909f73e7840a86c64d99f880593ef8433",
+    # Shim before it refused a toolchain inside the project (PTC-221).
+    "845e9721677c7e558b250494e8994537d9a526d6f90f7f84c233992594739d58",
+    # Shim before the doctor and skills subcommands (PTC-217, PTC-218).
+    "06e35aa39cf39e63486edf24ae0cdebb36f50af9534c146d6f453f6895fdc732",
+    # Shim before it could run in place as the toolchain checkout's own launcher (PTC-214).
+    "d09dd4abb03946afcd8df8735c01283003413aabfeed09b0e24f675681007efa",
+    # Shim before the mcp and cli subcommands returned (PTC-199).
+    "8ce63ed6b77567cf6d17243e43514cabab03d26f1a12fceb9bd155d5d40e8785",
+    # PTC-48 shim (before the worktree fallback), as committed.
+    "2a69b70be40af7382b24b451c05abe82ba00096b90d6f0e051729a75e35f365f",
+    # PTC-48 shim after shfmt split its one-line blocks.
+    "1b2b3c433ab51abfaeb4e6afeda571760aa1b02b03af7cdd05183eafaa245941",
+    # Shim before PTC-54 (PTC-47 worktree fallback), as committed.
+    "410a38ee600ce6bd5ecbdf957147d2ff8a2cc8c227764959b3fb2b8bd6dff39e",
+    # PTC-54 shim before VIRTUAL_ENV clearing; also the shfmt form of the one above.
+    "ad0dc15b4bf4313753e81087f9a9b0213e42e71624b87e26773c7106a1c9002d",
+    # Shim before PTC-76 PLANE_TOOLCHAIN quote stripping.
+    "c9988cb07cc0aa7ef1f64a7e51fa51d03fc8d1b11bdab908588b86792a597eaf",
+    # Shim before values moved from .plane/ to config/.
+    "bd2e746a754eb1a714b48135e8762dac31944cbe377a5ee781f24ebaf29b3eb6",
+    # Shim before the prompt subcommand (PTC-126).
+    "3a8d45936fdf925b083c0d6ca38830f967e44c096fb56cee93435a1ecfccbc4a",
+    # Shim before the mcp subcommand was removed (Plane Cloud OAuth, PTC-75).
+    "7c875112fca2ff9df21d9b61689d338b3c4e044f91cd65de76d4465cf295b996",
+}
+
+SETTING_NAMES = ("PLANE_MCP_URL", "PLANE_WORKSPACE", "PLANE_PROJECT")
+
+# Installs before the move kept the values in .plane/ behind this file; revert still removes it.
+GITIGNORE = (
+    "# Local Plane values, secrets and switch state; never commit them.\n"
+    "local.env\n*.enc.env\nenable-backup.json\n.plane-*\n.backup-*\n"
+)
+
+# Appended to config/.gitignore, where the values, the encrypted key and the switch baseline live.
+CONFIG_IGNORE = (
+    "# plane-toolchain:begin\n"
+    "# Local Plane values, secrets and switch state; never commit them.\n"
+    "local.env\n*.enc.env\nenable-backup.json\n.plane-*\n.backup-*\n"
+    "# plane-toolchain:end\n"
+)
+
+# Ignored files the installer never creates but leaves behind on revert.
+LOCAL_FILES = ("local.env", "plane.enc.env", "enable-backup.json")
+
+# The local stdio facade, started by the shim; it reads PLANE_API_KEY from the environment.
+MCP_ENTRY = {"command": "bash", "args": [".plane/plane.sh", "mcp"]}
+
+# The hosted OAuth entry (PTC-75 to PTC-198); revert still recognises it.
+HOSTED_MCP_ENTRY = {"type": "http", "url": "https://mcp.plane.so/http/mcp"}
+
+HOOK_GROUP = {
+    "hooks": [
+        {
+            "type": "command",
+            "command": 'f="$(git rev-parse --show-toplevel)/.plane/plane.sh"; '
+            '[ ! -f "$f" ] || bash "$f" session',
+            "timeout": 5,
+        }
+    ]
+}
+
+LEGACY_CODEX_BLOCK = (
+    "# plane-toolchain:begin\n"
+    "[mcp_servers.plane]\n"
+    'command = "bash"\n'
+    'args = [".plane/plane.sh", "mcp"]\n'
+    "# plane-toolchain:end\n"
+)
+
+# Codex passes only the variables named here to a stdio server.
+CODEX_BLOCK = (
+    "# plane-toolchain:begin\n"
+    "[mcp_servers.plane]\n"
+    'command = "bash"\n'
+    'args = [".plane/plane.sh", "mcp"]\n'
+    'env_vars = ["PLANE_API_KEY", "PLANE_TOOLCHAIN", "SOPS_AGE_KEY", "SOPS_AGE_KEY_FILE", "XDG_CONFIG_HOME"]\n'
+    "# plane-toolchain:end\n"
+)
+
+# Grok Build reads project MCP servers from .grok/config.toml. No env block: the shim resolves the key.
+GROK_BLOCK = (
+    "# plane-toolchain:begin\n"
+    "[mcp_servers.plane]\n"
+    'command = "bash"\n'
+    'args = [".plane/plane.sh", "mcp"]\n'
+    "# plane-toolchain:end\n"
+)
+
+HOSTED_CODEX_BLOCK = (
+    "# plane-toolchain:begin\n"
+    "[mcp_servers.plane]\n"
+    'url = "https://mcp.plane.so/http/mcp"\n'
+    "# plane-toolchain:end\n"
+)
+
+# Must match the awaiting-decision label definition used in the toolchain's own project.
+LABEL = {
+    "name": "awaiting-decision",
+    "color": "#EF4444",
+    "description": "Agent is blocked until a human answers the question in the latest comment.",
+}
+
+# Directories the installer may create and, once empty, remove again (children before parents).
+DIRECTORIES = (
+    ".plane",
+    "config",
+    ".claude",
+    ".codex",
+    ".grok",
+    ".agents",
+    ".claude/skills",
+    ".agents/skills",
+    ".claude/skills/plane-tasks",
+    ".agents/skills/plane-tasks",
+    ".claude/skills/plane-tasks-selfhosted",
+    ".agents/skills/plane-tasks-selfhosted",
+)

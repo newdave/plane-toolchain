@@ -75,6 +75,9 @@ def test_release_archives_install_or_launch_from_extracted_files(tmp_path, monke
             (target / ".mcp.json").write_text(json.dumps({"mcpServers": {"plane": {"url": url}}}))
             (target / ".codex").mkdir()
             (target / ".codex/config.toml").write_text(f'[mcp_servers.plane]\nurl = "{url}"\n')
+        # The entry script imports the plane_install package, so every module must ship.
+        packaged = {p.name for p in (bundle / "scripts/plane_install").glob("*.py")}
+        assert packaged == {p.name for p in (ROOT / "scripts/plane_install").glob("*.py")}
         installer = [sys.executable, str(bundle / "scripts/install_project.py")]
         subprocess.run(["/bin/sh", bundle / "apply.sh", target.name], cwd=tmp_path, check=True)
         skill = "plane-tasks-selfhosted" if mode == "selfhosted" else "plane-tasks"

@@ -10,6 +10,8 @@ mise run owner:project:update -- /path/to/project     # refresh an existing inst
 mise run owner:project:revert -- /path/to/project
 ```
 
+The entry script `scripts/install_project.py` runs the standard-library package in `scripts/plane_install/`. Both ship in the release archives, so keep the two together if you copy the installer elsewhere. [CONTRIBUTING.md](../CONTRIBUTING.md) describes what each module does.
+
 Without mise, run `python3 /path/to/plane-toolchain/scripts/install_project.py apply /path/to/project`. Apply also accepts `--url`, `--workspace` and `--project` to seed the non-secret values. It never accepts the API key. When apply finishes it lists the `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` values still missing from `config/local.env`, then points at `.plane/plane.sh enable`. On Plane Cloud you can leave `PLANE_MCP_URL` unset, because the default is `https://mcp.plane.so/http/api-key/mcp`. Only a self-hosted setup needs its own endpoint. Web and Page links on Plane Cloud use `https://app.plane.so`. The shim and the owner tasks run `uv` with `VIRTUAL_ENV` cleared, so an active unrelated virtualenv gives no uv warning.
 
 ## What a consumer machine needs

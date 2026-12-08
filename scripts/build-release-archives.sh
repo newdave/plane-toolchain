@@ -17,7 +17,7 @@ staging=$(mktemp -d "$output/.mcp-archives.XXXXXX")
 trap 'rm -rf -- "$staging"' EXIT
 
 runtime=(LICENSE README.md pyproject.toml uv.lock mise.toml scripts/plane-prompt.zsh config/defaults.env ':(glob)src/plane_toolchain/*.py')
-installer=(scripts/install_project.py templates/project/plane.sh templates/project/AGENTS.md
+installer=(scripts/install_project.py ':(glob)scripts/plane_install/*.py' templates/project/plane.sh templates/project/AGENTS.md
   templates/project/AGENTS.md.pre-config templates/project/AGENTS.md.v7 templates/project/skills/plane-tasks/SKILL.md
   templates/project/skills/plane-tasks-selfhosted/SKILL.md docs/project-install.md)
 

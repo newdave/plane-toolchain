@@ -1,0 +1,108 @@
+"""The skills-install, skills-uninstall and skills-status commands."""
+
+import json
+
+from .constants import SELFHOSTED_SKILL_PATHS, SKILL_PATHS
+from .receipt import guard, read, skill_paths, write
+from .update import UPDATE_HINT, installed_receipt, new_directories, platform_skill, refreshed
+
+SKILL_KINDS = ("skill", "skill-selfhosted")
+
+
+def write_receipt(path, receipt):
+    write(path, json.dumps(receipt, indent=2) + "\n")
+
+
+def stray_skills(target, receipt):
+    """Copies of the other platform's skill, which would load beside the recorded one."""
+    _, paths = platform_skill(receipt)
+    other = SELFHOSTED_SKILL_PATHS if paths == SKILL_PATHS else SKILL_PATHS
+    return [rel for rel in other if (target / rel).is_file()]
+
+
+def skills(target, action):
+    """Install, uninstall or update the platform skill of an intact installation.
+
+    Every copy is recorded in the receipt, so revert stays exact. Uninstall removes only
+    unchanged copies and records the choice, so update does not add the skill back."""
+    if action not in ("install", "uninstall", "update"):
+        raise ValueError("skills action must be install, uninstall or update")
+    target = target.resolve(strict=True)
+    receipt_path, receipt, kinds = installed_receipt(target)
+    entries = receipt["entries"]
+    kind, paths = platform_skill(receipt)
+    recorded = [rel for rel, entry in entries.items() if entry["kind"] in SKILL_KINDS]
+    changes, notes = {}, []
+    if action == "install":
+        receipt.pop("skills", None)
+        added = []
+        for rel in skill_paths(target, paths):
+            text = read(guard(target, rel))
+            if rel in entries:
+                if text is None:  # removed by hand, or an interrupted install
+                    changes[rel] = kinds[kind][0](None)
+            elif text is not None:
+                notes.append(f"{rel}: exists but is not recorded; left unchanged.")
+            else:
+                changes[rel] = kinds[kind][0](None)
+                added.append(rel)
+        receipt["directories"] = new_directories(target, receipt, added)
+        for rel in added:
+            entries[rel] = {"kind": kind, "created": True}
+        # The receipt goes first: a rerun restores any recorded copy it cannot find.
+        write_receipt(receipt_path, receipt)
+        for rel, text in changes.items():
+            write(target / rel, text)
+            print(f"Installed {rel}")
+        if not changes:
+            print("Plane skill already installed; nothing changed.")
+    elif action == "uninstall":
+        removed = []
+        for rel in recorded:
+            path = target / rel
+            text = read(guard(target, rel))
+            if text is not None:
+                try:
+                    kinds[entries[rel]["kind"]][1](text, True)
+                except ValueError:
+                    notes.append(f"{rel}: changed since installation; left in place.")
+                    continue
+                path.unlink()
+                print(f"Removed {rel}")
+                if path.parent.relative_to(target).as_posix() in receipt.get("directories", []):
+                    try:
+                        path.parent.rmdir()
+                    except OSError:
+                        pass
+            removed.append(rel)
+        # Files go first: a rerun drops any recorded copy that is already gone.
+        for rel in removed:
+            del entries[rel]
+        receipt["skills"] = "uninstalled"
+        write_receipt(receipt_path, receipt)
+        if not removed:
+            print("No Plane skill is installed; nothing changed.")
+    else:
+        for rel in recorded:
+            text = read(guard(target, rel))
+            if text is None:
+                notes.append(f"{rel}: missing; run skills install to restore it.")
+                continue
+            try:
+                new = refreshed(entries[rel]["kind"], text, True, kinds)
+            except ValueError:
+                notes.append(f"{rel}: {UPDATE_HINT}")
+                continue
+            if new != text:
+                changes[rel] = new
+        for rel, text in changes.items():
+            write(target / rel, text)
+            print(f"Updated {rel}")
+        if not recorded:
+            print("No Plane skill is installed; run skills install to add it.")
+        elif not changes:
+            print("Plane skill already up to date; nothing changed.")
+    for rel in stray_skills(target, receipt):
+        notes.append(f"{rel}: skill for the other platform also loads here; remove it.")
+    for note in notes:
+        print(note)

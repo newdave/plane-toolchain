@@ -1,13 +1,13 @@
 """An interrupted `update` can be finished by running update again, or reverted (PTC-222)."""
 
 import json
-import runpy
 from pathlib import Path
 
 import pytest
+from support_installer import load_installer
 
 ROOT = Path(__file__).resolve().parents[1]
-installer = runpy.run_path(str(ROOT / "scripts/install_project.py"))
+installer = load_installer()
 apply, revert, update = installer["apply"], installer["revert"], installer["update"]
 skills, doctor = installer["skills"], installer["doctor"]
 RECEIPT = ".plane/install.json"

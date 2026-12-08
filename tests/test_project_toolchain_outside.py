@@ -1,14 +1,14 @@
 """The shim runs only a plane-toolchain deployed outside the project (PTC-221)."""
 
 import os
-import runpy
 import subprocess
 from pathlib import Path
 
 import pytest
+from support_installer import load_installer
 
 ROOT = Path(__file__).resolve().parents[1]
-installer = runpy.run_path(str(ROOT / "scripts/install_project.py"))
+installer = load_installer()
 apply, doctor = installer["apply"], installer["doctor"]
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.test", "-c", "commit.gpgsign=false"]
 
