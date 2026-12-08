@@ -115,7 +115,7 @@ def test_workflows_parse_and_do_not_activate_examples():
     assert not list(root.glob(".github/workflows/plane-*.yml"))
 
 
-ALL_FILES = ["plane-check.yml", *WRITE_FILES]
+ALL_FILES = ["plane-check.yml", "plane-commits.yml", *WRITE_FILES]
 
 
 @pytest.mark.parametrize("name", ALL_FILES)
@@ -442,3 +442,19 @@ def test_script_failure_exits_without_leaking_the_error(monkeypatch):
     with pytest.raises(SystemExit) as info:
         runpy.run_path(path, run_name="__main__")
     assert str(info.value) == "Plane example failed; inspect remote state before retrying a write."
+
+
+def test_commits_workflow_is_push_only_read_only_and_never_blocks_the_merge():
+    text, doc = load("plane-commits.yml")
+    assert list(doc["on"]) == ["push"]
+    assert doc["permissions"] == {"contents": "read"}
+    job = doc["jobs"]["commits"]
+    assert job["if"] == "vars.PLANE_ENABLED == 'true'"
+    step = next(s for s in job["steps"] if "github_evidence_cli commits" in s.get("run", ""))
+    assert step["continue-on-error"] == "true"
+    assert "github.token" in step["env"]["GH_TOKEN"]
+    # A shared group would drop a queued run, and with it the commits that push added.
+    assert doc["concurrency"]["group"].endswith("${{ github.sha }}")
+    assert "actions/checkout" in text
+    assert "ref: ${{ vars.PLANE_TOOLCHAIN_REF }}" in text
+    assert "github.event.head_commit" not in text

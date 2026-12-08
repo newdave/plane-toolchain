@@ -17,7 +17,7 @@ def test_apply_idempotent_revert_and_preserve_unrelated(tmp_path):
     unrelated.write_text("keep")
     install("apply", tmp_path)
     install("apply", tmp_path)
-    assert len(list(directory.glob("plane-*.yml"))) == 3
+    assert len(list(directory.glob("plane-*.yml"))) == 4
     install("revert", tmp_path)
     assert not list(directory.glob("plane-*.yml"))
     assert unrelated.read_text() == "keep"
@@ -37,7 +37,7 @@ def test_existing_and_changed_files_never_overwritten_or_removed(tmp_path):
     with pytest.raises(ValueError, match="changed"):
         install("revert", tmp_path)
     assert path.read_text() == "user edited"
-    assert len(list(directory.glob("plane-*.yml"))) == 3
+    assert len(list(directory.glob("plane-*.yml"))) == 4
 
 
 def test_a_directory_that_resolves_outside_the_target_is_refused(tmp_path):
@@ -97,4 +97,4 @@ def test_command_line_needs_an_operation_and_a_target(monkeypatch):
 def test_command_line_installs_into_the_target(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["github_examples.py", "apply", str(tmp_path)])
     runpy.run_path(str(SCRIPT), run_name="__main__")
-    assert "Installed 3 workflow examples" in capsys.readouterr().out
+    assert "Installed 4 workflow examples" in capsys.readouterr().out
