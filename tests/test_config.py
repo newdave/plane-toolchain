@@ -81,3 +81,27 @@ def test_unreadable_config_raises_clean_error(tmp_path):
     path.write_bytes(b"PLANE_ENABLED=\xff\xfe\n")
     with pytest.raises(ValueError, match="Cannot read"):
         set_enabled(path, True)
+
+
+@pytest.mark.parametrize("verb", ["enable", "disable"])
+def test_a_refused_switch_prints_one_line_and_exits_nonzero(tmp_path, verb):
+    import subprocess
+    import sys
+
+    (tmp_path / "config").mkdir()
+    target = tmp_path / "target"
+    target.write_text("preserve")
+    (tmp_path / "config/local.env").symlink_to(target)
+    env = {**os.environ, "PLANE_CONFIG_ROOT": str(tmp_path)}
+    done = subprocess.run(  # noqa: S603 - fixed argv
+        [sys.executable, "-m", "plane_toolchain.config", verb],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode != 0
+    assert "Traceback" not in done.stderr
+    assert len(done.stderr.strip().splitlines()) == 1
+    assert "symlink" in done.stderr
+    assert target.read_text() == "preserve"
