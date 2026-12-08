@@ -1,0 +1,51 @@
+README.md
+  s_98a439840fd088::t_b50b80df445250 24,27-28
+docs/cli.md
+  s_98a439840fd088::t_a1319bc5a8b6b3 76
+docs/project-install.md
+  s_98a439840fd088::t_143bb649a98e1e 207
+src/plane_toolchain/cli.py
+  s_8ec3a6c39aa740::t_87b1d148c04ce6 89-93
+src/plane_toolchain/cli_commands.py
+  s_8ec3a6c39aa740::t_8deb9b6f9ddbf7 500
+src/plane_toolchain/connection.py
+  s_8ec3a6c39aa740::t_9001ab1ea0fb35 197
+src/plane_toolchain/lean_reads.py
+  s_8ec3a6c39aa740::t_8d80cfcae7ea54 74,77-79
+src/plane_toolchain/write_commands.py
+  s_8ec3a6c39aa740::t_ca7291ea8b2089 83-88
+templates/project/plane.sh
+  s_8ec3a6c39aa740::t_a873b1c63d1769 95-96,98-107
+tests/test_lean_reads.py
+  s_98a439840fd088::t_111668a2b9a1e9 5,48-57
+tests/test_project_toolchain_outside.py
+  s_8ec3a6c39aa740::t_842506a35c75d5 191-199
+tests/test_relation_plan.py
+  s_8ec3a6c39aa740::t_ea5c2d42b3cc03 11-16,120,122,129,137,144,221,230,254,280,291,302,318,339
+tests/test_write_commands.py
+  s_98a439840fd088::t_bd41d748cc702f 152-163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "180e42d6c483f109b12fba59b8da49947b947b14",
+  "prompts": {},
+  "sessions": {
+    "s_8ec3a6c39aa740": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39c7ab16-9051-4023-8d1c-2e47ad01fdab",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    },
+    "s_98a439840fd088": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6df66de2-55e3-47c6-98d7-c31ba9296214",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
