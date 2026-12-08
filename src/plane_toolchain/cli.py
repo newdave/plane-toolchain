@@ -86,7 +86,11 @@ def parser() -> argparse.ArgumentParser:
     show = task.add_parser("show", parents=[common], help="show one task")
     show.add_argument("ref", help="task UUID or identifier such as PTC-12")
 
-    show.add_argument("--fields", default="id,name,state,priority,external_id,external_source")
+    show.add_argument(
+        "--fields",
+        default=None,
+        help="comma-separated fields to return (default id,name,state,priority,external_id,external_source)",
+    )
     show.add_argument("--section", default=None, help="return only this description heading")
 
     create = task.add_parser("create", parents=[common], help="create a task from Markdown")

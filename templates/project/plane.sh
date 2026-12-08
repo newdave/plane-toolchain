@@ -92,14 +92,19 @@ newer() {
   return 1
 }
 # The newest extracted release archive, plane-mcp-<platform>-v<version>, in the data directory.
+# Versions are compared within one platform only: the first of cloud, selfhosted and stdio that
+# has an extracted release supplies the answer, so one platform's release never shadows another's.
 newest_release() {
-  local dir best="" version=""
-  for dir in "$data"/plane-mcp-*-v*; do
-    [[ -f "$dir/src/plane_toolchain/session.py" ]] || continue
-    if [[ -z "$best" ]] || newer "${dir##*-v}" "$version"; then
-      best="$dir"
-      version="${dir##*-v}"
-    fi
+  local flavour dir best="" version=""
+  for flavour in cloud selfhosted stdio; do
+    for dir in "$data"/plane-mcp-"$flavour"-v*; do
+      [[ -f "$dir/src/plane_toolchain/session.py" ]] || continue
+      if [[ -z "$best" ]] || newer "${dir##*-v}" "$version"; then
+        best="$dir"
+        version="${dir##*-v}"
+      fi
+    done
+    [[ -n "$best" ]] && break
   done
   printf '%s' "$best"
 }

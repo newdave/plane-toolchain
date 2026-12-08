@@ -204,7 +204,7 @@ The shim sets `PLANE_CONFIG_ROOT` to the target project. The session reader then
 When `PLANE_TOOLCHAIN` is neither exported nor set in an untracked `local.env`, the shim searches the usual deployment locations in this order and uses the first that holds a toolchain:
 
 1. `${XDG_DATA_HOME:-$HOME/.local/share}/plane-toolchain`.
-2. The newest extracted release archive in that directory, named `plane-mcp-<platform>-v<version>`, where the README's install steps unzip it. Versions are compared numerically, so `v0.10.0` is newer than `v0.9.1`.
+2. The newest extracted release archive in that directory, named `plane-mcp-<platform>-v<version>`, where the README's install steps unzip it. Versions are compared numerically, so `v0.10.0` is newer than `v0.9.1`. Only one platform is considered: the shim uses the newest `cloud` release if any is extracted, otherwise the newest `selfhosted` one, otherwise the newest `stdio` one, so releases of different platforms are never mixed.
 3. `$HOME/Projects/plane-toolchain`.
 4. `$HOME/src/plane-toolchain`.
 

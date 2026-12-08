@@ -80,7 +80,12 @@ class WriteSession:
             raise UsageError("Dependencies must be identifiers such as PTC-12")
         targets = []
         for ref in refs:
-            found_project, uuid = await resolve_task(self.call, project, ref, project)
+            try:
+                found_project, uuid = await resolve_task(self.call, project, ref, project)
+            except UsageError:
+                raise UsageError(
+                    f"Dependency {ref} is not in the project the task is created in"
+                ) from None
             targets.append(uuid)
         if module:
             found = await self.call(
