@@ -9,6 +9,7 @@ from pathlib import Path
 from .constants import RECEIPT
 from .kinds import load
 from .localenv import env_values, release_version, session_reader
+from .release import data_directory, resolve_without_pin
 from .receipt import read, reverted, skill_paths
 from .skills import stray_skills
 from .update import installed_receipt, outdated, platform_skill, update
@@ -103,7 +104,7 @@ def tracked(target, rel):
     return result.returncode == 0
 
 
-def local_findings(target, env, installed):
+def local_findings(target, env, installed, home=None):
     """Findings about local.env layers, plaintext keys, the toolchain and the environment."""
     found = []
     main = main_checkout(target)
@@ -151,8 +152,8 @@ def local_findings(target, env, installed):
         found.append(
             (
                 "problem",
-                "config/local.env is missing. Create it with PLANE_TOOLCHAIN, PLANE_WORKSPACE, "
-                "PLANE_PROJECT and PLANE_ENABLED, as docs/project-install.md describes.",
+                "config/local.env is missing. Create it with PLANE_WORKSPACE, PLANE_PROJECT and "
+                "PLANE_ENABLED, as docs/project-install.md describes.",
             )
         )
     for rel in ("config/local.env", ".plane/local.env", ".env"):
@@ -182,6 +183,27 @@ def local_findings(target, env, installed):
                     f"PLANE_TOOLCHAIN resolves inside the project ({toolchain}), so the shim "
                     "refuses it. Deploy plane-toolchain outside the project and point "
                     "PLANE_TOOLCHAIN there.",
+                )
+            )
+    if toolchain and (base / toolchain / "src/plane_toolchain/session.py").is_file():
+        found.append(
+            (
+                "info",
+                f"Toolchain: {(base / toolchain).resolve()}, because PLANE_TOOLCHAIN names it.",
+            )
+        )
+    elif not toolchain:
+        resolved = resolve_without_pin(env, home)
+        if resolved:
+            found.append(("info", f"Toolchain: {resolved[0]}, found as {resolved[1]}."))
+        else:
+            data = data_directory(env, home)
+            found.append(
+                (
+                    "problem",
+                    "PLANE_TOOLCHAIN is not set and no toolchain is deployed. Run the installer's "  # noqa: S608
+                    f"apply or update command from a release or clone to deploy one in {data}, "
+                    "or set PLANE_TOOLCHAIN in config/local.env.",
                 )
             )
     if toolchain and release_version(toolchain) is not None:
@@ -385,15 +407,16 @@ def doctor(target, fix=False, env=None, home=None):
     installed = (target / RECEIPT).exists()
     findings = (
         installation
-        + local_findings(target, env, installed)
+        + local_findings(target, env, installed, home)
         + project_server_findings(target)
         + user_findings(target, env, home)
     )
     for level, message in findings:
         print(f"{level}: {message}")
     problems = sum(level == "problem" for level, _ in findings)
-    if findings:
-        print(f"{problems} problem(s), {len(findings) - problems} warning(s).")
+    warnings = sum(level == "warning" for level, _ in findings)
+    if problems or warnings:
+        print(f"{problems} problem(s), {warnings} warning(s).")
     else:
         print("No conflicting Plane configuration found.")
     return 1 if problems else 0

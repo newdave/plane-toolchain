@@ -16,10 +16,23 @@ mkdir -p "$output"
 staging=$(mktemp -d "$output/.mcp-archives.XXXXXX")
 trap 'rm -rf -- "$staging"' EXIT
 
-runtime=(LICENSE README.md pyproject.toml uv.lock mise.toml scripts/plane-prompt.zsh config/defaults.env ':(glob)src/plane_toolchain/*.py')
-installer=(scripts/install_project.py ':(glob)scripts/plane_install/*.py' templates/project/plane.sh templates/project/AGENTS.md
-  templates/project/AGENTS.md.pre-config templates/project/AGENTS.md.v7 templates/project/skills/plane-tasks/SKILL.md
-  templates/project/skills/plane-tasks-selfhosted/SKILL.md docs/project-install.md)
+# The file set lives in scripts/release-files.txt, which the installer also reads to deploy the
+# same files into the user data directory. A glob path becomes a git glob pathspec.
+git cat-file -e "$revision:scripts/release-files.txt"
+runtime=()
+installer=()
+while read -r kind path; do
+  case "$kind" in '' | '#'*) continue ;; esac
+  [[ "$path" == *'*'* ]] && path=":(glob)$path"
+  case "$kind" in
+    runtime) runtime+=("$path") ;;
+    installer) installer+=("$path") ;;
+    *)
+      echo "scripts/release-files.txt: unknown set '$kind'" >&2
+      exit 1
+      ;;
+  esac
+done < <(git show "$revision:scripts/release-files.txt")
 
 for platform in cloud selfhosted; do
   name="plane-mcp-$platform-v$version"

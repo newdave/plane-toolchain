@@ -63,7 +63,8 @@ def test_fresh_install_idempotent_and_clean_revert(tmp_path):
     assert os.access(tmp_path / ".plane/plane.sh", os.X_OK)
     local = tmp_path / "config/local.env"
     assert local.stat().st_mode & 0o777 == 0o600
-    assert f"PLANE_TOOLCHAIN={os.path.relpath(ROOT, tmp_path.resolve())}\n" in local.read_text()
+    # A new install pins no toolchain: the shim finds the deployed copy at run time (PTC-247).
+    assert "PLANE_TOOLCHAIN" not in local.read_text()
     assert "PLANE_WORKSPACE=demo" in local.read_text()
     assert "local.env" in (tmp_path / "config/.gitignore").read_text()
     assert not (tmp_path / ".plane/local.env").exists()
@@ -249,7 +250,7 @@ def test_installed_project_reads_only_its_plane_directory(tmp_path):
     assert plane_session.switch(tmp_path, {}) == "enabled"
     assert (tmp_path / "config/enable-backup.json").exists()
     assert not (tmp_path / ".agent-state").exists()
-    assert "PLANE_TOOLCHAIN=" in local.read_text()
+    assert "PLANE_TOOLCHAIN" not in local.read_text()
 
 
 def test_installed_project_without_config_still_reads_and_switches_plane_directory(tmp_path):
@@ -408,6 +409,10 @@ def test_installed_worktree_shim_reads_toolchain_from_main(tmp_path):
     bash = shutil.which("bash")
     if not bash:
         pytest.skip("bash unavailable")
+    # New installs pin nothing, so this deliberate pin in the main checkout is the value read.
+    relative = os.path.relpath(ROOT, main.resolve())
+    with (main / "config/local.env").open("a") as pin:
+        pin.write(f"PLANE_TOOLCHAIN={relative}\n")
     env = {k: v for k, v in os.environ.items() if not k.startswith("PLANE_")}
     # An empty home, so the shim's default toolchain locations (PTC-231) find nothing.
     env.pop("XDG_DATA_HOME", None)

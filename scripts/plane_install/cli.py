@@ -48,6 +48,11 @@ def main(argv=None):
         help="apply only: never ask for the Plane API key",
     )
     parser.add_argument(
+        "--replace-toolchain",
+        action="store_true",
+        help="apply and update: replace a deployed toolchain copy whose content differs",
+    )
+    parser.add_argument(
         "--fix",
         action="store_true",
         help="doctor only: apply the repairs inside the project that lose nothing",
@@ -65,13 +70,14 @@ def main(argv=None):
                 values,
                 preapprove=not args.no_preapprove,
                 platform=args.platform,
+                replace_toolchain=args.replace_toolchain,
             )
             offer_key(
                 args.target.resolve(strict=True),
                 not args.no_key_prompt and sys.stdin.isatty(),
             )
         elif args.operation == "update":
-            update(args.target)
+            update(args.target, replace_toolchain=args.replace_toolchain)
         elif args.operation == "label":
             label(args.target)
         elif args.operation == "doctor":

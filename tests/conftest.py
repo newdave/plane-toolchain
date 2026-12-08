@@ -1,0 +1,12 @@
+"""Shared test setup."""
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def isolated_data_directory(tmp_path_factory, monkeypatch):
+    """Keep every test out of the real user data directory.
+
+    The installer deploys the toolchain under XDG_DATA_HOME, so each test gets its own empty
+    one, outside the project directories that the tests create under tmp_path."""
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path_factory.mktemp("xdg-data")))

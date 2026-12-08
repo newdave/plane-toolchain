@@ -46,10 +46,18 @@ def home(tmp_path):
     return path
 
 
-def run_doctor(target, home, capsys, env=None, fix=False):
+def run_doctor(target, home, capsys, env=None, fix=False, keep_info=False):
+    """Run doctor with the test's data directory in its environment. The toolchain line that
+    doctor prints is dropped from the output unless keep_info is set."""
     capsys.readouterr()
-    code = doctor(target, fix=fix, env=env or {}, home=home)
-    return code, capsys.readouterr().out
+    env = {"XDG_DATA_HOME": os.environ["XDG_DATA_HOME"], **(env or {})}
+    code = doctor(target, fix=fix, env=env, home=home)
+    out = capsys.readouterr().out
+    if not keep_info:
+        out = "".join(
+            line for line in out.splitlines(keepends=True) if not line.startswith("info: ")
+        )
+    return code, out
 
 
 def test_clean_install_has_no_findings(project, home, capsys):
@@ -299,7 +307,11 @@ def test_skills_refuse_without_a_receipt(tmp_path):
 
 def test_shim_dispatches_doctor_and_skills(project, home):
     target, _ = project
-    env = {"HOME": str(home), "PATH": os.environ["PATH"]}
+    env = {
+        "HOME": str(home),
+        "PATH": os.environ["PATH"],
+        "XDG_DATA_HOME": os.environ["XDG_DATA_HOME"],
+    }
     shim = str(target / ".plane/plane.sh")
 
     def run(*argv):

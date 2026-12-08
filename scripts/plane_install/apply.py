@@ -3,8 +3,9 @@
 import json
 import tomllib
 
-from .constants import DIRECTORIES, RECEIPT, SOURCE
+from .constants import DIRECTORIES, RECEIPT
 from .localenv import local_env, local_path, missing_values, relative_toolchain
+from .release import deploy
 from .receipt import (
     PLANNED,
     fingerprint,
@@ -19,7 +20,9 @@ from .receipt import (
 from .update import UPDATE_INTERRUPTED, outdated
 
 
-def apply(target, values=None, toolchain=SOURCE, preapprove=True, platform=None):
+def apply(
+    target, values=None, toolchain=None, preapprove=True, platform=None, replace_toolchain=False
+):
     target = target.resolve(strict=True)
     receipt_path = guard(target, RECEIPT)
     resumed = None
@@ -54,6 +57,7 @@ def apply(target, values=None, toolchain=SOURCE, preapprove=True, platform=None)
                 "run; revert, then apply again to change it."
             )
     platform = platform or "cloud"
+    print(f"Toolchain: {deploy(platform, target, replace_toolchain)}")
     if platform == "selfhosted":
         metadata = {"platform": platform}
     kinds = installation_kinds(metadata)
@@ -103,9 +107,10 @@ def apply(target, values=None, toolchain=SOURCE, preapprove=True, platform=None)
             reverted(target, {**resumed, "entries": done, "pending": False})
     local = local_path(target)
     shown = local.relative_to(target).as_posix()
-    seeded = (
-        None if local.exists() else local_env(relative_toolchain(toolchain, target), values or {})
-    )
+    # A new install pins no PLANE_TOOLCHAIN, so the shim finds the deployed copy at run time.
+    # Only a caller that names a toolchain explicitly gets a pin.
+    pin = None if toolchain is None else relative_toolchain(toolchain, target)
+    seeded = None if local.exists() else local_env(pin, values or {})
     # The pending receipt goes first, so a crash or OSError midway leaves something revert
     # (or a repeat apply) can finish from; the final receipt replaces it last.
     receipt = {"version": 1, "directories": created, "entries": entries, **metadata}
