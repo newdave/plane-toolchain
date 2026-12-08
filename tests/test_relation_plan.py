@@ -8,6 +8,12 @@ from plane_toolchain import relation_plan as rp
 from plane_toolchain.cli import main
 from plane_toolchain.cli_commands import ReadbackError, UsageError
 
+
+async def validate_remote(call, project, plan):
+    """The missing blocked_by links only, as the removed rp.validate_remote returned them."""
+    return (await rp.inspect_remote(call, project, plan))[0]
+
+
 PROJECT = "00000000-0000-0000-0000-000000000001"
 OTHER = "00000000-0000-0000-0000-000000000002"
 ENV = {
@@ -111,16 +117,16 @@ def test_load_accepts_list_or_pairs_object(tmp_path):
 def test_remote_refuses_unknown_and_cross_project():
     plan = rp.validate(pairs(("ABC-1", "ABC-2")))
     with pytest.raises(UsageError, match="unknown"):
-        asyncio.run(rp.validate_remote(World(unknown={"ABC-2"}).call, PROJECT, plan))
+        asyncio.run(validate_remote(World(unknown={"ABC-2"}).call, PROJECT, plan))
     with pytest.raises(UsageError, match="one project"):
-        asyncio.run(rp.validate_remote(World(foreign={"ABC-2"}).call, PROJECT, plan))
+        asyncio.run(validate_remote(World(foreign={"ABC-2"}).call, PROJECT, plan))
 
 
 def test_remote_read_failure_stops_before_any_write():
     world = World(fail_list=IDS["ABC-1"])
     plan = rp.validate(pairs(("ABC-1", "ABC-2")))
     with pytest.raises(RuntimeError):
-        asyncio.run(rp.validate_remote(world.call, PROJECT, plan))
+        asyncio.run(validate_remote(world.call, PROJECT, plan))
     assert world.writes() == []
 
 
@@ -128,14 +134,14 @@ def test_remote_cycle_with_existing_relation_is_refused():
     world = World(edges=[("ABC-2", "ABC-1")])
     plan = rp.validate(pairs(("ABC-1", "ABC-2")))
     with pytest.raises(UsageError, match="cycle"):
-        asyncio.run(rp.validate_remote(world.call, PROJECT, plan))
+        asyncio.run(validate_remote(world.call, PROJECT, plan))
     assert world.writes() == []
 
 
 def test_remote_returns_only_missing_links():
     world = World(edges=[("ABC-1", "ABC-2")])
     plan = rp.validate(pairs(("ABC-1", "ABC-2"), ("ABC-1", "ABC-3"), ("ABC-4", "ABC-3")))
-    missing = asyncio.run(rp.validate_remote(world.call, PROJECT, plan))
+    missing = asyncio.run(validate_remote(world.call, PROJECT, plan))
     assert missing == {IDS["ABC-1"]: [IDS["ABC-3"]], IDS["ABC-4"]: [IDS["ABC-3"]]}
     assert world.writes() == []
 
@@ -212,7 +218,7 @@ def test_remote_cycle_through_non_plan_items_is_refused():
     world = World(edges=[("ABC-2", "ABC-5"), ("ABC-5", "ABC-6"), ("ABC-6", "ABC-1")])
     plan = rp.validate(pairs(("ABC-1", "ABC-2")))
     with pytest.raises(UsageError, match="cycle"):
-        asyncio.run(rp.validate_remote(world.call, PROJECT, plan))
+        asyncio.run(validate_remote(world.call, PROJECT, plan))
     assert world.writes() == []
 
 
@@ -221,7 +227,7 @@ def test_remote_walk_is_bounded(monkeypatch):
     world = World(edges=[("ABC-2", "ABC-5"), ("ABC-5", "ABC-6"), ("ABC-6", "ABC-7")])
     plan = rp.validate(pairs(("ABC-1", "ABC-2")))
     with pytest.raises(UsageError, match="more than 3"):
-        asyncio.run(rp.validate_remote(world.call, PROJECT, plan))
+        asyncio.run(validate_remote(world.call, PROJECT, plan))
 
 
 def test_cli_partial_failure_reports_links_already_written(tmp_path, capsys):
@@ -245,7 +251,7 @@ def test_cli_partial_failure_reports_links_already_written(tmp_path, capsys):
 def test_remote_skips_cross_project_related_items():
     world = World(edges=[("ABC-1", "ABC-7"), ("ABC-6", "ABC-1")], elsewhere=["ABC-7", "ABC-6"])
     plan = rp.validate(pairs(("ABC-1", "ABC-2")))
-    missing = asyncio.run(rp.validate_remote(world.call, PROJECT, plan))
+    missing = asyncio.run(validate_remote(world.call, PROJECT, plan))
     assert missing == {IDS["ABC-1"]: [IDS["ABC-2"]]}
     listed = [c[1]["workitem_id"] for c in world.calls if c[1].get("action") == "list"]
     assert IDS["ABC-7"] not in listed and IDS["ABC-6"] not in listed
@@ -271,7 +277,7 @@ def test_remote_cycle_through_cross_project_item_is_refused():
     world = World(edges=[("ABC-2", "ABC-7"), ("ABC-7", "ABC-1")], elsewhere=["ABC-7"])
     plan = rp.validate(pairs(("ABC-1", "ABC-2")))
     with pytest.raises(UsageError, match="cycle"):
-        asyncio.run(rp.validate_remote(world.call, PROJECT, plan))
+        asyncio.run(validate_remote(world.call, PROJECT, plan))
     assert world.writes() == []
 
 
@@ -282,7 +288,7 @@ def test_remote_foreign_items_do_not_count_toward_max_items(monkeypatch):
         elsewhere=["ABC-5", "ABC-6", "ABC-7"],
     )
     plan = rp.validate(pairs(("ABC-1", "ABC-2")))
-    asyncio.run(rp.validate_remote(world.call, PROJECT, plan))
+    asyncio.run(validate_remote(world.call, PROJECT, plan))
 
 
 def test_remote_cycle_through_two_foreign_items_is_not_detected():
@@ -293,7 +299,7 @@ def test_remote_cycle_through_two_foreign_items_is_not_detected():
         elsewhere=["ABC-6", "ABC-7"],
     )
     plan = rp.validate(pairs(("ABC-1", "ABC-2")))
-    missing = asyncio.run(rp.validate_remote(world.call, PROJECT, plan))
+    missing = asyncio.run(validate_remote(world.call, PROJECT, plan))
     assert missing == {IDS["ABC-1"]: [IDS["ABC-2"]]}
 
 
@@ -309,7 +315,7 @@ def test_remote_related_items_without_a_project_id_are_fetched_as_same_project()
         return listing
 
     plan = rp.validate(pairs(("ABC-1", "ABC-2")))
-    asyncio.run(rp.validate_remote(call, PROJECT, plan))
+    asyncio.run(validate_remote(call, PROJECT, plan))
     listed = [c[1]["workitem_id"] for c in world.calls if c[1].get("action") == "list"]
     assert IDS["ABC-3"] in listed
 
@@ -330,6 +336,6 @@ def test_remote_related_item_with_a_malformed_project_id_is_refused_before_any_w
     with pytest.raises(
         UsageError, match=f"Related item {IDS['ABC-3']} has a malformed project id"
     ) as err:
-        asyncio.run(rp.validate_remote(call, PROJECT, plan))
+        asyncio.run(validate_remote(call, PROJECT, plan))
     assert str(bad) not in str(err.value).replace(IDS["ABC-3"], "")
     assert world.writes() == []

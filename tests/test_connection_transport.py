@@ -167,12 +167,6 @@ def test_connection_defaults_to_the_process_environment(monkeypatch):
     assert transport.seen["http"]["headers"]["x-workspace-slug"] == "acme"
 
 
-def test_configuration_reads_the_process_environment_by_default(monkeypatch):
-    for name, value in ENV.items():
-        monkeypatch.setenv(name, value)
-    assert conn.configuration().url == ENV["PLANE_MCP_URL"]
-
-
 def test_decode_reads_a_single_text_block_as_json():
     assert conn.decode(result(content=[text(json.dumps({"id": 1}))])) == {"id": 1}
 

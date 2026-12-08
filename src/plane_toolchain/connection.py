@@ -182,12 +182,6 @@ def decode(result, *, page_write=False) -> Any:
     return data
 
 
-def configuration(env: Mapping[str, str] | None = None) -> Settings:
-    """Validate connection values without exposing credentials."""
-    settings = Settings.from_env(os.environ if env is None else env)
-    return settings
-
-
 async def refuse_redirect(response: httpx2.Response) -> None:
     """Fail a redirect instead of returning it: the request carried the bearer key, and a
     redirect could only send the next one somewhere the configured URL does not name."""
@@ -200,7 +194,7 @@ async def connection(env: Mapping[str, str] | None = None):
     """Yield an MCP tool caller; never log transport bodies or authentication."""
     env = os.environ if env is None else env
     # Use the validated settings: an unset PLANE_MCP_URL means the Plane Cloud endpoint.
-    settings = configuration(env)
+    settings = Settings.from_env(env)
     headers = {
         "Authorization": "Bearer " + settings.key,
         "x-workspace-slug": settings.workspace,

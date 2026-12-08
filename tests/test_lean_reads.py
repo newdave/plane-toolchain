@@ -2,6 +2,7 @@ import asyncio
 
 import pytest
 
+from plane_toolchain.cli_commands import UsageError
 from plane_toolchain.lean_reads import ReadSession
 from plane_toolchain.markdown import to_markdown
 
@@ -42,6 +43,16 @@ def test_show_includes_external_fields_when_set():
     row = {"project": PROJECT, "id": "t", "name": "N", "external_id": "x1", "external_source": "gh"}
     result = asyncio.run(ReadSession(Hosted(row)).task_show(PROJECT, "PTC-12"))
     assert result == {"id": "t", "name": "N", "external_id": "x1", "external_source": "gh"}
+
+
+def test_show_refuses_fields_together_with_section():
+    async def call(tool, arguments):
+        raise AssertionError("no call expected")
+
+    with pytest.raises(UsageError, match="--fields cannot be combined with --section"):
+        asyncio.run(
+            ReadSession(call).task_show(PROJECT, "PTC-12", fields="name", section="acceptance")
+        )
 
 
 def test_show_section_excludes_other_fields_and_sections():
