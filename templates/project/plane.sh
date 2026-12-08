@@ -18,9 +18,21 @@ if [[ "$here" == */templates/project && -f "$here/../../src/plane_toolchain/sess
 fi
 # A value read from a file the repository controls could run the repository's own code with
 # the API key. Only a regular local.env that git does not track may name the toolchain.
+# Only git exit status 1 means the file is not tracked. Any other failure (a missing git, or
+# status 128 for "dubious ownership" or a damaged repository) counts as tracked, so the file is
+# ignored. Outside a git checkout nothing can be committed, so the file is untracked there.
 untracked() {
   [[ -f "$2" && ! -L "$2" ]] || return 1
-  ! git -C "$1" ls-files --error-unmatch -- "$2" >/dev/null 2>&1
+  local status=0 dir
+  git -C "$1" ls-files --error-unmatch -- "$2" >/dev/null 2>&1 || status=$?
+  [[ "$status" -eq 1 ]] && return 0
+  [[ "$status" -eq 0 ]] && return 1
+  dir="$(cd -P "$(dirname "$2")" && pwd)"
+  while :; do
+    [[ -e "$dir/.git" ]] && return 1
+    [[ "$dir" == / ]] && return 0
+    dir="$(dirname "$dir")"
+  done
 }
 export PLANE_CONFIG_ROOT="$root"
 # In a linked worktree the main checkout's file is read first (in place, never copied);
