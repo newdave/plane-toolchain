@@ -4,7 +4,6 @@ import hashlib
 import http.server
 import json
 import os
-import runpy
 import shutil
 import subprocess
 import threading
@@ -12,12 +11,13 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from support_installer import load_installer
 from plane_toolchain import session as plane_session
 from plane_toolchain.config import set_enabled
 from plane_toolchain.settings import Settings
 
 ROOT = Path(__file__).resolve().parents[1]
-installer = runpy.run_path(str(ROOT / "scripts/install_project.py"))
+installer = load_installer()
 apply, revert = installer["apply"], installer["revert"]
 
 

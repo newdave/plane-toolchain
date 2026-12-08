@@ -1,14 +1,14 @@
 """`update` brings an earlier install up to the current files without a revert and apply cycle."""
 
 import json
-import runpy
 import tomllib
 from pathlib import Path
 
 import pytest
+from support_installer import load_installer
 
 ROOT = Path(__file__).resolve().parents[1]
-installer = runpy.run_path(str(ROOT / "scripts/install_project.py"))
+installer = load_installer()
 apply, revert, update = installer["apply"], installer["revert"], installer["update"]
 BLOCK = installer["BLOCK"]
 RECEIPT = ".plane/install.json"

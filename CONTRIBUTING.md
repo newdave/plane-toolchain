@@ -28,6 +28,24 @@ The Actions examples remain under `examples/github/` so they are not active by d
 
 The repository is indexed with [CodeGraph](https://github.com/colbymchenry/codegraph). The index is a local SQLite database in `.codegraph/` that each contributor builds on their own machine, and it is never committed. Only `.codegraph/.gitignore` is tracked, so the database, daemon files and logs stay out of git. A fresh clone has no index: run `codegraph init` once to build it, and `codegraph status` to check it. `.mcp.json` and `.codex/config.toml` register `codegraph serve --mcp` next to the `plane` facade, and `.claude/settings.json` approves both servers, so every Claude Code and Codex session in this repository starts them without a prompt. Then run `codegraph explore "<symbol names or a question>"` to read the relevant source and its callers in one step, and prefer it to searching files by hand.
 
+## The project installer layout
+
+`scripts/install_project.py` is a thin entry script. It puts its own directory first on the import path and calls `main` from the `scripts/plane_install/` package, so the documented commands and the release archive layout are unchanged. The package uses only the Python standard library, because it runs under the system `python3` (3.11 or newer) and not under the uv virtual environment. It must also work from an extracted release, so `scripts/build-release-archives.sh` adds `scripts/plane_install/*.py` to the cloud and self-hosted archives, and `tests/test_release_archives.py` checks that every module ships.
+
+Each module covers one concern.
+
+- `constants.py` holds the paths, template text and fixed names the installer writes.
+- `kinds.py` holds the file kinds: how each artefact is inserted into a project file and removed again.
+- `receipt.py` reads and writes project files, guards paths, records the install receipt and plans what to install.
+- `localenv.py` builds `config/local.env` and records the toolchain path. It also loads the session module for the shared env-file parser.
+- `apply.py`, `update.py`, `revert.py` and `label.py` implement the commands of those names.
+- `skills.py` implements `skills-install`, `skills-uninstall` and `skills-status`.
+- `doctor.py` implements the read-only doctor and its `--fix` repairs.
+- `key.py` creates, saves and checks the encrypted API key file.
+- `cli.py` parses the command line and holds `main`.
+
+Imports run in one direction. The shared modules (`constants`, `kinds`, `receipt` and `localenv`) import none of the command modules; `apply`, `label` and `skills` use `update`; `doctor` uses `update` and `skills`; `key` uses `doctor`; `revert` uses `key`; and `cli` uses every command. Do not add an import that makes two modules depend on each other. The installer tests load the package through `tests/support_installer.py`, which gathers every module's names into one dictionary; to replace a function such as `write` in a test, patch it in the module that calls it, for example `apply.__globals__`. When you add a module, add it to `MODULES` in that helper and give it a rule in `scripts/select-checks.py`.
+
 ## Agent skills
 
 The agent skills this repository uses live in `.agents/skills/`. Claude Code finds them through the symlinks in `.claude/skills/`, and Grok Build through `.grok/skills/`. The `plane-tasks` link points at `templates/project/skills/plane-tasks`, so this repository uses the same skill that the installer ships to other projects. `git-commit` comes from `github/awesome-copilot`, and `skills-lock.json` records its source and hash. A skill script is Python like the rest of the repository, so `mise run check` lints it.
@@ -64,7 +82,7 @@ The ruff lint always runs. Documentation-only changes run nothing else. Document
 Changes with a known, narrow effect run only the tests that cover them, without the coverage floor:
 
 - Workflow files, rulesets and the actionlint and zizmor configuration run `mise run lint:ci` and the tests in `tests/test_ci_config.py` and `tests/test_release_config.py`. Changes to `release.yml` also run `tests/test_release_archives.py`, and changes to workflows or actions in `.github/actions/` also run the GitHub evidence and action tests.
-- `scripts/install_project.py`, everything under `templates/` and, if they exist, `apply.sh` and `update.sh` run the `tests/test_project_*.py` files. The installer and the templates also run `tests/test_release_archives.py`, because the release archives contain them. Changes under `templates/` also run `tests/test_facade.py` and `tests/test_session.py`, because those tests start `templates/project/plane.sh` as their launcher.
+- Changes under `scripts/plane_install/`, `scripts/install_project.py`, `tests/support_installer.py`, everything under `templates/` and, if they exist, `apply.sh` and `update.sh` run installer tests. A change to a shared installer module (`constants`, `kinds`, `receipt`, `apply`, `revert`, `cli` or `__init__`), to the entry script or to `templates/` runs every `tests/test_project_*.py` file, and also `tests/test_release_archives.py`, because the release archives contain the installer. A change to one command module (`key`, `skills`, `update`, `doctor`, `label` or `localenv`) runs only the tests for that command and for the commands that call it. Changes under `templates/` also run `tests/test_facade.py` and `tests/test_session.py`, because those tests start `templates/project/plane.sh` as their launcher.
 - `scripts/build-release-archives.sh` runs `tests/test_release_archives.py`.
 - The remaining scripts under `scripts/` and the files under `examples/github/` run the test files named for them in the `RULES` table of the selection script.
 - A changed test file under `tests/` runs that file. A removed test file runs everything.

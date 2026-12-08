@@ -1,13 +1,13 @@
 """Self-hosted installs preserve owner-managed connections and reversible skill selection."""
 
 import json
-import runpy
 from pathlib import Path
 
 import pytest
+from support_installer import load_installer
 
 ROOT = Path(__file__).resolve().parents[1]
-installer = runpy.run_path(str(ROOT / "scripts/install_project.py"))
+installer = load_installer()
 apply, revert = installer["apply"], installer["revert"]
 URL = "https://plane-mcp.example.test/http/mcp"
 PATHS = installer["SELFHOSTED_SKILL_PATHS"]

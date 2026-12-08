@@ -2,17 +2,17 @@
 
 import json
 import os
-import runpy
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from support_installer import load_installer
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-installer = runpy.run_path(str(ROOT / "scripts/install_project.py"))
+installer = load_installer()
 
 from plane_toolchain.session import assignments, unread_lines  # noqa: E402
 

@@ -2,15 +2,15 @@
 
 import json
 import re
-import runpy
 from pathlib import Path
 
 import pytest
+from support_installer import load_installer
 from plane_toolchain import markdown
 from plane_toolchain.markdown import LAYOUT, check_layout, layout_reference
 
 ROOT = Path(__file__).resolve().parents[1]
-installer = runpy.run_path(str(ROOT / "scripts/install_project.py"))
+installer = load_installer()
 apply, revert = installer["apply"], installer["revert"]
 TEMPLATE = ROOT / "templates/project/skills/plane-tasks/SKILL.md"
 GUIDE = ROOT / "docs/agent-workflow.md"

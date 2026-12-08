@@ -1,7 +1,6 @@
 """`.plane/plane.sh mcp` and `cli` find PLANE_API_KEY in the environment or through sops (PTC-199)."""
 
 import os
-import runpy
 import shutil
 import stat
 import subprocess
@@ -9,9 +8,10 @@ import sys
 from pathlib import Path
 
 import pytest
+from support_installer import load_installer
 
 ROOT = Path(__file__).resolve().parents[1]
-installer = runpy.run_path(str(ROOT / "scripts/install_project.py"))
+installer = load_installer()
 OTHER = "plane_api_SOPSVALUE456"
 
 pytestmark = pytest.mark.skipif(not shutil.which("bash"), reason="bash unavailable")

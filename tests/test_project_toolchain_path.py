@@ -2,15 +2,15 @@
 
 import json
 import os
-import runpy
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+from support_installer import load_installer
 
 ROOT = Path(__file__).resolve().parents[1]
-installer = runpy.run_path(str(ROOT / "scripts/install_project.py"))
+installer = load_installer()
 apply, update = installer["apply"], installer["update"]
 
 

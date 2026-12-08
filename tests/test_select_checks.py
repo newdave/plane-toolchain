@@ -58,6 +58,47 @@ def test_installer_and_templates_select_the_project_tests():
     assert pick("templates/project/plane.sh")[0] is True
 
 
+def test_every_installer_module_selects_partial_tests_that_exist():
+    modules = sorted((ROOT / "scripts/plane_install").glob("*.py"))
+    assert modules
+    for module in modules:
+        _, mode, tests = pick(module.relative_to(ROOT).as_posix())
+        assert mode == "partial", module.name
+        assert tests, module.name
+        assert all((ROOT / test).is_file() for test in tests), module.name
+
+
+@pytest.mark.parametrize(
+    ("module", "own_test"),
+    [
+        ("key", "tests/test_project_key_prompt.py"),
+        ("skills", "tests/test_project_skill.py"),
+        ("update", "tests/test_project_update.py"),
+        ("doctor", "tests/test_project_doctor.py"),
+        ("label", "tests/test_project_selfhosted.py"),
+        ("localenv", "tests/test_project_env_parser.py"),
+    ],
+)
+def test_installer_command_modules_select_their_own_tests_only(module, own_test):
+    _, mode, tests = pick(f"scripts/plane_install/{module}.py")
+    assert mode == "partial"
+    assert own_test in tests
+    assert "tests/test_project_*.py" not in tests
+    assert len(tests) < len(list((ROOT / "tests").glob("test_project_*.py")))
+    assert "tests/test_release_archives.py" not in tests
+
+
+def test_shared_installer_modules_select_every_installer_test_and_the_archives():
+    for name in ("constants", "kinds", "receipt", "apply", "revert", "cli", "__init__"):
+        _, mode, tests = pick(f"scripts/plane_install/{name}.py")
+        assert mode == "partial"
+        assert {"tests/test_project_install.py", "tests/test_release_archives.py"} <= set(tests)
+    assert pick("tests/support_installer.py")[1:] == (
+        "partial",
+        sel.expand(["tests/test_project_*.py"]),
+    )
+
+
 def test_launcher_and_agent_workflow_select_the_tests_that_read_them():
     _, mode, tests = pick("templates/project/plane.sh")
     assert mode == "partial"

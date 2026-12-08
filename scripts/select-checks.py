@@ -86,12 +86,72 @@ RULES = [
         ["tests/test_github_examples.py", "tests/test_workflow_install.py"],
     ),
     ("scripts/github_plane_config.py", False, ["tests/test_github_plane_config.py"]),
-    # The project installer, its templates and the release archives built from them.
+    # The project installer is the package scripts/plane_install behind the entry script
+    # scripts/install_project.py. A module that other modules build on selects every installer
+    # test; a module for one command selects the tests of that command and of what calls it.
+    (
+        "scripts/plane_install/key.py",
+        False,
+        [
+            "tests/test_project_key.py",
+            "tests/test_project_key_prompt.py",
+            "tests/test_project_install.py",
+        ],
+    ),
+    (
+        "scripts/plane_install/skills.py",
+        False,
+        [
+            "tests/test_project_skill.py",
+            "tests/test_project_selfhosted.py",
+            "tests/test_project_update_resume.py",
+        ],
+    ),
+    (
+        "scripts/plane_install/update.py",
+        False,
+        [
+            "tests/test_project_update.py",
+            "tests/test_project_update_resume.py",
+            "tests/test_project_toolchain_path.py",
+            "tests/test_project_doctor.py",
+        ],
+    ),
+    (
+        "scripts/plane_install/doctor.py",
+        False,
+        [
+            "tests/test_project_doctor.py",
+            "tests/test_project_toolchain_outside.py",
+            "tests/test_project_toolchain_path.py",
+        ],
+    ),
+    (
+        "scripts/plane_install/label.py",
+        False,
+        ["tests/test_project_install.py", "tests/test_project_selfhosted.py"],
+    ),
+    (
+        "scripts/plane_install/localenv.py",
+        False,
+        [
+            "tests/test_project_env_parser.py",
+            "tests/test_project_toolchain_path.py",
+            "tests/test_project_install.py",
+        ],
+    ),
+    (
+        "scripts/plane_install/*",
+        False,
+        ["tests/test_project_*.py", "tests/test_release_archives.py"],
+    ),
+    # The entry script and the helper that loads the package for tests.
     (
         "scripts/install_project.py",
         False,
         ["tests/test_project_*.py", "tests/test_release_archives.py"],
     ),
+    ("tests/support_installer.py", False, ["tests/test_project_*.py"]),
     # The facade tests run templates/project/plane.sh as their launcher.
     (
         "templates/*",

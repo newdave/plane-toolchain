@@ -2,14 +2,14 @@
 
 import json
 import os
-import runpy
 import subprocess
 from pathlib import Path
 
 import pytest
+from support_installer import load_installer
 
 ROOT = Path(__file__).resolve().parents[1]
-installer = runpy.run_path(str(ROOT / "scripts/install_project.py"))
+installer = load_installer()
 apply, revert, update = installer["apply"], installer["revert"], installer["update"]
 doctor, skills = installer["doctor"], installer["skills"]
 CLAUDE_SKILL, AGENTS_SKILL = installer["SKILL_PATHS"]
