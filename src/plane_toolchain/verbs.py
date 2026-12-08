@@ -437,7 +437,7 @@ class FacadeCore:
             values = self.environment()
             if values.get("PLANE_ENABLED") == "true" and group not in {"raw", "contract"}:
                 validate_arguments(group, action, arguments)
-            return await self.sessions.run(partial(self._execute, group, action, arguments))
+            return await self.sessions.run(partial(self._execute, group, action, arguments), values)
         except PendingWriteError:
             # The facade hands the caller's own unsent Markdown back; it is not a ToolError.
             raise
