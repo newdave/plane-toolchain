@@ -85,6 +85,27 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.11.0](https://github.com/newdave/plane-toolchain/compare/v0.10.0...v0.11.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* **install:** a toolchain placed inside a project, including at .plane/toolchain, no longer runs; deploy plane-toolchain outside it.
+
+### Added
+
+* **install:** search the usual plane-toolchain locations in the shim (PTC-231) ([#206](https://github.com/newdave/plane-toolchain/issues/206)) ([fae8a25](https://github.com/newdave/plane-toolchain/commit/fae8a25066bb7ab5020d68dd54806caf737a19e1))
+* register the Plane facade for Antigravity in this checkout ([#211](https://github.com/newdave/plane-toolchain/issues/211)) ([d969301](https://github.com/newdave/plane-toolchain/commit/d969301ba7070aa42d3308b6a234d84126058412))
+
+
+### Fixed
+
+* **connection:** refuse redirects explicitly in the hosted MCP client (PTC-229) ([#210](https://github.com/newdave/plane-toolchain/issues/210)) ([473e980](https://github.com/newdave/plane-toolchain/commit/473e9804dbc5147a80c41628b3d6c640b8826892))
+* **facade:** keep raw in the configured project and gate destructive actions (PTC-226) ([#209](https://github.com/newdave/plane-toolchain/issues/209)) ([adc59f4](https://github.com/newdave/plane-toolchain/commit/adc59f47ba18baea00de62d623f100656eb2b899))
+* **install:** finish an interrupted update by running update again (PTC-222) ([#207](https://github.com/newdave/plane-toolchain/issues/207)) ([4d2c4f0](https://github.com/newdave/plane-toolchain/commit/4d2c4f0612c0fb497a0e8398c7323fc46d7e8d2a))
+* **install:** keep the age key variables out of the toolchain process (PTC-225) ([#208](https://github.com/newdave/plane-toolchain/issues/208)) ([3766705](https://github.com/newdave/plane-toolchain/commit/3766705a273b9b9b0acc80a8c9608b5ffd969373))
+* **install:** refuse a plane-toolchain inside the project (PTC-221) ([#204](https://github.com/newdave/plane-toolchain/issues/204)) ([089162e](https://github.com/newdave/plane-toolchain/commit/089162e4fa33f7b5f3e340f304f745af19301b60))
+
 ## [0.10.0](https://github.com/newdave/plane-toolchain/compare/v0.9.1...v0.10.0) (2026-12-07)
 
 
