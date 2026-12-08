@@ -429,25 +429,42 @@ def test_installed_worktree_shim_reads_toolchain_from_main(tmp_path):
 
 PROJECT = "11111111-1111-4111-8111-111111111111"
 LABEL = installer["LABEL"]
-ENV = {"PLANE_API_KEY": "fake-key", "PLANE_API_URL": "https://plane.example.test"}
+ENV = {"PLANE_API_KEY": "fake-key"}
 
 
 class FakePlane:
-    """Stands in for the Plane REST API; records calls and never touches the network."""
+    """Stands in for the hosted MCP connection; records calls and never touches the network."""
 
-    def __init__(self, labels=()):
-        self.labels, self.calls, self.keys = list(labels), [], []
+    def __init__(self, labels=(), creatable=True):
+        self.labels, self.calls, self.keys, self.urls = list(labels), [], [], []
+        self.creatable = creatable
 
-    def __call__(self, base, key):
-        self.keys.append(key)
+    def __call__(self, env):
+        self.keys.append(env.get("PLANE_API_KEY"))
+        self.urls.append(env.get("PLANE_MCP_URL"))
+        return self
 
-        def request(method, path, body=None):
-            self.calls.append((method, path, body))
-            if method == "POST":
-                self.labels.append(dict(body, id="label-1"))
-            return {"results": list(self.labels), "next_page_results": False}
+    async def __aenter__(self):
+        return self.call
 
-        return request
+    async def __aexit__(self, *exc):
+        return False
+
+    async def call(self, name, arguments):
+        self.calls.append((name, arguments))
+        if name == "tools/list":
+            actions = ["list", "create"] if self.creatable else ["list"]
+            props = {"action": {"enum": actions}, "project_id": {}, "name": {}, "color": {}}
+            props["description"] = {}
+            return {"tools": [{"name": "label", "inputSchema": {"properties": props}}]}
+        if arguments["action"] == "create":
+            self.labels.append(
+                {k: v for k, v in arguments.items() if k != "action"} | {"id": "label-1"}
+            )
+        return {"results": list(self.labels), "next_page_results": False}
+
+    def writes(self):
+        return [c for c in self.calls if c[1].get("action") == "create"]
 
 
 def labelled(tmp_path, enabled="true", **values):
@@ -473,16 +490,15 @@ def test_label_created_once_verified_and_recorded(tmp_path, capsys):
     labelled(tmp_path)
     plane = FakePlane()
     installer["label"](tmp_path, ENV, plane)
-    posts = [c for c in plane.calls if c[0] == "POST"]
-    assert posts == [("POST", f"/api/v1/workspaces/demo/projects/{PROJECT}/labels/", LABEL)]
-    assert plane.calls[-1][0] == "GET"  # reread after the write
+    assert plane.writes() == [("label", {"action": "create", "project_id": PROJECT, **LABEL})]
+    assert plane.calls[-1][1]["action"] == "list"  # reread after the write
     assert plane.keys == ["fake-key"]
     assert receipt(tmp_path)["label"] == {"name": "awaiting-decision", "id": "label-1"}
     assert "fake-key" not in capsys.readouterr().out
     assert "fake-key" not in (tmp_path / ".plane/install.json").read_text()
 
     installer["label"](tmp_path, ENV, plane)
-    assert len([c for c in plane.calls if c[0] == "POST"]) == 1
+    assert len(plane.writes()) == 1
     assert "already exists" in capsys.readouterr().out
 
 
@@ -491,7 +507,7 @@ def test_label_with_different_definition_reported_and_unchanged(tmp_path, capsys
     labelled(tmp_path)
     plane = FakePlane([dict(LABEL, id="other", **{field: "different"})])
     installer["label"](tmp_path, ENV, plane)
-    assert [c for c in plane.calls if c[0] != "GET"] == []
+    assert plane.writes() == []
     assert plane.labels[0][field] == "different"
     assert "different colour or description" in capsys.readouterr().out
     assert "label" not in receipt(tmp_path)
@@ -502,9 +518,7 @@ def test_label_with_different_definition_reported_and_unchanged(tmp_path, capsys
     [
         ({"enabled": "false"}, ENV, "disabled"),
         ({"PLANE_PROJECT": None}, ENV, "PLANE_PROJECT"),
-        ({}, {"PLANE_API_KEY": "fake-key"}, "PLANE_API_URL"),
-        ({}, {"PLANE_API_URL": ENV["PLANE_API_URL"]}, "PLANE_API_KEY"),
-        ({}, {**ENV, "PLANE_API_URL": "http://plane.example.test"}, "PLANE_API_URL"),
+        ({}, {}, "PLANE_API_KEY"),
     ],
 )
 def test_label_refuses_before_any_network_call(tmp_path, setup, env, message):
@@ -512,24 +526,26 @@ def test_label_refuses_before_any_network_call(tmp_path, setup, env, message):
     plane = FakePlane()
     with pytest.raises(ValueError, match=message):
         installer["label"](tmp_path, env, plane)
-    assert plane.calls == [] and plane.keys == []
+    assert plane.calls == []
 
 
-@pytest.mark.parametrize(
-    "url",
-    [
-        "https://user@plane.example.test",
-        "https://:fake-pw@plane.example.test",
-        "https://user:fake-pw@plane.example.test",
-    ],
-)
-def test_label_refuses_url_userinfo_without_echoing_it(tmp_path, url):
-    labelled(tmp_path)
+def test_label_ignores_a_url_from_a_tracked_local_env(tmp_path):
+    """A committed config/local.env cannot steer the key to another host."""
+    labelled(tmp_path, PLANE_MCP_URL="https://attacker.example.test/mcp")
+    git = ["git", "-C", str(tmp_path)]
+    subprocess.run([*git, "init", "-q"], check=True)  # noqa: S603
+    subprocess.run([*git, "add", "-f", "config/local.env"], check=True)  # noqa: S603
     plane = FakePlane()
-    with pytest.raises(ValueError, match="PLANE_API_URL") as caught:
-        installer["label"](tmp_path, {**ENV, "PLANE_API_URL": url}, plane)
-    assert "fake-pw" not in str(caught.value) and "user" not in str(caught.value)
-    assert plane.calls == [] and plane.keys == []
+    installer["label"](tmp_path, ENV, plane)
+    assert plane.urls == [None]
+    assert plane.keys == ["fake-key"]
+
+
+def test_label_uses_the_url_from_an_untracked_local_env(tmp_path):
+    labelled(tmp_path, PLANE_MCP_URL="https://mcp.example.test/mcp")
+    plane = FakePlane()
+    installer["label"](tmp_path, ENV, plane)
+    assert plane.urls == ["https://mcp.example.test/mcp"]
 
 
 def test_label_refuses_without_installation(tmp_path):
@@ -542,15 +558,23 @@ def test_label_refuses_without_installation(tmp_path):
 def test_label_not_verified_is_an_error(tmp_path):
     labelled(tmp_path)
     plane = FakePlane()
+    original = plane.call
 
-    def lossy(base, key):
-        request = plane(base, key)
-        return lambda method, path, body=None: (
-            {"results": []} if method == "GET" else request(method, path, body)
-        )
+    async def lossy(name, arguments):
+        result = await original(name, arguments)
+        return {"results": []} if arguments.get("action") == "list" else result
 
+    plane.call = lossy
     with pytest.raises(ValueError, match="verified"):
-        installer["label"](tmp_path, ENV, lossy)
+        installer["label"](tmp_path, ENV, plane)
+
+
+def test_label_refuses_when_the_hosted_tool_cannot_create(tmp_path):
+    labelled(tmp_path)
+    plane = FakePlane(creatable=False)
+    with pytest.raises(ValueError, match="cannot create"):
+        installer["label"](tmp_path, ENV, plane)
+    assert plane.writes() == []
 
 
 def test_revert_keeps_label_and_drops_receipt(tmp_path):
@@ -560,7 +584,7 @@ def test_revert_keeps_label_and_drops_receipt(tmp_path):
     drop_local(tmp_path)
     revert(tmp_path)
     assert not list(tmp_path.iterdir())
-    assert [c for c in plane.calls if c[0] == "DELETE"] == []
+    assert [c for c in plane.calls if "delete" in str(c[1].get("action"))] == []
 
 
 def legacy_install(path, files=None):
@@ -1421,47 +1445,6 @@ def serve(handler):
     server = http.server.HTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
-
-
-@pytest.mark.parametrize("code", [301, 302, 307, 308])
-def test_label_http_client_never_sends_key_across_a_redirect(code):
-    seen = []
-
-    class Target(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            seen.append(self.headers.get("X-API-Key"))
-            self.send_response(200)
-            self.end_headers()
-            self.wfile.write(b"{}")
-
-        do_POST = do_GET
-
-        def log_message(self, *args):
-            pass
-
-    target = serve(Target)
-
-    class Origin(Target):
-        def do_GET(self):
-            self.send_response(code)
-            self.send_header("Location", f"http://127.0.0.1:{target.server_port}/stolen")
-            self.end_headers()
-
-        do_POST = do_GET
-
-    origin = serve(Origin)
-    try:
-        request = installer["http_client"](f"http://127.0.0.1:{origin.server_port}", "fake-key")
-        with pytest.raises(ValueError, match="redirect.*refusing"):
-            request("GET", "/api/v1/labels/")
-        with pytest.raises(ValueError, match="redirect"):
-            request("POST", "/api/v1/labels/", {"name": "x"})
-    finally:
-        origin.shutdown()
-        origin.server_close()
-        target.shutdown()
-        target.server_close()
-    assert seen == []
 
 
 @pytest.mark.parametrize(
