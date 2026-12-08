@@ -13,7 +13,7 @@ from typing import Any
 
 from plane_toolchain import cli_commands, session
 from plane_toolchain.cli_commands import ReadbackError, UsageError, PartialWriteError
-from plane_toolchain.connection import ACCESS_REFUSED, ToolError, connection
+from plane_toolchain.connection import ACCESS_REFUSED, PendingWriteError, ToolError, connection
 from plane_toolchain.lifecycle import ConflictError
 from plane_toolchain.ids import RELATION_TYPES
 from plane_toolchain.session import ROOT
@@ -229,6 +229,7 @@ def classify(error: BaseException) -> tuple[int, str | None]:
         (ReadbackError, 5, "write not confirmed by readback; check the remote state"),
         (ConflictError, 6, None),
         (UsageError, 2, None),
+        (PendingWriteError, 4, None),
         (ToolError, 4, None),
     ):
         hits = [leaf for leaf in found if isinstance(leaf, kind)]

@@ -265,6 +265,15 @@ def test_interrupted_patch_reports_unknown_outcome_without_retry(tmp_path):
     assert code == 130 and "remote outcome must be checked" in err and len(fake.calls) == 1
 
 
+def test_pending_markdown_travels_in_its_own_error_type_not_a_tool_error():
+    from plane_toolchain.connection import PendingWriteError
+
+    error = PendingWriteError("Page update failed", MD)
+    assert not isinstance(error, ToolError)
+    assert error.reason == "Page update failed" and error.pending == MD
+    assert "Pending Markdown:\n" + MD in str(error)
+
+
 @pytest.mark.parametrize("change", ["body", "updated_at"])
 def test_patch_refuses_a_page_changed_between_the_read_and_the_write(tmp_path, change):
     first = {"id": PAGE, "description_html": OLD, "updated_at": "t1"}

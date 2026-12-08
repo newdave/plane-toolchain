@@ -13,6 +13,7 @@ Plane configuration; revert removes only what is still exactly as installed.
 """
 
 import argparse
+import asyncio
 import getpass
 import hashlib
 import json
@@ -23,10 +24,8 @@ import subprocess
 import sys
 import tempfile
 import tomllib
-import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
-from uuid import UUID
 
 SOURCE = Path(__file__).resolve().parents[1]
 TEMPLATES = SOURCE / "templates/project"
@@ -792,16 +791,37 @@ def relative_toolchain(toolchain, target):
     return os.path.relpath(Path(toolchain).resolve(), target)
 
 
-def with_relative_toolchain(text, target):
-    """local.env text with an absolute PLANE_TOOLCHAIN for this toolchain made relative.
+RELEASE_DIRECTORY = re.compile(r"plane-mcp-[a-z]+-v(\d+(?:\.\d+)*)")
 
-    Only that line changes; a value naming another toolchain is left as it is."""
+
+def release_version(path):
+    """The numeric version of a plane-mcp-<platform>-v<version> directory name, else None."""
+    found = RELEASE_DIRECTORY.fullmatch(Path(str(path)).name)
+    return tuple(int(part) for part in found[1].split(".")) if found else None
+
+
+def with_relative_toolchain(text, target, notes=None):
+    """local.env text with PLANE_TOOLCHAIN brought up to the toolchain that is running.
+
+    An absolute value for this toolchain becomes relative. A value that names another extracted
+    release directory (plane-mcp-<platform>-v<version>) is repointed to this toolchain, so the
+    shim does not keep running the release that the owner just replaced; each such change adds
+    a line to notes. Any other value, and every other line, is left as it is."""
     lines = text.splitlines(keepends=True)
     for index, line in enumerate(lines):
         value = env_values(line).get("PLANE_TOOLCHAIN")
-        if value and os.path.isabs(value) and Path(value).resolve() == SOURCE:
+        if not value:
+            continue
+        resolved = Path(value) if os.path.isabs(value) else target / value
+        current = resolved.resolve() == SOURCE
+        if (os.path.isabs(value) and current) or (
+            not current and release_version(value) is not None
+        ):
             ending = line[len(line.rstrip("\r\n")) :]
-            lines[index] = f"PLANE_TOOLCHAIN={relative_toolchain(SOURCE, target)}{ending}"
+            relative = relative_toolchain(SOURCE, target)
+            lines[index] = f"PLANE_TOOLCHAIN={relative}{ending}"
+            if notes is not None and not current:
+                notes.append(f"PLANE_TOOLCHAIN now names this release ({relative}), not {value}.")
     return "".join(lines)
 
 
@@ -937,93 +957,68 @@ def apply(target, values=None, toolchain=SOURCE, preapprove=True, platform=None)
     print("Then run '.plane/plane.sh enable' and restart Codex or Claude sessions.")
 
 
-def settings(target, env):
-    """Return (api base, workspace, project, key); refuse before any network call."""
+def hosted_connection(env):
+    """Return the hosted MCP connection used by the toolchain's own commands."""
+    from plane_toolchain import connection  # noqa: PLC0415 - only the label step needs it
+
+    return connection.connection(env)
+
+
+def label_environment(target, env):
+    """Return the environment for the label step; refuse before any network call.
+
+    Connection values come from the environment first, then from the target's ignored
+    config/local.env through the toolchain's session reader, which never takes a URL from a
+    tracked or symlinked file. The API key comes only from the environment.
+    """
     local = local_path(target)
-    shown = local.relative_to(target).as_posix()
     if not local.is_file():
-        raise ValueError(f"{shown} not found; run apply first")
-    values = {}
-    for line in local.read_text().splitlines():
-        match = re.fullmatch(r"\s*(?:export\s+)?(PLANE_[A-Z_]+)=(.*?)\s*", line)
-        if match:
-            values[match[1]] = match[2].split(" #", 1)[0].strip().strip("\"'")
-    # Exported values win. The key is never read from files.
-    for name in ("PLANE_ENABLED", "PLANE_WORKSPACE", "PLANE_PROJECT", "PLANE_API_URL"):
-        if env.get(name):
-            values[name] = env[name]
-    if values.get("PLANE_ENABLED") != "true":
-        raise ValueError("Plane integration disabled; run .plane/plane.sh enable")
+        raise ValueError(f"{local.relative_to(target).as_posix()} not found; run apply first")
     try:
-        project = str(UUID(values.get("PLANE_PROJECT", "")))
-    except ValueError:
-        raise ValueError(f"PLANE_PROJECT must be set to a UUID in {shown}") from None
-    workspace = values.get("PLANE_WORKSPACE", "")
-    if not re.fullmatch(r"[a-zA-Z0-9_-]+", workspace):
-        raise ValueError(f"PLANE_WORKSPACE must be set in {shown}")
-    base = values.get("PLANE_API_URL", "")
-    parts = urlsplit(base)
-    local_host = parts.hostname in {"localhost", "127.0.0.1", "::1"}
-    if (
-        not parts.hostname
-        or "@" in parts.netloc  # any userinfo, even an empty user with a password
-        or parts.query
-        or parts.fragment
-        or parts.scheme not in {"https", "http"}
-        or (parts.scheme == "http" and not local_host)
-    ):
-        raise ValueError("PLANE_API_URL (Plane REST base, HTTPS) must be set")
-    key = env.get("PLANE_API_KEY", "")
-    if not key or any(ord(c) < 33 or ord(c) > 126 for c in key):
-        raise ValueError("PLANE_API_KEY must be exported in the environment")
-    return base.rstrip("/"), workspace, project, key
-
-
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    """urllib copies X-API-Key to a redirect target, even another host or plain http."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        from plane_toolchain import cli  # noqa: PLC0415 - only the label step needs it
+    except ImportError:
         raise ValueError(
-            f"Plane answered with a redirect (HTTP {code}); refusing to send the API key "
-            "onward. Set PLANE_API_URL to the final URL."
-        )
+            "The label step needs the toolchain's Python environment; run it with "
+            "'mise run owner:project:label'"
+        ) from None
+    return cli.environment(env, target)
 
 
-def http_client(base, key):
-    """Return request(method, path, body) -> parsed JSON using the Plane REST API."""
-    opener = urllib.request.build_opener(NoRedirect)
+async def hosted_labels(call, project):
+    """Return every label of the project through the hosted MCP connection."""
+    from plane_toolchain.connection import paginated  # noqa: PLC0415
 
-    def request(method, path, body=None):
-        data = None if body is None else json.dumps(body).encode()
-        req = urllib.request.Request(base + path, data=data, method=method)  # noqa: S310
-        req.add_header("X-API-Key", key)
-        req.add_header("Accept", "application/json")
-        if data is not None:
-            req.add_header("Content-Type", "application/json")
-        with opener.open(req, timeout=30) as response:
-            return json.load(response)
-
-    return request
+    return await paginated(call, "label", {"action": "list", "project_id": project})
 
 
-def list_labels(request, path):
-    """Return every label, following Plane's cursor pagination when present."""
-    labels, cursor = [], None
-    for _ in range(100):
-        page = request("GET", path + "?per_page=100" + (f"&cursor={cursor}" if cursor else ""))
-        if isinstance(page, list):
-            return labels + page
-        labels += page.get("results", [])
-        cursor = page.get("next_cursor")
-        if not page.get("next_page_results") or not cursor:
-            return labels
-    raise ValueError("Label list did not end; refusing to continue")
+async def ensure_label(call, project):
+    """Create awaiting-decision when absent, then reread it. Return (label, created) or None
+    when a same-named label has another definition."""
+    found = [x for x in await hosted_labels(call, project) if x.get("name") == LABEL["name"]]
+    if found:
+        if any(found[0].get(k) != v for k, v in LABEL.items()):
+            return None
+        return found[0], False
+    listing = await call("tools/list", {})
+    schema = next((t for t in listing["tools"] if t["name"] == "label"), {})
+    properties = schema.get("inputSchema", {}).get("properties", {})
+    wanted = {"action", "project_id", *LABEL}
+    if "create" not in properties.get("action", {}).get("enum", ()) or wanted - set(properties):
+        raise ValueError("The hosted label tool cannot create labels; create it in Plane")
+    await call("label", {"action": "create", "project_id": project, **LABEL})
+    found = [x for x in await hosted_labels(call, project) if x.get("name") == LABEL["name"]]
+    if len(found) != 1 or any(found[0].get(k) != v for k, v in LABEL.items()):
+        raise ValueError("Label write could not be verified by rereading; check Plane")
+    return found[0], True
 
 
 def label(target, env=None, client=None):
     """Ensure the awaiting-decision label exists in the target's Plane project.
 
-    client(base, key) returns request(method, path, body); tests inject a fake.
+    The step uses the hosted MCP connection, like the facade, so the key goes only to
+    PLANE_MCP_URL (Plane Cloud unless the environment or an untracked local.env sets it).
+    client(env) returns an async context manager yielding the MCP tool caller; tests inject
+    a fake.
     """
     target = target.resolve(strict=True)
     receipt_path = guard(target, RECEIPT)
@@ -1038,26 +1033,27 @@ def label(target, env=None, client=None):
         raise ValueError("For selfhosted label setup, use the configured self-hosted MCP server")
     for note in outdated(target, receipt):
         print(note)
-    base, workspace, project, key = settings(target, os.environ if env is None else env)
-    request = (client or http_client)(base, key)
-    path = f"/api/v1/workspaces/{workspace}/projects/{project}/labels/"
-    found = [x for x in list_labels(request, path) if x.get("name") == LABEL["name"]]
-    if found:
-        existing = found[0]
-        if any(existing.get(k) != v for k, v in LABEL.items()):
-            print(
-                f"Label {LABEL['name']} exists with a different colour or description; "
-                "left unchanged. Reconcile it in Plane."
-            )
-            return
-        print(f"Label {LABEL['name']} already exists ({existing['id']}); nothing created")
-    else:
-        request("POST", path, LABEL)
-        found = [x for x in list_labels(request, path) if x.get("name") == LABEL["name"]]
-        if len(found) != 1 or any(found[0].get(k) != v for k, v in LABEL.items()):
-            raise ValueError("Label write could not be verified by rereading; check Plane")
-        existing = found[0]
+    merged = label_environment(target, dict(os.environ if env is None else env))
+    from plane_toolchain.settings import Settings  # noqa: PLC0415
+
+    project = Settings.from_env(merged).project
+
+    async def work():
+        async with (client or hosted_connection)(merged) as call:
+            return await ensure_label(call, project)
+
+    outcome = asyncio.run(work())
+    if outcome is None:
+        print(
+            f"Label {LABEL['name']} exists with a different colour or description; "
+            "left unchanged. Reconcile it in Plane."
+        )
+        return
+    existing, created = outcome
+    if created:
         print(f"Created and verified label {LABEL['name']} ({existing['id']})")
+    else:
+        print(f"Label {LABEL['name']} already exists ({existing['id']}); nothing created")
     receipt["label"] = {"name": LABEL["name"], "id": existing["id"]}
     write(receipt_path, json.dumps(receipt, indent=2) + "\n")
 
@@ -1312,8 +1308,9 @@ def update(target):
     Files that equal an earlier installer version are replaced, files the current installer adds
     are installed, and anything edited is left alone and named. Receipt entries for files that
     already existed stay as they are, so revert still restores the original project. In
-    config/local.env it only rewrites an absolute PLANE_TOOLCHAIN that names this toolchain to the
-    relative form; it never touches the other values or the encrypted key."""
+    config/local.env it only rewrites PLANE_TOOLCHAIN: an absolute value that names this toolchain
+    becomes relative, and a value that names another extracted release directory is repointed to
+    this toolchain. It never touches the other values or the encrypted key."""
     target = target.resolve(strict=True)
     receipt_path, receipt, kinds = installed_receipt(target, resume_update=True)
     if receipt.get("pending") is True:
@@ -1344,7 +1341,7 @@ def update(target):
         added[rel] = {"kind": kind, "created": old is None, "before": fingerprint(old)}
     local = local_path(target)
     text = read(local)
-    if text is not None and (moved := with_relative_toolchain(text, target)) != text:
+    if text is not None and (moved := with_relative_toolchain(text, target, notes)) != text:
         changes[local.relative_to(target).as_posix()] = moved
     if not changes:
         print("Plane integration already up to date; nothing changed.")
@@ -1712,6 +1709,25 @@ def local_findings(target, env, installed):
                     f"PLANE_TOOLCHAIN resolves inside the project ({toolchain}), so the shim "
                     "refuses it. Deploy plane-toolchain outside the project and point "
                     "PLANE_TOOLCHAIN there.",
+                )
+            )
+    if toolchain and release_version(toolchain) is not None:
+        release = (base / toolchain).resolve()
+        newer = sorted(
+            (
+                (release_version(sibling), sibling.name)
+                for sibling in release.parent.glob("plane-mcp-*-v*")
+                if (sibling / "src/plane_toolchain/session.py").is_file()
+                and release_version(sibling) is not None
+                and release_version(sibling) > release_version(release)
+            ),
+        )
+        if newer:
+            found.append(
+                (
+                    "warning",
+                    f"PLANE_TOOLCHAIN names {release.name}, but {newer[-1][1]} is present. Run "
+                    "that release's update.sh for this project to use it.",
                 )
             )
     for rel in ("config/local.env", ".plane/local.env"):

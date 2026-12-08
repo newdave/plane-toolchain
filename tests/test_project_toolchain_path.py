@@ -99,3 +99,54 @@ def test_doctor_accepts_a_relative_value(tmp_path):
     apply(tmp_path)
     found = installer["local_findings"](tmp_path.resolve(), {}, True)
     assert not [text for _, text in found if "PLANE_TOOLCHAIN" in text]
+
+
+def test_update_repoints_an_older_release_directory_to_the_running_toolchain(tmp_path, capsys):
+    old = tmp_path / "share/plane-mcp-cloud-v0.10.0"
+    old.mkdir(parents=True)
+    project = tmp_path / "project"
+    project.mkdir()
+    apply(project)
+    local = project / "config/local.env"
+    local.write_text(f"PLANE_TOOLCHAIN={old}\nPLANE_WORKSPACE=demo\nPLANE_ENABLED=false\n")
+    # The old release is gone from the shim's point of view: it holds no toolchain.
+    assert "invalid" in session(project / ".plane/plane.sh", project)
+    capsys.readouterr()
+    update(project)
+    relative = os.path.relpath(ROOT, project.resolve())
+    assert local.read_text() == (
+        f"PLANE_TOOLCHAIN={relative}\nPLANE_WORKSPACE=demo\nPLANE_ENABLED=false\n"
+    )
+    assert "PLANE_TOOLCHAIN now names this release" in capsys.readouterr().out
+    assert "invalid" not in session(project / ".plane/plane.sh", project)
+
+
+def test_update_repoints_a_relative_release_value_but_not_a_named_checkout(tmp_path):
+    apply(tmp_path)
+    local = tmp_path / "config/local.env"
+    local.write_text("PLANE_TOOLCHAIN=../plane-mcp-stdio-v0.9.1\nPLANE_ENABLED=false\n")
+    update(tmp_path)
+    assert "plane-mcp" not in local.read_text()
+    kept = "PLANE_TOOLCHAIN=../plane-toolchain\nPLANE_ENABLED=false\n"
+    local.write_text(kept)
+    update(tmp_path)
+    assert local.read_text() == kept
+
+
+def test_doctor_warns_when_a_newer_release_directory_is_present(tmp_path):
+    share = tmp_path / "share"
+    for version in ("0.9.1", "0.10.0"):
+        (share / f"plane-mcp-cloud-v{version}/src/plane_toolchain").mkdir(parents=True)
+        (share / f"plane-mcp-cloud-v{version}/src/plane_toolchain/session.py").write_text("")
+    project = tmp_path / "project"
+    project.mkdir()
+    apply(project)
+    env = {"PLANE_TOOLCHAIN": str(share / "plane-mcp-cloud-v0.9.1")}
+    found = installer["local_findings"](project.resolve(), env, True)
+    assert any(
+        kind == "warning" and "v0.9.1" in text and "plane-mcp-cloud-v0.10.0" in text
+        for kind, text in found
+    )
+    env = {"PLANE_TOOLCHAIN": str(share / "plane-mcp-cloud-v0.10.0")}
+    found = installer["local_findings"](project.resolve(), env, True)
+    assert not [text for _, text in found if "is present" in text]
