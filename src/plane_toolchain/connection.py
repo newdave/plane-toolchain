@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import re
 import time
 from collections.abc import Mapping
 from contextlib import asynccontextmanager
@@ -98,6 +99,40 @@ class AccessError(ToolError):
     """Plane refused access; the fixed message contains no remote values."""
 
 
+class StatusError(ToolError):
+    """A hosted tool error whose text began with an HTTP status; the message stays fixed.
+
+    The status is kept as an attribute so retry logic can act on it without the remote text.
+    """
+
+    status: int
+
+    def __init__(self, status: int):
+        super().__init__(f"Plane MCP tool failed (HTTP {status}); remote outcome must be checked")
+        self.status = status
+
+
+class RateLimited(StatusError):
+    """The hosted server reported HTTP 429 inside a tool result."""
+
+
+class ServerError(StatusError):
+    """The hosted server reported an HTTP 5xx status inside a tool result."""
+
+
+_TOOL_STATUS = re.compile(r"\s*HTTP (\d{3})\b")
+
+
+def _tool_status(result) -> int | None:
+    """The status a hosted tool error starts with, in its ``HTTP 403: Forbidden`` form."""
+    for block in getattr(result, "content", None) or []:
+        if block.type == "text":
+            found = _TOOL_STATUS.match(block.text)
+            if found:
+                return int(found[1])
+    return None
+
+
 def decode(result, *, page_write=False) -> Any:
     """Unwrap FastMCP union results without mistaking an API error for data."""
     if result.is_error:
@@ -110,6 +145,11 @@ def decode(result, *, page_write=False) -> Any:
             for block in getattr(result, "content", None) or []
         ):
             raise AccessError(ACCESS_REFUSED)
+        status = _tool_status(result)
+        if status == 429:
+            raise RateLimited(status)
+        if status is not None and 500 <= status <= 599:
+            raise ServerError(status)
         raise ToolError("Plane MCP tool failed; remote outcome must be checked")
     data = result.structured_content
     if data is None:
