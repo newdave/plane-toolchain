@@ -1,0 +1,23 @@
+docs/configuration.md
+  s_8ec3a6c39aa740::t_c59ef1b98f5f70 32-33
+tests/test_cli.py
+  s_8ec3a6c39aa740::t_099917155dd268 989-1003
+tests/test_facade.py
+  s_8ec3a6c39aa740::t_e1fb298d3d28cf 20,780-802
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a744b32e1ac26c68b07b68a9a5a69b5d21400c2c",
+  "prompts": {},
+  "sessions": {
+    "s_8ec3a6c39aa740": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39c7ab16-9051-4023-8d1c-2e47ad01fdab",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
