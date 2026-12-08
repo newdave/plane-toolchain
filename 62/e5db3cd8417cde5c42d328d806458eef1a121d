@@ -1,0 +1,25 @@
+README.md
+  s_856bc2ec6e84f4::t_b3bf4c17ca2c78 121
+docs/decisions/0008-commit-evidence-on-default-branch-push.md
+  s_856bc2ec6e84f4::t_95af9cc4bfac39 1-58
+docs/github-actions.md
+  s_856bc2ec6e84f4::t_652bb9eafeea85 168-191
+  s_856bc2ec6e84f4::t_038ba09b202197 10
+  s_856bc2ec6e84f4::t_3beaf148b414c6 192
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "62e5db3cd8417cde5c42d328d806458eef1a121d",
+  "prompts": {},
+  "sessions": {
+    "s_856bc2ec6e84f4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f392706d-da6c-4cc6-870d-770e672efd02",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
