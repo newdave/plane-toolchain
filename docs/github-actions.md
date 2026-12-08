@@ -7,6 +7,7 @@ The examples call the hosted Plane MCP server with the same authentication and p
 | `plane-check.yml` | Manual dispatch | Retrieve the configured project; no writes |
 | `plane-comment.yml` | Manual dispatch on the default branch | Append a workflow-run link to an explicit work item |
 | `plane-complete.yml` | Reusable workflow called after verified deployment | Append evidence, then set an explicit completed state |
+| `plane-commits.yml` | Push to the default branch | Comment on each task named by a `Plane-Tasks:` trailer in a pushed commit; no state change |
 
 The examples intentionally do not mark a task Done when a PR merges. A release may contain multiple tasks, and a merged change may not yet be deployed. Adapt task selection to your release process rather than guessing from PR titles.
 
@@ -163,6 +164,31 @@ Evidence step at the end of a same-repo CI job. It must not fail the job:
 ```
 
 The gate fails closed: a Plane or transport error posts a `failure` status that names the cause. Evidence never fails the caller: it skips PRs with no reference field, and reports other failures as a warning and a job-summary line. [ADR 0002](decisions/0002-github-pr-gate-and-evidence-events.md) records the event rules.
+
+## Record commits on Plane tasks
+
+`plane-commits.yml` comments on a Plane task each time a commit that names it reaches the default branch. Install it with the other examples, set `PLANE_TASK_SOURCE` and `PLANE_COMMENT_SOURCE` in the file to your sources, and set the variables and secret described above. The workflow also needs `PLANE_TOOLCHAIN_REF`.
+
+Name tasks with a trailer at the end of the commit message, using the same field the pull request gate reads:
+
+```text
+feat(install): deploy the toolchain to the data directory
+
+Plane-Tasks: PTC-247, PTC-250
+```
+
+Only this trailer counts. An ID in the subject, or inside a code fence or an HTML comment, is ignored. A commit with no trailer is skipped. A malformed trailer, such as an ID that does not match the pattern, skips that commit, reports its short SHA as a warning and leaves the other commits alone. If any referenced task does not exist in the configured project, the run writes nothing and names the missing ID.
+
+Behaviour to rely on:
+
+- The workflow runs only on `push` to the default branch. The command refuses any other event or ref, so the Plane key never reaches pull request code.
+- It reads the commits a push added from the GitHub compare endpoint, up to 250 per push. A push of more than 250 commits fails with a warning, and none of its commits are recorded.
+- Each comment is keyed by commit and task, so a rerun or a repeated delivery adds nothing. Commits pushed before you installed the workflow are not recorded.
+- It never changes task state. A merged commit is not a deployed or accepted one, so words such as `Closes` do nothing. Finish tasks through `plane-complete.yml` after a verified deployment.
+- A Plane outage or a bad trailer shows as a warning and a job-summary line. The step uses `continue-on-error`, so the run itself stays green and the merge is not marked failed.
+- The concurrency group is the commit SHA. Do not change it to a shared group: GitHub would drop an older queued run, and with it the commits that push added.
+
+If your repository squash-merges, set the default commit message to "Pull request title and description" so the `Plane-Tasks:` line from the pull request body becomes the commit trailer. [ADR 0008](decisions/0008-commit-evidence-on-default-branch-push.md) records the decision.
 
 ## Trust boundaries
 
