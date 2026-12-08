@@ -34,6 +34,7 @@ ENV = {
 }
 # This repository starts its own facade through the launcher template, run in place.
 LAUNCHER = "templates/project/plane.sh"
+FAST_PACING = {"PLANE_MCP_PACING_SECONDS": "0"}
 CASES = [
     ("task", "show", {"ref": ITEM}),
     ("task", "list", {}),
@@ -408,7 +409,8 @@ def live_host(tmp_path, request):
                     time.sleep(0.05)
             else:
                 pytest.fail("Fake hosted server did not start")
-            yield dict(ENV, PLANE_MCP_URL=f"http://127.0.0.1:{port}/mcp"), log
+            # Only these local stdio tests lower the pacing; the production launcher never sets it.
+            yield dict(ENV, PLANE_MCP_URL=f"http://127.0.0.1:{port}/mcp", **FAST_PACING), log
         finally:
             process.terminate()
             process.wait(timeout=5)
