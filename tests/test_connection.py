@@ -11,6 +11,8 @@ from plane_toolchain.connection import (
     ServerError,
     ToolError,
     decode,
+    PACING_VARIABLE,
+    pacing_interval,
     paced,
 )
 
@@ -91,3 +93,31 @@ def test_other_tool_errors_stay_generic(text):
     with pytest.raises(ToolError) as caught:
         decode(_error(text))
     assert type(caught.value) is ToolError
+
+
+def test_production_pacing_is_one_second_and_only_a_test_can_shorten_it():
+    assert pacing_interval({}) == 1.0
+    assert pacing_interval({PACING_VARIABLE: "0"}) == 0.0
+    assert pacing_interval({PACING_VARIABLE: "0.25"}) == 0.25
+    for refused in ("2", "-1", "fast", "nan", ""):
+        assert pacing_interval({PACING_VARIABLE: refused}) == 1.0
+
+
+def test_paced_spaces_starts_by_the_interval():
+    async def go(interval):
+        now, waits = [0.0], []
+
+        async def sleep(seconds):
+            waits.append(seconds)
+            now[0] += seconds
+
+        async def call(name, arguments):
+            return name
+
+        wrapped = paced(call, clock=lambda: now[0], sleep=sleep, interval=interval)
+        await wrapped("a", {})
+        await wrapped("b", {})
+        return waits
+
+    assert asyncio.run(go(1.0)) == [1.0]
+    assert asyncio.run(go(0.5)) == [0.5]

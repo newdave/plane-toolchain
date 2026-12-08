@@ -109,7 +109,7 @@ Pin each action to a full 40-character commit SHA: copy the `Pin:` line from the
 | `github-enterprise-host` | empty | both | Host, and port if any, of a GitHub Enterprise Server that may receive `github-token`. Empty allows only `api.github.com`. |
 | `references-field` | `Plane-Tasks` | both | PR body field that lists task IDs. |
 | `references-pattern` | `[A-Z][A-Z0-9]*-\d+[A-Z]?` | both | Pattern each ID must match. |
-| `references-min`, `references-max` | `1`, `3` | both | Bounds on the ID count. |
+| `references-min`, `references-max` | `1`, `3` | both | Bounds on the ID count. One to three is only the default; the gate's error names the bounds you configured, for example `Plane-Tasks requires 2 to 5 stable task IDs`. |
 | `maintenance-field` | empty (off) | both | Field carrying the maintenance value. Empty turns the exemption off. |
 | `maintenance-value` | `dependency-update` | both | Value that marks a maintenance PR. |
 | `maintenance-author`, `maintenance-title-prefix`, `maintenance-branch-prefix`, `maintenance-base` | empty | both | Conditions a maintenance PR must meet. |
