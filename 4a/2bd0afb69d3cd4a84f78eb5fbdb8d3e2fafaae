@@ -1,0 +1,19 @@
+tests/test_project_toolchain_path.py
+  s_8ec3a6c39aa740::t_ab84f390a23d21 105-107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4a2bd0afb69d3cd4a84f78eb5fbdb8d3e2fafaae",
+  "prompts": {},
+  "sessions": {
+    "s_8ec3a6c39aa740": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39c7ab16-9051-4023-8d1c-2e47ad01fdab",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
