@@ -17,14 +17,52 @@ URL = "PLANE_MCP_URL"
 CONNECTION = ("PLANE_MCP_URL", "PLANE_WORKSPACE", "PLANE_PROJECT")
 
 
+def unquote(raw: str) -> str:
+    """Normalise a raw value: drop a trailing " # comment", trim spaces, strip one quote pair.
+
+    The shim (templates/project/plane.sh) implements the same steps in shell, so a change here
+    must change it too; tests/test_project_env_parser.py feeds both the same file.
+    """
+    value = raw.split(" #", 1)[0].strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        return value[1:-1]
+    return value
+
+
 def assignments(text: str, names: tuple[str, ...]) -> list[tuple[str, str]]:
-    """Return (name, value) for each literal KEY=value line, in file order."""
+    """Return (name, value) for each literal KEY=value line, in file order.
+
+    A line may be indented and may start with "export ". Nothing else is accepted.
+    """
     pattern = re.compile(r"\s*(?:export\s+)?(" + "|".join(names) + r")=(.*?)\s*")
     found = []
     for line in text.splitlines():
         match = pattern.fullmatch(line)
         if match:
-            found.append((match[1], match[2].split(" #", 1)[0].strip().strip("\"'")))
+            found.append((match[1], unquote(match[2])))
+    return found
+
+
+def unread_lines(text: str) -> list[tuple[int, str]]:
+    """Return (line number, name) for PLANE_ lines the readers skip or would misread.
+
+    That is a PLANE_ name that is not followed directly by "=" (for example "PLANE_X = 1"),
+    or a value whose opening and closing quote do not pair up.
+    """
+    found = []
+    named = re.compile(r"\s*(?:export\s+)?(PLANE_[A-Za-z0-9_]*)(.*)")
+    good = re.compile(r"=(.*?)\s*")
+    for number, line in enumerate(text.splitlines(), 1):
+        match = named.fullmatch(line)
+        if not match:
+            continue
+        rest = good.fullmatch(match[2])
+        if rest is None:
+            found.append((number, match[1]))
+            continue
+        value = rest[1].split(" #", 1)[0].strip()
+        if value[:1] in ("'", '"') and unquote(value) == value:
+            found.append((number, match[1]))
     return found
 
 

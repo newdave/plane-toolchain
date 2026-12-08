@@ -840,12 +840,21 @@ def missing_values(text):
 
 def env_values(text):
     """The PLANE_ assignments in local.env text, normalised as the shim and session read them."""
-    found = {}
-    for line in text.splitlines():
-        match = re.fullmatch(r"\s*(?:export\s+)?(PLANE_[A-Z_]+)=(.*?)\s*", line)
-        if match:
-            found[match[1]] = match[2].split(" #", 1)[0].strip().strip("\"'")
-    return found
+    return dict(session_reader().assignments(text, ("PLANE_[A-Z_]+",)))
+
+
+def session_reader():
+    """The session module, loaded from the toolchain so the installer shares its env parser."""
+    import importlib.util  # noqa: PLC0415 - only needed once
+
+    name = "_plane_session_reader"
+    if name not in sys.modules:
+        path = SOURCE / "src/plane_toolchain/session.py"
+        spec = importlib.util.spec_from_file_location(name, path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+    return sys.modules[name]
 
 
 def apply(target, values=None, toolchain=SOURCE, preapprove=True, platform=None):
@@ -1650,6 +1659,15 @@ def local_findings(target, env, installed):
     for path in layers:
         if path.is_file():
             layer = env_values(path.read_text())
+            for number, name in session_reader().unread_lines(path.read_text()):
+                found.append(
+                    (
+                        "problem",
+                        f"{path.relative_to(path.parent.parent)} line {number}: the shim and "
+                        f"session reader do not read this {name} line. Write NAME=value with "
+                        "no spaces around the equals sign and matching quotes.",
+                    )
+                )
             if layer.get("PLANE_TOOLCHAIN"):
                 base = path.parent.parent
             values.update(layer)
@@ -1991,11 +2009,11 @@ def decrypt_key(path):
 def key_resolves(target):
     if os.environ.get("PLANE_API_KEY"):
         return True
-    paths = (
-        target / "config/plane.enc.env",
-        target / ".plane/plane.enc.env",
-        user_config() / "plane-toolchain/plane.enc.env",
-    )
+    main = main_checkout(target)
+    paths = [target / "config/plane.enc.env", target / ".plane/plane.enc.env"]
+    if main:
+        paths += [main / "config/plane.enc.env", main / ".plane/plane.enc.env"]
+    paths.append(user_config() / "plane-toolchain/plane.enc.env")
     return any(p.is_file() and decrypt_key(p) for p in paths)
 
 

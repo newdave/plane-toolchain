@@ -59,6 +59,12 @@ source_file=""
 if [[ -z "$toolchain" ]]; then
   for file in ${files[@]+"${files[@]}"}; do
     while IFS= read -r line || [[ -n "$line" ]]; do
+      # An indented line and a leading "export " are accepted, as in the session reader.
+      line="${line#"${line%%[![:space:]]*}"}"
+      if [[ "$line" == export[[:space:]]* ]]; then
+        line="${line#export}"
+        line="${line#"${line%%[![:space:]]*}"}"
+      fi
       if [[ "$line" == PLANE_TOOLCHAIN=* ]]; then
         toolchain="${line#PLANE_TOOLCHAIN=}"
         source_file="$file"
@@ -67,8 +73,10 @@ if [[ -z "$toolchain" ]]; then
   done
 fi
 [[ -n "$source_file" ]] && base="$(cd "$(dirname "$source_file")/.." && pwd)"
-# Same normalising as the session reader: drop a trailing " # comment", then one pair of quotes.
+# Same normalising as the session reader: drop a trailing " # comment", trim spaces, then one pair of quotes.
 toolchain="${toolchain%% #*}"
+toolchain="${toolchain#"${toolchain%%[![:space:]]*}"}"
+toolchain="${toolchain%"${toolchain##*[![:space:]]}"}"
 case "$toolchain" in
 \"*\") toolchain="${toolchain#\"}" toolchain="${toolchain%\"}" ;;
 \'*\') toolchain="${toolchain#\'}" toolchain="${toolchain%\'}" ;;
