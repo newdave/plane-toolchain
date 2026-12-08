@@ -1,0 +1,33 @@
+README.md
+  s_8ec3a6c39aa740::t_5d7422e4b23538 36
+docs/project-install.md
+  s_8ec3a6c39aa740::t_da2f7bd5a36d4e 23-24,128
+scripts/build-release-archives.sh
+  s_8ec3a6c39aa740::t_f8993834d49e45 5-9,49-52,59-62
+src/plane_toolchain/session.py
+  s_8ec3a6c39aa740::t_b07f40a35c8914 3-4
+templates/project/plane.sh
+  s_8ec3a6c39aa740::t_83f6a1a809557f 21-23,26-35,168-174,181-190,204-210,218-221,268-271
+tests/test_project_key.py
+  s_8ec3a6c39aa740::t_6f43dff32cb865 8,207
+tests/test_project_old_python.py
+  s_8ec3a6c39aa740::t_21fbb5b9afb855 1-63
+tests/test_project_toolchain_path.py
+  s_8ec3a6c39aa740::t_7059a98931e40e 153-180
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "488074815b4b6e20609d578fc8a8dae1f2fa84d6",
+  "prompts": {},
+  "sessions": {
+    "s_8ec3a6c39aa740": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39c7ab16-9051-4023-8d1c-2e47ad01fdab",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
