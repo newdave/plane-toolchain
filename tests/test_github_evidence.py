@@ -33,8 +33,17 @@ def test_reference_error_texts_name_the_field():
         ge.references("Plane-Tasks: ABC-1\nPlane-Tasks: ABC-2", ge.ReferenceRules())
     with pytest.raises(ValueError, match="Duplicate Plane task reference"):
         ge.references("Plane-Tasks: ABC-1, ABC-1", ge.ReferenceRules())
-    with pytest.raises(ValueError, match="Tasks requires one to three stable task IDs"):
+    with pytest.raises(ValueError, match="Tasks requires 1 to 3 stable task IDs"):
         ge.references("Tasks: bad", ge.ReferenceRules(field="Tasks"))
+
+
+def test_reference_error_reports_the_configured_bounds():
+    rules = ge.ReferenceRules(minimum=2, maximum=5)
+    with pytest.raises(ValueError, match="Plane-Tasks requires 2 to 5 stable task IDs"):
+        ge.references("Plane-Tasks: ABC-1", rules)
+    with pytest.raises(ValueError, match="requires 2 to 5 stable task IDs"):
+        ge.references("Plane-Tasks: ABC-1, ABC-2, ABC-3, ABC-4, ABC-5, ABC-6", rules)
+    assert ge.references("Plane-Tasks: ABC-1, ABC-2, ABC-3, ABC-4, ABC-5", rules)[-1] == "ABC-5"
 
 
 @pytest.mark.parametrize(

@@ -104,7 +104,7 @@ The official `page` tool supports list, retrieve, create, update, archive, delet
 
 ## Pull requests and delivery evidence
 
-Where a repository uses the `plane-pr-gate` action, a task-bearing PR needs one visible `Plane-Tasks:` field in its body. The line starts at column 0 (not bulleted or indented), comments and fenced code blocks are ignored, and there is exactly one such field. It holds one to three comma-separated IDs matching `[A-Z][A-Z0-9]*-\d+[A-Z]?`, with no duplicates:
+Where a repository uses the `plane-pr-gate` action, a task-bearing PR needs one visible `Plane-Tasks:` field in its body. The line starts at column 0 (not bulleted or indented), comments and fenced code blocks are ignored, and there is exactly one such field. It holds one to three comma-separated IDs by default (the action's `references-min` and `references-max` inputs change the bounds, and the error names the configured ones) matching `[A-Z][A-Z0-9]*-\d+[A-Z]?`, with no duplicates:
 
 ```text
 Plane-Tasks: ABC-12, ABC-13
