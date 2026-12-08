@@ -25,6 +25,11 @@ class Failure(Exception):
     """A failure whose message is fixed, secret-free text."""
 
 
+def _require_sha(sha: str, message: str) -> None:
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise Failure(message)
+
+
 class GitHub:
     """Minimal GitHub REST reads and the one status write the gate needs."""
 
@@ -65,9 +70,29 @@ class GitHub:
     def pull(self, number: int) -> dict:
         return self._request("pull", "GET", f"/pulls/{int(number)}")
 
+    def commit(self, sha: str) -> dict:
+        _require_sha(sha, "Invalid commit SHA")
+        return self._request("commit", "GET", f"/commits/{sha}")
+
+    def compare(self, base: str, head: str) -> list[dict]:
+        """Commits a push added; the compare endpoint caps a range at 250 commits."""
+        _require_sha(base, "Invalid commit SHA")
+        _require_sha(head, "Invalid commit SHA")
+        commits: list[dict] = []
+        for page in range(1, 4):
+            data = self._request(
+                "compare",
+                "GET",
+                f"/compare/{base}...{head}",
+                params={"per_page": 100, "page": page},
+            )
+            commits.extend(data["commits"])
+            if len(commits) >= data["total_commits"]:
+                return commits
+        raise Failure("Commit listing incomplete")
+
     def pulls_for_commit(self, sha: str) -> list[dict]:
-        if not re.fullmatch(r"[0-9a-f]{40}", sha):
-            raise Failure("Invalid commit SHA")
+        _require_sha(sha, "Invalid commit SHA")
         pulls: list[dict] = []
         for page in range(1, 31):
             rows = self._request(
@@ -96,8 +121,7 @@ class GitHub:
         raise Failure("PR file listing incomplete")
 
     def post_status(self, sha: str, state: str, description: str) -> None:
-        if not re.fullmatch(r"[0-9a-f]{40}", sha):
-            raise Failure("Invalid PR SHA")
+        _require_sha(sha, "Invalid PR SHA")
         self._request(
             "status",
             "POST",
@@ -196,7 +220,7 @@ def _api_url(env: Mapping[str, str]) -> str:
     return url
 
 
-def inputs(env: Mapping[str, str], mode: Literal["gate", "evidence"]) -> Inputs:
+def inputs(env: Mapping[str, str], mode: Literal["gate", "evidence", "commits"]) -> Inputs:
     """Validate the contract the actions set from their inputs."""
     minimum = _integer(env, "PLANE_REFERENCES_MIN", 1)
     maximum = _integer(env, "PLANE_REFERENCES_MAX", 3)
@@ -392,6 +416,8 @@ def classify(error: BaseException) -> str:
 
 GATE_TITLE = "Plane task references"
 EVIDENCE_TITLE = "Plane evidence"
+COMMITS_TITLE = "Plane commits"
+NO_COMMIT = "0" * 40  # the before or after of a push that creates or deletes a branch
 
 
 def annotate(
@@ -576,7 +602,7 @@ async def run_evidence(
             attempt=config.attempt,
             run_url=f"{config.server_url}/{config.repository}/actions/runs/{config.run_id}",
         )
-        selected = [(update, ids_by_number[update.pr["number"]]) for update in updates]
+        selected = [(update, ids_by_number[update.source["number"]]) for update in updates]
         async with _connected(connect) as raw:
             call = retrying(raw)
             resolved = await _resolve(config, call, selected)
@@ -592,14 +618,57 @@ async def run_evidence(
         return 1
 
 
+async def run_commits(
+    config: Inputs, github: GitHub, connect, env: Mapping[str, str] | None = None
+) -> int:
+    """Record the commits of one default-branch push on the Plane tasks they name."""
+    env = os.environ if env is None else env
+    if not config.key:
+        annotate("notice", "Plane commits skipped: no PLANE_API_KEY", title=COMMITS_TITLE)
+        return 0
+    try:
+        if config.event_name != "push":
+            raise Failure("Plane commits supports only push events")
+        event = _event(config)
+        default = event["repository"]["default_branch"]
+        if config.ref != f"refs/heads/{default}":
+            raise Failure("Plane commits on push runs only for the default branch")
+        before, after = event["before"], event["after"]
+        if after == NO_COMMIT:
+            annotate("notice", "Plane commits skipped: branch deleted", title=COMMITS_TITLE)
+            return 0
+        commits = [github.commit(after)] if before == NO_COMMIT else github.compare(before, after)
+        selected, problems = ge.commit_references(commits, config.repository, default, config.refs)
+        created = resolved = 0
+        if selected:
+            async with _connected(connect) as raw:
+                call = retrying(raw)
+                updates = await _resolve(config, call, selected)
+                created, resolved = await _publish(config, call, updates), len(updates)
+        line = f"checked {len(commits)} commits, recorded {created} of {resolved} Plane comments"
+        annotate("notice", line, title=COMMITS_TITLE)
+        summarise("Plane commits: " + line, env)
+        if problems:
+            message = "; ".join(problems)
+            annotate("warning", message, title=COMMITS_TITLE)
+            summarise(f"Plane commits: skipped commits. {message}", env)
+            return 1
+        return 0
+    except Exception as error:
+        message = classify(error)
+        annotate("warning", message, title=COMMITS_TITLE)
+        summarise(f"Plane commits: not recorded. {message}", env)
+        return 1
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    if len(argv) != 1 or argv[0] not in {"gate", "evidence"}:
-        print("usage: github_evidence_cli (gate|evidence)", file=sys.stderr)
+    if len(argv) != 1 or argv[0] not in {"gate", "evidence", "commits"}:
+        print("usage: github_evidence_cli (gate|evidence|commits)", file=sys.stderr)
         return 2
     mode = argv[0]
-    if mode == "evidence" and not os.environ.get("PLANE_API_KEY"):
-        annotate("notice", "Plane evidence skipped: no PLANE_API_KEY")
+    if mode in {"evidence", "commits"} and not os.environ.get("PLANE_API_KEY"):
+        annotate("notice", f"Plane {mode} skipped: no PLANE_API_KEY")
         return 0
     try:
         config = inputs(os.environ, mode)
@@ -612,7 +681,7 @@ def main(argv: list[str] | None = None) -> int:
             annotate("warning", message)
         summarise(f"Plane {mode}: not run. {message}", os.environ)
         return 1
-    run = run_gate if mode == "gate" else run_evidence
+    run = {"gate": run_gate, "evidence": run_evidence, "commits": run_commits}[mode]
     return asyncio.run(run(config, github, lambda: connection(os.environ)))
 
 
