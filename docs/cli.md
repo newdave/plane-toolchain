@@ -159,7 +159,7 @@ Pages are private by default. `--public` makes a Page visible to the whole proje
 
 `page patch` takes exactly one of `--section HEADING` and `--append-section HEADING`, together with `--md` or `--md-file` (`-` reads standard input). It converts the supplied Markdown before connecting. A replacement keeps the matching heading and replaces its content through the next heading of the same or higher level. A missing or duplicate heading prevents the update. Appending adds a level-two heading and refuses an existing title. Heading matching ignores case and surrounding whitespace.
 
-A patch makes one retrieve and one update. Locked and archived Pages are refused before writing. The update response must preserve the expected parsed elements and text across the whole Page, including the unchanged sections and embedded resource identities. Editor metadata, list paragraph wrappers and equivalent bold tags are normalized for comparison. Success prints one line with the Page ID and old/new HTML body sizes in UTF-8 bytes.
+A patch makes one retrieve, a second retrieve just before the write, and one update. The hosted update accepts no version precondition, so the second retrieve is the guard: when the body or the `updated_at` value differs from the first read, the patch writes nothing and exits 6 with a message that the Page changed, so you can read it again and repeat the edit. A small window remains between the second retrieve and the update, because Plane has no conditional write. `task update --section` applies the same guard to the task description. Locked and archived Pages are refused before writing. The update response must preserve the expected parsed elements and text across the whole Page, including the unchanged sections and embedded resource identities. Editor metadata, list paragraph wrappers and equivalent bold tags are normalized for comparison. Success prints one line with the Page ID and old/new HTML body sizes in UTF-8 bytes.
 
 A failed update exits non-zero and prints the pending Markdown for recovery. The known document refusal retains its safe `HTTP 403: Forbidden: Failed to update page document` reason. Other remote error details use the transport's fixed message to protect credentials and response bodies. Failed and uncertain writes are attempted once. Inspect the Page before resubmitting the pending content. The pending Markdown travels in its own error type, so no tool error message ever contains text you supplied; the facade returns the same text to its caller when a `page patch` fails.
 
@@ -210,7 +210,7 @@ Lifecycle commands and `page patch` print one plain-text confirmation line to st
 | 3 | Configuration error, including Plane disabled |
 | 4 | MCP, tool or transport failure, including a missing server tool |
 | 5 | Write not confirmed by response or readback |
-| 6 | Task changed since the caller's snapshot |
+| 6 | Task or Page changed since the caller's snapshot or read |
 | 130 | Interrupted |
 
 ## Write confirmation
