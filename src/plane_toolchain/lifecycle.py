@@ -10,7 +10,10 @@ from plane_toolchain.ids import canonical, is_uuid
 
 
 class ConflictError(Exception):
-    """The caller's snapshot differs from the current task."""
+    """The caller's snapshot differs from the current task or Page body."""
+
+    def __str__(self):
+        return str(self.args[0]) if self.args else "task changed since your read; read it again"
 
 
 def today() -> str:

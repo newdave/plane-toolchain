@@ -125,7 +125,7 @@ A problem is something that makes Plane work fail or behave unpredictably in thi
 - `config/local.env`, `.plane/local.env` or `.env` holds a plaintext `PLANE_API_KEY`.
 - `PLANE_TOOLCHAIN` does not name a plane-toolchain checkout.
 - `PLANE_TOOLCHAIN` resolves inside the project, which the shim refuses.
-- `config/local.env` or `.plane/local.env` is a symlink or is tracked by git, so the shim ignores it.
+- `config/local.env` or `.plane/local.env` is a symlink or is tracked by git, so the shim ignores it. The shim also ignores the file when git cannot say whether it is tracked, for example when git is missing or refuses the repository with "dubious ownership", because it fails closed.
 - A project MCP file (`.mcp.json`, `.codex/config.toml`, `.grok/config.toml` or `.agents/mcp_config.json`) registers a second Plane server beside `plane`, so agents see two sets of Plane tools.
 - `.claude/settings.json` or `.claude/settings.local.json` lists `plane` in `disabledMcpjsonServers`.
 - Claude Code has a local-scope `plane` server for this project, which replaces the `.mcp.json` entry, or has recorded a choice to turn the project's `plane` server off.
