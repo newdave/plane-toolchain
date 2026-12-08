@@ -93,7 +93,9 @@ def references(body: str, rules: ReferenceRules) -> list[str]:
     if not rules.minimum <= len(values) <= rules.maximum or any(
         not re.fullmatch(rules.pattern, value) for value in values
     ):
-        raise ValueError(f"{rules.field} requires one to three stable task IDs")
+        raise ValueError(
+            f"{rules.field} requires {rules.minimum} to {rules.maximum} stable task IDs"
+        )
     if len(set(values)) != len(values):
         raise ValueError("Duplicate Plane task reference")
     return values
