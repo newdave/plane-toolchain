@@ -41,8 +41,26 @@ async def paginated(call, name: str, arguments: dict) -> list[dict]:
     raise ValueError("MCP pagination limit reached")
 
 
-def paced(call, *, clock=time.monotonic, sleep=asyncio.sleep):
-    """Space tool starts by one second without retrying uncertain remote writes.
+PACING_SECONDS = 1.0
+PACING_VARIABLE = "PLANE_MCP_PACING_SECONDS"
+
+
+def pacing_interval(env: Mapping[str, str]) -> float:
+    """The spacing between tool starts: one second unless a test lowers it.
+
+    ``PLANE_MCP_PACING_SECONDS`` exists so the stdio tests do not wait out the real spacing. No
+    launcher or configuration file sets it. It can only shorten the wait, within zero to one
+    second; any other value, including one that is not a number, keeps the default.
+    """
+    try:
+        value = float(env.get(PACING_VARIABLE, PACING_SECONDS))
+    except ValueError:
+        return PACING_SECONDS
+    return value if 0.0 <= value <= PACING_SECONDS else PACING_SECONDS
+
+
+def paced(call, *, clock=time.monotonic, sleep=asyncio.sleep, interval=PACING_SECONDS):
+    """Space tool starts by ``interval`` seconds (one by default) without retrying uncertain writes.
 
     Tools may make multiple API requests. Leave capacity for their pagination and
     other clients sharing the key; do not change the server's rate limit.
@@ -56,7 +74,7 @@ def paced(call, *, clock=time.monotonic, sleep=asyncio.sleep):
             delay = next_start - clock()
             if delay > 0:
                 await sleep(delay)
-            next_start = clock() + 1.0
+            next_start = clock() + interval
             return await call(name, arguments)
 
     return wrapped
@@ -214,4 +232,4 @@ async def connection(env: Mapping[str, str] | None = None):
                 page_write=name == "page" and arguments.get("action") in {"create", "update"},
             )
 
-        yield paced(call)
+        yield paced(call, interval=pacing_interval(env))
