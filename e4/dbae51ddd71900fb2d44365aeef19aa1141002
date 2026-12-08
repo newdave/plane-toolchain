@@ -1,0 +1,63 @@
+CONTRIBUTING.md
+  s_8ec3a6c39aa740::t_299138e9092fde 35-36
+README.md
+  s_8ec3a6c39aa740::t_2afb7add8b619d 23,29-31,97
+docs/project-install.md
+  s_8ec3a6c39aa740::t_a27e9c5dd03f06 15,22,48,100,127,205-224,229
+scripts/build-release-archives.sh
+  s_8ec3a6c39aa740::t_14311491df7d14 19-35
+scripts/plane_install/apply.py
+  s_8ec3a6c39aa740::t_57eaabdb66320a 6,8,23-25,60,110-113
+scripts/plane_install/cli.py
+  s_8ec3a6c39aa740::t_d6b968548691ca 50-54,73,80
+scripts/plane_install/doctor.py
+  s_8ec3a6c39aa740::t_9749139c423182 12,107,155-156,188-208,410,417-419
+scripts/plane_install/localenv.py
+  s_8ec3a6c39aa740::t_12f95b930f7185 13-19,47,49-52,54-55,58-65,68,70-72
+scripts/plane_install/release.py
+  s_8ec3a6c39aa740::t_5fcf211ea9e655 1-160
+scripts/plane_install/update.py
+  s_8ec3a6c39aa740::t_17bb2844f8ae2f 29,285,292-294,297-298
+scripts/release-files.txt
+  s_8ec3a6c39aa740::t_f5565fa90a47d3 1-22
+scripts/select-checks.py
+  s_8ec3a6c39aa740::t_074c5249612466 118,128,143,146-151
+tests/conftest.py
+  s_8ec3a6c39aa740::t_52db87fa47fafe 1-12
+tests/support_installer.py
+  s_8ec3a6c39aa740::t_04c896555bfdae 19
+tests/test_project_deploy.py
+  s_8ec3a6c39aa740::t_e156f7679199e4 1-262
+tests/test_project_doctor.py
+  s_0225c8ebfb8ea1::t_b10edf960f790f 49-51,53-60,310-314
+tests/test_project_install.py
+  s_0225c8ebfb8ea1::t_180910475ae353 66-67,253,412-415
+tests/test_project_toolchain_path.py
+  s_0225c8ebfb8ea1::t_955b6da90ea0bf 44,48,54-60,109,121-122,126
+tests/test_release_archives.py
+  s_8ec3a6c39aa740::t_4e9a4c155dda02 17-18,20,53,82-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e4dbae51ddd71900fb2d44365aeef19aa1141002",
+  "prompts": {},
+  "sessions": {
+    "s_0225c8ebfb8ea1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2d4eecd7-0854-49f8-8bc7-640c9b9df34d",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    },
+    "s_8ec3a6c39aa740": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39c7ab16-9051-4023-8d1c-2e47ad01fdab",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
