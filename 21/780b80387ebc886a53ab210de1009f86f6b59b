@@ -1,0 +1,35 @@
+docs/cli.md
+  s_8ec3a6c39aa740::t_298801b8fc8f3f 164
+docs/facade.md
+  s_8ec3a6c39aa740::t_2fc7359663ecef 44
+src/plane_toolchain/cli.py
+  s_8ec3a6c39aa740::t_09c971ea8c800f 16,232
+src/plane_toolchain/connection.py
+  s_8ec3a6c39aa740::t_9dac8ecc4a8e53 68-83
+src/plane_toolchain/facade.py
+  s_8ec3a6c39aa740::t_eec47ee73f3ed9 15,32
+src/plane_toolchain/verbs.py
+  s_8ec3a6c39aa740::t_9fc466e76e09ee 13,217-218,441-443
+src/plane_toolchain/write_commands.py
+  s_8ec3a6c39aa740::t_fb986a9a2f4bbd 15,226
+tests/test_facade.py
+  s_8ec3a6c39aa740::t_c08cad3d9bc096 294-327
+tests/test_page_writes.py
+  s_8ec3a6c39aa740::t_564cb42496f4ad 241-249
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "21780b80387ebc886a53ab210de1009f86f6b59b",
+  "prompts": {},
+  "sessions": {
+    "s_8ec3a6c39aa740": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39c7ab16-9051-4023-8d1c-2e47ad01fdab",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
