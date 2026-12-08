@@ -58,13 +58,13 @@ def test_create_stores_layout_and_confirms_response(tmp_path):
 def test_section_update_preserves_other_structure_and_only_converts_changed_section(tmp_path):
     old = to_html(BODY)
     new = old.replace("<li>Works</li>", "<li>Better</li>")
-    fake = Fake([{"description_html": old}, {"description_html": new}])
+    fake = Fake([{"description_html": old}, {"description_html": old}, {"description_html": new}])
     code, _, err = run(
         ["task", "update", OTHER, "--section", "Acceptance", "--md", "* Better"], fake, tmp_path
     )
     assert code == 0, err
-    assert [a["action"] for _, a in fake.calls] == ["retrieve", "update"]
-    assert structure(fake.calls[1][1]["description_html"]) == structure(new)
+    assert [a["action"] for _, a in fake.calls] == ["retrieve", "retrieve", "update"]
+    assert structure(fake.calls[2][1]["description_html"]) == structure(new)
 
 
 @pytest.mark.parametrize("heading", ["Other", "Scope"])
@@ -268,7 +268,9 @@ def test_update_detects_changed_untouched_structure(tmp_path):
     updated = old.replace("<li>Works</li>", "<li>Better</li>").replace(
         "<p>Why.</p>", "<blockquote>Why.</blockquote>"
     )
-    fake = Fake([{"description_html": old}, {"description_html": updated}])
+    fake = Fake(
+        [{"description_html": old}, {"description_html": old}, {"description_html": updated}]
+    )
     assert (
         run(
             ["task", "update", OTHER, "--section", "Acceptance", "--md", "* Better"], fake, tmp_path
@@ -403,3 +405,14 @@ def test_update_sends_external_fields(tmp_path):
     assert code == 0, err
     assert fake.calls[0][1]["external_id"] == "g2"
     assert fake.calls[0][1]["external_source"] == "github"
+
+
+def test_section_update_refuses_a_body_changed_between_the_read_and_the_write(tmp_path):
+    old = to_html(BODY)
+    changed = old.replace("<li>Works</li>", "<li>Edited elsewhere</li>")
+    fake = Fake([{"description_html": old}, {"description_html": changed}])
+    code, _, err = run(
+        ["task", "update", OTHER, "--section", "Acceptance", "--md", "* Better"], fake, tmp_path
+    )
+    assert code == 6 and "Task description changed since it was read" in err
+    assert [a["action"] for _, a in fake.calls] == ["retrieve", "retrieve"]

@@ -96,7 +96,7 @@ An agent skill or plugin that defaults to writing specs or plans into the reposi
 The official `page` tool supports list, retrieve, create, update, archive, delete, `attach_to_workitem` and `list_workitem_pages`.
 
 - `update` replaces the whole body. Retrieve first and send the complete new body.
-- In a project with the local facade or the CLI, change an existing Page section with `page patch` (`page patch PAGE_ID --section NAME --md-file FILE` in the CLI). It retrieves the current whole body, replaces only the named section or appends one, sends the full body through `update` and checks the stored result. See [facade tools](facade.md) and [Plane CLI](cli.md).
+- In a project with the local facade or the CLI, change an existing Page section with `page patch` (`page patch PAGE_ID --section NAME --md-file FILE` in the CLI). It retrieves the current whole body, replaces only the named section or appends one, rereads it just before the write and refuses with a conflict when another client changed it, sends the full body through `update` and checks the stored result. See [facade tools](facade.md) and [Plane CLI](cli.md).
 - Locked and archived Pages are refused.
 - Do not delete or archive a Page unless the task explicitly asks. Never duplicate a Page to avoid an edit.
 - If a Page action is unavailable, report it and keep the pending text. Do not claim the Page changed and do not fall back to a repository file.

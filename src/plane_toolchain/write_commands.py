@@ -12,6 +12,7 @@ from plane_toolchain.cli_commands import (
     resolve_task,
 )
 from plane_toolchain.ids import IDENTIFIER, is_uuid, canonical
+from plane_toolchain.lifecycle import ConflictError
 from plane_toolchain.connection import paginated, PageWriteError, PendingWriteError
 from plane_toolchain.markdown import (
     LAYOUT,
@@ -152,6 +153,15 @@ class WriteSession:
         except ValueError as error:
             raise UsageError(str(error)) from None
         warn_size(updated)
+        # The hosted update takes no version precondition, so reread right before the write
+        # and refuse when another client changed the body after it was read.
+        latest = await self.call(
+            "workitem", {"action": "retrieve", **ids, "fields": "description_html"}
+        )
+        if not isinstance(latest, dict) or (latest.get("description_html") or "") != html:
+            raise ConflictError(
+                "Task description changed since it was read; read it again and repeat the edit"
+            )
         result = await self.call(
             "workitem", {"action": "update", **ids, "description_html": updated}
         )
@@ -213,6 +223,15 @@ class WriteSession:
             ):
                 raise UsageError("Section already exists: " + title)
             updated = html + "<h2>" + escape(title.strip()) + "</h2>" + replacement
+        # The hosted update takes no version precondition, so reread right before the write
+        # and refuse when another client changed the Page after it was read.
+        latest = await self.call("page", {"action": "retrieve", **ids})
+        if (
+            not isinstance(latest, dict)
+            or latest.get("description_html") != html
+            or latest.get("updated_at") != old.get("updated_at")
+        ):
+            raise ConflictError("Page changed since it was read; read it again and repeat the edit")
         try:
             result = await self.call(
                 "page", {"action": "update", **ids, "description_html": updated}
