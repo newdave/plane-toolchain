@@ -174,11 +174,6 @@ async def inspect_remote(
     return missing, names
 
 
-async def validate_remote(call: Call, project: str, plan: Plan) -> dict[str, list[str]]:
-    """Return the missing blocked_by links, {blocked_id: [blocker_id, ...]}."""
-    return (await inspect_remote(call, project, plan))[0]
-
-
 async def apply(
     call: Call,
     project: str,

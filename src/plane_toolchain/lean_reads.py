@@ -71,10 +71,12 @@ class ReadSession:
         return result
 
     async def task_show(
-        self, project: str, ref: str, *, fields=SHOW_FIELDS, section=None, explicit=None
+        self, project: str, ref: str, *, fields=None, section=None, explicit=None
     ) -> dict:
         task_reference(ref)
-        fields = "description_html" if section else fields
+        if section and fields is not None:
+            raise UsageError("--fields cannot be combined with --section")
+        fields = "description_html" if section else fields or SHOW_FIELDS
         arguments = {"fields": fields}
         expand = ",".join(f for f in ("state", "labels", "assignees") if f in fields.split(","))
         if expand:

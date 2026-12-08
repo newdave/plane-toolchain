@@ -21,8 +21,10 @@ The cloud and self-hosted downloads connect another project to Plane. For Plane 
 ```sh
 gh release download --repo newdave/plane-toolchain --pattern 'plane-mcp-cloud-*.zip'
 unzip plane-mcp-cloud-*.zip -d ~/.local/share   # keep this directory; the installed hook points back to it
-sh ~/.local/share/plane-mcp-cloud-v*/apply.sh /path/to/your/project
+sh ~/.local/share/plane-mcp-cloud-vX.Y.Z/apply.sh /path/to/your/project
 ```
+
+Replace `X.Y.Z` with the version you downloaded. A wildcard such as `plane-mcp-cloud-v*` would pass every extracted version as extra arguments to `apply.sh` and fail once two versions are present.
 
 Keep the extracted toolchain outside your projects, as above. The installed shim refuses to run a toolchain that lies inside the project, so a pull request cannot point it at code in the repository. When `PLANE_TOOLCHAIN` is not set, the shim looks in `~/.local/share/plane-toolchain`, then the newest `~/.local/share/plane-mcp-*-v<version>`, then `~/Projects/plane-toolchain` and `~/src/plane-toolchain`. [Project install](docs/project-install.md#toolchain-location) describes the search.
 

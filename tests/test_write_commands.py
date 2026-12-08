@@ -149,6 +149,18 @@ def test_create_missing_id_fails_verification(tmp_path):
     assert code == 5
 
 
+def test_create_dependency_in_another_project_names_the_dependency(tmp_path):
+    fake = Fake([{"project": OTHER, "id": W1}])
+    code, _, err = run(
+        ["task", "create", "--name", "Task", "--priority", "high", "--md", BODY]
+        + ["--blocked-by", "ABC-1"],
+        fake,
+        tmp_path,
+    )
+    assert code == 2 and "Dependency ABC-1 is not in the project" in err
+    assert "--project" not in err
+
+
 def test_create_adds_module_and_dependencies_without_retry(tmp_path):
     from test_cli import W2
 

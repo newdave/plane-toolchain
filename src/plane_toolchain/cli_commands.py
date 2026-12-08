@@ -497,7 +497,7 @@ async def write_relations(
     rows = []
     if isinstance(listing, dict):
         rows = (listing.get("dependencies") or {}).get(kind) or []
-    found = {row.get("id") for row in rows if isinstance(row, dict)}
+    found = {canonical(row["id"]) for row in rows if isinstance(row, dict) and row.get("id")}
     if not set(targets) <= found:
         raise ReadbackError
     return listing

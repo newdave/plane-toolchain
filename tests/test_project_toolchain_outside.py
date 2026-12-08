@@ -188,6 +188,15 @@ def test_newest_release_archive_wins(project, home):
     assert shim(project, home, "status").stdout.strip() == "0.10.0"
 
 
+def test_newest_release_stays_within_one_platform(project, home):
+    unset_toolchain(project)
+    data = home / ".local/share"
+    fake_toolchain(data / "plane-mcp-cloud-v0.9.1", "cloud")
+    fake_toolchain(data / "plane-mcp-selfhosted-v0.10.0", "selfhosted")
+    fake_toolchain(data / "plane-mcp-stdio-v0.11.0", "stdio")
+    assert shim(project, home, "status").stdout.strip() == "cloud"
+
+
 def test_xdg_data_home_is_honoured(project, home, tmp_path):
     unset_toolchain(project)
     fake_toolchain(tmp_path / "xdg/plane-toolchain", "xdg")
