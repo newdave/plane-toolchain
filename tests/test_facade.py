@@ -291,6 +291,40 @@ def test_raw_refuses_destructive_actions_without_the_flag(tmp_path, action):
     asyncio.run(go())
 
 
+@pytest.mark.parametrize("tool", ["delete_page", "page_archive", "remove"])
+def test_raw_refuses_a_destructive_tool_name_even_for_a_read(tmp_path, tool):
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        async with core:
+            with pytest.raises(ToolError, match="Destructive hosted action"):
+                await core.execute("raw", "read", dict(tool=tool, arguments={}))
+        assert host.calls == []
+
+    asyncio.run(go())
+
+
+def test_failed_page_patch_returns_the_pending_markdown_through_the_core(tmp_path):
+    from plane_toolchain.connection import PendingWriteError
+
+    class Failing(Host):
+        async def call(self, name, arguments):
+            if name == "page" and arguments.get("action") == "update":
+                raise RuntimeError("untrusted remote text")
+            return await super().call(name, arguments)
+
+    async def go():
+        core, _, _ = unit_core(tmp_path, host=Failing())
+        async with core:
+            with pytest.raises(PendingWriteError) as caught:
+                await core.execute(
+                    "page", "patch", dict(page_id=PAGE, section="Scope", markdown="- Keep me")
+                )
+        assert not isinstance(caught.value, ToolError)
+        assert "- Keep me" in str(caught.value) and "untrusted" not in str(caught.value)
+
+    asyncio.run(go())
+
+
 def test_disabled_hot_switch_closes_session_and_reenable_connects(tmp_path):
     async def go():
         env = dict(ENV)
