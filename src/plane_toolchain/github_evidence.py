@@ -218,15 +218,46 @@ PR_ACTIONS = frozenset({"opened", "edited", "synchronize", "reopened", "closed"}
 
 @dataclass(frozen=True)
 class Update:
-    """One PR and the evidence comment to record for it."""
+    """One PR or commit and the evidence comment to record for it."""
 
-    pr: dict
+    source: dict
     key: str
     content: str
 
 
 def _paragraph(text: str, url: str, label: str) -> str:
     return f'<p>{html.escape(text)} <a href="{html.escape(url, quote=True)}">{label}</a></p>'
+
+
+def commit_update(commit: dict, repo: str, branch: str) -> Update:
+    """Evidence that one commit reached the default branch; GitHub supplies the commit."""
+    sha = commit["sha"]
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise ValueError("Invalid commit SHA")
+    subject = commit["commit"]["message"].split("\n", 1)[0].strip()[:200]
+    text = f"Commit {sha[:7]} reached {branch}: {subject}"
+    return Update(commit, f"{repo}:commit:{sha}", _paragraph(text, commit["html_url"], "Commit"))
+
+
+def commit_references(
+    commits: list[dict], repo: str, branch: str, refs: ReferenceRules
+) -> tuple[list[tuple[Update, list[str]]], list[str]]:
+    """Evidence for each commit that names tasks, and one problem per malformed field.
+
+    A commit with no reference field has nothing to record and is skipped. A malformed
+    field never stops the other commits.
+    """
+    selected = []
+    problems = []
+    for commit in commits:
+        try:
+            ids = references(commit["commit"]["message"], refs)
+        except ValueError as error:
+            problems.append(f"{commit['sha'][:7]}: {error}")
+            continue
+        if ids:
+            selected.append((commit_update(commit, repo, branch), ids))
+    return selected, problems
 
 
 def pr_update(event: dict, pr: dict, repo: str) -> Update | None:

@@ -1,0 +1,51 @@
+name: Record commits in Plane
+# Comments on the Plane tasks named by a `Plane-Tasks:` trailer in each commit pushed to the
+# default branch. It never changes task state: a merged commit is not a deployed or accepted one.
+# Edit the two source values below to match your Plane work items and comments.
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+# One group per commit, never cancelled. A shared group would drop the older queued run, and
+# every push covers its own before..after range, so a dropped run would lose those commits.
+concurrency:
+  group: plane-commits-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  commits:
+    if: vars.PLANE_ENABLED == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Validate pinned toolchain revision
+        env:
+          TOOLCHAIN_REF: ${{ vars.PLANE_TOOLCHAIN_REF }}
+        run: '[[ "$TOOLCHAIN_REF" =~ ^[0-9a-f]{40}$ ]]'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: newdave/plane-toolchain
+          ref: ${{ vars.PLANE_TOOLCHAIN_REF }}
+          path: .plane-toolchain
+          persist-credentials: false
+      - name: Install locked dependencies
+        working-directory: .plane-toolchain
+        run: |
+          # pip in this venv is unpinned; uv is verified by the hashes in the requirements file.
+          python3 -m venv .bootstrap
+          .bootstrap/bin/pip install --require-hashes --only-binary :all: -r examples/github/uv-requirements.txt
+          .bootstrap/bin/uv sync --locked --no-dev
+      - name: Record commits on Plane tasks
+        # A Plane outage must not turn a finished merge red. The step reports a warning instead.
+        continue-on-error: true
+        working-directory: .plane-toolchain
+        run: .bootstrap/bin/uv run --locked --no-dev python -m plane_toolchain.github_evidence_cli commits
+        env:
+          PLANE_ENABLED: 'true'
+          PLANE_MCP_URL: ${{ vars.PLANE_MCP_URL }}
+          PLANE_WORKSPACE: ${{ vars.PLANE_WORKSPACE }}
+          PLANE_PROJECT: ${{ vars.PLANE_PROJECT }}
+          PLANE_API_KEY: ${{ secrets.PLANE_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          PLANE_TASK_SOURCE: example-github
+          PLANE_COMMENT_SOURCE: example-github
