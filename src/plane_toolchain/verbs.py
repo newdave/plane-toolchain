@@ -10,7 +10,7 @@ from jsonschema import Draft202012Validator
 from plane_toolchain import cli_commands, relation_plan
 from plane_toolchain.cli import PRIORITIES, classify, environment
 from plane_toolchain.cli_commands import UsageError
-from plane_toolchain.connection import ToolError, connection, paginated
+from plane_toolchain.connection import PendingWriteError, ToolError, connection, paginated
 from plane_toolchain.ids import RELATION_TYPES, canonical
 from plane_toolchain.lean_reads import ReadSession
 from plane_toolchain.lifecycle import LifecycleSession
@@ -214,7 +214,8 @@ class VerbSession:
     async def raw(self, tool, action, arguments, configured=None, project=None, destructive=False):
         # Destructive hosted actions need an explicit flag, so a misled client cannot archive or
         # delete through raw by accident; Pages and relations are removed only on request.
-        if DESTRUCTIVE & set(action.split("_")) and destructive is not True:
+        words = set(action.split("_")) | set(tool.split("_"))
+        if DESTRUCTIVE & words and destructive is not True:
             raise UsageError("Destructive hosted action; pass destructive true only when asked")
         # Like the verbs, raw works in the configured project unless the caller names another.
         expected = project or configured
@@ -437,6 +438,9 @@ class FacadeCore:
             if values.get("PLANE_ENABLED") == "true" and group not in {"raw", "contract"}:
                 validate_arguments(group, action, arguments)
             return await self.sessions.run(partial(self._execute, group, action, arguments))
+        except PendingWriteError:
+            # The facade hands the caller's own unsent Markdown back; it is not a ToolError.
+            raise
         except Exception as error:
             _, message = classify(error)
             raise ToolError(message or FAILED) from None

@@ -12,7 +12,7 @@ from plane_toolchain.cli_commands import (
     resolve_task,
 )
 from plane_toolchain.ids import IDENTIFIER, is_uuid, canonical
-from plane_toolchain.connection import paginated, PageWriteError, ToolError
+from plane_toolchain.connection import paginated, PageWriteError, PendingWriteError
 from plane_toolchain.markdown import (
     LAYOUT,
     to_html,
@@ -223,7 +223,7 @@ class WriteSession:
                 if isinstance(error, PageWriteError)
                 else "Page update failed, remote outcome must be checked"
             )
-            raise ToolError(reason + "\nPending Markdown:\n" + markdown) from None
+            raise PendingWriteError(reason, markdown) from None
         stored = result.get("description_html") if isinstance(result, dict) else None
         if (
             not isinstance(stored, str)

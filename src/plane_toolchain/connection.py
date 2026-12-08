@@ -65,6 +65,22 @@ class ToolError(ValueError):
     """The code's own MCP tool failure; its message is fixed text, safe to print."""
 
 
+class PendingWriteError(Exception):
+    """A failed write that hands the caller's own unsent text back.
+
+    This is deliberately not a ``ToolError``: that class promises a fixed message, while this one
+    carries user-supplied Markdown so the caller can retry without retyping it.
+    """
+
+    def __init__(self, reason: str, pending: str):
+        super().__init__(reason)
+        self.reason = reason
+        self.pending = pending
+
+    def __str__(self) -> str:
+        return self.reason + "\nPending Markdown:\n" + self.pending
+
+
 PAGE_DOCUMENT_REFUSED = "HTTP 403: Forbidden: Failed to update page document"
 
 
