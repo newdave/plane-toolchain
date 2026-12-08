@@ -106,6 +106,7 @@ Pin each action to a full 40-character commit SHA: copy the `Pin:` line from the
 | `task-source` | none | both | Work item `external_source` that task IDs match. Required. |
 | `comment-source` | none | both | `external_source` recorded on comments. Required. |
 | `github-token` | `github.token` | both | Token for GitHub API reads and the gate's status write. |
+| `github-enterprise-host` | empty | both | Host, and port if any, of a GitHub Enterprise Server that may receive `github-token`. Empty allows only `api.github.com`. |
 | `references-field` | `Plane-Tasks` | both | PR body field that lists task IDs. |
 | `references-pattern` | `[A-Z][A-Z0-9]*-\d+[A-Z]?` | both | Pattern each ID must match. |
 | `references-min`, `references-max` | `1`, `3` | both | Bounds on the ID count. |
@@ -115,6 +116,8 @@ Pin each action to a full 40-character commit SHA: copy the `Pin:` line from the
 | `maintenance-allowed-files` | empty | both | Newline list of files a maintenance PR may change. |
 | `label` | `github.workflow` | evidence | Label in the comment. |
 | `conclusion`, `needs` | empty | evidence | Set exactly one: a result (`success`, `failure`, `cancelled`), or the JSON of `needs`. |
+
+Before it sends `github-token` anywhere, the CLI checks the `GITHUB_API_URL` that the runner provides. The URL must use https and carry no user information, query or fragment, and its host must be `api.github.com` or exactly the `github-enterprise-host` input. A GitHub Enterprise Server caller sets that input, for example `ghe.example.com`, and its `GITHUB_API_URL` is then accepted. Any other value fails the step with a fixed error before a request is made, so a step that exports a different `GITHUB_API_URL` cannot redirect the token.
 
 Composite actions cannot read `vars`. The caller gates each step with `if: vars.PLANE_ENABLED == 'true'`.
 

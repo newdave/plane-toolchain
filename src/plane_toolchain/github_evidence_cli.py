@@ -14,6 +14,7 @@ import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Literal
+from urllib.parse import urlsplit
 
 import httpx2
 from plane_toolchain import github_evidence as ge
@@ -158,6 +159,43 @@ def _conclusion(env: Mapping[str, str]) -> str:
     return ge.aggregate(results)
 
 
+def _api_url(env: Mapping[str, str]) -> str:
+    """Return GITHUB_API_URL once it is safe to send the GitHub token there.
+
+    It must be https without user information, query or fragment, and its host must be
+    api.github.com or the host named by PLANE_GITHUB_ENTERPRISE_HOST.
+    """
+    url = env.get("GITHUB_API_URL", "") or "https://api.github.com"
+    allowed = {"api.github.com"}
+    enterprise = env.get("PLANE_GITHUB_ENTERPRISE_HOST", "").strip().lower()
+    if enterprise:
+        allowed.add(enterprise)
+    problem = ValueError(
+        "GITHUB_API_URL must be https on api.github.com or PLANE_GITHUB_ENTERPRISE_HOST, "
+        "without user information, query or fragment"
+    )
+    if re.search(r"[\s\\]", url):
+        raise problem
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower()
+        port = parts.port
+    except ValueError:
+        raise problem from None
+    netloc = host if port is None else f"{host}:{port}"
+    if (
+        parts.scheme != "https"
+        or "@" in parts.netloc
+        or parts.query
+        or parts.fragment
+        or "?" in url
+        or "#" in url
+        or netloc not in allowed
+    ):
+        raise problem
+    return url
+
+
 def inputs(env: Mapping[str, str], mode: Literal["gate", "evidence"]) -> Inputs:
     """Validate the contract the actions set from their inputs."""
     minimum = _integer(env, "PLANE_REFERENCES_MIN", 1)
@@ -219,7 +257,7 @@ def inputs(env: Mapping[str, str], mode: Literal["gate", "evidence"]) -> Inputs:
         event_path=env.get("GITHUB_EVENT_PATH", ""),
         ref=env.get("GITHUB_REF", ""),
         sha=env.get("GITHUB_SHA", ""),
-        api_url=env.get("GITHUB_API_URL", "") or "https://api.github.com",
+        api_url=_api_url(env),
         server_url=env.get("GITHUB_SERVER_URL", "") or "https://github.com",
         **extra,
     )
