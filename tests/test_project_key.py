@@ -5,6 +5,7 @@ import runpy
 import shutil
 import stat
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -203,7 +204,7 @@ def test_missing_age_key_or_sops_fails_naming_the_key_and_paths_only(project):
     assert str(target / "config/plane.enc.env") in result.stderr
     age(fake)
     (fake / "sops").unlink()
-    result, child = run(project, "mcp", PATH="/usr/bin:/bin")
+    result, child = run(project, "mcp", PATH=f"{Path(sys.executable).parent}:/usr/bin:/bin")
     assert (result.returncode, child) == (1, None)
     assert "PLANE_API_KEY" in result.stderr
     for out in (result.stdout, result.stderr):

@@ -1,5 +1,7 @@
 """Report only the checkout's non-secret Plane switch, without evaluating shell text."""
 
+from __future__ import annotations
+
 import json
 import os
 import re

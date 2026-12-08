@@ -20,6 +20,8 @@ The installed `plane` MCP entry runs `bash .plane/plane.sh mcp`, which starts th
 - The plane-toolchain directory, named by `PLANE_TOOLCHAIN` in `config/local.env`. Apply writes it as a path relative to the project.
 - A Plane API key, supplied as `PLANE_API_KEY` in the environment of the process that starts Plane: the MCP client's `env` setting, CI secrets, a container runtime or `sops exec-env`. The shim never stores it, and no shell profile edit is needed.
 
+The shim, `doctor`, `skills`, `apply.sh`, `update.sh` and the release build script also run the system `python3`, and they need Python 3.11 or newer for it (the toolchain itself runs under uv). With an older or missing `python3`, each of them prints one line saying that Python 3.11 or newer is needed and stops, instead of a traceback. The session hook reports it as `Plane: invalid (...)` and still exits cleanly.
+
 mise is not required. The skill's shell form is `bash .plane/plane.sh cli <group> <action>`.
 
 When `apply` runs with a terminal and no key resolves yet, it asks once for the key (hidden input, Enter to skip). With `sops` installed and an age key (it can create one with `age-keygen` after a y/N question, at `${XDG_CONFIG_HOME:-$HOME/.config}/sops/age/keys.txt`), it encrypts `PLANE_API_KEY` into `config/plane.enc.env` with mode 0600, verifies it decrypts, and prints only `Saved encrypted key to config/plane.enc.env`. The key never appears in a plaintext file, an argument or output. Without sops it says so and skips; it never falls back to plaintext. Without a terminal, or with `--no-key-prompt`, it never asks. Revert removes the file only if apply created it.
