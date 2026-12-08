@@ -1,0 +1,25 @@
+docs/github-actions.md
+  s_8ec3a6c39aa740::t_2025e4bf1049e0 68
+scripts/github_plane_config.py
+  s_8ec3a6c39aa740::t_2348868f164caa 3-4,6,13-14,37,72,75-79,98-101,143-155,177-178,182-186,190-195,199,212-213,231-234,238-240,242,244
+tests/fake_gh.py
+  s_8ec3a6c39aa740::t_928d3352b7f72e 4,28,36-37
+tests/test_github_plane_config.py
+  s_8ec3a6c39aa740::t_8cbdc95d6a3ab0 288-337
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "44eb37901bc8effe80b0a5d0cfa4ac4b0258db1d",
+  "prompts": {},
+  "sessions": {
+    "s_8ec3a6c39aa740": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39c7ab16-9051-4023-8d1c-2e47ad01fdab",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
