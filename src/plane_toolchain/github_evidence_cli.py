@@ -17,7 +17,7 @@ from typing import Literal
 
 import httpx2
 from plane_toolchain import github_evidence as ge
-from plane_toolchain.connection import ToolError, connection
+from plane_toolchain.connection import StatusError, ToolError, connection
 
 
 class Failure(Exception):
@@ -236,6 +236,8 @@ def _status(error: BaseException) -> int | None:
     error = _leaf(error)
     if _is_connection_error(error):
         return None  # its text may carry an address or port, never a status
+    if isinstance(error, StatusError):
+        return error.status  # classified from the hosted tool result by connection.decode
     code = getattr(getattr(error, "response", None), "status_code", None)
     if isinstance(code, int) and 400 <= code <= 599:
         return code

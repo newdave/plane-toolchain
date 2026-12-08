@@ -226,6 +226,45 @@ def test_retrying_reads_only():
     assert sleeps == [2, 4]
 
 
+def test_hosted_rate_limit_tool_error_is_retried_with_a_fixed_message():
+    from types import SimpleNamespace
+    from plane_toolchain.connection import decode
+
+    sleeps = []
+
+    async def sleep(seconds):
+        sleeps.append(seconds)
+
+    outcomes = [
+        SimpleNamespace(
+            is_error=True,
+            content=[SimpleNamespace(type="text", text=f"HTTP 429: slow down key={KEY}")],
+            structured_content=None,
+        ),
+        SimpleNamespace(is_error=False, structured_content={"result": {"ok": True}}),
+    ]
+
+    async def hosted(name, arguments):
+        return decode(outcomes.pop(0))
+
+    assert run(cli.retrying(hosted, sleep=sleep)("workitem", {"action": "list"})) == {"ok": True}
+    assert sleeps == [2]
+
+    async def always(name, arguments):
+        return decode(
+            SimpleNamespace(
+                is_error=True,
+                content=[SimpleNamespace(type="text", text=f"HTTP 503: {KEY}")],
+                structured_content=None,
+            )
+        )
+
+    with pytest.raises(Exception) as caught:
+        run(cli.retrying(always, sleep=sleep, attempts=1)("workitem", {"action": "list"}))
+    message = cli.classify(caught.value)
+    assert message == "Plane workitem list failed (HTTP 503)" and KEY not in message
+
+
 def test_retrying_backoff_retry_after_and_limits():
     sleeps = []
 
