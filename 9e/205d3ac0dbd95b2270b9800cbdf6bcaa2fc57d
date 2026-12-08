@@ -1,0 +1,25 @@
+README.md
+  s_8ec3a6c39aa740::t_0d9ea0332f0ea2 93
+docs/project-install.md
+  s_8ec3a6c39aa740::t_b26744ead86851 200
+scripts/install_project.py
+  s_8ec3a6c39aa740::t_0f5f5a590ef0d9 794,796-809,813-819,821-824,1311-1313,1344,1714-1732
+tests/test_project_toolchain_path.py
+  s_8ec3a6c39aa740::t_63961ef930b9a4 102-152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9e205d3ac0dbd95b2270b9800cbdf6bcaa2fc57d",
+  "prompts": {},
+  "sessions": {
+    "s_8ec3a6c39aa740": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39c7ab16-9051-4023-8d1c-2e47ad01fdab",
+        "model": "caveman-auto"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
