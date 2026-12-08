@@ -68,7 +68,7 @@ mise run check
 mise run plane:status
 ```
 
-Follow [configuration](docs/configuration.md) before enabling remote access. Status reports the checkout switch; it does not claim the server is reachable. Claude Code and Codex sessions opened in the clone start the Plane MCP server through `templates/project/plane.sh mcp`, which finds `PLANE_API_KEY` in the same way as an installed project: from the environment, or from `config/plane.enc.env` decrypted with sops. The prompt hook requires an activated mise zsh shell. Session hooks take effect in new client sessions.
+Follow [configuration](docs/configuration.md) before enabling remote access. Status reports the checkout switch; it does not claim the server is reachable. Claude Code, Codex and Antigravity sessions opened in the clone start the Plane MCP server through `templates/project/plane.sh mcp` (configured in `.mcp.json`, `.codex/config.toml` and `.agents/plugins/plane/mcp_config.json`), which finds `PLANE_API_KEY` in the same way as an installed project: from the environment, or from `config/plane.enc.env` decrypted with sops. The prompt hook requires an activated mise zsh shell. Session hooks take effect in new client sessions.
 
 ## Install into another project from a clone
 
@@ -110,7 +110,7 @@ The installer adds the skill that suits the project's platform: `plane-tasks` fo
 ## What it provides
 
 - **Plane CLI:** task, comment, Page and relation commands over the hosted MCP server. Reads return Markdown and only the fields asked for. Writes accept Markdown, check the task description layout and confirm what was stored. Lifecycle verbs (`task start`, `pause`, `block`, `unblock`, `finish`) apply the state, date and label rules, and `measure` reports payload sizes without writing. Run it with `mise run plane:cli -- <command>`. See [Plane CLI](docs/cli.md).
-- **Local MCP facade:** this checkout's Codex and Claude registrations expose five stdio tools over the same verb core, with an enforced enable switch and environment-only API-key authentication. See [facade tools](docs/facade.md).
+- **Local MCP facade:** this checkout's Codex, Claude and Antigravity registrations expose five stdio tools over the same verb core, with an enforced enable switch and environment-only API-key authentication. See [facade tools](docs/facade.md).
 - **Project controls:** `mise run plane:enable`, `plane:disable` and offline `plane:status`.
 - **Agent integration:** a zsh prompt badge and shared SessionStart status for Codex and Claude.
 - **Project installer:** connects another checkout to Plane through the local stdio facade (`bash .plane/plane.sh mcp`), installs the short `plane-tasks` skill and makes Plane its authoritative task system. Plane Cloud is the default; a self-hosted Plane skill can be selected.

@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "plane": {
+      "command": "mise",
+      "args": [
+        "exec",
+        "--",
+        "bash",
+        "-c",
+        "exec bash \"$PLANE_TOOLCHAIN/templates/project/plane.sh\" mcp"
+      ]
+    }
+  }
+}
