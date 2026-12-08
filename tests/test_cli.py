@@ -986,3 +986,18 @@ def test_http_403_leaf_maps_to_access_message():
     error.response = SimpleNamespace(status_code=403)
     assert classify(error) == (4, ACCESS_REFUSED)
     assert classify(RuntimeError("x"))[1].startswith("Plane MCP request failed")
+
+
+def test_cli_accepts_any_https_endpoint_unlike_the_facade(tmp_path):
+    # The facade refuses this URL on purpose (see tests/test_facade.py); the CLI does not.
+    custom = dict(ENV, PLANE_MCP_URL="https://plane.example.com/mcp")
+    fake = Fake([{"results": []}])
+    code, _, _ = run(["task", "list"], fake, tmp_path, env=custom)
+    assert code == 0
+    code, _, err = run(
+        ["task", "list"],
+        Fake([]),
+        tmp_path,
+        env=dict(ENV, PLANE_MCP_URL="http://plane.example.com/mcp"),
+    )
+    assert code == 3 and "requires HTTPS" in err

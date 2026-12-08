@@ -23,6 +23,10 @@ inputs:
     description: Token for GitHub API reads and, for the gate, the status write.
     required: false
     default: ${{ github.token }}
+  github-enterprise-host:
+    description: GitHub Enterprise Server host (and port, if any) that may receive the token. Empty allows only api.github.com.
+    required: false
+    default: ''
   references-field:
     description: PR body field that lists the Plane task IDs.
     required: false
@@ -92,6 +96,7 @@ runs:
         PLANE_TASK_SOURCE: ${{ inputs.task-source }}
         PLANE_COMMENT_SOURCE: ${{ inputs.comment-source }}
         GH_TOKEN: ${{ inputs.github-token }}
+        PLANE_GITHUB_ENTERPRISE_HOST: ${{ inputs.github-enterprise-host }}
         PLANE_REFERENCES_FIELD: ${{ inputs.references-field }}
         PLANE_REFERENCES_PATTERN: ${{ inputs.references-pattern }}
         PLANE_REFERENCES_MIN: ${{ inputs.references-min }}

@@ -1007,3 +1007,39 @@ def test_create_connection_error_is_called_once_via_gate(tmp_path, capsys):
     code, _ = gate(tmp_path, gate_event(), FakeGitHub(), server)
     assert (code, server.creates) == (1, 1)
     assert "Plane workitem comment create failed (connection error)" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://api.github.com",
+        "https://evil.example.com",
+        "https://api.github.com.evil.example.com",
+        "https://user:pass@api.github.com",
+        "https://api.github.com@evil.example.com",
+        "https://api.github.com?x=1",
+        "https://api.github.com/#frag",
+        "https://api.github.com:8443",
+        "https://api.github.com\\@evil.example.com",
+        "https://ghe.example.com/api/v3",
+    ],
+)
+def test_github_api_url_is_refused_before_the_token_can_be_sent(url):
+    with pytest.raises(ValueError, match="GITHUB_API_URL"):
+        cli.inputs(env(GITHUB_API_URL=url), "evidence")
+
+
+@pytest.mark.parametrize("url", ["", "https://api.github.com", "https://api.github.com/"])
+def test_github_api_url_default_and_public_host_are_accepted(url):
+    assert cli.inputs(env(GITHUB_API_URL=url), "evidence").api_url.startswith(
+        "https://api.github.com"
+    )
+
+
+def test_enterprise_host_input_allows_only_that_host():
+    ghe = {"PLANE_GITHUB_ENTERPRISE_HOST": "ghe.example.com:8443"}
+    url = "https://ghe.example.com:8443/api/v3"
+    assert cli.inputs(env(GITHUB_API_URL=url, **ghe), "gate").api_url == url
+    for other in ("https://ghe.example.com/api/v3", "https://evil.example.com:8443/api/v3"):
+        with pytest.raises(ValueError, match="GITHUB_API_URL"):
+            cli.inputs(env(GITHUB_API_URL=other, **ghe), "gate")
