@@ -150,3 +150,31 @@ def test_doctor_warns_when_a_newer_release_directory_is_present(tmp_path):
     env = {"PLANE_TOOLCHAIN": str(share / "plane-mcp-cloud-v0.10.0")}
     found = installer["local_findings"](project.resolve(), env, True)
     assert not [text for _, text in found if "is present" in text]
+
+
+def test_a_git_error_makes_the_shim_ignore_local_env(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    apply(project)
+    git(project, "init", "-q")
+    shim = project / ".plane/plane.sh"
+    assert "invalid" not in session(shim, project)
+    # A git that fails with status 128, as for "dubious ownership", must not count as untracked.
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "git").write_text("#!/bin/sh\nexit 128\n")
+    (fake / "git").chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PLANE_")}
+    env.update(
+        PATH=f"{fake}{os.pathsep}{env['PATH']}", HOME=str(tmp_path), XDG_DATA_HOME=str(tmp_path)
+    )
+    done = subprocess.run(  # noqa: S603 - fixed local shim
+        [shutil.which("bash") or "bash", str(shim), "session"],
+        env=env,
+        cwd=project,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert "invalid" in json.loads(done.stdout)["systemMessage"]

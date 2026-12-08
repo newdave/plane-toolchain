@@ -18,9 +18,21 @@ if [[ "$here" == */templates/project && -f "$here/../../src/plane_toolchain/sess
 fi
 # A value read from a file the repository controls could run the repository's own code with
 # the API key. Only a regular local.env that git does not track may name the toolchain.
+# Only git exit status 1 means the file is not tracked. Any other failure (a missing git, or
+# status 128 for "dubious ownership" or a damaged repository) counts as tracked, so the file is
+# ignored. Outside a git checkout nothing can be committed, so the file is untracked there.
 untracked() {
   [[ -f "$2" && ! -L "$2" ]] || return 1
-  ! git -C "$1" ls-files --error-unmatch -- "$2" >/dev/null 2>&1
+  local status=0 dir
+  git -C "$1" ls-files --error-unmatch -- "$2" >/dev/null 2>&1 || status=$?
+  [[ "$status" -eq 1 ]] && return 0
+  [[ "$status" -eq 0 ]] && return 1
+  dir="$(cd -P "$(dirname "$2")" && pwd)"
+  while :; do
+    [[ -e "$dir/.git" ]] && return 1
+    [[ "$dir" == / ]] && return 0
+    dir="$(dirname "$dir")"
+  done
 }
 export PLANE_CONFIG_ROOT="$root"
 # In a linked worktree the main checkout's file is read first (in place, never copied);
@@ -153,13 +165,29 @@ find_key() {
   done
   return 1
 }
+# The session reader, the installer and the release scripts run under the python3 on the path.
+# The installer reads TOML with tomllib, which needs Python 3.11, so an older or missing
+# interpreter gets one plain line instead of a traceback.
+pyneed="plane-toolchain needs Python 3.11 or newer as python3 on the path"
+pyok() {
+  python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' >/dev/null 2>&1
+}
 # Starts a toolchain module with the key in the child's environment. A disabled switch needs no
 # key: the facade and the CLI report it themselves. The age key variables, which unlock the
 # encrypted key file, are only for sops and are removed before the toolchain starts.
 run_toolchain() {
   local module="$1"
   shift
-  if [[ "$(python3 "$session" status 2>/dev/null)" != disabled ]] && ! find_key; then
+  local state
+  pyok || {
+    echo "$pyneed" >&2
+    exit 1
+  }
+  state="$(python3 "$session" status)" || {
+    echo "Plane status check failed; run .plane/plane.sh status to see the error." >&2
+    exit 1
+  }
+  if [[ "$state" != disabled ]] && ! find_key; then
     {
       echo "PLANE_API_KEY not found. Set it in the environment, or keep it in a sops-encrypted file with sops on the path and an age key (SOPS_AGE_KEY, SOPS_AGE_KEY_FILE or the default sops age keys file)."
       echo "Candidate files: ${candidates[*]}"
@@ -173,12 +201,22 @@ run_toolchain() {
 case "${1:-}" in
 session)
   # Startup hooks report problems but never block the client.
-  [[ -f "$session" ]] && exec python3 "$session"
+  if [[ -f "$session" ]]; then
+    pyok || {
+      printf '{"systemMessage": "Plane: invalid (%s)."}\n' "$pyneed"
+      exit 0
+    }
+    exec python3 "$session"
+  fi
   printf '{"systemMessage": "Plane: invalid (%s)."}\n' "$missing"
   ;;
 status)
   [[ -f "$session" ]] || {
     echo invalid
+    exit 1
+  }
+  pyok || {
+    echo "$pyneed" >&2
     exit 1
   }
   exec python3 "$session" status
@@ -225,6 +263,10 @@ doctor | skills)
   installer="$toolchain/scripts/install_project.py"
   [[ -f "$installer" ]] || {
     echo "$missing" >&2
+    exit 1
+  }
+  pyok || {
+    echo "$pyneed" >&2
     exit 1
   }
   case "$#:$*" in
