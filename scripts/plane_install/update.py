@@ -26,6 +26,7 @@ from .constants import (
 )
 from .kinds import Changed, SHIM_DIGESTS, dump, eol, load, sha256_text, shim_digest, variants
 from .localenv import local_path, with_relative_toolchain
+from .release import deploy
 from .receipt import (
     PLANNED,
     fingerprint,
@@ -281,17 +282,20 @@ def settled_update(target, receipt):
     return {**settled, "entries": entries}
 
 
-def update(target):
+def update(target, replace_toolchain=False):
     """Bring an intact install up to the current files without reverting it.
 
     Files that equal an earlier installer version are replaced, files the current installer adds
     are installed, and anything edited is left alone and named. Receipt entries for files that
     already existed stay as they are, so revert still restores the original project. In
     config/local.env it only rewrites PLANE_TOOLCHAIN: an absolute value that names this toolchain
-    becomes relative, and a value that names another extracted release directory is repointed to
-    this toolchain. It never touches the other values or the encrypted key."""
+    becomes relative, and a value that names an extracted release directory is removed, so the
+    shim finds the toolchain that update deploys into the user data directory. It never touches
+    the other values or the encrypted key."""
     target = target.resolve(strict=True)
     receipt_path, receipt, kinds = installed_receipt(target, resume_update=True)
+    platform = receipt.get("platform", "cloud")
+    print(f"Toolchain: {deploy(platform, target, replace_toolchain)}")
     if receipt.get("pending") is True:
         receipt = settled_update(target, receipt)
         write(receipt_path, json.dumps(receipt, indent=2) + "\n")

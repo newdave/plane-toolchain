@@ -115,6 +115,7 @@ RULES = [
             "tests/test_project_update_resume.py",
             "tests/test_project_toolchain_path.py",
             "tests/test_project_doctor.py",
+            "tests/test_project_deploy.py",
         ],
     ),
     (
@@ -124,6 +125,7 @@ RULES = [
             "tests/test_project_doctor.py",
             "tests/test_project_toolchain_outside.py",
             "tests/test_project_toolchain_path.py",
+            "tests/test_project_deploy.py",
         ],
     ),
     (
@@ -138,7 +140,14 @@ RULES = [
             "tests/test_project_env_parser.py",
             "tests/test_project_toolchain_path.py",
             "tests/test_project_install.py",
+            "tests/test_project_deploy.py",
         ],
+    ),
+    # The list of release files is read by the archive builder and by the installer's deployment.
+    (
+        "scripts/release-files.txt",
+        False,
+        ["tests/test_project_deploy.py", "tests/test_release_archives.py"],
     ),
     (
         "scripts/plane_install/*",

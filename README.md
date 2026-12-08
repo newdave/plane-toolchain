@@ -20,13 +20,15 @@ The cloud and self-hosted downloads connect another project to Plane. For Plane 
 
 ```sh
 gh release download --repo newdave/plane-toolchain --pattern 'plane-mcp-cloud-*.zip'
-unzip plane-mcp-cloud-*.zip -d ~/.local/share   # keep this directory; the installed hook points back to it
+unzip plane-mcp-cloud-*.zip -d ~/.local/share   # this directory becomes the deployed toolchain; extract elsewhere and apply copies it here
 sh ~/.local/share/plane-mcp-cloud-vX.Y.Z/apply.sh /path/to/your/project
 ```
 
 Replace `X.Y.Z` with the version you downloaded. A wildcard such as `plane-mcp-cloud-v*` would pass every extracted version as extra arguments to `apply.sh` and fail once two versions are present.
 
-Keep the extracted toolchain outside your projects, as above. The installed shim refuses to run a toolchain that lies inside the project, so a pull request cannot point it at code in the repository. When `PLANE_TOOLCHAIN` is not set, the shim looks in `~/.local/share/plane-toolchain`, then the newest `~/.local/share/plane-mcp-*-v<version>`, then `~/Projects/plane-toolchain` and `~/src/plane-toolchain`. [Project install](docs/project-install.md#toolchain-location) describes the search.
+Apply and update also deploy the toolchain they run from. They copy it into `${XDG_DATA_HOME:-$HOME/.local/share}` as `plane-mcp-<platform>-v<version>`, for example `~/.local/share/plane-mcp-cloud-v0.11.0`, using the same files as the release archive, and they do nothing when that directory is the one you ran them from. A copy that already holds identical files is reused. A copy with different content, for example a development clone with the same version number, is left unchanged and the installer stops with a message; pass `--replace-toolchain` to replace it. You can therefore extract the archive anywhere, and the project keeps working after you delete the extracted directory.
+
+A new install writes no `PLANE_TOOLCHAIN` line. When `PLANE_TOOLCHAIN` is not set, the installed shim looks in `~/.local/share/plane-toolchain`, then the newest `~/.local/share/plane-mcp-*-v<version>` (compared numerically, so `v0.10.0` is newer than `v0.9.0`), then `~/Projects/plane-toolchain` and `~/src/plane-toolchain`. To pin a particular checkout on purpose, add `PLANE_TOOLCHAIN=/path/to/plane-toolchain` to `config/local.env`. The shim refuses a toolchain that lies inside the project, so a pull request cannot point it at code in the repository. [Project install](docs/project-install.md#toolchain-location) describes the search, and `doctor` reports which toolchain the shim resolves and why.
 
 The installer is safe to review and to undo. It writes these changes into your project:
 
@@ -92,7 +94,7 @@ After you download and unzip a newer release, refresh a project that is already 
 sh ~/.local/share/plane-mcp-cloud-vX.Y.Z/update.sh /path/to/your/project
 ```
 
-From a clone, run `mise run owner:project:update -- /path/to/your/project` or `python3 scripts/install_project.py update /path/to/your/project` instead. The update replaces every installed file that still matches an earlier version, adds files that the new version introduces, and leaves any file you have edited unchanged and names it. It never changes your saved API key, and in your local settings it only changes `PLANE_TOOLCHAIN`. It turns an absolute toolchain path into the relative form that a new install writes. If the value names an older extracted release directory such as `plane-mcp-cloud-v0.10.0`, update repoints it to the release you ran `update.sh` from and reports the change, so the project runs the new toolchain afterwards and you can delete the old directory. A value that names any other checkout is left as it is. `doctor` warns when `PLANE_TOOLCHAIN` names a release directory and a newer one is present beside it. A later revert still restores the project exactly as it was before the first install.
+From a clone, run `mise run owner:project:update -- /path/to/your/project` or `python3 scripts/install_project.py update /path/to/your/project` instead. The update replaces every installed file that still matches an earlier version, adds files that the new version introduces, and leaves any file you have edited unchanged and names it. It never changes your saved API key, and in your local settings it only changes `PLANE_TOOLCHAIN`. First it deploys the toolchain it runs from into the data directory, as described above. Then it turns an absolute path for this toolchain into the relative form. If the value names an extracted release directory such as `plane-mcp-cloud-v0.10.0`, update removes the line and reports it, so the shim finds the newest deployed release and you can delete the old directory. A value that names any other checkout is your explicit choice and is left as it is. `doctor` warns when `PLANE_TOOLCHAIN` names a release directory and a newer one is present beside it. A later revert still restores the project exactly as it was before the first install.
 
 ## Diagnose conflicting Plane configuration
 

@@ -41,16 +41,21 @@ def git(cwd, *args):
     )
 
 
-def test_apply_stores_the_toolchain_relative_to_the_project(tmp_path):
+def test_apply_pins_no_toolchain_and_the_shim_finds_the_deployed_copy(tmp_path):
     project = tmp_path / "project"
     project.mkdir()
     apply(project)
-    value = toolchain_line(project).removeprefix("PLANE_TOOLCHAIN=")
-    assert not os.path.isabs(value)
-    assert (project / value).resolve() == ROOT
+    assert "PLANE_TOOLCHAIN" not in (project / "config/local.env").read_text()
     message = session(project / ".plane/plane.sh", project)
     assert "invalid" not in message
     assert "Plane: disabled" in message
+
+
+def test_apply_pins_a_toolchain_only_when_the_caller_names_one(tmp_path):
+    apply(tmp_path, toolchain=ROOT)
+    value = toolchain_line(tmp_path).removeprefix("PLANE_TOOLCHAIN=")
+    assert not os.path.isabs(value)
+    assert (tmp_path / value).resolve() == ROOT
 
 
 def test_a_linked_worktree_resolves_the_main_checkouts_relative_value(tmp_path):
@@ -101,7 +106,7 @@ def test_doctor_accepts_a_relative_value(tmp_path):
     assert not [text for _, text in found if "PLANE_TOOLCHAIN" in text]
 
 
-def test_update_repoints_an_older_release_directory_to_the_running_toolchain(tmp_path, capsys):
+def test_update_removes_a_pin_that_names_a_release_directory(tmp_path, capsys):
     old = tmp_path / "share/plane-mcp-cloud-v0.10.0"
     old.mkdir(parents=True)
     project = tmp_path / "project"
@@ -113,15 +118,12 @@ def test_update_repoints_an_older_release_directory_to_the_running_toolchain(tmp
     assert "invalid" in session(project / ".plane/plane.sh", project)
     capsys.readouterr()
     update(project)
-    relative = os.path.relpath(ROOT, project.resolve())
-    assert local.read_text() == (
-        f"PLANE_TOOLCHAIN={relative}\nPLANE_WORKSPACE=demo\nPLANE_ENABLED=false\n"
-    )
-    assert "PLANE_TOOLCHAIN now names this release" in capsys.readouterr().out
+    assert local.read_text() == "PLANE_WORKSPACE=demo\nPLANE_ENABLED=false\n"
+    assert "PLANE_TOOLCHAIN removed" in capsys.readouterr().out
     assert "invalid" not in session(project / ".plane/plane.sh", project)
 
 
-def test_update_repoints_a_relative_release_value_but_not_a_named_checkout(tmp_path):
+def test_update_removes_a_relative_release_pin_but_not_a_named_checkout(tmp_path):
     apply(tmp_path)
     local = tmp_path / "config/local.env"
     local.write_text("PLANE_TOOLCHAIN=../plane-mcp-stdio-v0.9.1\nPLANE_ENABLED=false\n")

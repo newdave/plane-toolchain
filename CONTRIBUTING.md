@@ -32,6 +32,8 @@ The repository is indexed with [CodeGraph](https://github.com/colbymchenry/codeg
 
 `scripts/install_project.py` is a thin entry script. It puts its own directory first on the import path and calls `main` from the `scripts/plane_install/` package, so the documented commands and the release archive layout are unchanged. The package uses only the Python standard library, because it runs under the system `python3` (3.11 or newer) and not under the uv virtual environment. It must also work from an extracted release, so `scripts/build-release-archives.sh` adds `scripts/plane_install/*.py` to the cloud and self-hosted archives, and `tests/test_release_archives.py` checks that every module ships.
 
+The file set of the release archives lives in one place, `scripts/release-files.txt`, with one `runtime <path>` or `installer <path>` line per file or glob. `scripts/build-release-archives.sh` reads it to build the archives, and `scripts/plane_install/release.py` reads it to deploy the same files into `${XDG_DATA_HOME:-$HOME/.local/share}/plane-mcp-<platform>-v<version>` when a user runs apply or update. When a new file must ship, add it to that list and nowhere else; a test compares the cloud and self-hosted archives with the list. Tests that run apply or update must not write to the real data directory: `tests/conftest.py` sets `XDG_DATA_HOME` to a temporary directory for every test.
+
 Each module covers one concern.
 
 - `constants.py` holds the paths, template text and fixed names the installer writes.

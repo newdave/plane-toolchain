@@ -14,7 +14,10 @@ from pathlib import Path
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from support_installer import load_installer
+
 ROOT = Path(__file__).resolve().parents[1]
+release_files = load_installer()["release_files"]
 
 
 async def list_packaged_tools(bundle):
@@ -47,6 +50,7 @@ def test_release_archives_install_or_launch_from_extracted_files(tmp_path, monke
             assert archive.testzip() is None
             assert all(path.startswith(name + "/") for path in archive.namelist())
             archive.extractall(tmp_path)
+            archive_names = archive.namelist()
         bundle = tmp_path / name
         assert (bundle / "INSTALL.md").is_file()
         assert set(p.name for p in (bundle / "config").iterdir()) == {"defaults.env"}
@@ -75,6 +79,10 @@ def test_release_archives_install_or_launch_from_extracted_files(tmp_path, monke
             (target / ".mcp.json").write_text(json.dumps({"mcpServers": {"plane": {"url": url}}}))
             (target / ".codex").mkdir()
             (target / ".codex/config.toml").write_text(f'[mcp_servers.plane]\nurl = "{url}"\n')
+        # The installer deploys the files that scripts/release-files.txt lists, and the archive
+        # is built from the same list, so the archive holds exactly those plus its own scripts.
+        listed = {n.removeprefix(name + "/") for n in archive_names if not n.endswith("/")}
+        assert listed - {"INSTALL.md", "apply.sh", "update.sh"} == set(release_files(ROOT))
         # The entry script imports the plane_install package, so every module must ship.
         packaged = {p.name for p in (bundle / "scripts/plane_install").glob("*.py")}
         assert packaged == {p.name for p in (ROOT / "scripts/plane_install").glob("*.py")}

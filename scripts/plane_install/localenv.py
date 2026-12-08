@@ -10,9 +10,13 @@ from .receipt import guard
 
 
 def local_env(toolchain, values):
-    if any(ord(c) < 32 or ord(c) == 127 for c in str(toolchain)):
-        raise ValueError("toolchain: control characters are not allowed")
-    lines = [f"PLANE_TOOLCHAIN={toolchain}", "PLANE_ENABLED=false"]
+    """New local.env text. A toolchain of None writes no PLANE_TOOLCHAIN line, so the shim finds
+    the toolchain deployed in the user data directory at run time."""
+    lines = ["PLANE_ENABLED=false"]
+    if toolchain is not None:
+        if any(ord(c) < 32 or ord(c) == 127 for c in str(toolchain)):
+            raise ValueError("toolchain: control characters are not allowed")
+        lines.insert(0, f"PLANE_TOOLCHAIN={toolchain}")
     for name, value in values.items():
         if value is not None:
             if not value or any(c.isspace() or c in "\"'#$`\\" for c in value):
@@ -40,28 +44,32 @@ def release_version(path):
 
 
 def with_relative_toolchain(text, target, notes=None):
-    """local.env text with PLANE_TOOLCHAIN brought up to the toolchain that is running.
+    """local.env text with PLANE_TOOLCHAIN brought in line with the deployed toolchain.
 
-    An absolute value for this toolchain becomes relative. A value that names another extracted
-    release directory (plane-mcp-<platform>-v<version>) is repointed to this toolchain, so the
-    shim does not keep running the release that the owner just replaced; each such change adds
-    a line to notes. Any other value, and every other line, is left as it is."""
+    A value that names an extracted release directory (plane-mcp-<platform>-v<version>) is
+    removed, so the shim finds the newest deployed release itself; each removal adds a line to
+    notes. An absolute value for the toolchain that is running becomes relative. Any other value,
+    which names a checkout the owner chose, and every other line, is left as it is."""
     lines = text.splitlines(keepends=True)
-    for index, line in enumerate(lines):
+    kept = []
+    for line in lines:
         value = env_values(line).get("PLANE_TOOLCHAIN")
         if not value:
+            kept.append(line)
+            continue
+        if release_version(value) is not None:
+            if notes is not None:
+                notes.append(
+                    f"PLANE_TOOLCHAIN removed: it named the release directory {value}. The shim "
+                    "now finds the newest deployed release."
+                )
             continue
         resolved = Path(value) if os.path.isabs(value) else target / value
-        current = resolved.resolve() == SOURCE
-        if (os.path.isabs(value) and current) or (
-            not current and release_version(value) is not None
-        ):
+        if os.path.isabs(value) and resolved.resolve() == SOURCE:
             ending = line[len(line.rstrip("\r\n")) :]
-            relative = relative_toolchain(SOURCE, target)
-            lines[index] = f"PLANE_TOOLCHAIN={relative}{ending}"
-            if notes is not None and not current:
-                notes.append(f"PLANE_TOOLCHAIN now names this release ({relative}), not {value}.")
-    return "".join(lines)
+            line = f"PLANE_TOOLCHAIN={relative_toolchain(SOURCE, target)}{ending}"
+        kept.append(line)
+    return "".join(kept)
 
 
 def local_path(target):

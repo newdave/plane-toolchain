@@ -16,6 +16,7 @@ MODULES = (
     "kinds",
     "receipt",
     "localenv",
+    "release",
     "apply",
     "label",
     "update",
