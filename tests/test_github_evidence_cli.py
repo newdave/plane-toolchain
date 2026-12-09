@@ -671,6 +671,13 @@ def test_gate_fetches_files_only_for_maintenance_marker(tmp_path):
         0,
         True,
     )
+    draft_pr = dict(pr, draft=True)
+    draft_api = FakeGitHub(pr=draft_pr, files=["uv.lock"])
+    draft_code, _ = gate(tmp_path, gate_event("opened"), draft_api, Server(), **changes)
+    assert (draft_code, draft_api.states) == (1, ["pending", "failure"])
+    ready_api, ready_server = FakeGitHub(), Server()
+    ready_code, _ = gate(tmp_path, gate_event("ready_for_review"), ready_api, ready_server)
+    assert (ready_code, ready_api.states, ready_server.creates) == (0, ["pending", "success"], 1)
 
 
 def test_edited_title_only_exits_before_status(tmp_path):

@@ -160,7 +160,7 @@ def required_references(
             or exemptions != [maintenance.value]
             or not files
             or not all(allowed_path(path, maintenance.allowed_files) for path in files)
-            or not eligible(dict(pr, state="open", draft=False), repo, maintenance)
+            or not eligible(pr, repo, maintenance)
         ):
             raise ValueError(
                 "Maintenance exemption requires a bounded trusted Renovate dependency PR"
@@ -213,7 +213,9 @@ def optional_references(
 
 
 STATUS_CONTEXT = "Plane task references"
-PR_ACTIONS = frozenset({"opened", "edited", "synchronize", "reopened", "closed"})
+PR_ACTIONS = frozenset(
+    {"opened", "edited", "synchronize", "reopened", "ready_for_review", "closed"}
+)
 
 
 @dataclass(frozen=True)

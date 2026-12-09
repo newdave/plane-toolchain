@@ -127,7 +127,7 @@ Gate workflow, on `pull_request_target` only. It checks out nothing:
 ```yaml
 on:
   pull_request_target:
-    types: [opened, edited, synchronize, reopened, closed]
+    types: [opened, edited, synchronize, reopened, ready_for_review, closed]
 permissions:
   statuses: write
   pull-requests: read
@@ -162,6 +162,10 @@ Evidence step at the end of a same-repo CI job. It must not fail the job:
           label: ci
           needs: ${{ toJSON(needs) }}
 ```
+
+The gate handles the actions `opened`, `edited`, `synchronize`, `reopened`, `ready_for_review` and `closed`, and skips any other action with a notice. GitHub starts `pull_request_target` workflows only for `opened`, `synchronize` and `reopened` unless the workflow lists more types, so a consumer workflow must list every action above. Without `ready_for_review` in that list, marking a draft pull request ready would not rerun the gate.
+
+The maintenance exemption applies only to an open pull request that is not a draft. A draft or closed pull request that carries the maintenance marker is refused the exemption, so its status is `failure` until the pull request is ready and open. A merged or closed Renovate pull request that still carries the marker therefore receives a `failure` status on its head commit, and a draft one stays failed until someone marks it ready for review, which now reruns the gate.
 
 The gate fails closed: a Plane or transport error posts a `failure` status that names the cause. Evidence never fails the caller: it skips PRs with no reference field, and reports other failures as a warning and a job-summary line. [ADR 0002](decisions/0002-github-pr-gate-and-evidence-events.md) records the event rules.
 
