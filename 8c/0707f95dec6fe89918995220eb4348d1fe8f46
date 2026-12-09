@@ -1,0 +1,26 @@
+tests/test_github_evidence_cli.py
+  s_d443cbb87b5792::t_00df79c1ebb0f3 674-680
+docs/github-actions.md
+  s_d443cbb87b5792::t_94c51b76b15e38 130,166-168
+  s_d443cbb87b5792::t_5bd4da948f8fd3 169
+tests/test_github_evidence.py
+  s_d443cbb87b5792::t_00df79c1ebb0f3 135-136,227-229
+src/plane_toolchain/github_evidence.py
+  s_d443cbb87b5792::t_b94d5600a1eb38 163,216-218
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8c0707f95dec6fe89918995220eb4348d1fe8f46",
+  "prompts": {},
+  "sessions": {
+    "s_d443cbb87b5792": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8702d1ac-4a0d-47ee-912f-542963e3b91f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
