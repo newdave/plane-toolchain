@@ -132,6 +132,8 @@ def test_maintenance_requires_bot_title_branch_base_and_paths():
     assert required(renovate_pr()) == []
     fork = {"ref": "renovate/x", "repo": {"full_name": "someone/demo"}}
     mutations = [
+        (dict(state="closed"), FILES),
+        (dict(draft=True), FILES),
         (dict(user={"login": "someone"}), FILES),
         (dict(title="fix: x"), FILES),
         (dict(head={"ref": "feature/x", "repo": {"full_name": REPO}}), FILES),
@@ -222,6 +224,9 @@ def test_pr_update_keys_and_html():
     assert ge.pr_update(dict(event, action="closed"), dict(pr, merged=False), REPO).key.endswith(
         ":closed:2026-01-01T00:00:00Z"
     )
+    assert ge.pr_update(
+        dict(event, action="ready_for_review"), dict(pr, merged=False), REPO
+    ).key.endswith(":ready_for_review:2026-01-01T00:00:00Z")
     assert ge.pr_update(dict(event, action="labeled"), pr, REPO) is None
     other = dict(pr, base={"repo": {"full_name": "other/demo"}})
     with pytest.raises(ValueError, match="Unexpected PR base repository"):
