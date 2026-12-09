@@ -158,7 +158,8 @@ def test_install_apply_then_revert_round_trip(tmp_path, capsys):
     install("apply", tmp_path)
     assert "already installed" in capsys.readouterr().out
     install("revert", tmp_path)
-    assert not list((tmp_path / ".github/workflows").iterdir())
+    assert not (tmp_path / ".github").exists()
+    assert not (tmp_path / ".agent-state").exists()
 
 
 @pytest.mark.parametrize("parent", [".github", ".agent-state"])
@@ -197,7 +198,7 @@ def test_interrupted_apply_is_completed_and_can_be_reverted(tmp_path):
     assert victim.is_file()
     victim.unlink()
     install("revert", tmp_path)
-    assert not list(workflows.iterdir())
+    assert not workflows.exists()
 
 
 def test_retried_completion_does_not_repeat_comment_or_state_update():
@@ -294,6 +295,49 @@ def test_place_refuses_to_overwrite_and_reports_missing_hard_links(tmp_path, mon
     with pytest.raises(ValueError, match="hard links"):
         place(tmp_path, "b.yml", b"new")
     assert not list(tmp_path.glob(".*.tmp"))
+
+
+def test_place_with_force_overwrites_and_refuses_a_symlink(tmp_path):
+    place = installer["place"]
+    (tmp_path / "a.yml").write_text("mine")
+    place(tmp_path, "a.yml", b"new", force=True)
+    assert (tmp_path / "a.yml").read_bytes() == b"new"
+    assert not list(tmp_path.glob(".*.tmp"))
+
+    (tmp_path / "b.yml").symlink_to(tmp_path / "a.yml")
+    with pytest.raises(ValueError, match="symlink"):
+        place(tmp_path, "b.yml", b"new", force=True)
+    assert (tmp_path / "b.yml").is_symlink()
+
+
+def test_install_without_force_refuses_an_unrelated_existing_file(tmp_path):
+    (tmp_path / ".github/workflows").mkdir(parents=True)
+    (tmp_path / ".github/workflows/plane-check.yml").write_text("mine: true\n")
+    with pytest.raises(ValueError, match="already exists"):
+        install("apply", tmp_path)
+    assert (tmp_path / ".github/workflows/plane-check.yml").read_text() == "mine: true\n"
+    assert not (tmp_path / ".agent-state").exists()
+
+
+def test_install_with_force_overwrites_an_unrelated_existing_file(tmp_path):
+    (tmp_path / ".github/workflows").mkdir(parents=True)
+    (tmp_path / ".github/workflows/plane-check.yml").write_text("mine: true\n")
+    install("apply", tmp_path, force=True)
+    assert (tmp_path / ".github/workflows/plane-check.yml").read_text() != "mine: true\n"
+    assert sorted(p.name for p in (tmp_path / ".github/workflows").iterdir()) == sorted(
+        p.name for p in EXAMPLES.glob("*.yml")
+    )
+
+
+def test_revert_leaves_a_still_occupied_parent_directory_in_place(tmp_path):
+    install("apply", tmp_path)
+    (tmp_path / ".github/other.yml").write_text("unrelated\n")
+    (tmp_path / ".agent-state/other.json").write_text("{}\n")
+    install("revert", tmp_path)
+    assert not (tmp_path / ".github/workflows").exists()
+    assert (tmp_path / ".github/other.yml").read_text() == "unrelated\n"
+    assert not (tmp_path / ".agent-state/plane-toolchain").exists()
+    assert (tmp_path / ".agent-state/other.json").read_text() == "{}\n"
 
 
 @pytest.mark.parametrize(

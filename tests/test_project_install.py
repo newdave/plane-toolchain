@@ -1436,6 +1436,42 @@ def test_opt_out_flag_on_the_command_line(tmp_path):
     assert "enabledMcpjsonServers" not in (tmp_path / ".claude/settings.json").read_text()
 
 
+def test_cli_apply_installs_example_workflows_by_default_and_revert_removes_them(tmp_path):
+    installer["main"](["apply", str(tmp_path), "--no-key-prompt"])
+    assert list((tmp_path / ".github/workflows").glob("*.yml"))
+    drop_local(tmp_path)
+    installer["main"](["revert", str(tmp_path)])
+    assert not (tmp_path / ".github").exists()
+
+
+def test_cli_apply_reports_but_does_not_fail_on_a_workflow_conflict(tmp_path, capsys):
+    (tmp_path / ".github/workflows").mkdir(parents=True)
+    (tmp_path / ".github/workflows/plane-check.yml").write_text("mine: true\n")
+    installer["main"](["apply", str(tmp_path), "--no-key-prompt"])
+    out = capsys.readouterr().out
+    assert "GitHub workflow examples:" in out and "already exists" in out
+    assert (tmp_path / ".plane/install.json").exists()  # the main integration still installed
+    assert (tmp_path / ".github/workflows/plane-check.yml").read_text() == "mine: true\n"
+
+
+def test_cli_apply_again_retrofits_workflows_onto_an_already_installed_project(tmp_path):
+    installer["main"](["apply", str(tmp_path), "--no-key-prompt"])
+    shutil.rmtree(tmp_path / ".github")
+    shutil.rmtree(tmp_path / ".agent-state")
+    installer["main"](["apply", str(tmp_path), "--no-key-prompt"])
+    assert list((tmp_path / ".github/workflows").glob("*.yml"))
+
+
+def test_cli_apply_force_overwrites_both_skill_and_workflow_conflicts(tmp_path):
+    (tmp_path / ".github/workflows").mkdir(parents=True)
+    (tmp_path / ".github/workflows/plane-check.yml").write_text("mine: true\n")
+    (tmp_path / ".claude/skills/plane-tasks").mkdir(parents=True)
+    (tmp_path / ".claude/skills/plane-tasks/SKILL.md").write_text("mine\n")
+    installer["main"](["apply", str(tmp_path), "--no-key-prompt", "--force"])
+    assert (tmp_path / ".github/workflows/plane-check.yml").read_text() != "mine: true\n"
+    assert (tmp_path / ".claude/skills/plane-tasks/SKILL.md").read_text() != "mine\n"
+
+
 def test_opt_out_keeps_an_existing_entry_through_revert(tmp_path):
     (tmp_path / ".claude").mkdir()
     (tmp_path / ".claude/settings.json").write_text('{"enabledMcpjsonServers": ["plane"]}')

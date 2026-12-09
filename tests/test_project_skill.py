@@ -60,6 +60,34 @@ def test_existing_skill_is_never_overwritten(tmp_path):
     assert not (tmp_path / ".plane/install.json").exists()
 
 
+def test_existing_skill_overwritten_with_force(tmp_path):
+    path = tmp_path / PATHS[0]
+    path.parent.mkdir(parents=True)
+    path.write_text("mine\n")
+    apply(tmp_path, force=True)
+    assert path.read_text() == TEMPLATE.read_text()
+    receipt = json.loads((tmp_path / ".plane/install.json").read_text())
+    # The file already existed (with different content), so apply overwrote rather than
+    # created it; revert still removes it, since "created" only matters for other kinds.
+    assert receipt["entries"][PATHS[0]] == {"kind": "skill", "created": False}
+    drop_local(tmp_path)
+    revert(tmp_path)
+    assert not list(tmp_path.rglob("SKILL.md"))
+
+
+def test_skills_install_leaves_unrecorded_copy_unless_forced(tmp_path):
+    skills = installer["skills"]
+    apply(tmp_path)
+    skills(tmp_path, "uninstall")
+    path = tmp_path / PATHS[0]
+    path.parent.mkdir(parents=True)
+    path.write_text("mine\n")
+    skills(tmp_path, "install")
+    assert path.read_text() == "mine\n"
+    skills(tmp_path, "install", force=True)
+    assert path.read_text() == TEMPLATE.read_text()
+
+
 def test_edited_skill_refuses_revert(tmp_path):
     apply(tmp_path)
     path = tmp_path / PATHS[1]

@@ -20,11 +20,13 @@ def stray_skills(target, receipt):
     return [rel for rel in other if (target / rel).is_file()]
 
 
-def skills(target, action):
+def skills(target, action, force=False):
     """Install, uninstall or update the platform skill of an intact installation.
 
     Every copy is recorded in the receipt, so revert stays exact. Uninstall removes only
-    unchanged copies and records the choice, so update does not add the skill back."""
+    unchanged copies and records the choice, so update does not add the skill back. Install
+    leaves a pre-existing, unrecorded file alone unless force is set, which overwrites and
+    records it like a fresh copy."""
     if action not in ("install", "uninstall", "update"):
         raise ValueError("skills action must be install, uninstall or update")
     target = target.resolve(strict=True)
@@ -42,7 +44,12 @@ def skills(target, action):
                 if text is None:  # removed by hand, or an interrupted install
                     changes[rel] = kinds[kind][0](None)
             elif text is not None:
-                notes.append(f"{rel}: exists but is not recorded; left unchanged.")
+                if not force:
+                    notes.append(f"{rel}: exists but is not recorded; left unchanged.")
+                    continue
+                notes.append(f"{rel}: existed but was not recorded; overwritten (--force).")
+                changes[rel] = kinds[kind][0](None)
+                added.append(rel)
             else:
                 changes[rel] = kinds[kind][0](None)
                 added.append(rel)
