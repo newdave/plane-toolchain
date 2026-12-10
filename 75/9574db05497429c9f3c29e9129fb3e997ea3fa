@@ -1,0 +1,19 @@
+CLAUDE.md
+  s_0b8a30931debf8::t_85b78c7828dd6f 2-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "759574db05497429c9f3c29e9129fb3e997ea3fa",
+  "prompts": {},
+  "sessions": {
+    "s_0b8a30931debf8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f7d9626e-72f2-49b4-ba30-385da108ff2a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
