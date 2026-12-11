@@ -1165,3 +1165,49 @@ def test_rate_note_is_added_only_to_dict_results_when_delayed_or_low(tmp_path):
     assert asyncio.run(go({"a": 1}, 5, 12.4)) == '{"a":1,"rate":{"used":5,"budget":45,"waited":12}}'
     assert asyncio.run(go([1], 44, 30)) == "[1]"
     assert asyncio.run(go("text", 44, 30)) == "text"
+
+
+@pytest.mark.parametrize(
+    ("tool", "action", "arguments", "message"),
+    [
+        ("workitem", "update", {"workitem_id": "w", "parent": None}, "null for parent"),
+        ("module", "update", {"module_id": "m", "lead": None}, "null for lead"),
+        ("workitem", "update", {"workitem_id": "w", "start_date": None}, "null for start_date"),
+        ("cycle", "update", {"cycle_id": "c", "target_date": None}, "null for target_date"),
+        ("workitem", "set", {"workitem_id": "w", "extra": {"cycle": None}}, "null for cycle"),
+        ("cycle", "transfer_workitems", {"cycle_id": "c", "new_cycle_id": "d"}, "action"),
+        ("project", "change_project_role", {"user_id": "u", "role": 5}, "action"),
+        ("workspace", "change_workspace_role", {"user_id": "u", "role": 5}, "action"),
+        ("workitem_property", "set_value", {"property_id": "p", "value": "x"}, "action"),
+    ],
+)
+def test_raw_refuses_nulling_transfer_role_and_value_overwrites(
+    tmp_path, tool, action, arguments, message
+):
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        async with core:
+            with pytest.raises(ToolError, match=f"Destructive hosted .*{message}"):
+                await core.execute("raw", action, dict(tool=tool, arguments=arguments))
+            assert host.calls == []
+            try:
+                await core.execute(
+                    "raw", action, dict(tool=tool, arguments=arguments, destructive=True)
+                )
+            except ToolError as error:
+                assert "Destructive" not in str(error)
+
+    asyncio.run(go())
+
+
+def test_raw_allows_scalar_updates_that_send_values(tmp_path):
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        async with core:
+            arguments = {"workitem_id": "w", "priority": "high", "target_date": "2026-01-02"}
+            try:
+                await core.execute("raw", "update", dict(tool="workitem", arguments=arguments))
+            except ToolError as error:
+                assert "Destructive" not in str(error)
+
+    asyncio.run(go())
