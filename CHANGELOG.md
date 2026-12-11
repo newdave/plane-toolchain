@@ -85,6 +85,19 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.17.0](https://github.com/newdave/plane-toolchain/compare/v0.16.0...v0.17.0) (2026-12-11)
+
+
+### Added
+
+* **facade:** add page attached verb listing a task's Pages (PTC-280) ([#280](https://github.com/newdave/plane-toolchain/issues/280)) ([f805b38](https://github.com/newdave/plane-toolchain/commit/f805b383cb00a087be89fb4b69eff3a174ac9fdb))
+* **measure:** add a repeatable write benchmark for facade and direct access (PTC-264) ([#283](https://github.com/newdave/plane-toolchain/issues/283)) ([9d74928](https://github.com/newdave/plane-toolchain/commit/9d749282eb85530339127ecaf2a2eda9251a7e44))
+
+
+### Fixed
+
+* **facade:** start under the previous release's shim before update runs (PTC-323) ([#284](https://github.com/newdave/plane-toolchain/issues/284)) ([b6d77a7](https://github.com/newdave/plane-toolchain/commit/b6d77a7579f5e0b019cd15c3d504cc38e9011193))
+
 ## [0.16.0](https://github.com/newdave/plane-toolchain/compare/v0.15.0...v0.16.0) (2026-12-11)
 
 
