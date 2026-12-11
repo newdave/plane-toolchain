@@ -118,6 +118,26 @@ jobs:
             | awk '{ n += $1 } END { print n + 0 }')
           [ "$passed" -ge 1 ] \
             || { echo "::error::no successful 'check' run on $SHA; the next push to $DEFAULT_BRANCH retries"; exit 1; }
+      - name: Require the release tag to point at the release commit
+        if: steps.draft.outputs.id
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.draft.outputs.tag }}
+          SHA: ${{ steps.draft.outputs.sha }}
+        run: |
+          set -euo pipefail
+          # Stop here, with the release still a draft, unless the tag exists and names the commit
+          # the archives are built from. A failed run is retried by the next push.
+          ref=$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq '[.object.type, .object.sha] | @tsv') \
+            || { echo "::error::tag $TAG does not exist; the release stays a draft"; exit 1; }
+          read -r type tagged <<< "$ref"
+          # An annotated tag wraps the commit, so follow it to the commit it names.
+          if [ "$type" = "tag" ]; then
+            tagged=$(gh api "repos/$REPO/git/tags/$tagged" --jq .object.sha)
+          fi
+          [ "$tagged" = "$SHA" ] \
+            || { echo "::error::tag $TAG points at $tagged, expected $SHA; the release stays a draft"; exit 1; }
       - name: Build MCP integration archives
         if: steps.draft.outputs.id
         env:
