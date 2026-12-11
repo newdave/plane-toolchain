@@ -163,6 +163,8 @@ ARGUMENTS = {
         "name",
         "state",
         "priority",
+        "add_label",
+        "remove_label",
     },
     ("task", "repair"): {"ref", "all", "every_project", "apply"},
     ("task", "start"): {"ref", "if_unchanged_since"},
@@ -408,6 +410,8 @@ class VerbSession:
         priority=None,
         section=None,
         markdown=None,
+        add_label=None,
+        remove_label=None,
         explicit=None,
     ):
         if priority is not None and priority not in PRIORITIES:
@@ -425,6 +429,8 @@ class VerbSession:
             state=state,
             priority=priority,
             section=section,
+            add_label=add_label,
+            remove_label=remove_label,
             md=markdown,
             md_file=None,
             html=None,
@@ -433,7 +439,8 @@ class VerbSession:
         cli_commands.validate(namespace)
         namespace.names = self.names
         result = await cli_commands.task_update(self.call, project, namespace)
-        return {key: result[key] for key in ("id", "name", "state", "priority") if key in result}
+        keys = ("id", "name", "state", "priority", "labels")
+        return {key: result[key] for key in keys if key in result}
 
     async def page_list(self, project):
         rows = await paginated(self.call, "page", {"action": "list", "project_id": project})

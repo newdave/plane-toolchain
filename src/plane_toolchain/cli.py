@@ -113,6 +113,8 @@ def parser() -> argparse.ArgumentParser:
         help="new priority; 'none' only clears an existing priority and must never be set on a new task",
     )
     update.add_argument("--section", default=None)
+    update.add_argument("--add-label", default=None, help="add one label by name, on its own")
+    update.add_argument("--remove-label", default=None, help="remove one label by name, on its own")
     body(update, markdown=True)
 
     repair = task.add_parser(
