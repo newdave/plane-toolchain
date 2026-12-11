@@ -132,6 +132,8 @@ def validate(namespace: argparse.Namespace) -> None:
         validate_module(namespace)
     if key in {("task", "show"), ("task", "update"), ("comment", "list"), ("comment", "add")}:
         task_reference(namespace.ref)
+    if key == ("task", "repair"):
+        validate_repair(namespace)
     if key[0] == "task" and key[1] in {"start", "pause", "block", "unblock", "finish"}:
         task_reference(namespace.ref)
         if key[1] == "pause" and not all(
@@ -313,9 +315,26 @@ async def task_create(call: Call, project: str, namespace: argparse.Namespace) -
 async def task_repair(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     from plane_toolchain.write_commands import WriteSession
 
-    return await WriteSession(call).task_repair(
-        project, namespace.ref, explicit=getattr(namespace, "project", None)
-    )
+    explicit = getattr(namespace, "project", None)
+    if namespace.ref is None:
+        return await WriteSession(call).task_repair_bulk(
+            project,
+            every_project=namespace.every_project,
+            apply=namespace.apply,
+            explicit=explicit,
+        )
+    return await WriteSession(call).task_repair(project, namespace.ref, explicit=explicit)
+
+
+def validate_repair(namespace: argparse.Namespace) -> None:
+    """One task, or a bulk scope; --apply belongs to the bulk scope only."""
+    bulk = namespace.bulk or namespace.every_project
+    if namespace.ref is not None and (bulk or namespace.apply):
+        raise UsageError("Name one task, or use --all or --every-project without a task")
+    if namespace.ref is None and not bulk:
+        raise UsageError("Name a task, or use --all or --every-project")
+    if namespace.ref is not None:
+        task_reference(namespace.ref)
 
 
 TASK_FIELDS = ("name", "state", "priority")

@@ -1,5 +1,6 @@
 """Validated Markdown task, comment and Page writes shared by CLI and facade."""
 
+import asyncio
 import sys
 from html import escape
 from bs4 import BeautifulSoup
@@ -13,11 +14,13 @@ from plane_toolchain.cli_commands import (
 )
 from plane_toolchain.ids import IDENTIFIER, is_uuid, canonical
 from plane_toolchain.lifecycle import ConflictError
-from plane_toolchain.connection import paginated, PageWriteError, PendingWriteError
+from plane_toolchain.connection import paginated, PageWriteError, PendingWriteError, RateLimited
 from plane_toolchain.markdown import (
     LAYOUT,
     clean,
     empty_items,
+    has_block_whitespace,
+    needs_repair,
     to_html,
     headings,
     check_layout,
@@ -54,9 +57,16 @@ def warn_size(html: str) -> None:
         )
 
 
+# Bulk repair waits out Plane's rate limit: Retry-After when Plane gives one, otherwise
+# RATE_LIMIT_WAIT seconds times the attempt number, for at most RATE_LIMIT_ATTEMPTS tries.
+RATE_LIMIT_ATTEMPTS = 6
+RATE_LIMIT_WAIT = 15
+
+
 class WriteSession:
-    def __init__(self, call: Call):
+    def __init__(self, call: Call, *, sleep=asyncio.sleep):
         self.call = call
+        self.sleep = sleep
 
     async def task_create(
         self,
@@ -159,32 +169,120 @@ class WriteSession:
         return await self._replace_body(ids, html, updated)
 
     async def task_repair(self, project: str, ref: str, *, explicit=None):
-        """Remove the empty list items and paragraphs Plane's editor made from whitespace."""
-        project, uuid = await resolve_task(self.call, project, ref, explicit)
-        ids = {"project_id": project, "workitem_id": uuid}
-        old = await self.call(
-            "workitem", {"action": "retrieve", **ids, "fields": "description_html"}
-        )
-        html = (old.get("description_html") if isinstance(old, dict) else None) or ""
-        repaired = clean(html)
-        if structure(repaired) == structure(html):
-            return {"id": uuid, "repaired": False}
-        await self._replace_body(ids, html, repaired)
-        return {"id": uuid, "repaired": True, "empty_list_items_removed": empty_items(html)}
+        """Remove the empty list items and paragraphs Plane's editor made from whitespace.
 
-    async def _replace_body(self, ids: dict, html: str, updated: str):
+        A body whose only damage is whitespace between blocks is repaired too: it shows no
+        empty bullets yet, but Plane's editor adds them as soon as the task is opened.
+        """
+        project, uuid = await resolve_task(self.call, project, ref, explicit)
+        found = await self._repair_one({"project_id": project, "workitem_id": uuid}, self.call)
+        return {"id": uuid, "repaired": found is not None, **(found or {})}
+
+    async def task_repair_bulk(
+        self, project: str, *, every_project=False, apply=False, explicit=None
+    ):
+        """Find, and with apply repair, every damaged task in one project or the workspace.
+
+        Without apply nothing is written. Each task is read again before it is written, so a
+        task repaired or edited since the list was read is handled correctly. Rate-limited
+        calls wait and are sent again, because Plane refuses them before acting on them. A task
+        that still fails is reported, and the run continues with the next one.
+        """
+        call = self._patient
+        if every_project:
+            projects = await self._all_pages(call, "project", {"action": "list"})
+        else:
+            project = canonical(explicit or project)
+            projects = [await call("project", {"action": "retrieve", "project_id": project})]
+        checked, affected, failed, repaired = 0, [], [], 0
+        for entry in projects:
+            rows = await paginated(
+                call,
+                "workitem",
+                {
+                    "action": "list",
+                    "project_id": entry["id"],
+                    "fields": "id,sequence_id,description_html",
+                },
+            )
+            for row in rows:
+                checked += 1
+                html = row.get("description_html") or ""
+                if not needs_repair(html):
+                    continue
+                ref = f"{entry.get('identifier', entry['id'])}-{row.get('sequence_id')}"
+                affected.append(ref)
+                if not apply:
+                    continue
+                ids = {"project_id": entry["id"], "workitem_id": row["id"]}
+                try:
+                    if await self._repair_one(ids, call) is not None:
+                        repaired += 1
+                # One failing task must not stop the run; each failure is reported by name.
+                except Exception as error:  # noqa: BLE001
+                    failed.append({"task": ref, "error": str(error) or type(error).__name__})
+        return {
+            "scope": "workspace" if every_project else "project",
+            "applied": bool(apply),
+            "projects": len(projects),
+            "checked": checked,
+            "affected": affected,
+            "repaired": repaired,
+            "failed": failed,
+        }
+
+    async def _repair_one(self, ids: dict, call):
+        """Repair one task from a fresh read; None when it needs nothing."""
+        old = await call("workitem", {"action": "retrieve", **ids, "fields": "description_html"})
+        html = (old.get("description_html") if isinstance(old, dict) else None) or ""
+        if not needs_repair(html):
+            return None
+        result = await self._replace_body(ids, html, clean(html), call=call)
+        if needs_repair(result.get("description_html") or ""):
+            raise ReadbackError
+        return {
+            "empty_list_items_removed": empty_items(html),
+            "whitespace_compacted": has_block_whitespace(html),
+        }
+
+    async def _patient(self, name, arguments):
+        """Call the hosted tool, waiting out Plane's rate limit (HTTP 429) a few times.
+
+        Plane refuses a rate-limited request before acting on it, so the same call can be
+        repeated. Every other error is raised at once.
+        """
+        for attempt in range(RATE_LIMIT_ATTEMPTS):
+            try:
+                return await self.call(name, arguments)
+            except RateLimited as error:
+                if attempt == RATE_LIMIT_ATTEMPTS - 1:
+                    raise
+                await self.sleep(error.retry_after or RATE_LIMIT_WAIT * (attempt + 1))
+
+    @staticmethod
+    async def _all_pages(call, name, arguments):
+        """Follow a list's cursors without sending paging arguments the tool may not take."""
+        rows, seen, cursor = [], set(), None
+        while True:
+            data = await call(name, dict(arguments, cursor=cursor) if cursor else arguments)
+            if isinstance(data, list):
+                return rows + data
+            rows.extend(data["results"])
+            cursor = data.get("next_cursor")
+            if not data.get("next_page_results") or not cursor or cursor in seen:
+                return rows
+            seen.add(cursor)
+
+    async def _replace_body(self, ids: dict, html: str, updated: str, *, call=None):
+        call = call or self.call
         # The hosted update takes no version precondition, so reread right before the write
         # and refuse when another client changed the body after it was read.
-        latest = await self.call(
-            "workitem", {"action": "retrieve", **ids, "fields": "description_html"}
-        )
+        latest = await call("workitem", {"action": "retrieve", **ids, "fields": "description_html"})
         if not isinstance(latest, dict) or (latest.get("description_html") or "") != html:
             raise ConflictError(
                 "Task description changed since it was read; read it again and repeat the edit"
             )
-        result = await self.call(
-            "workitem", {"action": "update", **ids, "description_html": updated}
-        )
+        result = await call("workitem", {"action": "update", **ids, "description_html": updated})
         if not isinstance(result, dict) or structure(
             result.get("description_html") or ""
         ) != structure(updated):
