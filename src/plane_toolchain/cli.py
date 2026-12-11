@@ -230,6 +230,11 @@ def parser() -> argparse.ArgumentParser:
         "--ledger", default=None, help="write mode: private file listing created objects"
     )
     measuring.add_argument(
+        "--from-runs",
+        default=None,
+        help="write mode: rebuild the report from a saved .runs.json file, without Plane",
+    )
+    measuring.add_argument(
         "--cleanup-ledger",
         default=None,
         help="write mode: only delete what this ledger file lists, after an interrupted run",

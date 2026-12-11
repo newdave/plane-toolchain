@@ -7,6 +7,7 @@ names and numbers, never identifiers or names read from Plane.
 """
 
 import asyncio
+import dataclasses
 import hashlib
 import json
 import math
@@ -262,6 +263,26 @@ async def run_scenarios(d: Driver, names=SCENARIO_NAMES) -> PathRun:
         except (ToolError, KeyError, StopIteration, TypeError, IndexError):
             d.run.failed.append(name)
     return d.run
+
+
+def save_runs(runs, path: Path, extra=None) -> None:
+    """Keep the recorded calls (private, mode 0600) so a report can be rebuilt without Plane."""
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        json.dump({"runs": [dataclasses.asdict(r) for r in runs], "extra": extra or {}}, handle)
+
+
+def load_runs(path: Path):
+    runs = []
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    for data in saved["runs"]:
+        run = PathRun(data["profile"], data["rep"])
+        run.calls = [Call(**{**c, "need": tuple(c["need"])}) for c in data["calls"]]
+        run.failures = [Failure(**f) for f in data["failures"]]
+        run.failed, run.skipped = data["failed"], data["skipped"]
+        run.uncertain_creates = data["uncertain_creates"]
+        runs.append(run)
+    return runs, saved["extra"]
 
 
 # ----- token counting -----

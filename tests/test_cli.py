@@ -1216,3 +1216,17 @@ def test_measure_write_cleanup_ledger_prints_the_counts(tmp_path, monkeypatch):
     argv = ["measure", "--project", PROJECT, "--write", "--cleanup-ledger", "ledger.json"]
     code, out, _ = run(argv, Fake(), tmp_path)
     assert (code, out) == (0, "- tasks deleted and verified: 2\n")
+
+
+def test_measure_write_from_runs_rebuilds_a_report(tmp_path, monkeypatch):
+    from plane_toolchain import measure_live, measure_write
+
+    monkeypatch.setattr(measure_write, "load_runs", lambda path: ([], {"x": 1}))
+
+    async def build(runs, extra, **options):
+        assert extra == {"x": 1} and options["root"] == tmp_path
+        return "rebuilt\n"
+
+    monkeypatch.setattr(measure_live, "build_report", build)
+    argv = ["measure", "--project", PROJECT, "--write", "--from-runs", "r.json"]
+    assert run(argv, Fake(), tmp_path)[:2] == (0, "rebuilt\n\n")

@@ -516,3 +516,36 @@ def test_cleanup_ledger_deletes_what_an_interrupted_run_left(monkeypatch, tmp_pa
     result = asyncio.run(measure_live.cleanup_ledger({}, PROJECT, path, sleep=no_sleep))
     assert result["tasks deleted and verified"] == 1 and seen == ["delete", "retrieve"]
     assert mw.Ledger.load(path).items[0]["cleaned"] is True
+
+
+def test_saved_runs_rebuild_the_same_report_without_plane(tmp_path, monkeypatch):
+    d, _ = run(sc.EXPERT)
+    path = tmp_path / "ledger.runs.json"
+    mw.save_runs([d.run], path, {"k": 1})
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    runs, extra = mw.load_runs(path)
+    assert extra == {"k": 1} and len(runs[0].calls) == len(d.run.calls)
+    assert runs[0].calls[0].need == d.run.calls[0].need
+
+    monkeypatch.setattr(measure_live, "tokenade_path", lambda: None)
+    extra = {
+        "listings": {"facade": {"tools": []}},
+        "instructions": {"facade": ""},
+        "cleanup": {},
+        "pages": 1,
+        "ledger": "l",
+        "run_id": "r",
+    }
+    text = asyncio.run(
+        measure_live.build_report(
+            runs,
+            extra,
+            env={},
+            root=tmp_path,
+            repetitions=1,
+            pause=10.0,
+            context_tokens=100,
+            count_model="m",
+        )
+    )
+    assert "task_create" in text and "private Pages left for the owner: 1" in text

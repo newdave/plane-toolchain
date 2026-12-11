@@ -25,6 +25,7 @@ from plane_toolchain.measure_write import (
     MINIMUM_PAUSE,
     Driver,
     Ledger,
+    save_runs as mw_save_runs,
     choose_counter,
     fixed_costs,
     render,
@@ -303,7 +304,14 @@ async def run_benchmark(
     """Run every path for each repetition against Plane, then clean up and render the report."""
     if pause < MINIMUM_PAUSE:
         raise ToolError(f"--pause must be at least {int(MINIMUM_PAUSE)} seconds")
-    await preflight(call, project)
+    for attempt in range(3):
+        try:
+            await preflight(call, project)
+            break
+        except ToolError:
+            if attempt == 2:
+                raise
+            await sleep(20)
     counts = await estimate_calls()
     each = sum(counts.values()) * repetitions
     progress(f"Estimated {each} hosted-bound calls, about {int(each * (pause + 1) / 60)} minutes.")
@@ -313,30 +321,60 @@ async def run_benchmark(
     )
     ledger._save()
     launcher = Path(launcher or root / "templates/project/plane.sh")
-    runs, cleaned = [], {}
-    async with AsyncExitStack() as stack:
-        facade = await stack.enter_async_context(facade_endpoint(env, launcher, root))
-        hosted = await stack.enter_async_context(hosted_endpoint(env))
-        clean = paced_send(hosted.send, pause, sleep)
-        senders = {FACADE: facade.send, EXPERT: hosted.send, TYPICAL: hosted.send}
-        try:
-            for rep in range(repetitions):
-                for profile in (FACADE, EXPERT, TYPICAL):
-                    driver = Driver(
-                        senders[profile],
-                        project,
-                        profile,
-                        run_id,
-                        ledger=ledger,
-                        pause=pause,
-                        rep=rep,
-                        sleep=sleep,
-                    )
-                    runs.append(await run_scenarios(driver))
-                    progress(f"Repetition {rep + 1} of {repetitions}, {profile} done.")
-                    add_counts(cleaned, await cleanup(clean, project, ledger))
-        finally:
-            add_counts(cleaned, await cleanup(clean, project, ledger))
+    runs, cleaned, finished = [], {}, False
+    try:
+        async with AsyncExitStack() as stack:
+            facade = await stack.enter_async_context(facade_endpoint(env, launcher, root))
+            hosted = await stack.enter_async_context(hosted_endpoint(env))
+            clean = paced_send(hosted.send, pause, sleep)
+            senders = {FACADE: facade.send, EXPERT: hosted.send, TYPICAL: hosted.send}
+            try:
+                for rep in range(repetitions):
+                    for profile in (FACADE, EXPERT, TYPICAL):
+                        driver = Driver(
+                            senders[profile],
+                            project,
+                            profile,
+                            run_id,
+                            ledger=ledger,
+                            pause=pause,
+                            rep=rep,
+                            sleep=sleep,
+                        )
+                        runs.append(await run_scenarios(driver))
+                        progress(f"Repetition {rep + 1} of {repetitions}, {profile} done.")
+                        add_counts(cleaned, await cleanup(clean, project, ledger))
+            finally:
+                add_counts(cleaned, await cleanup(clean, project, ledger))
+            finished = True
+    except Exception:
+        # Closing the sessions can fail after every call has been made; the figures are complete.
+        if not finished:
+            raise
+    extra = {
+        "listings": {"facade": facade.listing, "direct": hosted.listing},
+        "instructions": {"facade": facade.instructions, "direct": hosted.instructions},
+        "cleanup": cleaned,
+        "pages": sum(1 for item in ledger.items if item["kind"] == "page"),
+        "ledger": str(ledger.path),
+        "run_id": run_id,
+    }
+    runs_file = ledger.path.with_suffix(".runs.json")
+    mw_save_runs(runs, runs_file)
+    return await build_report(
+        runs,
+        extra,
+        env=env,
+        root=root,
+        repetitions=repetitions,
+        pause=pause,
+        context_tokens=context_tokens,
+        count_model=count_model,
+    )
+
+
+async def build_report(runs, extra, *, env, root, repetitions, pause, context_tokens, count_model):
+    """Replay through tokenade, count tokens and render; needs no connection to Plane."""
     skill = (root / SKILL).read_text(encoding="utf-8") if (root / SKILL).exists() else ""
     tokenade, unavailable = tokenade_path(), []
     if tokenade:
@@ -347,18 +385,18 @@ async def run_benchmark(
     summary = summarise(runs, counter, context_tokens)
     count = lambda text: counter.count_many([text])[0]  # noqa: E731
     fixed = fixed_costs(
-        {"facade": facade.listing, "direct": hosted.listing},
-        {"facade": facade.instructions, "direct": hosted.instructions},
+        extra["listings"],
+        extra["instructions"],
         skill,
         {"facade": FACADE_USED, "direct": HOSTED_USED},
         count,
     )
-    pages = [item["id"] for item in ledger.items if item["kind"] == "page"]
+    cleaned = dict(extra["cleanup"])
     cleaned.update(
         {
-            "private Pages left for the owner": len(pages),
-            "ledger file (names and identifiers, kept local)": str(ledger.path),
-            "run token in every object name": run_id,
+            "private Pages left for the owner": extra["pages"],
+            "ledger file (names and identifiers, kept local)": extra["ledger"],
+            "run token in every object name": extra["run_id"],
         }
     )
     return render(

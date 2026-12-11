@@ -275,8 +275,20 @@ async def measure_run(call: Call, project: str, namespace: argparse.Namespace) -
     from plane_toolchain import measure
 
     if namespace.write:
-        from plane_toolchain import measure_live
+        from plane_toolchain import measure_live, measure_write
 
+        if namespace.from_runs:
+            runs, extra = measure_write.load_runs(namespace.from_runs)
+            return await measure_live.build_report(
+                runs,
+                extra,
+                env=namespace.environment,
+                root=namespace.root,
+                repetitions=len({run.rep for run in runs}),
+                pause=namespace.pause,
+                context_tokens=namespace.context_tokens,
+                count_model=namespace.count_model or measure_live.DEFAULT_COUNT_MODEL,
+            )
         if namespace.cleanup_ledger:
             done = await measure_live.cleanup_ledger(
                 namespace.environment, project, namespace.cleanup_ledger
