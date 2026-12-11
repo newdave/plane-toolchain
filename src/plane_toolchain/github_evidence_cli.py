@@ -469,25 +469,66 @@ async def _connected(connect, *, sleep=asyncio.sleep, attempts: int = 3):
         yield raw
 
 
-# The only work item keys gate resolution reads (github_evidence.directory_entries).
-GATE_FIELDS = ("id", "sequence_id")
+# The only work item keys a reference lookup reads.
+GATE_FIELDS = ("id", "sequence_id", "project")
+
+
+async def _lookup(config: Inputs, call, identity: str) -> dict | None:
+    """Fetch one task by its Plane identifier, or None unless it is the project's own task."""
+    try:
+        found = await call(
+            "workitem",
+            {
+                "action": "retrieve_by_identifier",
+                "workitem_identifier": identity,
+                "fields": ",".join(GATE_FIELDS),
+            },
+        )
+    except Exception as error:
+        if _status(error) == 404:
+            return None
+        raise
+    if not isinstance(found, dict):
+        return None
+    project = found.get("project")
+    project = project.get("id") if isinstance(project, dict) else project
+    sequence = found.get("sequence_id")
+    # Fail closed: a reply that does not prove project, number and id is a missing task.
+    if (
+        not isinstance(project, str)
+        or project.lower() != config.project.lower()
+        or identity.rsplit("-", 1)[1] != str(sequence)
+        or isinstance(sequence, bool)
+        or not isinstance(found.get("id"), str)
+        or not found["id"]
+    ):
+        return None
+    return found
 
 
 async def _resolve(config: Inputs, call, selected: list[tuple[ge.Update, list[str]]]):
-    """Preflight, then resolve every reference before anything is written."""
+    """Preflight, then resolve every reference before anything is written.
+
+    Each distinct reference costs one retrieve by identifier, so the cost follows the number of
+    references and not the size of the project.
+    """
     project = await preflight(call, config.project)
     identifier = project.get("identifier")
     if not isinstance(identifier, str) or not identifier:
         raise ValueError("Plane project has no identifier")
-    rows = await ge.paginated(
-        call,
-        "workitem",
-        {"action": "list", "project_id": config.project, "fields": ",".join(GATE_FIELDS)},
-    )
-    # Fail closed: a row without an identity key is never treated as unrelated.
-    if any(not set(GATE_FIELDS) <= row.keys() for row in rows):
-        raise ValueError("Plane work item list omitted required fields")
-    tasks = ge.directory_entries(rows, identifier)
+    tasks: dict[str, dict] = {}
+    for _, identities in selected:
+        for identity in identities:
+            if identity in tasks:
+                continue
+            # A reference with another project's prefix is never looked up.
+            found = (
+                await _lookup(config, call, identity)
+                if identity.rsplit("-", 1)[0] == identifier
+                else None
+            )
+            if found is not None:
+                tasks[identity] = found
     return ge.resolved_updates(selected, tasks)
 
 

@@ -121,7 +121,7 @@ The installer adds the skill that suits the project's platform: `plane-tasks` fo
 - **Project controls:** `mise run plane:enable`, `plane:disable` and offline `plane:status`.
 - **Agent integration:** a zsh prompt badge and shared SessionStart status for Codex and Claude.
 - **Project installer:** connects another checkout to Plane through the local stdio facade (`bash .plane/plane.sh mcp`), installs the short `plane-tasks` skill and makes Plane its authoritative task system. Plane Cloud is the default; a self-hosted Plane skill can be selected.
-- **GitHub Actions:** composite actions for a pull request gate and delivery evidence, plus example workflows that take explicit task IDs or record pushed commits on the tasks their `Plane-Tasks:` trailer names. The project installer adds the examples to `.github/workflows` by default.
+- **GitHub Actions:** composite actions for a pull request gate and delivery evidence, plus example workflows that take explicit task IDs or record pushed commits on the tasks their `Plane-Tasks:` trailer names. The project installer adds the examples to `.github/workflows` by default. The gate and the evidence commands read each referenced task by its Plane identifier, one hosted request per distinct ID, instead of paging through the whole project.
 
 ## Documentation
 

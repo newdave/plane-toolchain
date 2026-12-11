@@ -537,6 +537,8 @@ class Server:
         self.creates = 0
         self.connects = 0
         self.error = error
+        self.calls = []
+        self.project_id = UUID
 
     def connect(self):
         self.connects += 1
@@ -550,10 +552,17 @@ class Server:
 
     async def call(self, name, arguments):
         action = arguments.get("action")
+        self.calls.append((name, action))
         if name == "project":
             return {"id": arguments["project_id"], "identifier": self.identifier}
+        if name == "workitem" and action == "retrieve_by_identifier":
+            for row in self.rows:
+                if f"{self.identifier}-{row['sequence_id']}" == arguments["workitem_identifier"]:
+                    return {**row, "project": self.project_id}
+            raise cli.StatusError(404)
         if name == "workitem":
-            return {"results": self.rows, "next_page_results": False}
+            assert action == "list" and arguments.get("per_page") == 1, "no directory scan"
+            return {"results": self.rows[:1], "next_page_results": False}
         assert name == "workitem_comment"
         if action == "create":
             self.creates += 1
@@ -978,31 +987,101 @@ def resolve_with(server):
     return run(cli._resolve(config, call, [])), seen
 
 
+def test_resolve_looks_each_reference_up_by_identifier_without_a_scan():
+    server = Server(tasks=("ENG-1", "ENG-2", "ENG-3") + tuple(f"ENG-{n}" for n in range(10, 300)))
+    selected = [(ge.Update({}, "k", "c"), ["ENG-2", "ENG-3"]), (ge.Update({}, "j", "d"), ["ENG-2"])]
+    config, _, _ = configure(
+        pathlib.Path(tempfile.mkdtemp()), gate_event(), "gate", GITHUB_EVENT_NAME="pull_request"
+    )
+    result = run(cli._resolve(config, server.call, selected))
+    assert [item for item, _, _ in result] == ["w-ENG-2", "w-ENG-3", "w-ENG-2"]
+    # Three preflight reads plus one retrieve per distinct reference, however large the project.
+    assert server.calls == [
+        ("project", "retrieve"),
+        ("workitem", "list"),
+        ("workitem_comment", "list"),
+        ("workitem", "retrieve_by_identifier"),
+        ("workitem", "retrieve_by_identifier"),
+    ]
+
+
 def test_resolve_requests_only_gate_fields():
-    _, seen = resolve_with(Server())
-    # The preflight access probe (per_page=1) is not the resolution listing.
-    lists = [a for name, a in seen if name == "workitem" and a.get("per_page") != 1]
-    assert lists and all(a["fields"] == "id,sequence_id" for a in lists)
-
-
-def test_resolve_fails_closed_on_missing_field():
+    seen = []
     server = Server()
-    del server.rows[0]["sequence_id"]
-    with pytest.raises(ValueError, match="Plane work item list omitted required fields"):
-        resolve_with(server)
+
+    async def call(name, arguments):
+        seen.append((name, arguments))
+        return await server.call(name, arguments)
+
+    config, _, _ = configure(
+        pathlib.Path(tempfile.mkdtemp()), gate_event(), "gate", GITHUB_EVENT_NAME="pull_request"
+    )
+    run(cli._resolve(config, call, [(ge.Update({}, "k", "c"), ["ENG-1"])]))
+    lookups = [a for _, a in seen if a["action"] == "retrieve_by_identifier"]
+    assert lookups == [
+        {
+            "action": "retrieve_by_identifier",
+            "workitem_identifier": "ENG-1",
+            "fields": "id,sequence_id,project",
+        }
+    ]
 
 
-def test_resolve_accepts_wide_rows():
+def resolve_refs(server, *refs):
+    config, _, _ = configure(
+        pathlib.Path(tempfile.mkdtemp()), gate_event(), "gate", GITHUB_EVENT_NAME="pull_request"
+    )
+    return run(cli._resolve(config, server.call, [(ge.Update({}, "k", "c"), list(refs))]))
+
+
+def test_resolve_fails_closed_on_a_missing_task():
     server = Server()
-    server.rows[0].update(name="wide", description_html="<p>x</p>")
-    assert resolve_with(server)[0] == []
+    with pytest.raises(ValueError, match="Referenced Plane task missing: ENG-9"):
+        resolve_refs(server, "ENG-1", "ENG-9")
 
 
-def test_resolve_refuses_a_row_without_a_sequence_number():
+def test_resolve_fails_closed_on_another_projects_task():
     server = Server()
-    server.rows.append({"id": "w-plain", "sequence_id": None})
-    with pytest.raises(ValueError, match="Invalid task sequence number"):
-        resolve_with(server)
+    server.project_id = "00000000-0000-4000-8000-0000000000ff"
+    with pytest.raises(ValueError, match="Referenced Plane task missing: ENG-1"):
+        resolve_refs(server, "ENG-1")
+
+
+def test_resolve_refuses_a_foreign_prefix_without_any_lookup():
+    server = Server()
+    with pytest.raises(ValueError, match="Referenced Plane task missing: OPS-1"):
+        resolve_refs(server, "OPS-1")
+    assert ("workitem", "retrieve_by_identifier") not in server.calls
+
+
+def test_resolve_fails_closed_on_a_mismatched_or_incomplete_lookup():
+    for change in ({"sequence_id": 2}, {"id": None}, {"project": None}):
+        server = Server()
+        original = server.call
+
+        async def call(name, arguments, original=original, change=change):
+            result = await original(name, arguments)
+            return (
+                {**result, **change} if arguments["action"] == "retrieve_by_identifier" else result
+            )
+
+        server.call = call
+        with pytest.raises(ValueError, match="Referenced Plane task missing: ENG-1"):
+            resolve_refs(server, "ENG-1")
+
+
+def test_resolve_propagates_other_lookup_errors():
+    server = Server()
+    original = server.call
+
+    async def call(name, arguments):
+        if arguments.get("action") == "retrieve_by_identifier":
+            raise cli.StatusError(500)
+        return await original(name, arguments)
+
+    server.call = call
+    with pytest.raises(cli.StatusError):
+        resolve_refs(server, "ENG-1")
 
 
 def test_resolve_refuses_a_project_without_an_identifier():

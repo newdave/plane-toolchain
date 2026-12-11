@@ -8,6 +8,7 @@ names and byte counts, never identifiers or names read from Plane.
 
 import json
 import re
+import time
 from pathlib import Path
 from typing import Any
 
@@ -34,18 +35,39 @@ class Meter:
     def __init__(self, call):
         self.call = call
         self.total = 0
+        self.requests = 0
+        self.seconds = 0.0
 
     async def __call__(self, name: str, arguments: dict) -> Any:
         if (name, arguments) != ("tools/list", {}) and arguments.get("action") not in READ_ACTIONS:
             raise ToolError("Measurement is read-only")
-        result = await self.call(name, arguments)
+        started = time.perf_counter()
+        try:
+            result = await self.call(name, arguments)
+        finally:
+            self.requests += 1
+            self.seconds += time.perf_counter() - started
         self.total += result_bytes(result)
         return result
 
 
-def row(scenario: str, wide: int, lean: int | None = None) -> dict:
+def row(
+    scenario: str,
+    wide: int,
+    lean: int | None = None,
+    wide_meter: "Meter | None" = None,
+    lean_meter: "Meter | None" = None,
+) -> dict:
     saved = round(100 * (wide - lean) / wide, 1) if wide and lean is not None else None
-    return {"scenario": scenario, "wide_bytes": wide, "lean_bytes": lean, "saved_percent": saved}
+    result = {"scenario": scenario, "wide_bytes": wide, "lean_bytes": lean, "saved_percent": saved}
+    if wide_meter and lean_meter:
+        result |= {
+            "wide_requests": wide_meter.requests,
+            "lean_requests": lean_meter.requests,
+            "wide_seconds": round(wide_meter.seconds, 6),
+            "lean_seconds": round(lean_meter.seconds, 6),
+        }
+    return result
 
 
 # A fixed identifier stands in for a state UUID when sizing a hosted update request.
@@ -235,10 +257,17 @@ async def measure(
         return await meter("workitem", dict(retrieve, fields="name,state"))
 
     async def gate_wide(meter):
-        return await paginated(meter, "workitem", listing)
+        # The earlier gate resolution: list the whole project to index it by identifier.
+        return await paginated(meter, "workitem", dict(listing, fields="id,sequence_id"))
 
     async def gate_lean(meter):
-        return await paginated(meter, "workitem", dict(listing, fields=",".join(GATE_FIELDS)))
+        # The targeted gate resolution: one retrieve by identifier per distinct reference.
+        arguments = {
+            "action": "retrieve_by_identifier",
+            "workitem_identifier": task,
+            "fields": ",".join(GATE_FIELDS),
+        }
+        return await meter("workitem", arguments)
 
     scenarios = [
         ("high-priority tasks", high_wide, high_lean),
@@ -302,7 +331,7 @@ async def measure(
         wide_meter, lean_meter = Meter(call), Meter(call)
         await wide(wide_meter)
         await lean(lean_meter)
-        rows.append(row(name, wide_meter.total, lean_meter.total))
+        rows.append(row(name, wide_meter.total, lean_meter.total, wide_meter, lean_meter))
     if page:
         rows.extend(
             await session_rows(call, project, task, page_facts, schemas, lean_schemas, skill_bytes)
