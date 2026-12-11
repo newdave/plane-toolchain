@@ -368,7 +368,7 @@ async def run_benchmark(
         "run_id": run_id,
     }
     runs_file = ledger.path.with_suffix(".runs.json")
-    mw_save_runs(runs, runs_file)
+    mw_save_runs(runs, runs_file, extra)
     return await build_report(
         runs,
         extra,

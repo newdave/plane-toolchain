@@ -490,6 +490,8 @@ def test_run_benchmark_runs_every_path_cleans_up_and_reports(monkeypatch, tmp_pa
     assert "tasks deleted and verified: 6" in text and "modules deleted and verified: 3" in text
     assert "Unavailable variants" in text and "direct native typical" in text
     assert (tmp_path / "ledger.json").exists() and not UUID.search(text)
+    _, extra = mw.load_runs(tmp_path / "ledger.runs.json")
+    assert set(extra) >= {"listings", "instructions", "cleanup", "pages", "ledger", "run_id"}
 
 
 def test_add_counts_sums_by_key():
@@ -566,3 +568,11 @@ def test_direct_sends_wait_for_the_shared_rate_budget_and_report_a_429():
     )
     assert asyncio.run(point.send("workitem", {})) == ("HTTP 429: slow down", True)
     assert events == ["acquire", ("exhaust", None)]
+
+
+def test_empty_responses_are_counted_not_dropped():
+    call = mw.Call("task_create", "workitem", "delete", "r", "", 1, 1, False, False, True, ())
+    run = mw.PathRun(sc.EXPERT, 0)
+    run.calls.append(call)
+    call.seen = {"mcp-wrap": "", "shell-wrap": ""}
+    assert len(mw.summarise([run], mw.EstimateCounter())["rows"]) == 3

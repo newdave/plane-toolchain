@@ -358,9 +358,7 @@ def path_label(profile: str, variant: str) -> str:
 
 def summarise(runs, counter, context_tokens=DEFAULT_CONTEXT_TOKENS):
     """Per-scenario rows (median, range, latency), totals and failure tallies."""
-    texts = {
-        t for r in runs for c in r.calls for t in (c.request, c.response, *c.seen.values()) if t
-    }
+    texts = {t for r in runs for c in r.calls for t in (c.request, c.response, *c.seen.values())}
     texts |= {RECOVERY_COMMAND}
     ordered = sorted(texts)
     table = dict(zip(ordered, counter.count_many(ordered), strict=True))
