@@ -115,6 +115,12 @@ ACCESS_REFUSED = (
 )
 
 
+UNREADABLE_BEFORE_DELETE = (
+    "Plane delete not sent: the object could not be read first (HTTP 403 or 404), so a later "
+    "refusal could not prove the delete; nothing was changed on the remote"
+)
+
+
 class AccessError(ToolError):
     """Plane refused access; the fixed message contains no remote values."""
 
@@ -358,16 +364,29 @@ async def connection(env: Mapping[str, str] | None = None):
         limited = paced(call, interval=pacing_interval(env))
 
         async def confirming(name: str, arguments: dict) -> Any:
-            result = await limited(name, arguments)
-            if arguments.get("action") != "delete" or result is not None:
+            if arguments.get("action") != "delete" or not retrievable(name):
+                result = await limited(name, arguments)
+                if arguments.get("action") == "delete" and result is None:
+                    return {"deleted": True, "confirmed": False}
                 return result
-            if not retrievable(name):
-                return {"deleted": True, "confirmed": False}
             lookup = {key: value for key, value in arguments.items() if key != "action"}
+            # Plane answers 403 for a deleted object, and also for one this key may not read. Only
+            # an object read successfully just before the delete lets a later 403 count as proof.
             try:
                 await limited(name, {**lookup, "action": "retrieve"})
+            except (AccessError, ClientRefused) as refused:
+                if isinstance(refused, AccessError) or refused.status in {403, 404}:
+                    raise ToolError(UNREADABLE_BEFORE_DELETE) from None
+                raise
+            result = await limited(name, arguments)
+            if result is not None:
+                return result
+            try:
+                await limited(name, {**lookup, "action": "retrieve"})
+            except AccessError:
+                return {"deleted": True}
             except ClientRefused as refused:
-                if refused.status == 404:
+                if refused.status in {403, 404}:
                     return {"deleted": True}
                 raise
             raise ToolError(

@@ -394,16 +394,19 @@ def delete_call():
 
 
 def test_an_empty_delete_is_confirmed_by_a_retrieve_that_answers_404(monkeypatch):
-    seen = delete_endpoint(monkeypatch, actions=["delete", "retrieve"], answers=[EMPTY, NOT_FOUND])
+    seen = delete_endpoint(
+        monkeypatch, actions=["delete", "retrieve"], answers=[FOUND, EMPTY, NOT_FOUND]
+    )
     assert delete_call() == {"deleted": True}
     assert seen == [
+        {"action": "retrieve", "module_id": "m1"},
         {"action": "delete", "module_id": "m1"},
         {"action": "retrieve", "module_id": "m1"},
     ]
 
 
 def test_a_delete_whose_retrieve_still_finds_the_object_is_not_confirmed(monkeypatch):
-    delete_endpoint(monkeypatch, actions=["delete", "retrieve"], answers=[EMPTY, FOUND])
+    delete_endpoint(monkeypatch, actions=["delete", "retrieve"], answers=[FOUND, EMPTY, FOUND])
     with pytest.raises(BaseException) as caught:
         delete_call()
     found = [e for e in conn_leaves(caught.value) if isinstance(e, conn.ToolError)]
@@ -417,16 +420,40 @@ def test_a_delete_without_a_retrieve_action_reports_it_unconfirmed(monkeypatch):
 
 
 def test_a_delete_with_a_data_result_is_returned_unchanged(monkeypatch):
-    delete_endpoint(monkeypatch, actions=["delete", "retrieve"], answers=[FOUND])
+    delete_endpoint(monkeypatch, actions=["delete", "retrieve"], answers=[FOUND, FOUND])
     assert delete_call() == {"id": "m1"}
 
 
 def test_a_confirming_retrieve_failing_otherwise_propagates(monkeypatch):
     refused = {"content": [{"type": "text", "text": "HTTP 400: bad"}], "isError": True}
-    delete_endpoint(monkeypatch, actions=["delete", "retrieve"], answers=[EMPTY, refused])
+    delete_endpoint(monkeypatch, actions=["delete", "retrieve"], answers=[FOUND, EMPTY, refused])
     with pytest.raises(BaseException) as caught:
         delete_call()
     assert any(isinstance(e, conn.ClientRefused) for e in conn_leaves(caught.value))
+
+
+FORBIDDEN = {
+    "content": [{"type": "text", "text": "HTTP 403: Forbidden: You don't have permission"}],
+    "isError": True,
+}
+
+
+def test_a_403_after_a_readable_object_was_deleted_confirms_the_delete(monkeypatch):
+    seen = delete_endpoint(
+        monkeypatch, actions=["delete", "retrieve"], answers=[FOUND, EMPTY, FORBIDDEN]
+    )
+    assert delete_call() == {"deleted": True}
+    assert [call["action"] for call in seen] == ["retrieve", "delete", "retrieve"]
+
+
+@pytest.mark.parametrize("unreadable", [FORBIDDEN, NOT_FOUND])
+def test_a_delete_is_not_sent_when_the_object_cannot_be_read_first(monkeypatch, unreadable):
+    seen = delete_endpoint(monkeypatch, actions=["delete", "retrieve"], answers=[unreadable])
+    with pytest.raises(BaseException) as caught:
+        delete_call()
+    found = [e for e in conn_leaves(caught.value) if isinstance(e, conn.ToolError)]
+    assert found and "not sent" in str(found[0])
+    assert [call["action"] for call in seen] == ["retrieve"]
 
 
 def _state(env):
