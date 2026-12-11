@@ -85,6 +85,20 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.13.0](https://github.com/newdave/plane-toolchain/compare/v0.12.1...v0.13.0) (2026-12-11)
+
+
+### Added
+
+* **facade:** add module verbs to the CLI and facade (PTC-249) ([#239](https://github.com/newdave/plane-toolchain/issues/239)) ([3ba513b](https://github.com/newdave/plane-toolchain/commit/3ba513bb412a51e36d04f9f78340d3ed8c13bf05))
+* **install:** install GitHub Actions workflow examples by default, add --force ([#234](https://github.com/newdave/plane-toolchain/issues/234)) ([68eeee8](https://github.com/newdave/plane-toolchain/commit/68eeee85293fa309e15ad858e12dfc4e7485d6c9))
+
+
+### Documentation
+
+* **agents:** drop the caveman example from the documentation rule ([c4dc029](https://github.com/newdave/plane-toolchain/commit/c4dc0293a3e0b3001debf14d54af08bfaf528d86))
+* **agents:** explain tokenade-wrapped Bash commands to the auto-mode classifier ([#237](https://github.com/newdave/plane-toolchain/issues/237)) ([ee5e741](https://github.com/newdave/plane-toolchain/commit/ee5e74125da31c5518041887c5c406d0a94b244e))
+
 ## [0.12.1](https://github.com/newdave/plane-toolchain/compare/v0.12.0...v0.12.1) (2026-12-09)
 
 
