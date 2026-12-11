@@ -205,6 +205,7 @@ def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
             "comment",
             "relation",
             "module",
+            "intake",
             "raw",
         }
         assert len(json.dumps([tool.model_dump(by_alias=True) for tool in tools]).encode()) < 8000
@@ -220,10 +221,10 @@ def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
             # The test host documents no per-action lists, so every action is a fallback.
             assert {k: checked[k] for k in ("status", "tools", "actions")} == {
                 "status": "ok",
-                "tools": 9,
-                "actions": 30,
+                "tools": 10,
+                "actions": 35,
             }
-            assert len(checked["fallback"]) == 30
+            assert len(checked["fallback"]) == 35
         assert len(opened) == 1
         assert any(c["arguments"].get("description_html") for c in host.calls)
 

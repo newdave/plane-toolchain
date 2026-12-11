@@ -131,6 +131,8 @@ def validate(namespace: argparse.Namespace) -> None:
     key = (namespace.group, namespace.action)
     if key[0] == "module":
         validate_module(namespace)
+    if key[0] == "intake":
+        validate_intake(namespace)
     if key in {("task", "show"), ("task", "update"), ("comment", "list"), ("comment", "add")}:
         task_reference(namespace.ref)
     if key == ("task", "repair"):
@@ -1183,7 +1185,69 @@ async def module_tasks(call: Call, project: str, namespace: argparse.Namespace) 
     return {"module_id": ids["module_id"], "changed": len(pending), "tasks": tasks}
 
 
+def validate_intake(namespace: argparse.Namespace) -> None:
+    """Check Intake arguments that need no connection; the session checks the rest."""
+    for option in ("ref", "of"):
+        if getattr(namespace, option, None) is not None:
+            task_reference(getattr(namespace, option))
+    if namespace.action == "add":
+        from plane_toolchain.write_commands import task_body
+
+        namespace.markdown = markdown_body(namespace)
+        if namespace.markdown is None:
+            raise UsageError("--md or --md-file is required")
+        task_body(namespace.markdown)
+        if not namespace.name.strip():
+            raise UsageError("--name must not be empty")
+
+
+def intake_session(call: Call, namespace: argparse.Namespace):
+    from plane_toolchain.intake import IntakeSession
+
+    if not hasattr(namespace, "intake_session"):
+        namespace.intake_session = IntakeSession(
+            call, root=getattr(namespace, "root", None), reader=reader(call, namespace)
+        )
+    return namespace.intake_session
+
+
+async def intake_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await intake_session(call, namespace).list(
+        project,
+        status=namespace.status,
+        per_page=namespace.per_page,
+        cursor=namespace.cursor,
+        complete=namespace.complete,
+    )
+
+
+async def intake_show(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await intake_session(call, namespace).show(project, namespace.ref)
+
+
+async def intake_add(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await intake_session(call, namespace).add(
+        project, namespace.name, namespace.priority, namespace.markdown, force=namespace.force
+    )
+
+
+async def intake_triage(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    session = intake_session(call, namespace)
+    if namespace.action == "snooze":
+        return await session.snooze(project, namespace.ref, namespace.until)
+    if namespace.action == "duplicate":
+        return await session.duplicate(project, namespace.ref, namespace.of)
+    return await getattr(session, namespace.action)(project, namespace.ref)
+
+
 HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaitable[Any]]] = {
+    ("intake", "list"): intake_list,
+    ("intake", "show"): intake_show,
+    ("intake", "add"): intake_add,
+    ("intake", "accept"): intake_triage,
+    ("intake", "decline"): intake_triage,
+    ("intake", "snooze"): intake_triage,
+    ("intake", "duplicate"): intake_triage,
     ("module", "list"): module_list,
     ("module", "show"): module_show,
     ("module", "create"): module_create,

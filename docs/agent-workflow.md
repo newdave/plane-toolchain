@@ -76,7 +76,7 @@ A full-task prerequisite is a Plane blocked-by relation from the dependent task 
 
 Unapproved requests and discovered scope go to Intake after a duplicate check. Record the problem, the evidence, the proposed outcome and any affected tasks. An intake record is not a start signal. Owner-approved work goes straight to Backlog.
 
-Decide with the official `intake` tool, action `update` with `status`. Pass the record's `issue` ID as `workitem_id`, not its record ID. Statuses: `-2` pending, `-1` declined, `0` snoozed (needs `snoozed_till`), `1` accepted, `2` duplicate (needs `duplicate_to`, the canonical work item's UUID). Only a project admin's key can decide. Reread to verify the decision and the resulting work item.
+With the local facade or the CLI, use the `intake` tool or the `intake` commands. `add` checks the project's tasks and pending Intake items for duplicates and enforces the task layout. `accept`, `decline`, `snooze` (with a date) and `duplicate` (with the canonical task) use words in place of numbers and read every change back, and they work only while the owner has set `PLANE_AGENT_CONFIG_WRITES=true` in `config/local.env`; otherwise ask the owner to decide. Only a project admin's key can decide. A client that reaches only the hosted MCP server uses the official `intake` tool, action `update` with `status`. Pass the record's `issue` ID as `workitem_id`, not its record ID. Statuses: `-2` pending, `-1` declined, `0` snoozed (needs `snoozed_till`), `1` accepted, `2` duplicate (needs `duplicate_to`, the canonical work item's UUID). Reread to verify the decision and the resulting work item.
 
 ## Planning destinations
 

@@ -70,6 +70,7 @@ def test_release_archives_install_or_launch_from_extracted_files(tmp_path, monke
                 "comment",
                 "relation",
                 "module",
+                "intake",
                 "raw",
             }
             continue
