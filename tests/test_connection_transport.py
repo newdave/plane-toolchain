@@ -99,7 +99,8 @@ def test_connection_refuses_redirects_explicitly(monkeypatch):
     run_call()
     http = transport.seen["http"]
     assert http["follow_redirects"] is False
-    assert http["event_hooks"] == {"response": [conn.refuse_redirect]}
+    hooks = http["event_hooks"]["response"]
+    assert hooks[0] is conn.refuse_redirect and isinstance(hooks[1], conn.Throttle)
 
 
 @pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
@@ -256,3 +257,68 @@ def test_unrecognized_page_error_remains_sanitized():
     with pytest.raises(conn.ToolError) as caught:
         conn.decode(error, page_write=True)
     assert str(caught.value) == "Plane MCP tool failed; remote outcome must be checked"
+
+
+def hosted(monkeypatch, throttled, *, retry_after="7"):
+    """Run the real MCP client against a mock endpoint that answers 429 to ``throttled``."""
+    real = conn.httpx2.AsyncClient
+
+    def handler(request):
+        if request.method != "POST":
+            return conn.httpx2.Response(405)
+        message = json.loads(request.content)
+        method = message.get("method")
+        if method == throttled:
+            headers = {} if retry_after is None else {"Retry-After": retry_after}
+            return conn.httpx2.Response(429, headers=headers, text="slow down key=secret")
+        if "id" not in message:
+            return conn.httpx2.Response(202)
+        answers = {
+            "initialize": {
+                "protocolVersion": message.get("params", {}).get("protocolVersion"),
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": "mock", "version": "1"},
+            },
+            "tools/list": {"tools": [{"name": "workitem", "inputSchema": {"type": "object"}}]},
+            "tools/call": {"content": [{"type": "text", "text": "{}"}], "isError": False},
+        }
+        reply = {"jsonrpc": "2.0", "id": message["id"], "result": answers[method]}
+        return conn.httpx2.Response(200, json=reply)
+
+    monkeypatch.setattr(
+        conn.httpx2,
+        "AsyncClient",
+        lambda **kw: real(transport=conn.httpx2.MockTransport(handler), **kw),
+    )
+
+
+@pytest.mark.parametrize("throttled", ["tools/call", "tools/list", "initialize"])
+def test_an_endpoint_429_is_reported_as_a_rate_limit_with_its_wait(monkeypatch, throttled):
+    hosted(monkeypatch, throttled)
+    with pytest.raises(BaseException) as caught:
+        run_call()
+    found = [e for e in conn_leaves(caught.value) if isinstance(e, conn.RateLimited)]
+    assert found and found[0].retry_after == 7
+    assert str(found[0]).startswith("Plane rate limit exceeded (HTTP 429): wait 7 seconds")
+    assert "secret" not in str(found[0])
+
+
+@pytest.mark.parametrize("value", [None, "Wed, 21 Oct 2026 07:28:00 GMT", "-3"])
+def test_an_endpoint_429_without_a_usable_wait_names_no_number(monkeypatch, value):
+    hosted(monkeypatch, "tools/call", retry_after=value)
+    with pytest.raises(BaseException) as caught:
+        run_call()
+    found = [e for e in conn_leaves(caught.value) if isinstance(e, conn.RateLimited)]
+    assert found and found[0].retry_after is None
+    assert str(found[0]).startswith("Plane rate limit exceeded (HTTP 429): wait before retrying")
+
+
+def test_a_successful_endpoint_call_is_not_mistaken_for_a_rate_limit(monkeypatch):
+    hosted(monkeypatch, "none")
+    assert run_call() == {}
+
+
+def conn_leaves(error):
+    if isinstance(error, BaseExceptionGroup):
+        return [leaf for inner in error.exceptions for leaf in conn_leaves(inner)]
+    return [error]

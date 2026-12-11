@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 
 import httpx2
 from plane_toolchain import github_evidence as ge
-from plane_toolchain.connection import StatusError, ToolError, connection
+from plane_toolchain.connection import RateLimited, StatusError, ToolError, connection
 
 
 class Failure(Exception):
@@ -309,6 +309,8 @@ def _status(error: BaseException) -> int | None:
 
 def _retry_after(error: BaseException) -> float | None:
     error = _leaf(error)
+    if isinstance(error, RateLimited) and error.retry_after is not None:
+        return float(error.retry_after)
     value = getattr(getattr(error, "response", None), "headers", {}).get("Retry-After")
     if value is None:
         found = re.search(r"retry-after\W+(\d+(?:\.\d+)?)", str(error), re.I)

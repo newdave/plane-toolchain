@@ -288,6 +288,18 @@ def test_retrying_backoff_retry_after_and_limits():
     run(cli.retrying(throttled, sleep=sleep)("workitem", {"action": "list"}))
     assert sleeps == [7, 30]
 
+    from plane_toolchain.connection import RateLimited
+
+    sleeps.clear()
+    limits = [RateLimited(5)]
+
+    async def limited(name, arguments):
+        if limits:
+            raise limits.pop(0)
+
+    run(cli.retrying(limited, sleep=sleep)("workitem", {"action": "list"}))
+    assert sleeps == [5]
+
     async def missing(name, arguments):
         raise RuntimeError("404")
 

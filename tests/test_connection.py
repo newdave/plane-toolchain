@@ -71,19 +71,30 @@ def test_unrecognised_error_keeps_generic_message():
     assert not isinstance(caught.value, AccessError)
 
 
+def test_hosted_5xx_text_is_classified_with_a_fixed_message():
+    with pytest.raises(ServerError) as caught:
+        decode(_error("HTTP 503: upstream secret detail"))
+    assert caught.value.status == 503
+    assert str(caught.value) == "Plane MCP tool failed (HTTP 503); remote outcome must be checked"
+
+
 @pytest.mark.parametrize(
-    "text,kind,status",
+    "text,wait",
     [
-        ("HTTP 429: Too Many Requests: key=secret", RateLimited, 429),
-        ("HTTP 503: upstream secret detail", ServerError, 503),
+        ("HTTP 429: Too Many Requests: key=secret", None),
+        ("HTTP 429: Retry-After: 12 key=secret", 12),
+        ("HTTP 429: Request was throttled. Expected available in 30 seconds.", 30),
+        ("HTTP 429: retry-after=99999 secret", 3600),
     ],
 )
-def test_hosted_status_text_is_classified_with_a_fixed_message(text, kind, status):
-    with pytest.raises(kind) as caught:
+def test_hosted_rate_limit_names_the_limit_and_only_a_parsed_wait(text, wait):
+    with pytest.raises(RateLimited) as caught:
         decode(_error(text))
-    assert caught.value.status == status
+    assert caught.value.status == 429 and caught.value.retry_after == wait
+    shown = "wait" if wait is None else f"wait {wait} seconds"
     assert str(caught.value) == (
-        f"Plane MCP tool failed (HTTP {status}); remote outcome must be checked"
+        f"Plane rate limit exceeded (HTTP 429): {shown} before retrying; "
+        "a read can be repeated, but check the remote state before repeating a write"
     )
     assert "secret" not in str(caught.value)
 
