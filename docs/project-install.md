@@ -38,31 +38,7 @@ The key is exported only to the process the shim starts. It is never printed, wr
 
 ## Migrating from the hosted OAuth install
 
-Earlier installs registered the hosted server at `https://mcp.plane.so/http/mcp` and installed a long skill. To move one, run `revert` and then `apply` again. Revert still recognises the hosted entry, the long skill and the earlier shim and AGENTS.md block, so it restores the project's files exactly. Apply reports a hosted-era installation as outdated until you do. Then store the key and restart the client.
-
-## What a consumer machine needs
-
-The installed `plane` MCP entry runs `bash .plane/plane.sh mcp`, which starts the toolchain's local stdio facade with `uv run --locked python -m plane_toolchain.facade` from the toolchain directory. The machine needs:
-
-- Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
-- The plane-toolchain directory. Apply and update deploy a copy into `${XDG_DATA_HOME:-$HOME/.local/share}`, and the shim finds it there unless `PLANE_TOOLCHAIN` names another one. See [Toolchain location](#toolchain-location).
-- A Plane API key, supplied as `PLANE_API_KEY` in the environment of the process that starts Plane: the MCP client's `env` setting, CI secrets, a container runtime or `sops exec-env`. The shim never stores it, and no shell profile edit is needed.
-
-mise is not required. The skill's shell form is `bash .plane/plane.sh cli <group> <action>`.
-
-When `apply` runs with a terminal and no key resolves yet, it asks once for the key (hidden input, Enter to skip). With `sops` installed and an age key (it can create one with `age-keygen` after a y/N question, at `${XDG_CONFIG_HOME:-$HOME/.config}/sops/age/keys.txt`), it encrypts `PLANE_API_KEY` into `config/plane.enc.env` with mode 0600, verifies it decrypts, and prints only `Saved encrypted key to config/plane.enc.env`. The key never appears in a plaintext file, an argument or output. Without sops it says so and skips; it never falls back to plaintext. Without a terminal, or with `--no-key-prompt`, it never asks. Revert removes the file only if apply created it.
-
-`mcp` and `cli` find `PLANE_API_KEY` at launch in this order:
-
-1. The environment, used unchanged.
-2. A sops-encrypted file, when `sops` is on the path. The age key is `SOPS_AGE_KEY` or `SOPS_AGE_KEY_FILE` if set; otherwise the first existing of `${XDG_CONFIG_HOME:-$HOME/.config}/sops/age/keys.txt` and `$HOME/Library/Application Support/sops/age/keys.txt`. Candidate files, first one that decrypts and holds `PLANE_API_KEY` wins: `config/plane.enc.env` and `.plane/plane.enc.env` in the project, the same two in the main checkout when the project is a linked worktree, then `${XDG_CONFIG_HOME:-$HOME/.config}/plane-toolchain/plane.enc.env`, which is shared across projects. The shim gives the age key to `sops` alone and removes `SOPS_AGE_KEY` and `SOPS_AGE_KEY_FILE` from the environment before it starts the facade or the CLI, so the toolchain process never learns where the private age key is.
-3. Otherwise they stop with one error naming `PLANE_API_KEY` and the paths tried.
-
-The key is exported only to the process the shim starts. It is never printed, written to disk or passed as an argument. With Plane disabled, the facade starts without a key and lists its tools.
-
-## Migrating from the hosted OAuth install
-
-Earlier installs registered the hosted server at `https://mcp.plane.so/http/mcp` and installed a long skill. To move one, run `revert` and then `apply` again. Revert still recognises the hosted entry, the long skill and the earlier shim and AGENTS.md block, so it restores the project's files exactly. Apply reports a hosted-era installation as outdated until you do. Then store the key and restart the client.
+Earlier installs registered the hosted server at `https://mcp.plane.so/http/mcp` and installed a long skill. To move one, run `update`, which replaces the hosted entry in `.mcp.json` and `.codex/config.toml` with the local facade and refreshes the skill, the shim and the AGENTS.md block, provided you have not edited them. Apply reports a hosted-era installation as outdated, with one warning for each hosted entry that tells you to run `update`. If you have edited a managed file so that it no longer matches any version this installer wrote, `update` leaves it unchanged and says so; restore the installed text or remove your edits, or run `revert` and then `apply` again. Revert still recognises the hosted entry, the long skill and the earlier shim and AGENTS.md block, so it restores the project's files exactly. Then store the key and restart the client.
 
 ## Selecting self-hosted Plane
 
@@ -196,7 +172,7 @@ The step uses the same hosted MCP connection and key handling as the Plane facad
 
 The step lists the project's labels through the hosted `label` tool and creates `awaiting-decision` (colour `#EF4444`) only if no label of that name exists. Before it writes, it checks that the hosted tool advertises a `create` action. It then rereads the list to verify the label and records the label id under `label` in `.plane/install.json`. Repeating it creates nothing. A same-named label with a different colour or description is reported and left unchanged, with nothing recorded.
 
-Revert never deletes the label, because work items may still use it. It drops the receipt, including the label id, and the rule from the `AGENTS.md` block. Installations made before this rule existed keep their older block unchanged: revert still restores them exactly, and repeating apply or running the label step reports the block as outdated. To get the current block, revert and apply again.
+Revert never deletes the label, because work items may still use it. It drops the receipt, including the label id, and the rule from the `AGENTS.md` block. Installations made before this rule existed keep their older block unchanged: revert still restores them exactly, and repeating apply or running the label step reports the block as outdated. To get the current block, run `update`.
 
 ## Connection values
 
