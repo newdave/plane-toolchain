@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .constants import (
+    KNOWN_SELFHOSTED_SKILL_SHA256,
     KNOWN_SKILL_SHA256,
     SELFHOSTED_SKILL,
     SELFHOSTED_SKILL_PATHS,
@@ -188,7 +189,10 @@ def installation_kinds(receipt, force=False):
     return {
         **base,
         "skill-selfhosted": insert_file(
-            SELFHOSTED_SKILL, also=(SELFHOSTED_SKILL.replace("\n", "\r\n"),), force=force
+            SELFHOSTED_SKILL,
+            also=(SELFHOSTED_SKILL.replace("\n", "\r\n"),),
+            digests=KNOWN_SELFHOSTED_SKILL_SHA256,
+            force=force,
         ),
     }
 
