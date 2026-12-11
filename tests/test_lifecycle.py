@@ -196,11 +196,68 @@ def test_finish_sets_today_reports_previous_date_and_only_moves_state_when_reque
     )
 
 
-def test_missing_written_field_is_not_verified():
+def workitem_actions(host):
+    return [a["action"] for n, a in host.calls if n == "workitem"]
+
+
+def test_missing_written_field_is_proved_by_one_limited_readback():
     host = Hosted()
     host.omit = "state"
+    run(lifecycle.LifecycleSession(host.call).start(PROJECT, TASK))
+    assert workitem_actions(host) == ["retrieve", "update", "retrieve"]
+    assert host.calls[-1][1]["fields"] == "state,start_date"
+
+
+def test_null_written_field_is_proved_by_readback_and_mismatch_is_refused():
+    host = Hosted()
+
+    async def call(name, args):
+        result = await host.call(name, args)
+        if args["action"] == "update":
+            result["state"] = None
+        return result
+
+    run(lifecycle.LifecycleSession(call).start(PROJECT, TASK))
+    assert workitem_actions(host) == ["retrieve", "update", "retrieve"]
+
+    lying_host = Hosted()
+
+    async def lying(name, args):
+        result = await lying_host.call(name, args)
+        if args["action"] == "update":
+            result["state"] = None
+            lying_host.item["state"] = "backlog"
+        return result
+
     with pytest.raises(ReadbackError):
-        run(lifecycle.LifecycleSession(host.call).start(PROJECT, TASK))
+        run(lifecycle.LifecycleSession(lying).finish(PROJECT, TASK, done=True))
+
+
+def test_complete_matching_response_needs_no_readback_and_wrong_value_is_refused():
+    host = Hosted()
+    run(lifecycle.LifecycleSession(host.call).start(PROJECT, TASK))
+    assert workitem_actions(host) == ["retrieve", "update"]
+
+    async def wrong(name, args):
+        result = await host.call(name, args)
+        if args["action"] == "update":
+            result["start_date"] = "2000-01-01"
+        return result
+
+    wrong_host = Hosted()
+    host = wrong_host
+    with pytest.raises(ReadbackError):
+        run(lifecycle.LifecycleSession(wrong).start(PROJECT, TASK))
+
+
+def test_comparison_normalises_nested_state_labels_and_timestamps():
+    compare = lifecycle.LifecycleSession.compare
+    result = {"state": {"id": "x"}, "target_date": "2026-12-05T00:00:00Z", "labels": [{"id": "a"}]}
+    changes = {"state": "x", "target_date": "2026-12-05", "labels": ["a"]}
+    assert compare(result, changes) is True
+    assert compare({**result, "labels": [{"id": "b"}]}, changes) is False
+    assert compare({**result, "state": {"id": None}}, changes) is False
+    assert compare({**result, "state": None}, changes) is None
 
 
 def test_state_name_match_group_fallback_and_ambiguity():

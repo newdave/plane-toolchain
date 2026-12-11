@@ -28,6 +28,15 @@ def labels(item):
     return {identifier(value) for value in item.get("labels") or []}
 
 
+def normal(field, value):
+    """Reduce a stored or requested field to a comparable form."""
+    if field == "labels":
+        return {identifier(item) for item in value}
+    if field in ("start_date", "target_date"):
+        return str(value)[:10]
+    return identifier(value)
+
+
 class LifecycleSession:
     """One hosted session, with project state and label catalogues remembered."""
 
@@ -83,16 +92,34 @@ class LifecycleSession:
         return {"project_id": actual, "workitem_id": workitem}, item
 
     async def update(self, ids, changes):
+        """Write the changes, then prove every changed field from the stored work item.
+
+        The hosted update response may omit a field or hold null for it, so it is
+        accepted only when each changed field is present and equal. Otherwise one
+        retrieve limited to the changed fields decides. A differing value is an error.
+        """
         result = await self.call("workitem", {"action": "update", **ids, **changes})
-        if result is None:
+        verdict = self.compare(result, changes)
+        if verdict is None:
             result = await self.call(
                 "workitem", {"action": "retrieve", **ids, "fields": ",".join(changes)}
             )
-        if not isinstance(result, dict):
+            verdict = self.compare(result, changes)
+        if verdict is not True:
             raise ReadbackError
-        for field, value in changes.items():
-            if field not in result or identifier(result[field]) != value:
-                raise ReadbackError
+
+    @staticmethod
+    def compare(result, changes):
+        """Return True when all fields match, False on a mismatch, None when unproven."""
+        if not isinstance(result, dict):
+            return None
+        unproven = False
+        for field, wanted in changes.items():
+            if result.get(field) is None:
+                unproven = True
+            elif normal(field, result[field]) != normal(field, wanted):
+                return False
+        return None if unproven else True
 
     async def comment(self, ids, action, html, snapshot, reuse_existing=False):
         # A snapshot identifies a new occurrence. A pending label or completed state
