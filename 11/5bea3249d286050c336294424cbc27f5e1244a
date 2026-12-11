@@ -1,9 +1,17 @@
 scripts/plane_install/constants.py
   s_ff4516d6d8d7a6::t_79a5f9e3614f75 85,87
+  s_ff4516d6d8d7a6::t_384baa18c0c876 84,86
 tests/fixtures/plane-tasks-SKILL.md.v9
   s_ff4516d6d8d7a6::t_79a5f9e3614f75 1-16,19-20,21-52,53-58
 tests/test_project_install.py
   s_ff4516d6d8d7a6::t_79a5f9e3614f75 692
+  s_ff4516d6d8d7a6::t_384baa18c0c876 695
+tests/test_project_update.py
+  s_ff4516d6d8d7a6::t_384baa18c0c876 16
+tests/fixtures/plane-tasks-SKILL.md.v12
+  s_ff4516d6d8d7a6::t_384baa18c0c876 1-72
+tests/fixtures/plane-tasks-skill-releases.json
+  s_ff4516d6d8d7a6::t_384baa18c0c876 82-88
 ---
 {
   "schema_version": "authorship/3.0.0",
