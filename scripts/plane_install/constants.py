@@ -62,6 +62,10 @@ SKILL_PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-task
 # changes, keep the outgoing template here (both forms) with a fixture under tests/fixtures;
 # the test checks the set equals exactly the digests of the fixture forms.
 KNOWN_SKILL_SHA256 = {
+    # Short facade skill before the no-facade economy section (PTC-263), LF.
+    "a4cc16116d4746f11026155daeaa3933ef9356857a17fd4768cda5a80852661e",
+    # Short facade skill before the no-facade economy section, CRLF.
+    "bb76973de0eba0e7c212c32a02bc688ee0280ff64feee328c03cc9f0192ae963",
     # Long hosted-MCP skill (PTC-198), LF.
     "83fa94ade7f0665f8d849179a9b823c173e69a38cdda475529c2658b93c089ac",
     # Long hosted-MCP skill, CRLF.
