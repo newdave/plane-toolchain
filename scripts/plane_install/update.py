@@ -47,6 +47,17 @@ KNOWN_SKILLS = {
 }
 
 
+def is_hosted_entry(kind, text):
+    """Whether an MCP registration still holds the earlier hosted OAuth entry, which update
+    replaces with the local facade."""
+    if kind == "mcp-json":
+        try:
+            return load(text).get("mcpServers", {}).get("plane") == HOSTED_MCP_ENTRY
+        except (ValueError, AttributeError):
+            return False
+    return kind == "codex-toml" and HOSTED_CODEX_BLOCK in text
+
+
 def outdated(target, receipt):
     """Notes on an intact install that predates the current files; never rewrite anything."""
     notes = []
@@ -64,16 +75,6 @@ def outdated(target, receipt):
                 f"{rel}: Plane block predates the local facade and its write-verification rule. "
                 "Run update to get the current block."
             )
-        elif entry["kind"] == "block" and BLOCK not in text and HOSTED_BLOCK in text:
-            notes.append(
-                f"{rel}: Plane block predates the local facade and its write-verification rule. "
-                "Revert, then apply again to get the current block."
-            )
-        elif entry["kind"] == "block" and BLOCK not in text and HOSTED_BLOCK in text:
-            notes.append(
-                f"{rel}: Plane block predates the local facade and its write-verification rule. "
-                "Revert, then apply again to get the current block."
-            )
         elif entry["kind"] == "block" and BLOCK not in text and PRE_CONFIG_BLOCK in text:
             notes.append(
                 f"{rel}: Plane block still names .plane/ for local values (now config/). "
@@ -86,44 +87,10 @@ def outdated(target, receipt):
             notes.append(
                 f"{rel}: skill is not the current version. Run update to update this installation."
             )
-        hosted = False
-        if entry["kind"] == "mcp-json":
-            try:
-                hosted = load(text).get("mcpServers", {}).get("plane") == HOSTED_MCP_ENTRY
-            except (ValueError, AttributeError):
-                pass
-        elif entry["kind"] == "codex-toml":
-            hosted = HOSTED_CODEX_BLOCK in text
-        if hosted:
+        if is_hosted_entry(entry["kind"], text):
             notes.append(
                 f"{rel}: plane entry is the hosted OAuth server, not the local facade. "
                 "Run update to update this installation."
-            )
-        hosted = False
-        if entry["kind"] == "mcp-json":
-            try:
-                hosted = load(text).get("mcpServers", {}).get("plane") == HOSTED_MCP_ENTRY
-            except (ValueError, AttributeError):
-                pass
-        elif entry["kind"] == "codex-toml":
-            hosted = HOSTED_CODEX_BLOCK in text
-        if hosted:
-            notes.append(
-                f"{rel}: plane entry is the hosted OAuth server, not the local facade. "
-                "Revert, then apply again to update this installation."
-            )
-        hosted = False
-        if entry["kind"] == "mcp-json":
-            try:
-                hosted = load(text).get("mcpServers", {}).get("plane") == HOSTED_MCP_ENTRY
-            except (ValueError, AttributeError):
-                pass
-        elif entry["kind"] == "codex-toml":
-            hosted = HOSTED_CODEX_BLOCK in text
-        if hosted:
-            notes.append(
-                f"{rel}: plane entry is the hosted OAuth server, not the local facade. "
-                "Revert, then apply again to update this installation."
             )
         if entry["kind"] == "shim" and text != SHIM:
             if shim_digest(text) in SHIM_DIGESTS:

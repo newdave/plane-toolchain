@@ -1528,7 +1528,11 @@ def test_hosted_install_is_reported_outdated_and_reverts_cleanly(tmp_path, capsy
     capsys.readouterr()
     apply(tmp_path)
     out = capsys.readouterr().out
-    assert "hosted OAuth server" in out
+    hosted = [line for line in out.splitlines() if "hosted OAuth server" in line]
+    assert len(hosted) == 2  # one per affected entry, not one per branch
+    assert sorted(line.split(":")[0] for line in hosted) == [".codex/config.toml", ".mcp.json"]
+    assert all("Run update to update this installation." in line for line in hosted)
+    assert "Revert, then apply" not in out
     assert "skill is not the current version" in out
     assert "write-verification rule" in out
     revert(tmp_path)
