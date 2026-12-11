@@ -96,6 +96,10 @@ KNOWN_SKILL_SHA256 = {
     "b910099920b991f750649e55658c938facb1e4af926911f383db58e6457a101c",
     # Skill released in v0.14.0, CRLF.
     "d4d60645073680ca901e1b7834281d17c3fc581c4c52c1904883fe4065c917f1",
+    # Skill released in v0.15.0 (before repair gained whitespace and bulk modes, PTC-307), LF.
+    "0c0b85219e4b71e8042f32cba29fa2df3df8fc10d35485b1706bc08d061eb9a7",
+    # Skill released in v0.15.0, CRLF.
+    "b27db162a102b0905e0510444558902927a7f162b9cb10438069bdd8825e70ac",
     # Long hosted-MCP skill (PTC-198), LF.
     "83fa94ade7f0665f8d849179a9b823c173e69a38cdda475529c2658b93c089ac",
     # Long hosted-MCP skill, CRLF.
