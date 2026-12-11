@@ -398,7 +398,7 @@ def test_comment_add_reads_file_and_confirms_response(tmp_path):
             },
         ),
     ]
-    assert json.loads(out) == created
+    assert json.loads(out) == {"id": "c1"}
 
 
 def test_comment_add_from_stdin(tmp_path, monkeypatch):
@@ -556,6 +556,39 @@ def test_page_create_empty_body_readback_exits_5(tmp_path):
     assert code == 5
 
 
+def test_comment_add_prints_only_id_and_created_at(tmp_path):
+    created = {
+        "id": "c1",
+        "comment_html": "<p>hi</p>",
+        "created_at": "2026-12-01T00:00:00Z",
+        "actor": OTHER,
+        "created_by": None,
+    }
+    fake = Fake([created])
+    code, out, _ = run(["comment", "add", OTHER, "--html", "<p>hi</p>"], fake, tmp_path)
+    assert code == 0
+    assert json.loads(out) == {"id": "c1", "created_at": "2026-12-01T00:00:00Z"}
+
+
+def test_page_list_prints_lean_rows_without_null_fields(tmp_path):
+    row = {
+        "id": PAGE,
+        "name": "Plan",
+        "access": 1,
+        "parent_id": None,
+        "archived_at": None,
+        "updated_at": "2026-12-01T00:00:00Z",
+        "description_html": None,
+        "owned_by": None,
+        "workspace": OTHER,
+    }
+    code, out, _ = run(["page", "list"], Fake([[row]]), tmp_path)
+    assert code == 0
+    assert json.loads(out) == [
+        {"id": PAGE, "name": "Plan", "access": 1, "updated_at": "2026-12-01T00:00:00Z"}
+    ]
+
+
 def test_page_list_and_show(tmp_path):
     fake = Fake([[{"id": PAGE}], {"id": PAGE}])
     assert run(["page", "list"], fake, tmp_path)[0] == 0
@@ -595,7 +628,11 @@ def test_relation_add_resolves_identifiers_and_confirms(tmp_path):
         },
     )
     assert fake.calls[3][1]["action"] == "list"
-    assert json.loads(out) == listing
+    assert json.loads(out) == {
+        "id": W1,
+        "relation_type": "blocked_by",
+        "related": [W2],
+    }
 
 
 def test_relation_add_missing_from_listing_exits_5(tmp_path):
