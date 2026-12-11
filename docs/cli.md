@@ -143,7 +143,7 @@ States resolve by case-insensitive name first, then the sole state in the matchi
 
 Every lifecycle verb accepts `--if-unchanged-since TIMESTAMP`. Read a snapshot with `task show REF --fields updated_at` and pass that exact timestamp to refuse a changed task before any write, with exit code 6. This is an optional best-effort check because Plane has no conditional write and its editor may update the timestamp while normalising HTML. Without the option the verb reads the current item and applies the transition.
 
-Lifecycle create/update responses verify the fields written. A response without an object receives one readback. Label management receives a readback because it returns no object.
+Lifecycle create/update responses verify every field written, whether state, start date or target date. A hosted response can omit a written field or hold null for it, so a returned object is not proof by itself. When the response lacks any written field or holds null for it, the toolchain makes exactly one readback limited to the written fields and compares each value, accepting state as an id or nested object and dates as date strings. A value that differs from what was written is refused as a failed readback. A response without an object also receives one readback. Label management receives a readback because it returns no object.
 
 Comments (`comment list` takes `--per-page` and `--cursor`):
 
