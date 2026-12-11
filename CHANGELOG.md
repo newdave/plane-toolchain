@@ -85,6 +85,19 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.20.0](https://github.com/newdave/plane-toolchain/compare/v0.19.0...v0.20.0) (2026-12-11)
+
+
+### Added
+
+* **facade:** add owner-gated state and label writes (PTC-311) ([#294](https://github.com/newdave/plane-toolchain/issues/294)) ([760f19d](https://github.com/newdave/plane-toolchain/commit/760f19df788a1569ff579af7bfd9288a4c60c0ed))
+* **facade:** add the intake tool with owner-gated triage verbs (PTC-310) ([#293](https://github.com/newdave/plane-toolchain/issues/293)) ([06e2a37](https://github.com/newdave/plane-toolchain/commit/06e2a3757d8f0c921439085a72673a4b42fc9a0c))
+
+
+### Fixed
+
+* **raw:** default project_id to the configured project where the action documents it (PTC-313) ([#290](https://github.com/newdave/plane-toolchain/issues/290)) ([d2d43e3](https://github.com/newdave/plane-toolchain/commit/d2d43e32c7c06892ee25c53438d041d2218fc21f))
+
 ## [0.19.0](https://github.com/newdave/plane-toolchain/compare/v0.18.0...v0.19.0) (2026-12-11)
 
 
