@@ -191,7 +191,7 @@ def validate(namespace: argparse.Namespace) -> None:
             from plane_toolchain.write_commands import markdown_html
 
             markdown_html(namespace.markdown)
-    if key == ("page", "link"):
+    if key in {("page", "link"), ("page", "attached")}:
         task_reference(namespace.task)
     if key in {("page", "show"), ("page", "link"), ("page", "patch")} and not is_uuid(
         namespace.page_id
@@ -521,15 +521,28 @@ async def page_patch(call: Call, project: str, namespace: argparse.Namespace) ->
     )
 
 
-async def attached(call: Call, ids: dict, page_id: str) -> bool:
+async def attached_pages(call: Call, ids: dict) -> list[dict]:
+    """Return the Pages attached to a work item as lean rows with the Page id and name."""
     rows = await call("page", {"action": "list_workitem_pages", **ids})
-    rows = rows if isinstance(rows, list) else []
-    return any(
-        isinstance(row, dict)
-        and isinstance(row.get("page"), dict)
-        and str(row["page"].get("id") or "").lower() == page_id
-        for row in rows
+    pages = (
+        [row.get("page") for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
     )
+    return [
+        {"id": page["id"], "name": str(page.get("name") or "").strip()}
+        for page in pages
+        if isinstance(page, dict) and page.get("id")
+    ]
+
+
+async def attached(call: Call, ids: dict, page_id: str) -> bool:
+    return any(str(row["id"]).lower() == page_id for row in await attached_pages(call, ids))
+
+
+async def page_attached(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    project_id, workitem_id = await resolve_task(
+        call, project, namespace.task, getattr(namespace, "project", None)
+    )
+    return await attached_pages(call, {"project_id": project_id, "workitem_id": workitem_id})
 
 
 async def page_link(call: Call, project: str, namespace: argparse.Namespace) -> Any:
@@ -914,6 +927,7 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("page", "create"): page_create,
     ("page", "patch"): page_patch,
     ("page", "link"): page_link,
+    ("page", "attached"): page_attached,
     ("relation", "list"): relation_list,
     ("relation", "add"): relation_add,
     ("relation", "plan"): relation_plan_run,

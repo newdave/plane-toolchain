@@ -177,6 +177,7 @@ ARGUMENTS = {
     ("page", "create"): {"name", "body", "parent_id", "access"},
     ("page", "patch"): {"page_id", "markdown", "section", "append_section"},
     ("page", "link"): {"page_id", "task"},
+    ("page", "attached"): {"task"},
     ("comment", "list"): {"ref", "per_page", "cursor", "complete"},
     ("comment", "add"): {"ref", "body"},
     ("relation", "list"): {"ref"},
@@ -453,6 +454,11 @@ class VerbSession:
             argparse.Namespace(page_id=canonical(page_id), task=task, project=explicit),
         )
 
+    async def page_attached(self, project, task, *, explicit=None):
+        return await cli_commands.page_attached(
+            self.call, project, argparse.Namespace(task=task, project=explicit)
+        )
+
     async def task_repair(
         self, project, ref=None, *, all=False, every_project=False, apply=False, explicit=None
     ):
@@ -529,6 +535,7 @@ class VerbSession:
             ("page", "create"): self.writer.page_create,
             ("page", "patch"): self.writer.page_patch,
             ("page", "link"): self.page_link,
+            ("page", "attached"): self.page_attached,
             ("comment", "list"): self.comment_list,
             ("comment", "add"): self.writer.comment_add,
             ("relation", "list"): self.relation_list,

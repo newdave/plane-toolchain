@@ -173,6 +173,7 @@ mise run plane:cli -- page patch PAGE_ID --section "Risks" --md-file risks.md
 mise run plane:cli -- page patch PAGE_ID --append-section "Rollback" --md-file -
 mise run plane:cli -- page create --name "Notes" --html "<p>Hi</p>" --public
 mise run plane:cli -- page link 00000000-0000-0000-0000-000000000001 --task PTC-12
+mise run plane:cli -- page attached PTC-12
 ```
 
 Pages are private by default. `--public` makes a Page visible to the whole project. `page create` accepts Markdown through `--md` or `--md-file` and retains its HTML options. `--parent PAGE_ID` creates a child Page. The stored create response confirms the ID, name, access, requested parent and the complete body, using the same structural comparison as `page patch`. Output contains compact identity metadata.
@@ -184,6 +185,8 @@ A patch makes one retrieve, a second retrieve just before the write, and one upd
 A failed update exits non-zero and prints the pending Markdown for recovery. The known document refusal retains its safe `HTTP 403: Forbidden: Failed to update page document` reason. Other remote error details use the transport's fixed message to protect credentials and response bodies. Failed and uncertain writes are attempted once. Inspect the Page before resubmitting the pending content. The pending Markdown travels in its own error type, so no tool error message ever contains text you supplied; the facade returns the same text to its caller when a `page patch` fails.
 
 `page link PAGE_ID --task REF` attaches a Page to a work item with the official `page` `attach_to_workitem` action. The Page must exist (a missing Page fails before any write). It reads the work item's attached Pages first (`list_workitem_pages`) and attaches nothing when the Page is already there, so rerunning is safe. It then rereads them and exits 5 if the Page is missing. It prints `created`, `page_id` and `title`. It never edits the Page and never detaches one.
+
+`page attached TASK` is read-only and lists the Pages attached to a work item, given as a UUID or an identifier such as PTC-12. It uses the official `page` `list_workitem_pages` action, the same read that `page link` performs, and prints a list of lean rows that each carry the Page `id` and `name`. A task with no attached Pages prints an empty list. Use the `id` with `page show` to read a Page.
 
 Relations:
 
