@@ -91,15 +91,30 @@ def test_measure_sums_every_page_of_a_paginated_read():
     fake = Fake()
     rows = run(measure.measure(fake.call, PROJECT, "PTC-7"))
     gate = next(r for r in rows if r["scenario"] == "gate resolution")
+    trimmed = [{"id": r["id"], "sequence_id": r["sequence_id"]} for r in fake.rows]
     pages = [
         measure.result_bytes(
-            {"results": fake.rows[:4], "next_page_results": True, "next_cursor": "c2"}
+            {"results": trimmed[:4], "next_page_results": True, "next_cursor": "c2"}
         ),
         measure.result_bytes(
-            {"results": fake.rows[4:], "next_page_results": False, "next_cursor": None}
+            {"results": trimmed[4:], "next_page_results": False, "next_cursor": None}
         ),
     ]
     assert gate["wide_bytes"] == sum(pages)
+
+
+def test_measure_records_request_counts_and_latency_for_gate_resolution():
+    fake = Fake()
+    rows = run(measure.measure(fake.call, PROJECT, "PTC-7"))
+    gate = next(r for r in rows if r["scenario"] == "gate resolution")
+    assert (gate["wide_requests"], gate["lean_requests"]) == (2, 1)
+    assert gate["wide_seconds"] >= 0 and gate["lean_seconds"] >= 0
+    lookups = [a for _, a in fake.calls if a.get("action") == "retrieve_by_identifier"]
+    assert {
+        "action": "retrieve_by_identifier",
+        "workitem_identifier": "PTC-7",
+        "fields": "id,sequence_id,project",
+    } in lookups
 
 
 def test_measure_skips_plan_section_without_pages():

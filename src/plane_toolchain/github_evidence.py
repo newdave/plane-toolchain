@@ -326,23 +326,6 @@ def aggregate(results: Mapping[str, str]) -> str:
     return "success"
 
 
-def directory_entries(rows: list[dict], identifier: str) -> dict[str, dict]:
-    """Index every work item of the project by its Plane identifier, such as ``ABC-7``.
-
-    The caller lists every row of the project, whose identifier is the prefix.
-    """
-    result = {}
-    for item in rows:
-        sequence = item.get("sequence_id")
-        if not isinstance(sequence, int) or isinstance(sequence, bool):
-            raise ValueError("Invalid task sequence number")
-        identity = f"{identifier}-{sequence}"
-        if identity in result:
-            raise ValueError("Duplicate task identity: " + identity)
-        result[identity] = item
-    return result
-
-
 def resolved_updates(
     selected: list[tuple[Update, list[str]]], tasks: dict[str, dict]
 ) -> list[tuple[str, str, str]]:

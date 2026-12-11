@@ -489,20 +489,6 @@ def listing(rows, size=100):
     return call, calls
 
 
-def test_directory_indexes_every_page_by_plane_identifier_and_rejects_duplicates():
-    rows = [{"id": f"id{n}", "sequence_id": n} for n in range(1, 251)]
-    call, calls = listing(rows)
-    found = asyncio.run(ge.paginated(call, "workitem", {"action": "list"}))
-    assert len(found) == 250 and len(calls) == 3
-    entries = ge.directory_entries(found, "ABC")
-    assert entries["ABC-7"]["id"] == "id7" and entries["ABC-250"]["id"] == "id250"
-    with pytest.raises(ValueError, match="Duplicate task identity: ABC-7"):
-        ge.directory_entries(found + [{"id": "again", "sequence_id": 7}], "ABC")
-    for bad in ("7", True, None):
-        with pytest.raises(ValueError, match="Invalid task sequence number"):
-            ge.directory_entries([{"id": "x", "sequence_id": bad}], "ABC")
-
-
 def test_paginated_rejects_repeated_cursor():
     async def call(name, arguments):
         return {"results": [{}], "next_page_results": True, "next_cursor": "same"}
