@@ -23,8 +23,6 @@ def wide_row(n, priority="high"):
         "name": f"Task {n}",
         "priority": priority,
         "state": "s",
-        "external_source": None,
-        "external_id": None,
         "description_html": "<p>" + "x" * 200 + "</p>",
     }
 
@@ -180,7 +178,7 @@ def test_measure_lean_calls_use_pql_fields_and_count():
             {
                 "action": "list",
                 "project_id": PROJECT,
-                "fields": "id,external_source,external_id",
+                "fields": "id,sequence_id",
                 "per_page": 100,
             },
         ),

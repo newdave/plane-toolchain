@@ -326,18 +326,17 @@ def aggregate(results: Mapping[str, str]) -> str:
     return "success"
 
 
-def directory_entries(rows: list[dict], source: str, pattern: str) -> dict[str, dict]:
-    """Index unique external task identities of one source.
+def directory_entries(rows: list[dict], identifier: str) -> dict[str, dict]:
+    """Index every work item of the project by its Plane identifier, such as ``ABC-7``.
 
-    The caller lists every row: the server's external_id filter is not trusted.
+    The caller lists every row of the project, whose identifier is the prefix.
     """
     result = {}
     for item in rows:
-        if item.get("external_source") != source:
-            continue
-        identity = item.get("external_id", "")
-        if not re.fullmatch(pattern, identity):
-            raise ValueError("Invalid task identity")
+        sequence = item.get("sequence_id")
+        if not isinstance(sequence, int) or isinstance(sequence, bool):
+            raise ValueError("Invalid task sequence number")
+        identity = f"{identifier}-{sequence}"
         if identity in result:
             raise ValueError("Duplicate task identity: " + identity)
         result[identity] = item
