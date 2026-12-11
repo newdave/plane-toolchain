@@ -470,3 +470,151 @@ def test_section_update_also_repairs_other_sections(tmp_path):
     )
     assert code == 0, err
     assert structure(fake.calls[2][1]["description_html"]) == structure(new)
+
+
+# A body Plane stored with newlines between blocks shows no empty bullets until someone opens it
+# in the editor, which then adds them. structure() cannot see this damage; repair must.
+SPACED = (
+    "<h2>Context</h2>\n<p>Why.</p>\n<h2>Scope</h2>\n<ul>\n<li><p>Change</p></li>\n</ul>\n"
+    "<h2>Acceptance</h2>\n<ul>\n<li><p>Works</p></li>\n</ul>"
+)
+
+
+def test_repair_compacts_a_body_whose_only_damage_is_whitespace(tmp_path):
+    from plane_toolchain.markdown import clean
+
+    fake = Fake(
+        [
+            {"description_html": SPACED},
+            {"description_html": SPACED},
+            {"description_html": clean(SPACED)},
+        ]
+    )
+    code, out, err = run(["task", "repair", OTHER], fake, tmp_path)
+    assert code == 0, err
+    assert [a["action"] for _, a in fake.calls] == ["retrieve", "retrieve", "update"]
+    sent = fake.calls[2][1]["description_html"]
+    assert ">\n<" not in sent and structure(sent) == structure(SPACED)
+    assert '"repaired": true' in out and '"whitespace_compacted": true' in out
+
+
+def test_repair_refuses_a_stored_body_that_still_has_whitespace(tmp_path):
+    fake = Fake([{"description_html": SPACED}] * 3)
+    code, _, _ = run(["task", "repair", OTHER], fake, tmp_path)
+    assert code != 0
+    assert [a["action"] for _, a in fake.calls] == ["retrieve", "retrieve", "update"]
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["task", "repair"],
+        ["task", "repair", OTHER, "--all"],
+        ["task", "repair", OTHER, "--apply"],
+        ["task", "repair", OTHER, "--every-project"],
+    ],
+)
+def test_repair_needs_one_task_or_a_bulk_scope(argv, tmp_path):
+    fake = Fake([])
+    code, _, err = run(argv, fake, tmp_path)
+    assert code == 2 and "--all or --every-project" in err
+    assert not fake.calls
+
+
+class Scripted:
+    """Answer hosted calls from a handler, recording each call."""
+
+    def __init__(self, handler):
+        self.handler = handler
+        self.calls = []
+
+    async def __call__(self, name, args):
+        self.calls.append((name, dict(args)))
+        result = self.handler(name, args, len(self.calls))
+        if isinstance(result, BaseException):
+            raise result
+        return result
+
+
+def bulk_tasks(project_id):
+    return {
+        "results": [
+            {"id": f"{project_id}-1", "sequence_id": 1, "description_html": SPACED},
+            {"id": f"{project_id}-2", "sequence_id": 2, "description_html": to_html(BODY)},
+            {"id": f"{project_id}-3", "sequence_id": 3, "description_html": DAMAGED},
+        ],
+        "next_page_results": False,
+    }
+
+
+def test_bulk_repair_dry_run_writes_nothing_and_names_the_tasks():
+    import asyncio
+    from plane_toolchain.verbs import VerbSession
+
+    def handler(name, args, _):
+        if name == "project":
+            return {"id": PROJECT, "identifier": "PTC"}
+        return bulk_tasks(args["project_id"])
+
+    call = Scripted(handler)
+    result = asyncio.run(VerbSession(call).execute("task", "repair", {"all": True}, PROJECT))
+    assert result == {
+        "scope": "project",
+        "applied": False,
+        "projects": 1,
+        "checked": 3,
+        "affected": ["PTC-1", "PTC-3"],
+        "repaired": 0,
+        "failed": [],
+    }
+    assert all(args["action"] in {"retrieve", "list"} for _, args in call.calls)
+
+
+def test_bulk_repair_applies_across_the_workspace_and_reports_failures():
+    import asyncio
+    from plane_toolchain.connection import RateLimited
+    from plane_toolchain.markdown import clean
+    from plane_toolchain.write_commands import WriteSession
+
+    stored = {}
+    limited = []
+
+    def handler(name, args, count):
+        if name == "project":
+            return {
+                "results": [{"id": "p1", "identifier": "AA"}, {"id": "p2", "identifier": "BB"}],
+                "next_page_results": False,
+            }
+        if args["action"] == "list":
+            return bulk_tasks(args["project_id"])
+        task = args["workitem_id"]
+        if args["action"] == "update":
+            if task == "p1-1" and not limited:
+                limited.append(count)
+                return RateLimited(retry_after=7)
+            stored[task] = args["description_html"]
+            return {"description_html": args["description_html"]}
+        if task == "p2-3":
+            # Another client edits p2-3 between repair's read and its pre-write reread.
+            reads = [a for _, a in call.calls if a.get("workitem_id") == task]
+            return {"description_html": DAMAGED if len(reads) == 1 else SPACED}
+        source = bulk_tasks(task.split("-")[0])["results"]
+        return {"description_html": next(r for r in source if r["id"] == task)["description_html"]}
+
+    call = Scripted(handler)
+    waits = []
+
+    async def sleep(seconds):
+        waits.append(seconds)
+
+    result = asyncio.run(
+        WriteSession(call, sleep=sleep).task_repair_bulk(PROJECT, every_project=True, apply=True)
+    )
+    assert result["scope"] == "workspace" and result["applied"] is True
+    assert result["projects"] == 2 and result["checked"] == 6
+    assert result["affected"] == ["AA-1", "AA-3", "BB-1", "BB-3"]
+    assert result["repaired"] == 3
+    assert [f["task"] for f in result["failed"]] == ["BB-3"]
+    assert "changed since it was read" in result["failed"][0]["error"]
+    assert waits == [7]
+    assert stored["p1-1"] == clean(SPACED) and ">\n<" not in stored["p1-1"]

@@ -152,6 +152,22 @@ def clean(html: str) -> str:
     return compact(str(soup))
 
 
+def needs_repair(html: str) -> bool:
+    """Report whether clean() would change the stored HTML.
+
+    structure() ignores whitespace, so it cannot see the newlines between blocks that Plane's
+    editor later turns into empty bullets. This compares serialised HTML instead. The stored
+    HTML is re-serialised by the same parser first, so attribute order and tag spelling do not
+    count as damage.
+    """
+    return bool(html) and clean(html) != str(BeautifulSoup(html, "html.parser"))
+
+
+def has_block_whitespace(html: str) -> bool:
+    """Report whether whitespace text sits between block elements."""
+    return bool(html) and compact(html) != str(BeautifulSoup(html, "html.parser"))
+
+
 def empty_items(html: str) -> int:
     """Count list items with no content."""
     return sum(_empty(item) for item in BeautifulSoup(html or "", "html.parser").find_all("li"))

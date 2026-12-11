@@ -11,6 +11,8 @@ This project's client registrations run `templates/project/plane.sh mcp` through
 | `module` | `list`, `show`, `create`, `update`, `add`, `remove` |
 | `raw` | One supported hosted action |
 
+`task` `repair` takes either `ref`, which repairs one task, or `all` (the project) or `every_project` (the workspace) set to `true`. The bulk forms only report the affected tasks unless `apply` is also `true`. The [CLI documentation](cli.md) describes what repair changes and how it reports.
+
 Each verb takes `action` and an `arguments` object. The descriptions returned by `tools/list` name each action's arguments. An optional `project` UUID selects an explicit project, otherwise the configured project is used. References accept task UUIDs or identifiers such as `ABC-12`. Lists retain pagination unless `complete` is explicitly `true`.
 
 This `task` call reads one task's name and priority. It changes nothing, so it is a safe way to check a new client connection.

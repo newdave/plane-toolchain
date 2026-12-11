@@ -106,9 +106,13 @@ Every HTML body the CLI sends, whether converted from Markdown or given with `--
 
 ```sh
 mise run plane:cli -- task repair PTC-12
+mise run plane:cli -- task repair --all
+mise run plane:cli -- task repair --every-project --apply
 ```
 
-`task repair` removes the empty list items and empty paragraphs from a task description that was damaged in this way. It writes nothing when the description has none, and otherwise applies the same changed-since-read guard and response check as `task update --section`. The result reports whether the task was repaired and how many empty list items were removed.
+`task repair` cleans one task description that was damaged in this way. It removes empty list items and empty paragraphs, and it also removes whitespace between block elements. A description with only that whitespace shows no empty bullets yet, but the editor adds them as soon as someone opens the task, so `repair` treats it as damaged too. The command writes nothing when the description needs no change. Otherwise it applies the same changed-since-read guard and response check as `task update --section`, and it also checks that the stored description has no whitespace left between blocks. The result reports whether the task was repaired, how many empty list items were removed, and whether whitespace was removed.
+
+`task repair --all` checks every task in the project, and `task repair --every-project` checks every task in every project in the workspace. Both are dry runs by default: they read every task, write nothing, and list the identifiers of the tasks that need repair. Add `--apply` to repair those tasks. Each task is read again before it is written, so a task that was repaired or edited in the meantime is handled correctly. When Plane reports its rate limit, the command waits for the time Plane names, or a growing interval when Plane names none, and then tries again. A task that still fails, for example because someone changed it while the command was running, is listed under `failed` with the reason, and the command continues with the next task. The result gives the number of projects and tasks checked, the affected task identifiers, the number repaired and the failures. Bulk repair checks many tasks, so it can take several minutes on a large workspace, and it shares the API key's rate limit with every other client that uses the key.
 
 `comment add` accepts the same Markdown options and confirms its ID and comparable body from the create response. It prints only the new comment's `id` and `created_at`, not the whole stored comment. Its HTML options retain their meaning. `task update --html` and `--file` continue replacing the full HTML description and verifying it through a reread.
 
