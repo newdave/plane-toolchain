@@ -1,0 +1,35 @@
+tests/test_github_evidence.py
+  s_ff4516d6d8d7a6::t_d93a5ad3effe9c 492-493,495,497-498,500-503
+  s_ff4516d6d8d7a6::t_72d684231f3780 474
+.github/actions/plane-evidence/action.yml
+  s_ff4516d6d8d7a6::t_5d924354d7e579 17
+src/plane_toolchain/github_evidence.py
+  s_ff4516d6d8d7a6::t_72a6b95899a0e8 329-330,332,336-339
+docs/github-actions.md
+  s_ff4516d6d8d7a6::t_de186234cb5f46 99-100,109,173
+src/plane_toolchain/github_evidence_cli.py
+  s_ff4516d6d8d7a6::t_72a6b95899a0e8 234,360-361,377,391,473,478-481,490
+tests/test_github_evidence_cli.py
+  s_ff4516d6d8d7a6::t_72d684231f3780 1021-1025,1031
+  s_ff4516d6d8d7a6::t_d93a5ad3effe9c 534-535,554,985,990,1001,1003-1020,1026-1030
+.github/actions/plane-pr-gate/action.yml
+  s_ff4516d6d8d7a6::t_5d924354d7e579 17
+tests/test_measure.py
+  s_ff4516d6d8d7a6::t_6a8bc12bc82a67 181
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "618e0e5cc74f9a63c594c7f615aad56193901797",
+  "prompts": {},
+  "sessions": {
+    "s_ff4516d6d8d7a6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "599fdd25-30ff-4b01-90e9-952712323440",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
