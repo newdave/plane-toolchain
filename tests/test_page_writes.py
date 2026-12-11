@@ -204,6 +204,29 @@ def test_create_parent_mismatch_fails_without_retry(tmp_path):
     assert code == 5 and len(fake.calls) == 1
 
 
+def test_create_accepts_editor_transformed_body(tmp_path):
+    fake = Fake(
+        [
+            {
+                "id": PAGE,
+                "name": "Plan",
+                "access": 1,
+                "description_html": '<ul class="x"><li><p>One</p></li></ul>',
+            }
+        ]
+    )
+    code, _, err = run(["page", "create", "--name", "Plan", "--md", "- One"], fake, tmp_path)
+    assert (code, err) == (0, "") and len(fake.calls) == 1
+
+
+def test_create_different_nonempty_body_fails_without_retry(tmp_path):
+    fake = Fake(
+        [{"id": PAGE, "name": "Plan", "access": 1, "description_html": "<p>Something else</p>"}]
+    )
+    code, _, _ = run(["page", "create", "--name", "Plan", "--md", "Body"], fake, tmp_path)
+    assert code == 5 and len(fake.calls) == 1
+
+
 def test_shared_write_session_has_page_methods_without_namespace():
     from plane_toolchain.write_commands import WriteSession
 

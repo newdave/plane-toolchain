@@ -89,3 +89,22 @@ def test_ruleset_still_requires_the_check_the_release_pr_dispatch_provides():
     rules = json.loads((ROOT / ".github/rulesets/main.json").read_text())["rules"]
     required = next(r for r in rules if r["type"] == "required_status_checks")
     assert [c["context"] for c in required["parameters"]["required_status_checks"]] == ["check"]
+
+
+def test_publish_verifies_the_tag_before_building_or_publishing():
+    steps = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())["jobs"]["publish"][
+        "steps"
+    ]
+    names = [s.get("name", "") for s in steps]
+    check = next(i for i, n in enumerate(names) if n.startswith("Require the release tag"))
+    # The tag is checked before the archives are built and before the release leaves draft.
+    assert check < names.index("Build MCP integration archives") < names.index("Publish release")
+    step = steps[check]
+    assert step["if"] == "steps.draft.outputs.id"
+    assert step["env"]["TAG"] == "${{ steps.draft.outputs.tag }}"
+    assert step["env"]["SHA"] == "${{ steps.draft.outputs.sha }}"
+    script = step["run"]
+    assert "git/ref/tags/$TAG" in script
+    # An annotated tag is followed to the commit it wraps.
+    assert "git/tags/" in script
+    assert "exit 1" in script
