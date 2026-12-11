@@ -1,0 +1,60 @@
+src/plane_toolchain/cli_commands.py
+  s_22cb7656ef3794::t_6aa71545e4520b 1255,1257-1265
+  s_22cb7656ef3794::t_9113cd9ed43a52 1243-1254,1256,1266-1275,1277-1280
+docs/facade.md
+  s_22cb7656ef3794::t_dfe84a1b18b47a 66-71
+  s_22cb7656ef3794::t_16da8daa0c01ee 7
+  s_22cb7656ef3794::t_126d698f926744 72
+tests/support_facade_host.py
+  s_22cb7656ef3794::t_52274863b71782 46-51,180-186,188-195,291-294
+src/plane_toolchain/facade.py
+  s_22cb7656ef3794::t_3fefa05d678d88 80
+tests/fixtures/hosted_descriptions.json
+  s_22cb7656ef3794::t_8f356b69af4b57 5-8
+docs/configuration.md
+  s_22cb7656ef3794::t_16da8daa0c01ee 40
+src/plane_toolchain/owner_gate.py
+  s_22cb7656ef3794::t_9113cd9ed43a52 7-8,18-19,24
+  s_22cb7656ef3794::t_9ca9573d1272fe 20-23
+docs/agent-workflow.md
+  s_22cb7656ef3794::t_b15a174504bbc7 81-82
+README.md
+  s_22cb7656ef3794::t_16da8daa0c01ee 120-121
+src/plane_toolchain/config_writes.py
+  s_22cb7656ef3794::t_6750ef21e07e55 1-185,189-253
+  s_22cb7656ef3794::t_9ca9573d1272fe 186-188
+src/plane_toolchain/verbs.py
+  s_22cb7656ef3794::t_fbd42ccc2c0c89 16,80-91,151-152,211-214,376,639-644
+tests/test_config_writes.py
+  s_22cb7656ef3794::t_743e2d45a92fb7 172-179
+  s_22cb7656ef3794::t_a15e5b6c8d8e58 55-56,233
+  s_22cb7656ef3794::t_831e2e99a9581e 1-54,57-171,180-232,234-304,308-367
+  s_22cb7656ef3794::t_9ca9573d1272fe 305-307
+tests/test_facade.py
+  s_22cb7656ef3794::t_4fb0ca02611326 225
+  s_22cb7656ef3794::t_bf0f1c2efbe468 227
+docs/cli.md
+  s_22cb7656ef3794::t_16da8daa0c01ee 3
+  s_22cb7656ef3794::t_dfe84a1b18b47a 271
+  s_22cb7656ef3794::t_da2d330b99a41c 272
+src/plane_toolchain/cli.py
+  s_22cb7656ef3794::t_9113cd9ed43a52 18,100-109,113-115,121-123
+  s_22cb7656ef3794::t_9ca9573d1272fe 110-112
+  s_22cb7656ef3794::t_6aa71545e4520b 116-120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "58fc08d5bc4c6892ec964b05f6b5fc6c5d06df5d",
+  "prompts": {},
+  "sessions": {
+    "s_22cb7656ef3794": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5811ef59-f700-444b-86e7-1efc731a300d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
