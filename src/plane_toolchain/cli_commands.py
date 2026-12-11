@@ -286,6 +286,37 @@ async def task_list(call: Call, project: str, namespace: argparse.Namespace) -> 
     )
 
 
+async def task_search(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await reader(call, namespace).task_search(project, namespace.query)
+
+
+async def task_projects(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await reader(call, namespace).projects()
+
+
+async def task_states(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await reader(call, namespace).states(project)
+
+
+async def task_labels(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await reader(call, namespace).labels(project)
+
+
+async def task_members(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await reader(call, namespace).members(project)
+
+
+async def module_task_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await reader(call, namespace).module_tasks(
+        project,
+        namespace.module_id,
+        fields=namespace.fields,
+        per_page=namespace.per_page,
+        cursor=namespace.cursor,
+        complete=namespace.complete,
+    )
+
+
 async def task_count(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     return await reader(call, namespace).task_count(
         project, pql=namespace.pql, group_by=namespace.group_by
@@ -726,7 +757,7 @@ def module_id(value: str) -> str:
 
 def validate_module(namespace: argparse.Namespace) -> None:
     """Check module arguments before any connection, so the hosted tool sees valid input."""
-    if namespace.action in {"show", "update", "add", "remove"}:
+    if namespace.action in {"show", "update", "add", "remove", "tasks"}:
         namespace.module_id = module_id(namespace.module_id)
     if namespace.action in {"add", "remove"}:
         if not namespace.tasks:
@@ -893,6 +924,7 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("module", "show"): module_show,
     ("module", "create"): module_create,
     ("module", "update"): module_update,
+    ("module", "tasks"): module_task_list,
     ("module", "add"): module_tasks,
     ("module", "remove"): module_tasks,
     ("measure", "run"): measure_run,
@@ -904,6 +936,11 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("task", "list"): task_list,
     ("task", "create"): task_create,
     ("task", "count"): task_count,
+    ("task", "search"): task_search,
+    ("task", "projects"): task_projects,
+    ("task", "states"): task_states,
+    ("task", "labels"): task_labels,
+    ("task", "members"): task_members,
     ("task", "show"): task_show,
     ("task", "update"): task_update,
     ("task", "repair"): task_repair,
