@@ -1,0 +1,24 @@
+src/plane_toolchain/measure_scenarios.py
+  s_d31135a04bd41a::t_cc69767c651cdc 633-645,647-650,660,711,813-815
+docs/cli.md
+  s_d31135a04bd41a::t_a5e16e9bafbfb3 163
+tests/test_measure_write.py
+  s_d31135a04bd41a::t_44dcdb8c9a33c1 149-168,170-176
+  s_d31135a04bd41a::t_cc69767c651cdc 169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "918d874b44a4035017ed8173e924cff01b0a7517",
+  "prompts": {},
+  "sessions": {
+    "s_d31135a04bd41a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9fef8c79-7247-49bf-9a4b-5ec193a470bc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
