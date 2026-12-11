@@ -1,0 +1,25 @@
+docs/cli.md
+  s_6f5a45e7a537bd::t_5c8cd3731e7103 146
+tests/test_lifecycle.py
+  s_6f5a45e7a537bd::t_daf47989fadd93 223-224,226-227,229,247-248
+  s_6f5a45e7a537bd::t_5c8cd3731e7103 199-203,206-222,225,228,230-231,233-246,250-260
+  s_6f5a45e7a537bd::t_f9c316b33a38cd 249
+src/plane_toolchain/lifecycle.py
+  s_6f5a45e7a537bd::t_07bccb3d0304aa 31-39,95-100,102-103,107-108,110-122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a3955248b069ed411b92a517d7477d451347fcba",
+  "prompts": {},
+  "sessions": {
+    "s_6f5a45e7a537bd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eae67cae-d06f-442b-b277-4f0993d00bc7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
