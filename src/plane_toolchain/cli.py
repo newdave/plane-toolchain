@@ -15,6 +15,7 @@ from plane_toolchain import cli_commands, owner_gate, session
 from plane_toolchain.cli_commands import ReadbackError, UsageError, PartialWriteError
 from plane_toolchain.connection import ACCESS_REFUSED, PendingWriteError, ToolError, connection
 from plane_toolchain.lifecycle import ConflictError
+from plane_toolchain.config_writes import GROUPS as STATE_GROUPS
 from plane_toolchain.ids import RELATION_TYPES
 from plane_toolchain.intake import STATUS_CODES
 from plane_toolchain.session import ROOT
@@ -96,6 +97,30 @@ def parser() -> argparse.ArgumentParser:
         ("members", "list the project's members, without emails"),
     ):
         task.add_parser(name, parents=[common], help=text)
+    for action, subject in (("state", "state"), ("label", "label")):
+        for verb in ("create", "update"):
+            command = task.add_parser(
+                f"{action}_{verb}",
+                parents=[common],
+                help=f"{verb} a project {subject} (owner switch required)",
+            )
+            if verb == "update":
+                command.add_argument(subject, help=f"{subject} name or UUID")
+            command.add_argument("--name", default=None, required=verb == "create")
+            command.add_argument(
+                "--color", default=None, required=verb == "create" and action == "state"
+            )
+            command.add_argument("--description", default=None)
+            if action == "state":
+                command.add_argument(
+                    "--group",
+                    dest="state_group",
+                    choices=STATE_GROUPS,
+                    default=None,
+                    required=verb == "create",
+                )
+            else:
+                command.add_argument("--parent", default=None, help="parent label name or UUID")
     show = task.add_parser("show", parents=[common], help="show one task")
     show.add_argument("ref", help="task UUID or identifier such as PTC-12")
 

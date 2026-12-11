@@ -13,6 +13,7 @@ from plane_toolchain.cli_commands import UsageError
 from plane_toolchain.contract_text import action_arguments
 from plane_toolchain.connection import PendingWriteError, ToolError, connection, paginated
 from plane_toolchain.ids import RELATION_TYPES, canonical
+from plane_toolchain.config_writes import ConfigSession
 from plane_toolchain.intake import IntakeSession
 from plane_toolchain.lean_reads import ReadSession
 from plane_toolchain.lifecycle import LifecycleSession
@@ -76,8 +77,18 @@ CONTRACT = {
         "list": {"project_id", "workitem_id"},
         "create": {"project_id", "workitem_id", "workitem_ids", "relation_type"},
     },
-    "state": {"list": {"project_id", "cursor", "per_page"}},
-    "label": {"list": {"project_id", "cursor", "per_page"}},
+    "state": {
+        "list": {"project_id", "cursor", "per_page"},
+        "retrieve": {"project_id", "state_id"},
+        "create": {"project_id", "name", "color", "group", "description"},
+        "update": {"project_id", "state_id", "name", "color", "group", "description"},
+    },
+    "label": {
+        "list": {"project_id", "cursor", "per_page"},
+        "retrieve": {"project_id", "label_id"},
+        "create": {"project_id", "name", "color", "description", "parent"},
+        "update": {"project_id", "label_id", "name", "color", "description", "parent"},
+    },
     "member": {"list_project": {"project_id"}, "me": set()},
     "module": {
         "list": {"project_id", "cursor", "per_page"},
@@ -137,6 +148,8 @@ COVERED = {
     },
     "workitem_comment": {"list": "comment list", "create": "comment add"},
     "workitem_relation": {"list": "relation list", "create": "relation add"},
+    "state": {"create": "task state_create", "update": "task state_update"},
+    "label": {"create": "task label_create", "update": "task label_update"},
     "intake": {
         "list": "intake list",
         "retrieve": "intake show",
@@ -195,6 +208,10 @@ ARGUMENTS = {
         "parent",
         "clear_parent",
     },
+    ("task", "state_create"): {"name", "color", "group", "description"},
+    ("task", "state_update"): {"state", "name", "color", "group", "description"},
+    ("task", "label_create"): {"name", "color", "description", "parent"},
+    ("task", "label_update"): {"label", "name", "color", "description", "parent"},
     ("task", "me"): set(),
     ("task", "repair"): {"ref", "all", "every_project", "apply"},
     ("task", "start"): {"ref", "if_unchanged_since"},
@@ -356,6 +373,7 @@ class VerbSession:
         self.names = NameResolver(call)
         self.reader = ReadSession(call, self.names)
         self.intake = IntakeSession(call, root=root, reader=self.reader)
+        self.config = ConfigSession(call, self.names, root=root)
         self.writer = WriteSession(call)
         self.lifecycle = LifecycleSession(call, self.names)
         self.listing = None
@@ -618,6 +636,12 @@ class VerbSession:
             ("relation", "add"): self.relation_add,
             ("relation", "plan"): self.relation_plan,
         }
+        routes.update(
+            {
+                ("task", action): getattr(self.config, action)
+                for action in ("state_create", "state_update", "label_create", "label_update")
+            }
+        )
         routes.update(
             {
                 ("intake", action): getattr(self.intake, action)
