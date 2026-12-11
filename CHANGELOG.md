@@ -85,6 +85,13 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.21.1](https://github.com/newdave/plane-toolchain/compare/v0.21.0...v0.21.1) (2026-12-11)
+
+
+### Fixed
+
+* **measure:** use a label other than awaiting-decision in the label_name scenarios (PTC-281) ([#296](https://github.com/newdave/plane-toolchain/issues/296)) ([ba92c84](https://github.com/newdave/plane-toolchain/commit/ba92c843fcccbab7a1a48f51721666a2a72f7509))
+
 ## [0.21.0](https://github.com/newdave/plane-toolchain/compare/v0.20.0...v0.21.0) (2026-12-11)
 
 
