@@ -145,6 +145,8 @@ KNOWN_SKILL_SHA256 = {
 # First run test_current_shim_is_line_safe and the whitespace-guard tests on that template: a
 # digest is only safe to record if `shim_is_line_safe` is True for it.
 KNOWN_SHIM_SHA256 = {
+    # Shim before mcp exported PLANE_PROJECT for the facade (PTC-304).
+    "a6efd5fcf9424532e9e07aca99bb1ce8181f8e12e6c574733a54d7d46643eaba",
     # Shim before a relative PLANE_TOOLCHAIN was resolved against its local.env (PTC-220).
     "f2c82108546e283659d8648ae7e44903a93e324db78ac3583509c71a8141658e",
     # Shim before it kept the age key variables from the toolchain (PTC-225).

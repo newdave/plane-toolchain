@@ -242,6 +242,20 @@ mcp | cli)
   mode="$1"
   shift
   if [[ "$mode" == mcp ]]; then
+    # The facade reads the project only from its environment, so export the local.env value
+    # here. An exported value wins; an empty one does not hide the file value.
+    pyok || {
+      echo "$pyneed" >&2
+      exit 1
+    }
+    project="$(env -u PLANE_PROJECT python3 "$session" project)" || {
+      echo "Plane project lookup failed; check config/local.env." >&2
+      exit 1
+    }
+    [[ -n "${PLANE_PROJECT:-}" ]] || PLANE_PROJECT="$project"
+    if [[ -n "$PLANE_PROJECT" ]]; then
+      export PLANE_PROJECT
+    fi
     run_toolchain facade
   fi
   run_toolchain cli "$@"

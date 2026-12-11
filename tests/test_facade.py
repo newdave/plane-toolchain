@@ -1102,6 +1102,47 @@ def test_module_entry_without_configuration_refuses_with_the_launcher_hint(
     assert main([]) == 0
 
 
+def test_project_only_in_a_checkout_file_does_not_start_the_facade(tmp_path, monkeypatch, capsys):
+    import plane_toolchain.facade as facade
+
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config/local.env").write_text(f"PLANE_PROJECT={PROJECT}\n")
+    env = {key: value for key, value in ENV.items() if key != "PLANE_PROJECT"}
+    monkeypatch.setattr(facade.os, "environ", env)
+    monkeypatch.setattr(facade, "FacadeCore", lambda env: FacadeCore(env=env, root=tmp_path))
+    started = []
+    monkeypatch.setattr(facade, "create_server", lambda core: started.append(core))
+    assert main([]) == 1
+    err = capsys.readouterr().err
+    assert "PLANE_PROJECT must be set in the facade's environment" in err
+    assert "plane.sh mcp" in err and KEY not in err
+    assert not started
+    # An empty value counts as missing; a disabled facade still starts without one.
+    env["PLANE_PROJECT"] = ""
+    assert main([]) == 1
+    env["PLANE_ENABLED"] = "false"
+    monkeypatch.setattr(
+        facade, "create_server", lambda core: type("S", (), {"run": lambda s: None})()
+    )
+    assert main([]) == 0
+
+
+def test_a_call_after_the_project_leaves_the_environment_is_refused_unsent(tmp_path):
+    async def go():
+        env = dict(ENV)
+        core, host, _ = unit_core(tmp_path, env=env)
+        async with core:
+            await core.execute("task", "show", {"ref": ITEM})
+            before = len(host.calls)
+            del env["PLANE_PROJECT"]
+            for group, action, arguments in (("task", "show", {"ref": ITEM}), ("raw", "x", {})):
+                with pytest.raises(ToolError, match="PLANE_PROJECT must be set"):
+                    await core.execute(group, action, arguments)
+            assert len(host.calls) == before
+
+    asyncio.run(go())
+
+
 def test_rate_note_is_added_only_to_dict_results_when_delayed_or_low(tmp_path):
     from plane_toolchain.rate_budget import USAGE
 
