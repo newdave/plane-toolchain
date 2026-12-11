@@ -252,6 +252,18 @@ def check_contract(listing):
     return result
 
 
+def null_field(value):
+    """Return the name of the first field set to null inside an update body, or None."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if item is None:
+                return str(key)
+            found = null_field(item)
+            if found:
+                return found
+    return None
+
+
 def destructive_reason(words, arguments):
     """Name why a raw call removes, hides, detaches or replaces stored data, or return None.
 
@@ -259,9 +271,16 @@ def destructive_reason(words, arguments):
     hosted tool added later is covered when it uses the same vocabulary."""
     if DESTRUCTIVE & words:
         return "action"
+    if {"transfer", "value"} & words and ("transfer" in words or "set" in words):
+        return "action"
+    if {"change", "role"} <= words:
+        return "action"
     if not isinstance(arguments, dict):
         return None
     updating = bool({"update", "set"} & words)
+    cleared = null_field(arguments) if updating else None
+    if cleared:
+        return f"null for {cleared}"
     for key, value in arguments.items():
         name = str(key)
         if name in ARCHIVE_ARGUMENTS and value is not None:
