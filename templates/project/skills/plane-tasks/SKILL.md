@@ -24,6 +24,7 @@ Bodies are Markdown both ways. The facade converts to and from Plane's HTML, inc
 - `module`: list, show, create, update, add and remove tasks. Archive and delete stay with `raw`.
 - `raw`: one hosted action that has no verb. Pass sparse fields.
 - Refs take a UUID or an identifier such as `ABC-12`.
+- `task update` takes `state` as a name or UUID; names resolve in the task's project, so skip UUID lookups.
 
 ## Task description layout
 

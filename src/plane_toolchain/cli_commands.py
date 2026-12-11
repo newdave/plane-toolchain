@@ -169,10 +169,11 @@ def validate(namespace: argparse.Namespace) -> None:
             from plane_toolchain.write_commands import markdown_html
 
             markdown_html(namespace.markdown)
-        if getattr(namespace, "state", None) and not is_uuid(namespace.state):
-            raise UsageError("--state must be a UUID")
-        if getattr(namespace, "state", None):
-            namespace.state = canonical(namespace.state)
+        state = getattr(namespace, "state", None)
+        if state is not None and not state.strip():
+            raise UsageError("--state must not be empty")
+        if state and is_uuid(state):
+            namespace.state = canonical(state)
         has_body = (
             namespace.html is not None
             or namespace.file is not None
@@ -268,7 +269,7 @@ def reader(call: Call, namespace: argparse.Namespace):
     from plane_toolchain.lean_reads import ReadSession
 
     if not hasattr(namespace, "reader"):
-        namespace.reader = ReadSession(call)
+        namespace.reader = ReadSession(call, getattr(namespace, "names", None))
     return namespace.reader
 
 
@@ -356,10 +357,16 @@ async def task_update(call: Call, project: str, namespace: argparse.Namespace) -
     project_id, workitem_id = await resolve_task(
         call, project, namespace.ref, getattr(namespace, "project", None)
     )
+    from plane_toolchain.names import NameResolver
+
     sent: dict = {}
     for field in TASK_FIELDS:
         if getattr(namespace, field) is not None:
             sent[field] = getattr(namespace, field)
+    if "state" in sent:
+        # Resolve against the task's real project, before any write.
+        names = getattr(namespace, "names", None) or NameResolver(call)
+        sent["state"] = await names.state_id(project_id, sent["state"])
     if namespace.body is not None:
         sent["description_html"] = namespace.body
     if not sent:
