@@ -85,6 +85,34 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.16.0](https://github.com/newdave/plane-toolchain/compare/v0.15.0...v0.16.0) (2026-12-11)
+
+
+### Added
+
+* **facade:** add label writes by name to task update (PTC-278) ([#279](https://github.com/newdave/plane-toolchain/issues/279)) ([b383c9e](https://github.com/newdave/plane-toolchain/commit/b383c9ed8854cb180eb1361bdd5f17136c080259))
+* **facade:** convert every HTML body to and from Markdown, including raw (PTC-286) ([#263](https://github.com/newdave/plane-toolchain/issues/263)) ([5b4ece5](https://github.com/newdave/plane-toolchain/commit/5b4ece5a6eef7a49c224b3bf2230f32abdd5a84b))
+* **facade:** require PLANE_PROJECT in the facade's environment (PTC-304) ([#264](https://github.com/newdave/plane-toolchain/issues/264)) ([7d4df90](https://github.com/newdave/plane-toolchain/commit/7d4df90ad363fe39eceb8a43b7c1591d42608105))
+* **facade:** resolve state and label names through one shared resolver (PTC-277) ([#277](https://github.com/newdave/plane-toolchain/issues/277)) ([34c0b05](https://github.com/newdave/plane-toolchain/commit/34c0b05e78ea3393f3a7fdbecda684d24517c3e7))
+* **repair:** catch whitespace-only bodies and add bulk repair (PTC-307) ([#266](https://github.com/newdave/plane-toolchain/issues/266)) ([b6e6fcc](https://github.com/newdave/plane-toolchain/commit/b6e6fcc76202e002a1c2682dbef69da593956d91))
+
+
+### Fixed
+
+* **ci:** fail on a failed check selection and test changelog changes (PTC-289) ([#269](https://github.com/newdave/plane-toolchain/issues/269)) ([bb0dba3](https://github.com/newdave/plane-toolchain/commit/bb0dba3c4de39b6a0857dce4a1066141bef422f1))
+* **connection:** confirm deletes that Plane answers with 403 after a prior read (PTC-312) ([#275](https://github.com/newdave/plane-toolchain/issues/275)) ([f378376](https://github.com/newdave/plane-toolchain/commit/f3783769ccba51ce0cb68655c7992db9c75f030a))
+* **install:** emit one actionable warning per legacy installer entry (PTC-291) ([#274](https://github.com/newdave/plane-toolchain/issues/274)) ([d095c00](https://github.com/newdave/plane-toolchain/commit/d095c00c9699862d968dcd1a8104a78124682a81))
+* **markdown:** preserve meaningful table spans in write readback (PTC-290) ([#271](https://github.com/newdave/plane-toolchain/issues/271)) ([87badbb](https://github.com/newdave/plane-toolchain/commit/87badbb2cf8cf271eba5017c4b586b6a98adee4e))
+* **page:** verify the complete body returned by Page creation (PTC-296) ([#267](https://github.com/newdave/plane-toolchain/issues/267)) ([c4661b8](https://github.com/newdave/plane-toolchain/commit/c4661b8fd6d5c78fd55cbe97e96552046afcbb4e))
+* **raw:** guard null clears, transfers, role changes and set_value (PTC-282) ([#273](https://github.com/newdave/plane-toolchain/issues/273)) ([dfb10cc](https://github.com/newdave/plane-toolchain/commit/dfb10ccd3deed67a25b883f5c1943ed390b7f54a))
+* **release:** verify the release tag before publishing archives (PTC-295) ([#272](https://github.com/newdave/plane-toolchain/issues/272)) ([0a31296](https://github.com/newdave/plane-toolchain/commit/0a312966ca1a783760c972a44e7e49afdef2553b))
+
+
+### Performance
+
+* **github:** resolve Plane references by identifier instead of scanning the project (PTC-294) ([#278](https://github.com/newdave/plane-toolchain/issues/278)) ([1a72a40](https://github.com/newdave/plane-toolchain/commit/1a72a40d30ef2f5ba3bfa16428e8957040ef7a94))
+* **markdown:** reuse one parsed document during HTML-to-Markdown conversion (PTC-292) ([#276](https://github.com/newdave/plane-toolchain/issues/276)) ([40955bf](https://github.com/newdave/plane-toolchain/commit/40955bf08f7fd2c52ca0b1d75b49b9ec1917a901))
+
 ## [0.15.0](https://github.com/newdave/plane-toolchain/compare/v0.14.0...v0.15.0) (2026-12-11)
 
 
