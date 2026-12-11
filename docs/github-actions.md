@@ -96,6 +96,8 @@ The driver retrieves the task in the configured project, verifies the target sta
 
 Two composite actions tie pull requests to Plane tasks. `plane-pr-gate` posts the `Plane task references` status from the `Plane-Tasks` field in the PR body (1 to 3 IDs). `plane-evidence` comments CI and build results on those tasks. Both write comments and a status only. They never change a task's state and never record deployed health.
 
+Each ID is the task's Plane identifier: the project's short identifier, a hyphen and the task's number, for example `PTC-12`. An ID resolves only in the project that the `project` input names, so an ID with another project's identifier fails the gate as a missing task. Tasks need no other setup.
+
 Pin each action to a full 40-character commit SHA: copy the `Pin:` line from the release notes. A tag or branch is not accepted. The actions run with your Plane key.
 
 | Input | Default | Used by | Meaning |
@@ -104,8 +106,7 @@ Pin each action to a full 40-character commit SHA: copy the `Pin:` line from the
 | `mcp-url` | none | both | Plane MCP endpoint. Required. |
 | `workspace` | none | both | Workspace slug. Required. |
 | `project` | none | both | Project UUID the references resolve in, not the short identifier such as `PTC`. Resolve it with the authenticated MCP project tool (see [configuration](configuration.md)). Required. |
-| `task-source` | none | both | Work item `external_source` that task IDs match. Required. |
-| `comment-source` | none | both | `external_source` recorded on comments. Required. |
+| `comment-source` | none | both | Name that marks the comments the action writes, so that a rerun does not post them twice. Required. |
 | `github-token` | `github.token` | both | Token for GitHub API reads and the gate's status write. |
 | `github-enterprise-host` | empty | both | Host, and port if any, of a GitHub Enterprise Server that may receive `github-token`. Empty allows only `api.github.com`. |
 | `references-field` | `Plane-Tasks` | both | PR body field that lists task IDs. |
@@ -142,7 +143,6 @@ jobs:
           mcp-url: https://mcp.plane.so/http/api-key/mcp
           workspace: example
           project: 00000000-0000-4000-8000-000000000001
-          task-source: example-github
           comment-source: example-github
 ```
 
@@ -157,7 +157,6 @@ Evidence step at the end of a same-repo CI job. It must not fail the job:
           mcp-url: https://mcp.plane.so/http/api-key/mcp
           workspace: example
           project: 00000000-0000-4000-8000-000000000001
-          task-source: example-github
           comment-source: example-github
           label: ci
           needs: ${{ toJSON(needs) }}
@@ -171,7 +170,7 @@ The gate fails closed: a Plane or transport error posts a `failure` status that 
 
 ## Record commits on Plane tasks
 
-`plane-commits.yml` comments on a Plane task each time a commit that names it reaches the default branch. Install it with the other examples, set `PLANE_TASK_SOURCE` and `PLANE_COMMENT_SOURCE` in the file to your sources, and set the variables and secret described above. The workflow also needs `PLANE_TOOLCHAIN_REF`.
+`plane-commits.yml` comments on a Plane task each time a commit that names it reaches the default branch. Install it with the other examples, set `PLANE_COMMENT_SOURCE` in the file to a name for its comments, and set the variables and secret described above. The workflow also needs `PLANE_TOOLCHAIN_REF`.
 
 Name tasks with a trailer at the end of the commit message, using the same field the pull request gate reads:
 

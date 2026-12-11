@@ -137,7 +137,6 @@ class Inputs:
     key: str = field(repr=False)
     token: str = field(repr=False)
     project: str
-    task_source: str
     comment_source: str
     refs: ge.ReferenceRules
     maintenance: ge.MaintenanceRules
@@ -232,7 +231,7 @@ def inputs(env: Mapping[str, str], mode: Literal["gate", "evidence", "commits"])
     except re.error:
         raise ValueError("PLANE_REFERENCES_PATTERN is not a valid regular expression") from None
     sources = {}
-    for name in ("PLANE_TASK_SOURCE", "PLANE_COMMENT_SOURCE"):
+    for name in ("PLANE_COMMENT_SOURCE",):
         sources[name] = env.get(name, "").strip()
         if not sources[name]:
             raise ValueError(f"{name} must not be empty")
@@ -272,7 +271,6 @@ def inputs(env: Mapping[str, str], mode: Literal["gate", "evidence", "commits"])
         key=env.get("PLANE_API_KEY", ""),
         token=env.get("GH_TOKEN", ""),
         project=env.get("PLANE_PROJECT", ""),
-        task_source=sources["PLANE_TASK_SOURCE"],
         comment_source=sources["PLANE_COMMENT_SOURCE"],
         refs=refs,
         maintenance=maintenance,
@@ -359,8 +357,8 @@ def retrying(call, *, sleep=asyncio.sleep, attempts: int = 3):
     return wrapped
 
 
-async def preflight(call, project: str) -> None:
-    """Name a 401, 403 or empty project before resolution starts."""
+async def preflight(call, project: str) -> dict:
+    """Name a 401, 403 or empty project before resolution starts, and return the project."""
 
     async def step(what: str, name: str, arguments: dict):
         try:
@@ -376,7 +374,7 @@ async def preflight(call, project: str) -> None:
             )
             raise Failure(f"Plane bot cannot {what}{detail}") from None
 
-    await step("read the project", "project", {"action": "retrieve", "project_id": project})
+    found = await step("read the project", "project", {"action": "retrieve", "project_id": project})
     data = await step(
         "list tasks",
         "workitem",
@@ -390,6 +388,7 @@ async def preflight(call, project: str) -> None:
         "workitem_comment",
         {"action": "list", "project_id": project, "workitem_id": rows[0]["id"], "per_page": 1},
     )
+    return found if isinstance(found, dict) else {}
 
 
 _SECRETS: set[str] = set()
@@ -471,12 +470,15 @@ async def _connected(connect, *, sleep=asyncio.sleep, attempts: int = 3):
 
 
 # The only work item keys gate resolution reads (github_evidence.directory_entries).
-GATE_FIELDS = ("id", "external_source", "external_id")
+GATE_FIELDS = ("id", "sequence_id")
 
 
 async def _resolve(config: Inputs, call, selected: list[tuple[ge.Update, list[str]]]):
     """Preflight, then resolve every reference before anything is written."""
-    await preflight(call, config.project)
+    project = await preflight(call, config.project)
+    identifier = project.get("identifier")
+    if not isinstance(identifier, str) or not identifier:
+        raise ValueError("Plane project has no identifier")
     rows = await ge.paginated(
         call,
         "workitem",
@@ -485,7 +487,7 @@ async def _resolve(config: Inputs, call, selected: list[tuple[ge.Update, list[st
     # Fail closed: a row without an identity key is never treated as unrelated.
     if any(not set(GATE_FIELDS) <= row.keys() for row in rows):
         raise ValueError("Plane work item list omitted required fields")
-    tasks = ge.directory_entries(rows, config.task_source, config.refs.pattern)
+    tasks = ge.directory_entries(rows, identifier)
     return ge.resolved_updates(selected, tasks)
 
 

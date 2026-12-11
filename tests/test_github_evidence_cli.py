@@ -91,7 +91,6 @@ def env(**changes):
     base = {
         "PLANE_API_KEY": KEY,
         "PLANE_PROJECT": UUID,
-        "PLANE_TASK_SOURCE": "demo",
         "PLANE_COMMENT_SOURCE": "demo-github",
         "GITHUB_REPOSITORY": "example/demo",
         "PLANE_EVIDENCE_LABEL": "ci",
@@ -532,9 +531,8 @@ class Server:
     """Stateful fake of the Plane tools the entry point uses."""
 
     def __init__(self, tasks=("ENG-1",), error=None):
-        self.rows = [
-            {"id": f"w-{name}", "external_source": "demo", "external_id": name} for name in tasks
-        ]
+        self.identifier = "ENG"
+        self.rows = [{"id": f"w-{name}", "sequence_id": int(name.split("-")[1])} for name in tasks]
         self.comments = []
         self.creates = 0
         self.connects = 0
@@ -553,7 +551,7 @@ class Server:
     async def call(self, name, arguments):
         action = arguments.get("action")
         if name == "project":
-            return {"id": arguments["project_id"]}
+            return {"id": arguments["project_id"], "identifier": self.identifier}
         if name == "workitem":
             return {"results": self.rows, "next_page_results": False}
         assert name == "workitem_comment"
@@ -984,12 +982,12 @@ def test_resolve_requests_only_gate_fields():
     _, seen = resolve_with(Server())
     # The preflight access probe (per_page=1) is not the resolution listing.
     lists = [a for name, a in seen if name == "workitem" and a.get("per_page") != 1]
-    assert lists and all(a["fields"] == "id,external_source,external_id" for a in lists)
+    assert lists and all(a["fields"] == "id,sequence_id" for a in lists)
 
 
 def test_resolve_fails_closed_on_missing_field():
     server = Server()
-    del server.rows[0]["external_id"]
+    del server.rows[0]["sequence_id"]
     with pytest.raises(ValueError, match="Plane work item list omitted required fields"):
         resolve_with(server)
 
@@ -1000,10 +998,37 @@ def test_resolve_accepts_wide_rows():
     assert resolve_with(server)[0] == []
 
 
-def test_resolve_accepts_null_identity_values():
+def test_resolve_refuses_a_row_without_a_sequence_number():
     server = Server()
-    server.rows.append({"id": "w-plain", "external_source": None, "external_id": None})
-    assert resolve_with(server)[0] == []
+    server.rows.append({"id": "w-plain", "sequence_id": None})
+    with pytest.raises(ValueError, match="Invalid task sequence number"):
+        resolve_with(server)
+
+
+def test_resolve_refuses_a_project_without_an_identifier():
+    server = Server()
+    server.identifier = ""
+    with pytest.raises(ValueError, match="Plane project has no identifier"):
+        resolve_with(server)
+
+
+def test_gate_resolves_native_identifiers_without_any_task_setup(tmp_path):
+    api, server = (
+        FakeGitHub(pr=pull_request(body="Plane-Tasks: ENG-1, ENG-12")),
+        Server(tasks=("ENG-1", "ENG-12")),
+    )
+    code, _ = gate(tmp_path, gate_event(), api, server)
+    assert code == 0 and api.states[-1] == "success"
+    assert {row["external_id"].rsplit(":", 1)[1] for row in server.comments} == {
+        "w-ENG-1",
+        "w-ENG-12",
+    }
+
+
+def test_gate_fails_a_reference_from_another_project(tmp_path):
+    api, server = FakeGitHub(pr=pull_request(body="Plane-Tasks: OPS-1")), Server()
+    code, _ = gate(tmp_path, gate_event(), api, server)
+    assert code == 1 and api.states[-1] == "failure" and not server.comments
 
 
 class CreateDown(Server):

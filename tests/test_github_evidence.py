@@ -471,7 +471,7 @@ def test_legacy_event_identity_is_verified_without_recreating_comment():
 
 
 def listing(rows, size=100):
-    """A fake workitem listing that ignores any external_id filter, in cursor pages."""
+    """A fake workitem listing in cursor pages."""
     calls = []
 
     async def call(name, arguments):
@@ -489,33 +489,18 @@ def listing(rows, size=100):
     return call, calls
 
 
-def test_directory_ignores_server_filter_and_rejects_duplicates():
-    rows = [
-        {"id": f"id{n}", "external_source": SOURCE, "external_id": f"XYZ-{n}"}
-        for n in range(1, 249)
-    ]
-    rows += [
-        {"id": "other", "external_source": "elsewhere", "external_id": "not a task id"},
-        {"id": "seven", "external_source": SOURCE, "external_id": "ABC-7"},
-    ]
+def test_directory_indexes_every_page_by_plane_identifier_and_rejects_duplicates():
+    rows = [{"id": f"id{n}", "sequence_id": n} for n in range(1, 251)]
     call, calls = listing(rows)
-    found = asyncio.run(ge.paginated(call, "workitem", {"action": "list", "external_id": "ABC-7"}))
+    found = asyncio.run(ge.paginated(call, "workitem", {"action": "list"}))
     assert len(found) == 250 and len(calls) == 3
-    entries = ge.directory_entries(found, SOURCE, ge.ReferenceRules().pattern)
-    assert entries["ABC-7"]["id"] == "seven"
-    assert "not a task id" not in entries
+    entries = ge.directory_entries(found, "ABC")
+    assert entries["ABC-7"]["id"] == "id7" and entries["ABC-250"]["id"] == "id250"
     with pytest.raises(ValueError, match="Duplicate task identity: ABC-7"):
-        ge.directory_entries(
-            found + [{"id": "again", "external_source": SOURCE, "external_id": "ABC-7"}],
-            SOURCE,
-            ge.ReferenceRules().pattern,
-        )
-    with pytest.raises(ValueError, match="Invalid task identity"):
-        ge.directory_entries(
-            [{"external_source": SOURCE, "external_id": "bad id"}],
-            SOURCE,
-            ge.ReferenceRules().pattern,
-        )
+        ge.directory_entries(found + [{"id": "again", "sequence_id": 7}], "ABC")
+    for bad in ("7", True, None):
+        with pytest.raises(ValueError, match="Invalid task sequence number"):
+            ge.directory_entries([{"id": "x", "sequence_id": bad}], "ABC")
 
 
 def test_paginated_rejects_repeated_cursor():

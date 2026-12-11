@@ -386,37 +386,18 @@ def test_edit_refuses_layout_name_at_wrong_heading_level(tmp_path):
     assert code == 2 and "level-2" in err and len(fake.calls) == 1
 
 
-def test_create_sends_and_checks_external_fields(tmp_path):
-    html = to_html(BODY)
-    item = {"id": OTHER, "name": "Task", "priority": "high", "description_html": html}
-    fake = Fake([{**item, "external_id": "g1", "external_source": "github"}])
-    code, _, err = run(
-        ["task", "create", "--name", "Task", "--priority", "high", "--md", BODY]
-        + ["--external-id", "g1", "--external-source", "github"],
-        fake,
-        tmp_path,
-    )
-    assert code == 0, err
-    sent = fake.calls[0][1]
-    assert (sent["external_id"], sent["external_source"]) == ("g1", "github")
-    bad = Fake([item])
-    code, _, _ = run(
-        ["task", "create", "--name", "Task", "--priority", "high", "--md", BODY]
-        + ["--external-id", "g1"],
-        bad,
-        tmp_path,
-    )
-    assert code == 5
-
-
-def test_update_sends_external_fields(tmp_path):
-    item = {"id": OTHER, "external_id": "g2", "external_source": "github"}
-    fake = Fake([{}, item])
-    argv = ["task", "update", OTHER, "--external-id", "g2", "--external-source", "github"]
-    code, _, err = run(argv, fake, tmp_path)
-    assert code == 0, err
-    assert fake.calls[0][1]["external_id"] == "g2"
-    assert fake.calls[0][1]["external_source"] == "github"
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["task", "create", "--name", "Task", "--priority", "high", "--md", BODY],
+        ["task", "update", OTHER],
+    ],
+)
+@pytest.mark.parametrize("option", ["--external-id", "--external-source"])
+def test_task_writes_have_no_external_id_options(tmp_path, argv, option):
+    fake = Fake([])
+    code, _, _ = run(argv + [option, "g1"], fake, tmp_path)
+    assert code == 2 and not fake.calls
 
 
 def test_section_update_refuses_a_body_changed_between_the_read_and_the_write(tmp_path):
