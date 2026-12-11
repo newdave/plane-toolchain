@@ -13,6 +13,8 @@ runtime src/plane_toolchain/*.py
 installer scripts/release-files.txt
 installer scripts/install_project.py
 installer scripts/plane_install/*.py
+installer scripts/github_examples.py
+installer examples/github/*.yml
 installer templates/project/plane.sh
 installer templates/project/AGENTS.md
 installer templates/project/AGENTS.md.pre-config

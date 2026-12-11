@@ -123,10 +123,10 @@ def sha256_text(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def insert_file(content, *, reuse=False, also=(), digests=(), digest=sha256_text):
+def insert_file(content, *, reuse=False, also=(), digests=(), digest=sha256_text, force=False):
     def insert(old):
         # Revert keeps an identical .gitignore while ignored local files remain.
-        if old is not None and not (reuse and old == content):
+        if old is not None and not force and not (reuse and old == content):
             raise ValueError("already exists; refusing overwrite")
         return content
 
