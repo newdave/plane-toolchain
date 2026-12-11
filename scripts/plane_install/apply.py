@@ -21,7 +21,13 @@ from .update import UPDATE_INTERRUPTED, outdated
 
 
 def apply(
-    target, values=None, toolchain=None, preapprove=True, platform=None, replace_toolchain=False
+    target,
+    values=None,
+    toolchain=None,
+    preapprove=True,
+    platform=None,
+    replace_toolchain=False,
+    force=False,
 ):
     target = target.resolve(strict=True)
     receipt_path = guard(target, RECEIPT)
@@ -60,7 +66,7 @@ def apply(
     print(f"Toolchain: {deploy(platform, target, replace_toolchain)}")
     if platform == "selfhosted":
         metadata = {"platform": platform}
-    kinds = installation_kinds(metadata)
+    kinds = installation_kinds(metadata, force=force)
     changes, entries = {}, {}
     if resumed is None:
         for rel, kind in plan(target, preapprove, platform):

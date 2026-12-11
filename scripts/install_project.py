@@ -8,8 +8,10 @@ Stdlib only, so an external checkout can run it with any python3 >= 3.11:
     python3 /path/to/plane-toolchain/scripts/install_project.py skills-install .
     python3 /path/to/plane-toolchain/scripts/install_project.py revert .
 
-Every change is recorded in .plane/install.json. Apply never overwrites existing
-Plane configuration; revert removes only what is still exactly as installed.
+Every change is recorded in .plane/install.json. Apply installs the project skill and the
+example GitHub Actions workflows by default, alongside the rest of the Plane integration,
+and never overwrites an existing file at any of those paths unless --force is given.
+Revert removes only what is still exactly as installed.
 """
 
 import sys

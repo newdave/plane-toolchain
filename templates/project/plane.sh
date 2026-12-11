@@ -288,8 +288,11 @@ doctor | skills)
   "2:skills install" | "2:skills uninstall" | "2:skills update")
     exec python3 "$installer" "skills-$2" "$root"
     ;;
+  "3:skills install --force")
+    exec python3 "$installer" skills-install "$root" --force
+    ;;
   esac
-  echo "Usage: .plane/plane.sh doctor [--fix] | skills install|uninstall|update" >&2
+  echo "Usage: .plane/plane.sh doctor [--fix] | skills install [--force]|uninstall|update" >&2
   exit 2
   ;;
 *)

@@ -52,8 +52,9 @@ def write_atomic(path, data):
         temporary.unlink(missing_ok=True)
 
 
-def place(destination, name, data):
-    """Create destination/name from data, never replacing an existing file."""
+def place(destination, name, data, force=False):
+    """Create destination/name from data. Refuses an existing file unless force is set, in
+    which case it is atomically replaced; a symlinked destination is always refused."""
     temporary = destination / f".{name}.tmp"
     final = destination / name
     try:
@@ -61,7 +62,11 @@ def place(destination, name, data):
         try:
             os.link(temporary, final)  # fails if final exists: no overwrite
         except FileExistsError:
-            raise ValueError("Workflow file already exists; refusing overwrite") from None
+            if not force:
+                raise ValueError("Workflow file already exists; refusing overwrite") from None
+            if final.is_symlink():
+                raise ValueError("Refusing symlinked installation paths") from None
+            os.replace(temporary, final)
         except OSError:
             raise ValueError(
                 "This filesystem does not support hard links; cannot install"
@@ -70,7 +75,7 @@ def place(destination, name, data):
         temporary.unlink(missing_ok=True)
 
 
-def install(operation, target):
+def install(operation, target, force=False):
     target = target.resolve(strict=True)
     receipt = contained(target, RECEIPT)
     destination = contained(target, WORKFLOWS)
@@ -94,10 +99,10 @@ def install(operation, target):
                 print("Workflow examples already installed")
                 return
             for name in missing:
-                place(destination, name, files[name].read_bytes())
+                place(destination, name, files[name].read_bytes(), force=force)
             print("Completed an interrupted installation; review before committing")
             return
-        if any(
+        if not force and any(
             (destination / name).exists() or (destination / name).is_symlink() for name in files
         ):
             raise ValueError("Workflow file already exists; refusing overwrite")
@@ -107,7 +112,7 @@ def install(operation, target):
         # visible and can be completed or reverted instead of leaving unrecorded files.
         write_atomic(receipt, (json.dumps(current, indent=2) + "\n").encode())
         for name, path in files.items():
-            place(destination, name, path.read_bytes())
+            place(destination, name, path.read_bytes(), force=force)
         print(f"Installed {len(files)} workflow examples; review before committing")
     elif operation == "revert":
         if not receipt.exists():
@@ -125,12 +130,22 @@ def install(operation, target):
         for name in saved:
             (destination / name).unlink(missing_ok=True)
         receipt.unlink()
+        # Best-effort: only ever removes a directory that is now empty, never one still
+        # holding something else, so a pre-existing directory is never lost either way.
+        for path in (destination, destination.parent, receipt.parent, receipt.parent.parent):
+            if path.is_dir() and not path.is_symlink() and not any(path.iterdir()):
+                try:
+                    path.rmdir()
+                except OSError:
+                    pass
         print("Removed unchanged workflow examples")
     else:
         raise ValueError("Expected apply or revert")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit("Expected apply/revert and target checkout path")
-    install(sys.argv[1], Path(sys.argv[2]))
+    argv = [arg for arg in sys.argv[1:] if arg != "--force"]
+    force = len(argv) != len(sys.argv) - 1
+    if len(argv) != 2:
+        sys.exit("Expected apply/revert, target checkout path and optionally --force")
+    install(argv[0], Path(argv[1]), force=force)

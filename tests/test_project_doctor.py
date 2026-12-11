@@ -335,6 +335,35 @@ def test_shim_dispatches_doctor_and_skills(project, home):
         assert "Usage: .plane/plane.sh doctor [--fix]" in result.stderr
 
 
+def test_shim_dispatches_skills_install_force(project, home):
+    target, _ = project
+    env = {
+        "HOME": str(home),
+        "PATH": os.environ["PATH"],
+        "XDG_DATA_HOME": os.environ["XDG_DATA_HOME"],
+    }
+    shim = str(target / ".plane/plane.sh")
+    path = target / CLAUDE_SKILL
+    subprocess.run(  # noqa: S603 - fixed local shim
+        ["bash", shim, "skills", "uninstall"],  # noqa: S607
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("mine\n")
+    result = subprocess.run(  # noqa: S603 - fixed local shim
+        ["bash", shim, "skills", "install", "--force"],  # noqa: S607
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert path.read_text() != "mine\n"
+
+
 def test_skills_rejects_an_unknown_action(project):
     target, _ = project
     with pytest.raises(ValueError, match="install, uninstall or update"):
