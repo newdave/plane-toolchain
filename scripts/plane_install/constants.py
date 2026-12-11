@@ -81,6 +81,10 @@ KNOWN_SKILL_SHA256 = {
     "a4cc16116d4746f11026155daeaa3933ef9356857a17fd4768cda5a80852661e",
     # Short facade skill before the no-facade economy section, CRLF.
     "bb76973de0eba0e7c212c32a02bc688ee0280ff64feee328c03cc9f0192ae963",
+    # Skill released in v0.14.0 (still listed external-ID task flags), LF.
+    "b910099920b991f750649e55658c938facb1e4af926911f383db58e6457a101c",
+    # Skill released in v0.14.0, CRLF.
+    "d4d60645073680ca901e1b7834281d17c3fc581c4c52c1904883fe4065c917f1",
     # Long hosted-MCP skill (PTC-198), LF.
     "83fa94ade7f0665f8d849179a9b823c173e69a38cdda475529c2658b93c089ac",
     # Long hosted-MCP skill, CRLF.

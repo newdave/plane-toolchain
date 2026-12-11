@@ -143,7 +143,7 @@ def test_task_show_resolves_lowercase_identifier(tmp_path):
             {
                 "action": "retrieve_by_identifier",
                 "workitem_identifier": "PTC-12",
-                "fields": "id,name,state,priority,external_id,external_source,project",
+                "fields": "id,name,state,priority,project",
                 "expand": "state",
             },
         )
@@ -161,7 +161,7 @@ def test_task_show_uuid_uses_default_project(tmp_path):
                 "action": "retrieve",
                 "project_id": PROJECT,
                 "workitem_id": OTHER,
-                "fields": "id,name,state,priority,external_id,external_source",
+                "fields": "id,name,state,priority",
                 "expand": "state",
             },
         )

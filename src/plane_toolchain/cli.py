@@ -90,7 +90,7 @@ def parser() -> argparse.ArgumentParser:
     show.add_argument(
         "--fields",
         default=None,
-        help="comma-separated fields to return (default id,name,state,priority,external_id,external_source)",
+        help="comma-separated fields to return (default id,name,state,priority)",
     )
     show.add_argument("--section", default=None, help="return only this description heading")
 
