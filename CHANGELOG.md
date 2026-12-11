@@ -85,6 +85,23 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.14.0](https://github.com/newdave/plane-toolchain/compare/v0.13.2...v0.14.0) (2026-12-11)
+
+
+### Added
+
+* **facade:** return lean results and compact JSON (PTC-262) ([#247](https://github.com/newdave/plane-toolchain/issues/247)) ([517c184](https://github.com/newdave/plane-toolchain/commit/517c184fccac9927e1dbc11d420ad26b9fc2cedf))
+
+
+### Fixed
+
+* **facade:** confirm module update by one retrieve when the response lacks an id (PTC-261) ([#249](https://github.com/newdave/plane-toolchain/issues/249)) ([a7b53ba](https://github.com/newdave/plane-toolchain/commit/a7b53ba22f61c6e72eb2676f397787bf4952ad06))
+
+
+### Documentation
+
+* **skill:** add economy rules for clients without the facade (PTC-263) ([#246](https://github.com/newdave/plane-toolchain/issues/246)) ([5152f29](https://github.com/newdave/plane-toolchain/commit/5152f29825636e48c3e1d11b148757df5b7c6c54))
+
 ## [0.13.2](https://github.com/newdave/plane-toolchain/compare/v0.13.1...v0.13.2) (2026-12-11)
 
 
