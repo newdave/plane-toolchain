@@ -904,3 +904,17 @@ def test_a_throttled_handshake_never_leaves_the_closed_connection_in_use():
             assert await owner.run(result) == 3
 
     asyncio.run(go())
+
+
+def test_facade_results_are_compact_json_without_indentation(tmp_path):
+    async def go():
+        core, _, _ = unit_core(tmp_path)
+        server = create_server(core)
+        async with core:
+            result = await server.call_tool("page", dict(action="list", arguments={}))
+        text = result.content[0].text
+        assert "\n" not in text
+        assert ": " not in text.split('"name"')[0]
+        assert isinstance(json.loads(text), list)
+
+    asyncio.run(go())

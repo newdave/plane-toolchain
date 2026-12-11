@@ -362,7 +362,8 @@ class VerbSession:
         }
 
     async def page_list(self, project):
-        return await paginated(self.call, "page", {"action": "list", "project_id": project})
+        rows = await paginated(self.call, "page", {"action": "list", "project_id": project})
+        return cli_commands.page_rows(rows)
 
     async def page_link(self, project, page_id, task, *, explicit=None):
         return await cli_commands.page_link(

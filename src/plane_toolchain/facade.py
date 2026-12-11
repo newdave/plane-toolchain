@@ -28,9 +28,15 @@ def create_server(core):
 
     async def invoke(group, action, arguments):
         try:
-            return await core.execute(group, action, arguments)
+            result = await core.execute(group, action, arguments)
         except (ToolError, PendingWriteError) as error:
             raise MCPToolError(str(error)) from None
+        # Compact JSON: the SDK would otherwise indent every result, and indentation costs tokens.
+        return (
+            result
+            if isinstance(result, str)
+            else json.dumps(result, separators=(",", ":"), ensure_ascii=False)
+        )
 
     @server.tool(structured_output=False)
     async def task(

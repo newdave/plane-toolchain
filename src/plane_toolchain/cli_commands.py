@@ -391,8 +391,20 @@ async def comment_add(call: Call, project: str, namespace: argparse.Namespace) -
     )
 
 
+PAGE_ROW_FIELDS = ("id", "name", "access", "parent_id", "archived_at", "updated_at")
+
+
+def page_rows(rows: list[Any]) -> list[dict]:
+    """Keep the identifying fields of each listed Page and drop null ones."""
+    return [
+        {key: row[key] for key in PAGE_ROW_FIELDS if row.get(key) is not None}
+        for row in rows
+        if isinstance(row, dict)
+    ]
+
+
 async def page_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:
-    return await paginated(call, "page", {"action": "list", "project_id": project})
+    return page_rows(await paginated(call, "page", {"action": "list", "project_id": project}))
 
 
 async def page_show(call: Call, project: str, namespace: argparse.Namespace) -> Any:
@@ -479,7 +491,8 @@ async def relation_add(call: Call, project: str, namespace: argparse.Namespace) 
         raise UsageError("Relation tasks must be distinct")
     if any(other != project_id for other, _ in resolved):
         raise UsageError("Relation tasks must be in one project")
-    return await write_relations(call, project_id, workitem_id, targets, namespace.type)
+    await write_relations(call, project_id, workitem_id, targets, namespace.type)
+    return {"id": workitem_id, "relation_type": namespace.type, "related": targets}
 
 
 async def write_relations(
