@@ -630,8 +630,24 @@ async def sc_state_name(d):
         await update_task(d, state=state)
 
 
+async def plain_label_id(d):
+    """The id of the label the label_name scenarios add; the typical agent looks it up by name."""
+    if d.profile != TYPICAL:
+        return d.ctx["plain_label"]
+    name = d.ctx["label_name"]
+    rows = await d.call(
+        "label",
+        d.hosted_args("label", "list"),
+        need=lambda r: (next(x for x in rows_of(r) if x["name"] == name)["id"],),
+    )
+    return next(x for x in rows_of(rows) if x["name"] == name)["id"]
+
+
 async def sc_label_name(d):
-    """Add the awaiting-decision label by name and remove it again."""
+    """Add an ordinary label by name and remove it again.
+
+    The facade refuses awaiting-decision by name, because it belongs to task block and unblock,
+    so setup picks another label and the scenarios are skipped when the project has none."""
     task = d.ctx["task"]
     if d.facade:
         name = d.ctx["label_name"]
@@ -641,7 +657,7 @@ async def sc_label_name(d):
     for key in ("add_label_id", "remove_label_id"):
         with d.batch():
             await lookup_task(d)
-            label = await label_id(d)
+            label = await plain_label_id(d)
         await d.call(
             "workitem",
             d.hosted_args("workitem", "manage_label", workitem_id=task, **{key: label}),
@@ -692,7 +708,7 @@ VERB_SCENARIOS = (
     ("task_me", sc_task_me, None),
     ("parent", sc_parent, ("task", "task2")),
     ("state_name", sc_state_name, "task"),
-    ("label_name", sc_label_name, "task"),
+    ("label_name", sc_label_name, ("task", "label_name")),
     ("assignee", sc_assignee, ("task", "me")),
     ("page_attached", sc_page_attached, ("task", "bigpage")),
 )
@@ -794,7 +810,9 @@ async def setup(d):
     d.ctx["state_names"] = {row["group"]: row["name"] for row in states if row.get("group")}
     labels = await catalogue(d, "label")
     d.ctx["label"] = next(row["id"] for row in labels if row.get("name") == "awaiting-decision")
-    d.ctx["label_name"] = "awaiting-decision"
+    plain = next((row for row in labels if row.get("name") != "awaiting-decision"), None)
+    if plain is not None:
+        d.ctx["plain_label"], d.ctx["label_name"] = plain["id"], plain["name"]
     name = d.name("related task")
     if d.facade:
         other = await d.call(
