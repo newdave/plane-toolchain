@@ -1,0 +1,24 @@
+scripts/plane_install/update.py
+  s_22cb7656ef3794::t_07cf363e019f28 50-60,90
+docs/project-install.md
+  s_22cb7656ef3794::t_6687289cb0002c 175
+  s_22cb7656ef3794::t_ab293383dff9b8 41
+tests/test_project_install.py
+  s_22cb7656ef3794::t_83ad635789486c 1531-1535
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "07fb151e3f74d9e6b18dc47ca84a2713b2d16bd9",
+  "prompts": {},
+  "sessions": {
+    "s_22cb7656ef3794": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5811ef59-f700-444b-86e7-1efc731a300d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
