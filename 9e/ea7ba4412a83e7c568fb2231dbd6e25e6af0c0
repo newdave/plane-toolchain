@@ -1,0 +1,79 @@
+tests/test_release_archives.py
+  s_22cb7656ef3794::t_ed8883e44e42fd 73
+tests/test_facade.py
+  s_22cb7656ef3794::t_f3df64eff52b71 208,224-225,227
+src/plane_toolchain/owner_gate.py
+  s_22cb7656ef3794::t_743dfad5091b33 15
+  s_22cb7656ef3794::t_5ffa2883a809f4 18
+  s_22cb7656ef3794::t_338ec2dcbb8940 1-14,16-17,19-51
+tests/test_intake.py
+  s_22cb7656ef3794::t_f92ca1900b1679 1-7,9-74,76-247,257-270,279-303,306-311,313-314,316-328,332-372,376-398
+  s_22cb7656ef3794::t_f1896a30cc5816 8
+  s_22cb7656ef3794::t_a47062db2f9cf2 304-305,312
+  s_22cb7656ef3794::t_facfa2c56a5cb1 424
+  s_22cb7656ef3794::t_ebde233514804c 409-413,415-423,425-430,432-436
+  s_22cb7656ef3794::t_4e96251e28c64b 399-408
+  s_22cb7656ef3794::t_e7561b7189ec25 414
+  s_22cb7656ef3794::t_7887834d1a708a 431,437-529
+  s_22cb7656ef3794::t_26b14e4eb70aa5 530-544
+  s_22cb7656ef3794::t_6b38652b4dbc27 75,248-256,271-278,315,329-331,373-375
+src/plane_toolchain/cli_commands.py
+  s_22cb7656ef3794::t_2f6b870aa447e5 134-135,1188-1242,1244-1250
+docs/configuration.md
+  s_22cb7656ef3794::t_28dbef76bcb6af 38-41
+src/plane_toolchain/settings.py
+  s_22cb7656ef3794::t_743dfad5091b33 12-15
+tests/fixtures/plane-tasks-SKILL.md.v14
+  s_22cb7656ef3794::t_951f98d60b6d14 1-75
+tests/test_project_install.py
+  s_22cb7656ef3794::t_7a01c62474f9ac 698
+docs/cli.md
+  s_22cb7656ef3794::t_28dbef76bcb6af 3,255-270,316,323
+src/plane_toolchain/facade.py
+  s_22cb7656ef3794::t_29f4c10bba0453 104-107
+  s_22cb7656ef3794::t_5f63d7ae592033 103
+src/plane_toolchain/intake.py
+  s_22cb7656ef3794::t_2c189ea599f529 1-152,154-157,161-162,166-178,181-223,230,236-240,248-270
+  s_22cb7656ef3794::t_a47062db2f9cf2 158-160
+  s_22cb7656ef3794::t_e7561b7189ec25 231-235
+  s_22cb7656ef3794::t_f778d0bdb79925 153
+  s_22cb7656ef3794::t_5ffa2883a809f4 163-165,179-180,224-229,241-247
+tests/support_facade_host.py
+  s_22cb7656ef3794::t_f3df64eff52b71 218-219,283-284,310
+docs/agent-workflow.md
+  s_22cb7656ef3794::t_28dbef76bcb6af 79
+templates/project/skills/plane-tasks/SKILL.md
+  s_22cb7656ef3794::t_facfa2c56a5cb1 53
+scripts/plane_install/constants.py
+  s_22cb7656ef3794::t_951f98d60b6d14 79-82
+src/plane_toolchain/cli.py
+  s_22cb7656ef3794::t_5ffa2883a809f4 306,328-330
+  s_22cb7656ef3794::t_f778d0bdb79925 14,19,43-44,299-305,307-327,331-334,474
+src/plane_toolchain/verbs.py
+  s_22cb7656ef3794::t_5ffa2883a809f4 249
+  s_22cb7656ef3794::t_b42ec025e6ca9b 16,21,56-62,140-145,216-222,241-248,354,358,615-620,646,709,719
+README.md
+  s_22cb7656ef3794::t_2579975b08afad 120-121,137
+docs/facade.md
+  s_22cb7656ef3794::t_28dbef76bcb6af 3,12,50-53,55-58
+  s_22cb7656ef3794::t_03fa0c9a7d832e 54
+  s_22cb7656ef3794::t_7e5c2b7881e85a 59
+tests/fixtures/plane-tasks-skill-releases.json
+  s_22cb7656ef3794::t_7a01c62474f9ac 96-105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9eea7ba4412a83e7c568fb2231dbd6e25e6af0c0",
+  "prompts": {},
+  "sessions": {
+    "s_22cb7656ef3794": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5811ef59-f700-444b-86e7-1efc731a300d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
