@@ -590,7 +590,8 @@ async def stdio_calls(env, cases, stderr, *, command=None, args=None, cwd=ROOT, 
     params = StdioServerParameters(
         command=command or sys.executable,
         args=args or ["-m", "plane_toolchain.facade"],
-        env=env,
+        # The child keeps its rate-budget state in the per-test cache, not in the user's real one.
+        env={**env, "XDG_CACHE_HOME": os.environ["XDG_CACHE_HOME"]},
         cwd=cwd,
     )
     async with stdio_client(params, errlog=stderr) as streams:
