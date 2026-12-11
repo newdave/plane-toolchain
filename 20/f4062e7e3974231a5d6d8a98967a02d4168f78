@@ -1,0 +1,79 @@
+.github/copilot-instructions.md
+  s_797dfbcdae0cd4::t_2f9478c5e812dc 1-34
+.gitignore
+  s_797dfbcdae0cd4::t_6d103f50e03491 34-39
+.hermes.md
+  s_797dfbcdae0cd4::t_275f3987fc7549 1-34
+.release-please-manifest.json
+  s_797dfbcdae0cd4::t_d0f9084de0af79 2
+AGENTS.md
+  s_797dfbcdae0cd4::t_3125883e131177 5
+CHANGELOG.md
+  s_797dfbcdae0cd4::t_1e023798970b48 88-136
+CLAUDE.md
+  s_797dfbcdae0cd4::t_510eb363d79de1 2-5
+README.md
+  s_797dfbcdae0cd4::t_3575ad8b4fe975 118-119,123,134
+docs/cli.md
+  s_797dfbcdae0cd4::t_890bab1d2242c1 3,178-192,235-236,243
+docs/configuration.md
+  s_797dfbcdae0cd4::t_eac963519e64db 53
+docs/decisions/0008-commit-evidence-on-default-branch-push.md
+  s_797dfbcdae0cd4::t_62edd360864ebe 1-58
+docs/facade.md
+  s_797dfbcdae0cd4::t_7780a27dbdeddd 3,11,43-44,47
+docs/github-actions.md
+  s_797dfbcdae0cd4::t_4f4fa39e2dc507 10,130,166-169,172-196
+examples/github/plane-commits.yml
+  s_797dfbcdae0cd4::t_a569938d50bb12 1-51
+pyproject.toml
+  s_797dfbcdae0cd4::t_7ff3a49fa358ee 7
+src/plane_toolchain/cli.py
+  s_797dfbcdae0cd4::t_8219ea250525cd 208-234
+src/plane_toolchain/cli_commands.py
+  s_797dfbcdae0cd4::t_18fe171fa1d178 6,123-124,559-714,716-721
+src/plane_toolchain/facade.py
+  s_797dfbcdae0cd4::t_8d79f0e51a4a09 58-62
+src/plane_toolchain/github_evidence.py
+  s_797dfbcdae0cd4::t_5f397269a7e86f 163,216-218,223,225,234-264
+src/plane_toolchain/github_evidence_cli.py
+  s_797dfbcdae0cd4::t_fe825af6cb1394 28-32,73-93,95,124,223,419-420,605,621-663,666-667,670-671,684
+src/plane_toolchain/verbs.py
+  s_797dfbcdae0cd4::t_054227d5abd7f2 71,73-94,119-125,127-128,178-183,199,207-208,284-291,401-419,438-443
+templates/project/skills/plane-tasks/SKILL.md
+  s_797dfbcdae0cd4::t_f2e09eb7172842 17,22
+tests/support_facade_host.py
+  s_797dfbcdae0cd4::t_4bb5920f40a7e6 47-58,171-180,182,184-189,191-194,241-246
+tests/test_facade.py
+  s_797dfbcdae0cd4::t_e883f9decc335f 76-93,131-142,182-189,202,264-271,286-287
+tests/test_github_evidence.py
+  s_797dfbcdae0cd4::t_fdc02e5be2d3ae 135-136,216,227-229,269,547-580
+tests/test_github_evidence_cli.py
+  s_797dfbcdae0cd4::t_fc19d2b4e7aab9 674-680,1053-1198
+tests/test_github_examples.py
+  s_797dfbcdae0cd4::t_364ebc84f1ddd9 118,489-504
+tests/test_module_commands.py
+  s_797dfbcdae0cd4::t_394d129b72952d 1-122
+tests/test_release_archives.py
+  s_797dfbcdae0cd4::t_99aa03293761de 72
+tests/test_workflow_install.py
+  s_797dfbcdae0cd4::t_7836d74fb77778 20,40,100
+uv.lock
+  s_797dfbcdae0cd4::t_2dc19d823a1454 528
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "20f4062e7e3974231a5d6d8a98967a02d4168f78",
+  "prompts": {},
+  "sessions": {
+    "s_797dfbcdae0cd4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "16252e39-c5b3-4070-9f55-b4e6b13d2883",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
