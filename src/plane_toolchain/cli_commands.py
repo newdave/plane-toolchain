@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import os
 import re
 import sys
 from datetime import date
@@ -162,6 +163,7 @@ def validate(namespace: argparse.Namespace) -> None:
     if key == ("task", "update"):
         namespace.markdown = markdown_body(namespace)
         validate_labels(namespace)
+        validate_assignees(namespace)
         if bool(namespace.section) != (namespace.markdown is not None):
             raise UsageError(
                 "--section requires --md or --md-file, and Markdown updates require --section"
@@ -180,7 +182,8 @@ def validate(namespace: argparse.Namespace) -> None:
             or namespace.file is not None
             or namespace.markdown is not None
         )
-        no_label = all(getattr(namespace, o, None) is None for o in ("add_label", "remove_label"))
+        own = ("add_label", "remove_label", "assign", "unassign")
+        no_label = all(getattr(namespace, o, None) is None for o in own)
         if no_label and not has_body and all(getattr(namespace, f) is None for f in TASK_FIELDS):
             raise UsageError("Nothing to update")
         namespace.body = html_body(namespace) if has_body and namespace.markdown is None else None
@@ -191,7 +194,7 @@ def validate(namespace: argparse.Namespace) -> None:
             from plane_toolchain.write_commands import markdown_html
 
             markdown_html(namespace.markdown)
-    if key == ("page", "link"):
+    if key in {("page", "link"), ("page", "attached")}:
         task_reference(namespace.task)
     if key in {("page", "show"), ("page", "link"), ("page", "patch")} and not is_uuid(
         namespace.page_id
@@ -226,7 +229,10 @@ def validate(namespace: argparse.Namespace) -> None:
     if key == ("measure", "run"):
         if not getattr(namespace, "project", None):
             raise UsageError("measure needs an explicit --project")
-        if not IDENTIFIER.fullmatch(namespace.task):
+        if namespace.write:
+            validate_measure_write(namespace)
+            return
+        if namespace.task is None or not IDENTIFIER.fullmatch(namespace.task):
             raise UsageError("--task must be an identifier such as PTC-12")
         if namespace.baseline_only and namespace.child_page is not None:
             raise UsageError("--baseline-only cannot be combined with --child-page")
@@ -254,8 +260,57 @@ def validate(namespace: argparse.Namespace) -> None:
         namespace.plan = relation_plan.validate(relation_plan.load(namespace.file))
 
 
+def validate_measure_write(namespace: argparse.Namespace) -> None:
+    if namespace.task or namespace.page or namespace.child_page or namespace.baseline_only:
+        raise UsageError(
+            "--write cannot be combined with --task, --page, --child-page or --baseline-only"
+        )
+    if namespace.repetitions < 1:
+        raise UsageError("--repetitions must be at least 1")
+    if namespace.context_tokens < 0:
+        raise UsageError("--context-tokens must not be negative")
+    if namespace.pause < 10:
+        raise UsageError("--pause must be at least 10 seconds")
+
+
 async def measure_run(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     from plane_toolchain import measure
+
+    if namespace.write:
+        from plane_toolchain import measure_live, measure_write
+
+        if namespace.from_runs:
+            runs, extra = measure_write.load_runs(namespace.from_runs)
+            return await measure_live.build_report(
+                runs,
+                extra,
+                env=namespace.environment,
+                root=namespace.root,
+                repetitions=len({run.rep for run in runs}),
+                pause=namespace.pause,
+                context_tokens=namespace.context_tokens,
+                count_model=namespace.count_model or measure_live.DEFAULT_COUNT_MODEL,
+            )
+        if namespace.cleanup_ledger:
+            done = await measure_live.cleanup_ledger(
+                namespace.environment, project, namespace.cleanup_ledger
+            )
+            return "\n".join(f"- {key}: {value}" for key, value in done.items())
+        return await measure_live.run_benchmark(
+            env=namespace.environment,
+            project=project,
+            call=call,
+            root=namespace.root,
+            repetitions=namespace.repetitions,
+            pause=namespace.pause,
+            context_tokens=namespace.context_tokens,
+            launcher=namespace.launcher,
+            ledger_path=namespace.ledger,
+            count_model=namespace.count_model
+            or os.environ.get("ANTHROPIC_COUNT_MODEL")
+            or measure_live.DEFAULT_COUNT_MODEL,
+            progress=lambda message: print(message, file=sys.stderr, flush=True),
+        )
 
     return await measure.measure(
         call,
@@ -387,6 +442,7 @@ def validate_labels(namespace: argparse.Namespace) -> None:
         or namespace.markdown is not None
         or namespace.html is not None
         or namespace.file is not None
+        or any(getattr(namespace, o, None) is not None for o in ("assign", "unassign"))
     ):
         raise UsageError("A label change cannot be combined with other task changes")
     for value in (add, remove):
@@ -396,6 +452,72 @@ def validate_labels(namespace: argparse.Namespace) -> None:
             raise UsageError(f"{LIFECYCLE_LABEL} belongs to task block and task unblock")
     if add is not None and add == remove:
         raise UsageError("Add and remove name the same label")
+
+
+def validate_assignees(namespace: argparse.Namespace) -> None:
+    """Refuse an assignee change that is mixed with another change."""
+    assign = getattr(namespace, "assign", None)
+    unassign = getattr(namespace, "unassign", None)
+    if assign is None and unassign is None:
+        return
+    if (
+        assign is not None
+        and unassign is not None
+        or any(getattr(namespace, field) is not None for field in TASK_FIELDS)
+        or namespace.section
+        or namespace.markdown is not None
+        or namespace.html is not None
+        or namespace.file is not None
+        or any(getattr(namespace, o, None) is not None for o in ("add_label", "remove_label"))
+    ):
+        raise UsageError("An assignee change cannot be combined with other task changes")
+    if not (assign if assign is not None else unassign).strip():
+        raise UsageError("A member name must not be empty")
+
+
+def member_view(value: Any) -> Any:
+    """Reduce a stored assignee to its id and display name, dropping the email address."""
+    if not isinstance(value, dict):
+        return value
+    return {"id": value.get("id"), "display_name": value.get("display_name")}
+
+
+async def current_member(call: Call) -> dict:
+    """Return the authenticated member's id and display name, never the email address."""
+    me = await call("member", {"action": "me"})
+    if not isinstance(me, dict) or not me.get("id"):
+        raise ReadbackError
+    return {"id": me["id"], "display_name": me.get("display_name") or me.get("first_name")}
+
+
+async def task_update_assignees(
+    call: Call, project: str, namespace: argparse.Namespace, ids: dict
+) -> Any:
+    """Assign or unassign one member through manage_assignee and prove the stored set."""
+    from plane_toolchain.lifecycle import identifier
+    from plane_toolchain.names import NameResolver
+
+    names = getattr(namespace, "names", None) or NameResolver(call)
+    assign, unassign = getattr(namespace, "assign", None), getattr(namespace, "unassign", None)
+    member = await names.member_id(ids["project_id"], assign if assign is not None else unassign)
+    before = await call("workitem", {"action": "retrieve", **ids, "fields": "assignees"})
+    if not isinstance(before, dict) or "assignees" not in before:
+        raise ReadbackError
+    current = {identifier(value) for value in before["assignees"] or []}
+    wanted = current | {member} if assign is not None else current - {member}
+    if wanted != current:
+        key = "add_user_id" if assign is not None else "remove_user_id"
+        await call("workitem", {"action": "manage_assignee", **ids, key: member})
+    item = await call("workitem", {"action": "retrieve", **ids, "fields": "id,assignees"})
+    if not isinstance(item, dict) or "assignees" not in item:
+        raise ReadbackError
+    if {identifier(value) for value in item["assignees"] or []} != wanted:
+        raise ReadbackError
+    return {"id": item.get("id"), "assignees": [member_view(v) for v in item["assignees"] or []]}
+
+
+async def task_me(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await current_member(call)
 
 
 async def task_update_labels(
@@ -448,6 +570,11 @@ async def task_update(call: Call, project: str, namespace: argparse.Namespace) -
     ):
         ids = {"project_id": project_id, "workitem_id": workitem_id}
         return await task_update_labels(call, project, namespace, ids)
+    if getattr(namespace, "assign", None) is not None or (
+        getattr(namespace, "unassign", None) is not None
+    ):
+        ids = {"project_id": project_id, "workitem_id": workitem_id}
+        return await task_update_assignees(call, project, namespace, ids)
     sent: dict = {}
     for field in TASK_FIELDS:
         if getattr(namespace, field) is not None:
@@ -552,15 +679,28 @@ async def page_patch(call: Call, project: str, namespace: argparse.Namespace) ->
     )
 
 
-async def attached(call: Call, ids: dict, page_id: str) -> bool:
+async def attached_pages(call: Call, ids: dict) -> list[dict]:
+    """Return the Pages attached to a work item as lean rows with the Page id and name."""
     rows = await call("page", {"action": "list_workitem_pages", **ids})
-    rows = rows if isinstance(rows, list) else []
-    return any(
-        isinstance(row, dict)
-        and isinstance(row.get("page"), dict)
-        and str(row["page"].get("id") or "").lower() == page_id
-        for row in rows
+    pages = (
+        [row.get("page") for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
     )
+    return [
+        {"id": page["id"], "name": str(page.get("name") or "").strip()}
+        for page in pages
+        if isinstance(page, dict) and page.get("id")
+    ]
+
+
+async def attached(call: Call, ids: dict, page_id: str) -> bool:
+    return any(str(row["id"]).lower() == page_id for row in await attached_pages(call, ids))
+
+
+async def page_attached(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    project_id, workitem_id = await resolve_task(
+        call, project, namespace.task, getattr(namespace, "project", None)
+    )
+    return await attached_pages(call, {"project_id": project_id, "workitem_id": workitem_id})
 
 
 async def page_link(call: Call, project: str, namespace: argparse.Namespace) -> Any:
@@ -943,6 +1083,7 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("task", "members"): task_members,
     ("task", "show"): task_show,
     ("task", "update"): task_update,
+    ("task", "me"): task_me,
     ("task", "repair"): task_repair,
     ("comment", "list"): comment_list,
     ("comment", "add"): comment_add,
@@ -951,6 +1092,7 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("page", "create"): page_create,
     ("page", "patch"): page_patch,
     ("page", "link"): page_link,
+    ("page", "attached"): page_attached,
     ("relation", "list"): relation_list,
     ("relation", "add"): relation_add,
     ("relation", "plan"): relation_plan_run,
