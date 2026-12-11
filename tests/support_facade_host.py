@@ -257,6 +257,7 @@ def create_server(host, *, missing_field=False):
         comment_html: str | None = None,
         access: int | None = None,
         parent_id: str | None = None,
+        parent: str | None = None,
         state: str | None = None,
         start_date: str | None = None,
         target_date: str | None = None,

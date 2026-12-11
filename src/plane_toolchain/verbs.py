@@ -34,6 +34,7 @@ CONTRACT = {
             "name",
             "priority",
             "description_html",
+            "parent",
         },
         "update": {
             "project_id",
@@ -44,6 +45,7 @@ CONTRACT = {
             "state",
             "start_date",
             "target_date",
+            "parent",
         },
         "manage_label": {"project_id", "workitem_id", "add_label_id", "remove_label_id"},
         "search": {"query"},
@@ -163,6 +165,7 @@ ARGUMENTS = {
         "markdown",
         "module",
         "dependencies",
+        "parent",
     },
     ("task", "update"): {
         "ref",
@@ -175,6 +178,8 @@ ARGUMENTS = {
         "remove_label",
         "assign",
         "unassign",
+        "parent",
+        "clear_parent",
     },
     ("task", "me"): set(),
     ("task", "repair"): {"ref", "all", "every_project", "apply"},
@@ -212,7 +217,7 @@ def validate_arguments(group, action, arguments):
         raise UsageError("Unsupported verb arguments")
     for name, value in arguments.items():
         expected = str
-        if name in {"complete", "apply", "keep_active", "all", "every_project"} or (
+        if name in {"complete", "apply", "keep_active", "all", "every_project", "clear_parent"} or (
             name == "done" and action == "finish"
         ):
             expected = bool
@@ -427,6 +432,8 @@ class VerbSession:
         remove_label=None,
         assign=None,
         unassign=None,
+        parent=None,
+        clear_parent=False,
         explicit=None,
     ):
         if priority is not None and priority not in PRIORITIES:
@@ -448,6 +455,8 @@ class VerbSession:
             remove_label=remove_label,
             assign=assign,
             unassign=unassign,
+            parent=parent,
+            clear_parent=clear_parent,
             md=markdown,
             md_file=None,
             html=None,
@@ -456,7 +465,7 @@ class VerbSession:
         cli_commands.validate(namespace)
         namespace.names = self.names
         result = await cli_commands.task_update(self.call, project, namespace)
-        keys = ("id", "name", "state", "priority", "labels", "assignees")
+        keys = ("id", "name", "state", "priority", "labels", "assignees", "parent")
         return {key: result[key] for key in keys if key in result}
 
     async def task_me(self, project):

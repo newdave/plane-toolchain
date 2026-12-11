@@ -110,6 +110,9 @@ def parser() -> argparse.ArgumentParser:
     create.add_argument("--priority", choices=PRIORITIES[:-1], required=True)
     create.add_argument("--module", default=None, help="module UUID")
     create.add_argument("--blocked-by", nargs="+", default=[], help="prerequisite task identifiers")
+    create.add_argument(
+        "--parent", default=None, help="parent task in the same project, an identifier or a UUID"
+    )
     create.add_argument("--md", default=None)
     create.add_argument("--md-file", default=None)
 
@@ -133,6 +136,14 @@ def parser() -> argparse.ArgumentParser:
         "--unassign",
         default=None,
         help="unassign a member by display name, email or me, on its own",
+    )
+    update.add_argument(
+        "--parent",
+        default=None,
+        help="set the parent to a task in the same project, an identifier or a UUID, on its own",
+    )
+    update.add_argument(
+        "--clear-parent", action="store_true", help="remove the task's parent, on its own"
     )
     body(update, markdown=True)
 
