@@ -18,7 +18,7 @@ from plane_toolchain.lifecycle import LifecycleSession
 from plane_toolchain.names import NameResolver
 from plane_toolchain.markdown import request_html, result_markdown
 from plane_toolchain.persistent import FAILED, PersistentSession
-from plane_toolchain.session import ROOT
+from plane_toolchain.session import ROOT, connection as file_connection
 from plane_toolchain.settings import CLOUD_MCP_URL
 from plane_toolchain.write_commands import WriteSession
 
@@ -590,9 +590,13 @@ class FacadeCore:
         values = environment(self.env, self.root)
         # The facade works in one project, named by its own environment. A value found only in
         # a checkout file does not count, so a start without the launcher cannot fall back to
-        # whichever checkout ROOT happens to name. The launcher exports it from local.env.
+        # whichever checkout ROOT happens to name. The launcher exports it from local.env; an
+        # earlier release's launcher names only its checkout, which launcher_project reads.
         if values.get("PLANE_ENABLED") == "true" and not self.env.get("PLANE_PROJECT"):
-            raise UsageError("PLANE_PROJECT must be set in the facade's environment")
+            project = self.launcher_project()
+            if not project:
+                raise UsageError("PLANE_PROJECT must be set in the facade's environment")
+            values["PLANE_PROJECT"] = project
         url = values.get("PLANE_MCP_URL") or CLOUD_MCP_URL
         if (
             values.get("PLANE_ENABLED") == "true"
@@ -601,6 +605,20 @@ class FacadeCore:
         ):
             raise UsageError("Facade requires the hosted Plane API-key endpoint")
         return values
+
+    def launcher_project(self):
+        """The project in the launcher's checkout when the launcher did not export it.
+
+        A shim from an earlier release (v0.15.0 and before) exports PLANE_CONFIG_ROOT but not
+        PLANE_PROJECT, and an applied project keeps that shim until update runs there. A start
+        that names no checkout, such as a bare `python -m plane_toolchain.facade`, still gets
+        nothing. The lookup matches the current shim's: the same reader, and an exported empty
+        value does not hide the file value.
+        """
+        if not self.env.get("PLANE_CONFIG_ROOT"):
+            return ""
+        env = {key: value for key, value in self.env.items() if key != "PLANE_PROJECT"}
+        return file_connection(self.root, env).get("PLANE_PROJECT", "")
 
     async def __aenter__(self):
         await self.sessions.__aenter__()
