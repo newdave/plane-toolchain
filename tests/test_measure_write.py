@@ -146,6 +146,34 @@ def test_assignee_scenarios_are_skipped_without_a_current_member():
     assert "task_me_cold" in d.run.failed
 
 
+def test_label_name_scenarios_use_a_label_other_than_awaiting_decision():
+    # The facade refuses awaiting-decision by name: it belongs to task block and unblock.
+    sent = []
+
+    async def send(tool, arguments):
+        sent.append(arguments)
+        return await measure_live.DryBackend().send(tool, arguments)
+
+    d = driver(send, sc.EXPERT)
+    asyncio.run(mw.run_scenarios(d))
+    assert d.ctx["label_name"] != "awaiting-decision"
+    assert d.ctx["plain_label"] != d.ctx["label"]
+    labelled = [a for a in sent if a.get("action") == "manage_label" and "add_label_id" in a]
+    assert any(a["add_label_id"] == d.ctx["plain_label"] for a in labelled)
+    assert "label_name_cold" not in d.run.failed + d.run.skipped
+
+
+def test_label_name_scenarios_are_skipped_with_only_the_lifecycle_label():
+    async def send(tool, arguments):
+        if tool == "label":
+            return json.dumps({"results": [{"id": "l1", "name": "awaiting-decision"}]}), False
+        return await measure_live.DryBackend().send(tool, arguments)
+
+    d = driver(send, sc.EXPERT)
+    asyncio.run(mw.run_scenarios(d))
+    assert {"label_name_cold", "label_name_warm"} <= set(d.run.skipped)
+
+
 def test_typical_profile_costs_more_calls_and_sends_no_fields():
     expert, _ = run(sc.EXPERT)
     typical, _ = run(sc.TYPICAL)
