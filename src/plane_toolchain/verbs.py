@@ -287,7 +287,9 @@ class VerbSession:
             self.listing = await self.call("tools/list", {})
         return self.listing
 
-    async def raw(self, tool, action, arguments, configured=None, project=None, destructive=False):
+    async def raw(
+        self, tool, action, arguments, configured=None, project=None, destructive=False, full=False
+    ):
         # Destructive hosted actions need an explicit flag, so a misled client cannot archive or
         # delete through raw by accident; Pages and relations are removed only on request.
         words = set(action.split("_")) | set(tool.split("_"))
@@ -355,7 +357,12 @@ class VerbSession:
             raise UsageError("fields is required for this hosted read")
         if not Draft202012Validator(schema["inputSchema"]).is_valid(arguments):
             raise UsageError("Invalid hosted argument types")
-        return await self.call(tool, arguments)
+        result = await self.call(tool, arguments)
+        if full is True:
+            return result
+        if tool == "page" and action in {"create", "update"}:
+            return cli_commands.lean_page_write(result)
+        return cli_commands.trim_pql_error(result)
 
     async def task_update(
         self,

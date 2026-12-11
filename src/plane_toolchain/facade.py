@@ -73,12 +73,19 @@ def create_server(core):
         arguments: dict[str, Any],
         project: str | None = None,
         destructive: bool = False,
+        full: bool = False,
     ) -> Any:
-        """One hosted action without a verb. Use read for a hosted tool without action. Pass only that action's supported arguments. Sparse read fields are required where supported. project_id must be the configured project unless project names the same UUID. Archive, delete and remove actions need destructive true and only on the owner's request."""
+        """One hosted action without a verb. Use read for a hosted tool without action. Pass only that action's supported arguments. Sparse read fields are required where supported. project_id must be the configured project unless project names the same UUID. Archive, delete and remove actions need destructive true and only on the owner's request. Page create and update results are trimmed to id, name, access, updated_at, body_length and body_sha256, and a failed PQL query returns its error with a short hint; pass full true for the unchanged hosted result."""
         return await invoke(
             "raw",
             action,
-            {"tool": tool, "arguments": arguments, "project": project, "destructive": destructive},
+            {
+                "tool": tool,
+                "arguments": arguments,
+                "project": project,
+                "destructive": destructive,
+                "full": full,
+            },
         )
 
     return server

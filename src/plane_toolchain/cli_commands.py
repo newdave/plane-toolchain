@@ -1,6 +1,7 @@
 """Command handlers: each maps parsed arguments to existing Plane MCP tool calls."""
 
 import argparse
+import hashlib
 import re
 import sys
 from datetime import date
@@ -466,13 +467,66 @@ async def page_link(call: Call, project: str, namespace: argparse.Namespace) -> 
     return {"created": created, "page_id": page_id, "title": str(page.get("name") or "").strip()}
 
 
+def lean_relations(listing: Any) -> Any:
+    """Group related tasks by relation type, keeping id, identifier and name, without empty groups."""
+    if not isinstance(listing, dict):
+        return listing
+    grouped: dict[str, list[dict]] = {}
+    for section in listing.values():
+        if not isinstance(section, dict):
+            continue
+        for kind, rows in section.items():
+            for row in rows if isinstance(rows, list) else []:
+                if not isinstance(row, dict) or not row.get("id"):
+                    continue
+                identifier = row.get("identifier")
+                if not identifier and row.get("project_identifier") and row.get("sequence_id"):
+                    identifier = f"{row['project_identifier']}-{row['sequence_id']}"
+                lean = {"id": row["id"], "identifier": identifier, "name": row.get("name")}
+                grouped.setdefault(kind, []).append(
+                    {key: value for key, value in lean.items() if value is not None}
+                )
+    return grouped
+
+
+PQL_HINT = "The PQL query was rejected; call the hosted get_pql_reference tool for the syntax."
+
+
+def trim_pql_error(result: Any) -> Any:
+    """Replace the PQL reference a failed query carries with the error and a short hint."""
+    if not isinstance(result, dict) or "pql_reference" not in result:
+        return result
+    trimmed = {key: value for key, value in result.items() if key != "pql_reference"}
+    trimmed["hint"] = PQL_HINT
+    if not trimmed.get("results"):
+        trimmed.pop("results", None)
+    return trimmed
+
+
+def lean_page_write(page: Any) -> Any:
+    """Keep a written Page's identity and a short body check instead of every body encoding."""
+    if not isinstance(page, dict) or not isinstance(page.get("description_html"), str):
+        return page
+    body = page["description_html"]
+    lean = {
+        key: page[key]
+        for key in ("id", "name", "access", "updated_at")
+        if page.get(key) is not None
+    }
+    lean["body_length"] = len(body)
+    lean["body_sha256"] = hashlib.sha256(body.encode()).hexdigest()[:16]
+    return lean
+
+
 async def relation_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     project_id, workitem_id = await resolve_task(
         call, project, namespace.ref, getattr(namespace, "project", None)
     )
-    return await call(
-        "workitem_relation",
-        {"action": "list", "project_id": project_id, "workitem_id": workitem_id},
+    return lean_relations(
+        await call(
+            "workitem_relation",
+            {"action": "list", "project_id": project_id, "workitem_id": workitem_id},
+        )
     )
 
 
@@ -521,7 +575,7 @@ async def write_relations(
     found = {canonical(row["id"]) for row in rows if isinstance(row, dict) and row.get("id")}
     if not set(targets) <= found:
         raise ReadbackError
-    return listing
+    return lean_relations(listing)
 
 
 async def relation_plan_run(call: Call, project: str, namespace: argparse.Namespace) -> Any:
@@ -635,7 +689,7 @@ def validate_module(namespace: argparse.Namespace) -> None:
 def lean_module(module: Any) -> dict:
     if not isinstance(module, dict):
         raise ReadbackError
-    return {key: module.get(key) for key in MODULE_READ}
+    return {key: module[key] for key in MODULE_READ if module.get(key) is not None}
 
 
 def module_sent(namespace: argparse.Namespace) -> dict:
