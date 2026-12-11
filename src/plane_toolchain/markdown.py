@@ -211,35 +211,118 @@ def replace_section(html: str, title: str, new_html: str) -> str:
     return str(soup)
 
 
+MARKS = {
+    "strong": "strong",
+    "b": "strong",
+    "em": "em",
+    "i": "em",
+    "code": "code",
+    "s": "s",
+    "del": "s",
+}
+# Attributes Plane's editor adds to table rows and cells; the Markdown renderer sets none of them.
+TABLE_ATTRS = {"colspan", "rowspan", "colwidth", "background", "style"}
+
+
 def structure(html: str) -> tuple:
-    """Compare elements and text while accepting Plane's editor metadata/wrappers."""
+    """Compare elements and text while accepting Plane's editor metadata and wrappers.
+
+    The editor adds classes and ids, wraps list item and table cell text in paragraphs, turns
+    a table head and body into one body, adds default cell attributes, and stores inline
+    formatting as marks on text, so bold around code becomes separate bold and code runs.
+    Inline marks are therefore compared as runs of text with a mark set, and code carries no
+    other mark, as it does in the editor.
+    """
     from bs4 import NavigableString, Tag
 
     ignored = {"class", "data-id", "data-spacing-group", "data-tight", "spellcheck"}
 
-    def nodes(parent):
+    def mark_set(marks, node):
+        marks = marks | {MARKS[node.name]} if node.name in MARKS else marks
+        if node.name == "a":
+            marks = marks | {("a", str(node.get("href") or ""))}
+        if "code" in marks:
+            marks = {mark for mark in marks if mark == "code" or isinstance(mark, tuple)}
+        return frozenset(marks)
+
+    def merge(items):
+        merged = []
+        for item in items:
+            if (
+                merged
+                and isinstance(item, list)
+                and isinstance(merged[-1], list)
+                and item[:2] == merged[-1][:2]
+            ):
+                merged[-1][2] += item[2]
+            else:
+                merged.append(item if not isinstance(item, list) else list(item))
+        result = []
+        for item in merged:
+            if not isinstance(item, list):
+                result.append(item)
+                continue
+            marks, raw, text = item
+            text = text if raw else " ".join(text.split())
+            if text:
+                result.append(
+                    text if not marks else (("marks", tuple(sorted(map(str, marks)))), text)
+                )
+        return result
+
+    def nodes(parent, marks=frozenset()):
         result = []
         for node in parent.children:
             if isinstance(node, NavigableString):
-                text = (
-                    str(node) if node.find_parent(["pre", "code"]) else " ".join(str(node).split())
-                )
-                if text:
-                    result.append(text)
+                raw = bool(node.find_parent(["pre", "code"]))
+                result.append([marks, raw, str(node)])
             elif isinstance(node, Tag):
-                attrs = tuple(
-                    sorted((k, str(v)) for k, v in node.attrs.items() if k not in ignored)
-                )
-                children = nodes(node)
-                if (node.name == "p" and node.parent.name == "li") or (
-                    node.name == "div" and not attrs
-                ):
-                    result.extend(children)
-                elif node.name == "tbody":
-                    result.extend(children)
-                else:
-                    name = "strong" if node.name == "b" else node.name
-                    result.append((name, attrs, children))
-        return tuple(result)
+                if node.name in MARKS or node.name == "a":
+                    inner = mark_set(marks, node)
+                    if node.name == "a":
+                        link = nodes(node, inner)
+                        result.append(("a", (("href", str(node.get("href") or "")),), link))
+                    else:
+                        result.extend(nodes_raw(node, inner))
+                    continue
+                result.append(element(node))
+        return merge(result)
 
-    return nodes(BeautifulSoup(html, "html.parser"))
+    def nodes_raw(parent, marks):
+        # Inline children are kept unmerged so runs merge across the removed wrapper.
+        result = []
+        for node in parent.children:
+            if isinstance(node, NavigableString):
+                result.append([marks, bool(node.find_parent(["pre", "code"])), str(node)])
+            elif isinstance(node, Tag):
+                if node.name in MARKS:
+                    result.extend(nodes_raw(node, mark_set(marks, node)))
+                else:
+                    result.append(element(node))
+        return result
+
+    def element(node):
+        drop = ignored | (TABLE_ATTRS if node.name in {"tr", "td", "th"} else set())
+        attrs = tuple(sorted((k, str(v)) for k, v in node.attrs.items() if k not in drop))
+        children = nodes(node)
+        if (
+            (node.name == "p" and node.parent.name in {"li", "td", "th"})
+            or (node.name == "div" and not attrs)
+            or node.name in {"tbody", "thead"}
+        ):
+            return ("flatten", children)
+        name = "strong" if node.name == "b" else node.name
+        return (name, attrs, children)
+
+    def unflatten(items):
+        result = []
+        for item in items:
+            if isinstance(item, tuple) and item and item[0] == "flatten":
+                result.extend(unflatten(item[1]))
+            elif isinstance(item, tuple) and len(item) == 3 and isinstance(item[2], list):
+                result.append((item[0], item[1], tuple(unflatten(item[2]))))
+            else:
+                result.append(item)
+        return result
+
+    return tuple(unflatten(nodes(BeautifulSoup(html, "html.parser"))))

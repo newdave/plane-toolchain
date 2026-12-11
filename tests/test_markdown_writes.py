@@ -92,3 +92,39 @@ def test_structure_normalizes_equivalent_bold_and_table_containers():
     assert structure('<image-component src="one"></image-component>') != structure(
         '<image-component src="two"></image-component>'
     )
+
+
+EDITOR_TABLE = (
+    '<table data-id="t"><tbody><tr data-id="r" style="">'
+    '<th data-id="h" colspan="1" rowspan="1" colwidth="150" background="none"'
+    ' style="background-color: none;"><p class="editor-paragraph-block">Verb</p></th></tr>'
+    '<tr data-id="r2" style=""><td data-id="c" colspan="1" rowspan="1" colwidth="150" style="">'
+    '<p class="editor-paragraph-block"><code>list</code> now</p></td></tr></tbody></table>'
+)
+
+
+def test_structure_accepts_the_stored_form_of_a_markdown_table():
+    rendered = to_html("| Verb |\n| --- |\n| `list` now |\n")
+    assert structure(rendered) == structure(EDITOR_TABLE)
+
+
+def test_structure_still_detects_table_content_changes():
+    rendered = to_html("| Verb |\n| --- |\n| `list` now |\n")
+    assert structure(rendered) != structure(EDITOR_TABLE.replace("Verb", "Other"))
+    assert structure(rendered) != structure(
+        EDITOR_TABLE.replace("<th ", "<td ").replace("</th>", "</td>")
+    )
+    assert structure(rendered) != structure(EDITOR_TABLE.replace("now", "later"))
+
+
+def test_structure_accepts_bold_split_around_code_but_not_lost_bold():
+    rendered = to_html("- **Sub-tasks (`workitem`).** Text\n")
+    stored = (
+        "<ul><li><p><strong>Sub-tasks (</strong><code>workitem</code>"
+        "<strong>).</strong> Text</p></li></ul>"
+    )
+    assert structure(rendered) == structure(stored)
+    assert structure(rendered) != structure(stored.replace("<strong>).</strong>", ")."))
+    assert structure(rendered) != structure(stored.replace("<code>workitem</code>", "workitem"))
+    assert structure("<p><em>x</em></p>") != structure("<p><strong>x</strong></p>")
+    assert structure('<p><a href="a">x</a></p>') != structure('<p><a href="b">x</a></p>')
