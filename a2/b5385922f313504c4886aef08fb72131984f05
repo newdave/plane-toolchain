@@ -12,6 +12,7 @@ tests/test_project_install.py
   s_ba31638b60be34::t_5357546ed071f5 1439-1474
 README.md
   s_ba31638b60be34::t_3701b96a644d20 89-90
+  s_797dfbcdae0cd4::t_018a6f303c516d 123
 docs/project-install.md
   s_ba31638b60be34::t_4e90c3ac92c87c 100,107-110,115,163,167
 tests/test_github_examples.py
@@ -35,6 +36,14 @@ tests/test_project_doctor.py
   "base_commit_sha": "a2b5385922f313504c4886aef08fb72131984f05",
   "prompts": {},
   "sessions": {
+    "s_797dfbcdae0cd4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "16252e39-c5b3-4070-9f55-b4e6b13d2883",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    },
     "s_ba31638b60be34": {
       "agent_id": {
         "tool": "claude",
