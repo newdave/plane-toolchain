@@ -77,7 +77,7 @@ def create_server(core):
         action: str,
         arguments: dict[str, Any],
     ) -> Any:
-        """Task verbs. Optional project UUID. show(ref,fields?,section?). list(fields?,pql?,per_page?,cursor?,complete?). count(pql?,group_by?). create(name,priority,markdown,module?,dependencies?). update(ref,name?/state?/priority? or section,markdown). repair(ref) removes empty list items. start/unblock(ref). pause(ref,done,remaining,next_step). block(ref,question,options,keep_active?). finish(ref,done?). Lifecycle accepts if_unchanged_since."""
+        """Task verbs. Optional project UUID. show(ref,fields?,section?). list(fields?,pql?,per_page?,cursor?,complete?). count(pql?,group_by?). create(name,priority,markdown,module?,dependencies?). update(ref,name?/state?/priority? or section,markdown). repair(ref) removes empty list items and whitespace between blocks; repair(all or every_project, apply?) finds them in the project or workspace and repairs only with apply. start/unblock(ref). pause(ref,done,remaining,next_step). block(ref,question,options,keep_active?). finish(ref,done?). Lifecycle accepts if_unchanged_since."""
         return await invoke("task", action, arguments)
 
     @server.tool(structured_output=False)
