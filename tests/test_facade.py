@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 import tomllib
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 import pytest
@@ -1047,6 +1047,59 @@ def test_facade_results_are_compact_json_without_indentation(tmp_path):
         assert isinstance(json.loads(text), list)
 
     asyncio.run(go())
+
+
+def test_worker_failure_names_the_exception_classes_but_never_their_text():
+    async def go():
+        @asynccontextmanager
+        async def connect(env):
+            yield None
+
+        async def cancelled(call, project):
+            raise asyncio.CancelledError
+
+        async def grouped(call, project):
+            raise BaseExceptionGroup("secret text", [KeyError("secret"), asyncio.CancelledError()])
+
+        async with PersistentSession(lambda: ENV, connect=connect) as owner:
+            with pytest.raises(ToolError) as one:
+                await owner.run(cancelled)
+        owner = PersistentSession(lambda: ENV, connect=connect)
+        with pytest.raises(ToolError) as two:
+            try:
+                await owner.run(grouped)
+            finally:
+                with suppress(BaseException):
+                    await owner.__aexit__(None, None, None)
+        base = "Plane MCP request failed; remote outcome must be checked"
+        assert str(one.value) == f"{base} (cause: CancelledError)"
+        assert str(two.value) == f"{base} (cause: KeyError, CancelledError)"
+
+    asyncio.run(go())
+
+
+def test_module_entry_without_configuration_refuses_with_the_launcher_hint(
+    tmp_path, monkeypatch, capsys
+):
+    import plane_toolchain.facade as facade
+
+    env = {"PLANE_ENABLED": "true", "PLANE_WORKSPACE": "example", "PLANE_PROJECT": PROJECT}
+    monkeypatch.setattr(facade.os, "environ", env)
+    monkeypatch.setattr(facade, "FacadeCore", lambda env: FacadeCore(env=env, root=tmp_path))
+    started = []
+    monkeypatch.setattr(facade, "create_server", lambda core: started.append(core))
+    assert main([]) == 1
+    err = capsys.readouterr().err
+    assert "Missing or invalid PLANE_API_KEY" in err and "plane.sh mcp" in err
+    assert not started
+    env["PLANE_API_KEY"] = KEY
+    monkeypatch.setattr(
+        facade, "create_server", lambda core: type("S", (), {"run": lambda s: None})()
+    )
+    assert main([]) == 0
+    env["PLANE_ENABLED"] = "false"
+    del env["PLANE_API_KEY"]
+    assert main([]) == 0
 
 
 def test_rate_note_is_added_only_to_dict_results_when_delayed_or_low(tmp_path):

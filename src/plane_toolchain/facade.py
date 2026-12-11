@@ -12,7 +12,9 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError as MCPToolError
 
 from plane_toolchain.cli import quiet_logging
+from plane_toolchain.cli_commands import UsageError
 from plane_toolchain.connection import PendingWriteError, ToolError
+from plane_toolchain.settings import Settings
 from plane_toolchain.rate_budget import USAGE
 from plane_toolchain.verbs import FacadeCore
 
@@ -123,6 +125,23 @@ def create_server(core):
     return server
 
 
+LAUNCHER_HINT = (
+    "start the facade with templates/project/plane.sh mcp (or .plane/plane.sh mcp), "
+    "which reads the project configuration and supplies PLANE_API_KEY"
+)
+
+
+def startup_problem(core):
+    """Return why an enabled facade could not connect, or None; disabled starts stay allowed."""
+    try:
+        values = core.environment()
+        if values.get("PLANE_ENABLED") == "true":
+            Settings.from_env(values)
+    except (ValueError, ToolError, UsageError) as error:
+        return str(error)
+    return None
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -143,6 +162,10 @@ def main(argv=None):
                 print(str(error), file=sys.stderr)
                 return 1
         else:
+            problem = startup_problem(core)
+            if problem:
+                print(f"plane facade cannot start: {problem}; {LAUNCHER_HINT}", file=sys.stderr)
+                return 1
             create_server(core).run()
     return 0
 
