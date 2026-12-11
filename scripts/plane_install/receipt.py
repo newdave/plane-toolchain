@@ -8,7 +8,13 @@ import tomllib
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .constants import SELFHOSTED_SKILL, SELFHOSTED_SKILL_PATHS, SKILL_PATHS
+from .constants import (
+    KNOWN_SKILL_SHA256,
+    SELFHOSTED_SKILL,
+    SELFHOSTED_SKILL_PATHS,
+    SKILL,
+    SKILL_PATHS,
+)
 from .kinds import Changed, KINDS, insert_file, load, member
 
 
@@ -159,17 +165,30 @@ def plan(target, preapprove=True, platform="cloud"):
     ]
 
 
-def installation_kinds(receipt):
-    """Resolve the skill from the recorded platform; old receipts default to Cloud."""
+def installation_kinds(receipt, force=False):
+    """Resolve the skill from the recorded platform; old receipts default to Cloud.
+
+    force relaxes only the skill kinds' refusal to overwrite a pre-existing, unrecorded
+    file at the same path; every other kind keeps refusing regardless of force."""
     platform = receipt.get("platform", "cloud")
+    base = (
+        {
+            **KINDS,
+            "skill": insert_file(
+                SKILL, also=(SKILL.replace("\n", "\r\n"),), digests=KNOWN_SKILL_SHA256, force=True
+            ),
+        }
+        if force
+        else KINDS
+    )
     if platform == "cloud":
-        return KINDS
+        return base
     if platform != "selfhosted":
         raise ValueError("Invalid installation platform")
     return {
-        **KINDS,
+        **base,
         "skill-selfhosted": insert_file(
-            SELFHOSTED_SKILL, also=(SELFHOSTED_SKILL.replace("\n", "\r\n"),)
+            SELFHOSTED_SKILL, also=(SELFHOSTED_SKILL.replace("\n", "\r\n"),), force=force
         ),
     }
 

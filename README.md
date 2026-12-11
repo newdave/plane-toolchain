@@ -86,6 +86,8 @@ The machine needs Python 3.12 or newer and [uv](https://docs.astral.sh/uv/). It 
 
 The installer supports four clients: Claude Code, Codex, Grok Build and Google Antigravity. All four read the managed `AGENTS.md` block and the skill in `.agents/skills`. Each client also gets a `plane` MCP entry in its own configuration file: `.mcp.json` for Claude Code, `.codex/config.toml` for Codex, `.grok/config.toml` for Grok Build and `.agents/mcp_config.json` for Antigravity.
 
+Apply also installs the example GitHub Actions workflows from `examples/github` into `.github/workflows`, alongside the rest of the integration; see [GitHub Actions](docs/github-actions.md). It never overwrites a file that already exists at one of its paths (a skill copy or an example workflow) unless you pass `--force`, which overwrites that one file and records the new copy instead.
+
 ## Update an existing install
 
 After you download and unzip a newer release, refresh a project that is already installed with the `update.sh` script from the new release:
@@ -118,7 +120,7 @@ The installer adds the skill that suits the project's platform: `plane-tasks` fo
 - **Project controls:** `mise run plane:enable`, `plane:disable` and offline `plane:status`.
 - **Agent integration:** a zsh prompt badge and shared SessionStart status for Codex and Claude.
 - **Project installer:** connects another checkout to Plane through the local stdio facade (`bash .plane/plane.sh mcp`), installs the short `plane-tasks` skill and makes Plane its authoritative task system. Plane Cloud is the default; a self-hosted Plane skill can be selected.
-- **GitHub Actions:** composite actions for a pull request gate and delivery evidence, plus example workflows that take explicit task IDs or record pushed commits on the tasks their `Plane-Tasks:` trailer names.
+- **GitHub Actions:** composite actions for a pull request gate and delivery evidence, plus example workflows that take explicit task IDs or record pushed commits on the tasks their `Plane-Tasks:` trailer names. The project installer adds the examples to `.github/workflows` by default.
 
 ## Documentation
 
