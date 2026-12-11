@@ -1,0 +1,40 @@
+src/plane_toolchain/verbs.py
+  s_797dfbcdae0cd4::t_2c11138ddfa9f6 71,73-94,119-125,127-128,178-183,199,207-208,284-291,401-403,413-419,438-443
+  s_797dfbcdae0cd4::t_664f5006e83132 404-412
+tests/test_facade.py
+  s_797dfbcdae0cd4::t_c443876e33627c 76-93,131-138,140-142,202
+  s_797dfbcdae0cd4::t_c88a2d0149f627 139
+  s_797dfbcdae0cd4::t_7d6f9b10443a7e 264-271,286-287
+  s_797dfbcdae0cd4::t_124119c8282d5d 182-189
+src/plane_toolchain/cli_commands.py
+  s_797dfbcdae0cd4::t_2995355491001c 6,123-124
+  s_797dfbcdae0cd4::t_d473552574687b 559-593,596-598,602-714,716-721
+  s_797dfbcdae0cd4::t_c88a2d0149f627 594-595,599-601
+src/plane_toolchain/cli.py
+  s_797dfbcdae0cd4::t_6a594aa81e9c49 208-234
+src/plane_toolchain/facade.py
+  s_797dfbcdae0cd4::t_664f5006e83132 59-62
+  s_797dfbcdae0cd4::t_c28e39695cf420 58
+tests/support_facade_host.py
+  s_797dfbcdae0cd4::t_c443876e33627c 47-58,171-180,182,184-189,191-194,241-246
+tests/test_module_commands.py
+  s_797dfbcdae0cd4::t_7d6f9b10443a7e 1-19,24-36,41-72,75-122
+  s_797dfbcdae0cd4::t_124119c8282d5d 20-23,37-40
+  s_797dfbcdae0cd4::t_c88a2d0149f627 73-74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "05d5e842eaa2903496c22be3a000d523ddfc02fe",
+  "prompts": {},
+  "sessions": {
+    "s_797dfbcdae0cd4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "16252e39-c5b3-4070-9f55-b4e6b13d2883",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
