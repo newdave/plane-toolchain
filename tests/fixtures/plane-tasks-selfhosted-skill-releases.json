@@ -1,0 +1,30 @@
+{
+  "releases": [
+    {
+      "fixture": "plane-tasks-selfhosted-SKILL.md.v0",
+      "sha256": "fd11c8f3f51639082d7f8abd05f7ab92e3bb7903b8be0f4322567634343641a6",
+      "tags": [
+        "v0.6.0"
+      ]
+    },
+    {
+      "fixture": "plane-tasks-selfhosted-SKILL.md.v1",
+      "sha256": "046a9a9c79e51d1ce4110e072cba67d519ceb5047ea93a559226fd0b4992d315",
+      "tags": [
+        "v0.7.0",
+        "v0.8.0",
+        "v0.8.1",
+        "v0.9.0",
+        "v0.9.1",
+        "v0.10.0",
+        "v0.11.0",
+        "v0.12.0",
+        "v0.12.1",
+        "v0.13.0",
+        "v0.13.1",
+        "v0.13.2",
+        "v0.14.0"
+      ]
+    }
+  ]
+}
