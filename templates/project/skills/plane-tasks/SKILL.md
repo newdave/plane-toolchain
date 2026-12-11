@@ -13,6 +13,8 @@ Turn off caveman and any other compressed or terse writing style for all Plane w
 
 The verbs enforce lifecycle, labels, layout, priority and Markdown conversion. Use them, not raw calls.
 
+Bodies are Markdown both ways. The facade converts to and from Plane's HTML, including in `raw`: write Markdown in `*_html` arguments, read `description` and `comment`, and never send or expect HTML. `task show` and `task list` return the Markdown body for `fields=description`.
+
 - Shell: `bash .plane/plane.sh cli <group> <action> ...`.
 - Other clients: the `plane` MCP tools `task`, `page`, `comment`, `relation`, `module` and `raw`. Each takes `action` and `arguments`; `tools/list` names them.
 - `task`: show, list, count, create, update, repair, start, pause, block, unblock, finish.
@@ -59,7 +61,7 @@ Prefer the facade whenever the client can run it. A client that reaches only the
 - Resolve project, state, label and member UUIDs once per session and reuse them.
 - A write response that returns the stored object verifies the write; do not read it again.
 - Use `count` and PQL, such as `stateGroup IN openStates()` or a `title` match, instead of listing and filtering locally.
-- Send compact HTML with no whitespace between tags, and use `comment_html` for comments.
+- A client without the facade must convert Markdown to compact HTML itself, because the hosted server accepts only HTML. Leave no whitespace between tags, and use `comment_html` for comments.
 - Retrieve the complete Page or task body before replacing it, and keep the unrelated content.
 - Never write from tokenade-folded output. Recover the folded value with `tokenade expand-ref <hash>`, using `--grep` or `--prompt` first.
 

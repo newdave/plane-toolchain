@@ -1,5 +1,8 @@
 """The Markdown subset shared by read and write converters."""
 
+import re
+from typing import Any
+
 from bs4 import BeautifulSoup
 from markdownify import MarkdownConverter
 
@@ -342,3 +345,61 @@ def structure(html: str) -> tuple:
         return result
 
     return tuple(unflatten(nodes(BeautifulSoup(html, "html.parser"))))
+
+
+HTML_COPY_SUFFIXES = ("_stripped", "_binary", "_json")
+HTML_MESSAGE = "A *_html argument must be Markdown, not HTML; the facade converts it for Plane"
+_CODE = re.compile(r"```.*?```|~~~.*?~~~|`[^`\n]*`", re.DOTALL)
+_TAG = re.compile(
+    r"</?(?:p|div|span|br|hr|h[1-6]|ul|ol|li|strong|b|em|i|a|table|thead|tbody|tr|th|td|pre"
+    r"|code|blockquote|img)(?:\s[^<>]*)?/?>",
+    re.IGNORECASE,
+)
+
+
+def looks_like_html(text: str) -> bool:
+    """Report whether Markdown text, outside code, contains a known HTML tag."""
+    return bool(_TAG.search(_CODE.sub("", text)))
+
+
+def request_html(value: Any) -> Any:
+    """Convert every `*_html` string argument from Markdown to compact HTML, refusing HTML."""
+    if isinstance(value, list):
+        return [request_html(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    converted = {}
+    for key, item in value.items():
+        if key.endswith("_html") and isinstance(item, str):
+            if looks_like_html(item):
+                raise ValueError(HTML_MESSAGE)
+            converted[key] = to_html(item)
+        else:
+            converted[key] = request_html(item)
+    return converted
+
+
+def result_markdown(value: Any, *, drop_copies: bool = True) -> Any:
+    """Replace every `*_html` field of a hosted result with Markdown under the base name.
+
+    A hosted field that already has the base name (the legacy document copy) is replaced.
+
+    `description_html` becomes `description` and `comment_html` becomes `comment`. The copies of
+    the same body (`*_stripped`, `*_binary`, `*_json`) are dropped unless `drop_copies` is false.
+    """
+    if isinstance(value, list):
+        return [result_markdown(item, drop_copies=drop_copies) for item in value]
+    if not isinstance(value, dict):
+        return value
+    bases = {key[:-5] for key in value if key.endswith("_html")}
+    result = {}
+    for key, item in value.items():
+        if key.endswith("_html"):
+            result[key[:-5]] = to_markdown(item) if isinstance(item, str) else item
+        elif key in bases:
+            continue
+        elif drop_copies and any(key == base + s for base in bases for s in HTML_COPY_SUFFIXES):
+            continue
+        else:
+            result[key] = result_markdown(item, drop_copies=drop_copies)
+    return result
