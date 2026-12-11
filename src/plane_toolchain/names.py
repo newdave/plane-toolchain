@@ -113,3 +113,32 @@ class NameResolver:
         if len(found) != 1:
             raise UsageError(f"label {name} not found; run the installer's label step")
         return found[0]["id"]
+
+    async def member_id(self, project: str, value: str) -> str:
+        """Resolve `me`, an email address or a display name to one member of this project.
+
+        Messages name members by display name only, so no email address is ever reported."""
+        from plane_toolchain.cli_commands import current_member
+
+        rows = await self.rows(project, "assignees", fresh=True)
+        text = value.strip().casefold()
+        if text == "me":
+            mine = (await current_member(self.call))["id"]
+            if not any(canonical(row["id"]) == canonical(mine) for row in rows):
+                raise UsageError("You are not a member of this project")
+            return mine
+        if "@" in text:
+            found = [row for row in rows if (row.get("email") or "").casefold() == text]
+            if not found:
+                raise UsageError("No member of this project has that email address")
+        else:
+            found = [row for row in rows if row_name(row).casefold() == text]
+            if not found:
+                names = ", ".join(row_name(row) for row in rows) or "(none)"
+                raise UsageError(f"Unknown member {value}; members of this project: {names}")
+        if len(found) > 1:
+            names = ", ".join(row_name(row) for row in found)
+            raise UsageError(
+                f"Member name {value} is ambiguous; {len(found)} members share it: {names}"
+            )
+        return found[0]["id"]

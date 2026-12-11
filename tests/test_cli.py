@@ -1143,3 +1143,119 @@ def test_task_update_label_added_and_removed_together_is_refused(tmp_path):
     argv = ["task", "update", OTHER, "--add-label", "alpha", "--remove-label", "alpha"]
     assert run(argv, fake, tmp_path)[0] == 2
     assert fake.entered == 0
+
+
+M1 = "00000000-0000-0000-0000-0000000000b1"
+M2 = "00000000-0000-0000-0000-0000000000b2"
+M3 = "00000000-0000-0000-0000-0000000000b3"
+MEMBERS = {
+    "results": [
+        {"id": M1, "display_name": "Ada", "email": "ada@example.test"},
+        {"id": M2, "display_name": "Grace", "email": "grace@example.test"},
+        {"id": M3, "display_name": "Grace", "email": "grace2@example.test"},
+    ]
+}
+ME = {"id": M1, "display_name": "Ada", "email": "ada@example.test"}
+IDS = {"project_id": PROJECT, "workitem_id": OTHER}
+
+
+def member_calls(fake):
+    return [args for name, args in fake.calls if name == "workitem"]
+
+
+def test_task_me_returns_id_and_display_name_without_email(tmp_path):
+    fake = Fake([ME])
+    code, out, _ = run(["task", "me"], fake, tmp_path)
+    assert code == 0
+    assert fake.calls == [("member", {"action": "me"})]
+    assert json.loads(out) == {"id": M1, "display_name": "Ada"}
+    assert "example.test" not in out
+
+
+def test_task_update_assign_me_uses_manage_assignee_and_verifies(tmp_path):
+    fake = Fake([MEMBERS, ME, {"assignees": [M2]}, {}, {"id": OTHER, "assignees": [M2, M1]}])
+    code, out, _ = run(["task", "update", OTHER, "--assign", "me"], fake, tmp_path)
+    assert code == 0
+    assert member_calls(fake) == [
+        {"action": "retrieve", **IDS, "fields": "assignees"},
+        {"action": "manage_assignee", **IDS, "add_user_id": M1},
+        {"action": "retrieve", **IDS, "fields": "id,assignees"},
+    ]
+    assert json.loads(out)["assignees"] == [M2, M1]
+
+
+def test_task_update_assignee_result_drops_the_expanded_email(tmp_path):
+    stored = [{"id": M1, "display_name": "Ada", "email": "ada@example.test", "first_name": "A"}]
+    fake = Fake([MEMBERS, {"assignees": []}, {}, {"id": OTHER, "assignees": stored}])
+    code, out, _ = run(["task", "update", OTHER, "--assign", "Ada"], fake, tmp_path)
+    assert code == 0 and "example.test" not in out
+    assert json.loads(out) == {"id": OTHER, "assignees": [{"id": M1, "display_name": "Ada"}]}
+
+
+def test_task_update_assign_by_display_name_and_unassign_by_email(tmp_path):
+    fake = Fake([MEMBERS, {"assignees": []}, {}, {"id": OTHER, "assignees": [M1]}])
+    assert run(["task", "update", OTHER, "--assign", "ada"], fake, tmp_path)[0] == 0
+    assert member_calls(fake)[1]["add_user_id"] == M1
+    fake = Fake([MEMBERS, {"assignees": [M1, M2]}, {}, {"id": OTHER, "assignees": [M2]}])
+    argv = ["task", "update", OTHER, "--unassign", "ADA@example.test"]
+    assert run(argv, fake, tmp_path)[0] == 0
+    sent = member_calls(fake)[1]
+    assert sent == {"action": "manage_assignee", **IDS, "remove_user_id": M1}
+
+
+def test_task_update_assignee_already_in_place_writes_nothing(tmp_path):
+    fake = Fake([MEMBERS, {"assignees": [{"id": M1}]}, {"id": OTHER, "assignees": [M1]}])
+    assert run(["task", "update", OTHER, "--assign", "Ada"], fake, tmp_path)[0] == 0
+    assert [a["action"] for a in member_calls(fake)] == ["retrieve", "retrieve"]
+
+
+def test_task_update_assignee_readback_that_lost_another_assignee_exits_5(tmp_path):
+    fake = Fake([MEMBERS, {"assignees": [M2]}, {}, {"id": OTHER, "assignees": [M1]}])
+    code, _, err = run(["task", "update", OTHER, "--assign", "Ada"], fake, tmp_path)
+    assert code == 5 and err.startswith("plane: write not confirmed")
+
+
+def test_task_update_ambiguous_member_is_refused_without_emails_or_writes(tmp_path):
+    fake = Fake([MEMBERS])
+    code, _, err = run(["task", "update", OTHER, "--assign", "grace"], fake, tmp_path)
+    assert code == 2 and "ambiguous" in err and "Grace" in err
+    assert "example.test" not in err and member_calls(fake) == []
+
+
+def test_task_update_unknown_member_is_refused_without_emails_or_writes(tmp_path):
+    fake = Fake([MEMBERS])
+    code, _, err = run(["task", "update", OTHER, "--assign", "Nobody"], fake, tmp_path)
+    assert code == 2 and "Nobody" in err and "Ada" in err
+    assert "example.test" not in err and member_calls(fake) == []
+
+
+def test_task_update_me_outside_the_project_is_refused_before_any_write(tmp_path):
+    fake = Fake([MEMBERS, {"id": "00000000-0000-0000-0000-0000000000b9"}])
+    code, _, err = run(["task", "update", OTHER, "--assign", "me"], fake, tmp_path)
+    assert code == 2 and "not a member" in err
+    assert member_calls(fake) == []
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--name", "New"],
+        ["--state", "Todo"],
+        ["--priority", "high"],
+        ["--html", "x"],
+        ["--section", "Scope", "--md", "- a"],
+        ["--add-label", "alpha"],
+        ["--unassign", "Grace"],
+    ],
+)
+def test_task_update_assignee_change_refuses_other_changes_before_connecting(tmp_path, extra):
+    fake = Fake()
+    code, _, err = run(["task", "update", OTHER, "--assign", "Ada", *extra], fake, tmp_path)
+    assert code == 2 and "cannot be combined" in err
+    assert fake.entered == 0
+
+
+def test_task_update_assign_and_unassign_of_an_empty_name_is_refused(tmp_path):
+    fake = Fake()
+    assert run(["task", "update", OTHER, "--assign", " "], fake, tmp_path)[0] == 2
+    assert fake.entered == 0

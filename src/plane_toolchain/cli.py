@@ -94,6 +94,8 @@ def parser() -> argparse.ArgumentParser:
     )
     show.add_argument("--section", default=None, help="return only this description heading")
 
+    task.add_parser("me", parents=[common], help="show the authenticated member's id and name")
+
     create = task.add_parser("create", parents=[common], help="create a task from Markdown")
     create.add_argument("--name", required=True)
     create.add_argument("--priority", choices=PRIORITIES[:-1], required=True)
@@ -115,6 +117,14 @@ def parser() -> argparse.ArgumentParser:
     update.add_argument("--section", default=None)
     update.add_argument("--add-label", default=None, help="add one label by name, on its own")
     update.add_argument("--remove-label", default=None, help="remove one label by name, on its own")
+    update.add_argument(
+        "--assign", default=None, help="assign a member by display name, email or me, on its own"
+    )
+    update.add_argument(
+        "--unassign",
+        default=None,
+        help="unassign a member by display name, email or me, on its own",
+    )
     body(update, markdown=True)
 
     repair = task.add_parser(

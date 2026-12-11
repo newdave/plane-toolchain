@@ -52,6 +52,9 @@ CASES = [
     ),
     ("task", "update", {"ref": ITEM, "section": "Scope", "markdown": "- Updated"}),
     ("task", "update", {"ref": ITEM, "name": "Renamed", "priority": "low", "state": STARTED}),
+    ("task", "me", {}),
+    ("task", "update", {"ref": ITEM, "assign": "me"}),
+    ("task", "update", {"ref": ITEM, "unassign": "Ada"}),
     ("task", "start", {"ref": ITEM}),
     (
         "task",
@@ -133,6 +136,9 @@ BAD = [
     ("task", "update", {"ref": ITEM, "name": "X", "section": "Scope", "markdown": "- X"}),
     ("task", "update", {"ref": ITEM, "add_label": "alpha", "priority": "low"}),
     ("task", "update", {"ref": ITEM, "remove_label": "awaiting-decision"}),
+    ("task", "update", {"ref": ITEM, "assign": "Ada", "priority": "low"}),
+    ("task", "update", {"ref": ITEM, "assign": 3}),
+    ("task", "me", {"ref": ITEM}),
     ("module", "show", {}),
     ("module", "show", {"module_id": "bad"}),
     ("module", "create", {"name": " "}),
@@ -206,9 +212,9 @@ def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
             assert {k: checked[k] for k in ("status", "tools", "actions")} == {
                 "status": "ok",
                 "tools": 8,
-                "actions": 26,
+                "actions": 28,
             }
-            assert len(checked["fallback"]) == 26
+            assert len(checked["fallback"]) == 28
         assert len(opened) == 1
         assert any(c["arguments"].get("description_html") for c in host.calls)
 
