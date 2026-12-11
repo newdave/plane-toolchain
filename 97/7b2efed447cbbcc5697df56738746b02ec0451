@@ -1,0 +1,27 @@
+docs/facade.md
+  s_797dfbcdae0cd4::t_7664256f401054 3,11,43-44,47
+README.md
+  s_797dfbcdae0cd4::t_7664256f401054 116-117,132
+docs/configuration.md
+  s_797dfbcdae0cd4::t_90a0d528515563 53
+docs/cli.md
+  s_797dfbcdae0cd4::t_7664256f401054 3,178-192,235-236,243
+templates/project/skills/plane-tasks/SKILL.md
+  s_797dfbcdae0cd4::t_7664256f401054 17,22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "977b2efed447cbbcc5697df56738746b02ec0451",
+  "prompts": {},
+  "sessions": {
+    "s_797dfbcdae0cd4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "16252e39-c5b3-4070-9f55-b4e6b13d2883",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
