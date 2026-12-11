@@ -9,6 +9,10 @@ from plane_toolchain.ids import is_uuid
 # Plane Cloud's hosted MCP endpoint for API-key (headless) clients.
 CLOUD_MCP_URL = "https://mcp.plane.so/http/api-key/mcp"
 
+# The owner's switch for agent writes that change shared project configuration. It is a file
+# value in config/local.env and is never read from the environment; see owner_gate.py.
+AGENT_CONFIG_WRITES = "PLANE_AGENT_CONFIG_WRITES"
+
 
 @dataclass(frozen=True)
 class Settings:

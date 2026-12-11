@@ -76,6 +76,10 @@ KNOWN_SELFHOSTED_SKILL_SHA256 = {
 }
 
 KNOWN_SKILL_SHA256 = {
+    # Skill released in v0.16.0 to v0.19.0 (Intake through `raw`, PTC-310), LF.
+    "20de655825cb88663f859875d73dd4948e28c63847c615c20e55b6c6a126a4d7",
+    # Same skill, CRLF.
+    "25d4e2f4b16cf137a09941e36c3749d059b6530a08d5fe2b69440be3285a38f3",
     # Skill released in v0.15.0 (before bodies were Markdown in raw), LF.
     "0c0b85219e4b71e8042f32cba29fa2df3df8fc10d35485b1706bc08d061eb9a7",
     # Skill released in v0.15.0, CRLF.

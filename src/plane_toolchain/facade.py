@@ -77,7 +77,7 @@ def create_server(core):
         action: str,
         arguments: dict[str, Any],
     ) -> Any:
-        """Task verbs. Optional project UUID. show(ref,fields?,section?). fields may name description for the Markdown body. list(fields?,pql?,per_page?,cursor?,complete?). count(pql?,group_by?). search(query) finds task names in the project. projects(), states(), labels() and members() list the workspace projects and the project's states, labels and members (members have no emails). create(name,priority,markdown,module?,dependencies?,parent?). update(ref,name?/state?/priority? or section,markdown or parent or clear_parent:true). repair(ref) removes empty list items and whitespace between blocks; repair(all or every_project, apply?) finds them in the project or workspace and repairs only with apply. start/unblock(ref). pause(ref,done,remaining,next_step). block(ref,question,options,keep_active?). finish(ref,done?). Lifecycle accepts if_unchanged_since."""
+        """Task verbs. Optional project UUID. show(ref,fields?,section?). fields may name description for the Markdown body. list(fields?,pql?,per_page?,cursor?,complete?). count(pql?,group_by?). search(query) finds task names in the project. projects(), states(), labels() and members() list the workspace projects and the project's states, labels and members (members have no emails). create(name,priority,markdown,module?,dependencies?,parent?). update(ref,name?/state?/priority? or section,markdown or parent or clear_parent:true). repair(ref) removes empty list items and whitespace between blocks; repair(all or every_project, apply?) finds them in the project or workspace and repairs only with apply. start/unblock(ref). pause(ref,done,remaining,next_step). block(ref,question,options,keep_active?). finish(ref,done?). Lifecycle accepts if_unchanged_since. state_create(name,color,group,description?), state_update(state,name?/color?/group?/description?), label_create(name,color?,description?,parent?) and label_update(label,name?/color?/description?/parent?) change shared project configuration; color is #RRGGBB, group is backlog, unstarted, started, completed or cancelled. They are refused unless the owner set PLANE_AGENT_CONFIG_WRITES=true in config/local.env."""
         return await invoke("task", action, arguments)
 
     @server.tool(structured_output=False)
@@ -101,6 +101,11 @@ def create_server(core):
         return await invoke("module", action, arguments)
 
     @server.tool(structured_output=False)
+    async def intake(action: str, arguments: dict[str, Any]) -> Any:
+        """Intake verbs. Optional project UUID. list(status?,per_page?,cursor?,complete?) gives lean rows with status words. show(ref) gives the Markdown body. add(name,priority,markdown,force?) checks tasks and pending items for duplicates first. accept/decline(ref), snooze(ref,until YYYY-MM-DD) and duplicate(ref,of) triage, and are refused unless the owner set PLANE_AGENT_CONFIG_WRITES=true in config/local.env. ref and of are task identifiers or UUIDs of this project."""
+        return await invoke("intake", action, arguments)
+
+    @server.tool(structured_output=False)
     async def raw(
         action: str,
         tool: str,
@@ -109,7 +114,7 @@ def create_server(core):
         destructive: bool = False,
         full: bool = False,
     ) -> Any:
-        """One hosted action without a verb. Use read for a hosted tool without action. Pass only that action's supported arguments. Sparse read fields are required where supported. project_id must be the configured project unless project names the same UUID. Bodies are Markdown both ways: write Markdown in any `*_html` argument, which the facade converts and refuses when it already is HTML, and read `description` and `comment` in place of `description_html` and `comment_html`, with the stripped, binary and JSON body copies left out. Archive, delete and remove actions need destructive true and only on the owner's request. Page create and update results are trimmed to id, name, access, updated_at, body_length and body_sha256, and a failed PQL query returns its error with a short hint; pass full true to keep every other hosted field, including the body copies and a Page write's body check, unchanged; bodies are still Markdown."""
+        """One hosted action without a verb. Use read for a hosted tool without action. Pass only that action's supported arguments. Sparse read fields are required where supported. project_id defaults to the configured project (or the one project names) when the hosted action documents it, and an explicit project_id must be that same project. Bodies are Markdown both ways: write Markdown in any `*_html` argument, which the facade converts and refuses when it already is HTML, and read `description` and `comment` in place of `description_html` and `comment_html`, with the stripped, binary and JSON body copies left out. Archive, delete and remove actions need destructive true and only on the owner's request. Page create and update results are trimmed to id, name, access, updated_at, body_length and body_sha256, and a failed PQL query returns its error with a short hint; pass full true to keep every other hosted field, including the body copies and a Page write's body check, unchanged; bodies are still Markdown."""
         return await invoke(
             "raw",
             action,

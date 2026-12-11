@@ -13,10 +13,13 @@ from plane_toolchain.cli_commands import UsageError
 from plane_toolchain.contract_text import action_arguments
 from plane_toolchain.connection import PendingWriteError, ToolError, connection, paginated
 from plane_toolchain.ids import RELATION_TYPES, canonical
+from plane_toolchain.config_writes import ConfigSession
+from plane_toolchain.intake import IntakeSession
 from plane_toolchain.lean_reads import ReadSession
 from plane_toolchain.lifecycle import LifecycleSession
 from plane_toolchain.names import NameResolver
 from plane_toolchain.markdown import request_html, result_markdown
+from plane_toolchain import owner_gate
 from plane_toolchain.persistent import FAILED, PersistentSession
 from plane_toolchain.session import ROOT, connection as file_connection
 from plane_toolchain.settings import CLOUD_MCP_URL
@@ -51,7 +54,13 @@ CONTRACT = {
         "search": {"query"},
         "manage_assignee": {"project_id", "workitem_id", "add_user_id", "remove_user_id"},
     },
-    "project": {"list": {"cursor", "per_page"}},
+    "project": {"list": {"cursor", "per_page"}, "get_features": {"project_id"}},
+    "intake": {
+        "list": {"project_id", "cursor", "per_page"},
+        "retrieve": {"project_id", "workitem_id"},
+        "create": {"project_id", "name", "description_html", "priority"},
+        "update": {"project_id", "workitem_id", "status", "snoozed_till", "duplicate_to"},
+    },
     "page": {
         "list": {"project_id", "cursor", "per_page"},
         "retrieve": {"project_id", "page_id"},
@@ -68,8 +77,18 @@ CONTRACT = {
         "list": {"project_id", "workitem_id"},
         "create": {"project_id", "workitem_id", "workitem_ids", "relation_type"},
     },
-    "state": {"list": {"project_id", "cursor", "per_page"}},
-    "label": {"list": {"project_id", "cursor", "per_page"}},
+    "state": {
+        "list": {"project_id", "cursor", "per_page"},
+        "retrieve": {"project_id", "state_id"},
+        "create": {"project_id", "name", "color", "group", "description"},
+        "update": {"project_id", "state_id", "name", "color", "group", "description"},
+    },
+    "label": {
+        "list": {"project_id", "cursor", "per_page"},
+        "retrieve": {"project_id", "label_id"},
+        "create": {"project_id", "name", "color", "description", "parent"},
+        "update": {"project_id", "label_id", "name", "color", "description", "parent"},
+    },
     "member": {"list_project": {"project_id"}, "me": set()},
     "module": {
         "list": {"project_id", "cursor", "per_page"},
@@ -129,6 +148,14 @@ COVERED = {
     },
     "workitem_comment": {"list": "comment list", "create": "comment add"},
     "workitem_relation": {"list": "relation list", "create": "relation add"},
+    "state": {"create": "task state_create", "update": "task state_update"},
+    "label": {"create": "task label_create", "update": "task label_update"},
+    "intake": {
+        "list": "intake list",
+        "retrieve": "intake show",
+        "create": "intake add",
+        "update": "intake accept, decline, snooze or duplicate",
+    },
     "module": {
         "list": "module list",
         "retrieve": "module show",
@@ -181,6 +208,10 @@ ARGUMENTS = {
         "parent",
         "clear_parent",
     },
+    ("task", "state_create"): {"name", "color", "group", "description"},
+    ("task", "state_update"): {"state", "name", "color", "group", "description"},
+    ("task", "label_create"): {"name", "color", "description", "parent"},
+    ("task", "label_update"): {"label", "name", "color", "description", "parent"},
     ("task", "me"): set(),
     ("task", "repair"): {"ref", "all", "every_project", "apply"},
     ("task", "start"): {"ref", "if_unchanged_since"},
@@ -199,6 +230,13 @@ ARGUMENTS = {
     ("relation", "list"): {"ref"},
     ("relation", "add"): {"ref", "others", "type"},
     ("relation", "plan"): {"pairs", "apply"},
+    ("intake", "list"): {"status", "per_page", "cursor", "complete"},
+    ("intake", "show"): {"ref"},
+    ("intake", "add"): {"name", "priority", "markdown", "force"},
+    ("intake", "accept"): {"ref"},
+    ("intake", "decline"): {"ref"},
+    ("intake", "snooze"): {"ref", "until"},
+    ("intake", "duplicate"): {"ref", "of"},
     ("module", "list"): set(),
     ("module", "show"): {"module_id"},
     ("module", "tasks"): {"module_id", "fields", "per_page", "cursor", "complete"},
@@ -217,9 +255,15 @@ def validate_arguments(group, action, arguments):
         raise UsageError("Unsupported verb arguments")
     for name, value in arguments.items():
         expected = str
-        if name in {"complete", "apply", "keep_active", "all", "every_project", "clear_parent"} or (
-            name == "done" and action == "finish"
-        ):
+        if name in {
+            "complete",
+            "apply",
+            "keep_active",
+            "all",
+            "every_project",
+            "clear_parent",
+            "force",
+        } or (name == "done" and action == "finish"):
             expected = bool
         elif name in {"per_page", "access"}:
             expected = int
@@ -324,10 +368,12 @@ def destructive_reason(words, arguments):
 class VerbSession:
     """Reuse the same read and lifecycle caches for one hosted connection."""
 
-    def __init__(self, call):
+    def __init__(self, call, root=None):
         self.call = call
         self.names = NameResolver(call)
         self.reader = ReadSession(call, self.names)
+        self.intake = IntakeSession(call, root=root, reader=self.reader)
+        self.config = ConfigSession(call, self.names, root=root)
         self.writer = WriteSession(call)
         self.lifecycle = LifecycleSession(call, self.names)
         self.listing = None
@@ -391,6 +437,12 @@ class VerbSession:
         arguments = dict(arguments)
         if "action" in arguments:
             raise UsageError("Pass action separately")
+        # An optional project_id would otherwise make the hosted action search the workspace, so
+        # fill it in from the project raw works in when the action documents the argument.
+        documented = action_arguments(schema.get("description")).get(action, set())
+        if expected and "project_id" in documented and "project_id" in properties:
+            if arguments.get("project_id") is None:
+                arguments["project_id"] = expected
         if "action" in properties:
             choices = properties["action"].get("enum")
             if choices is not None and action not in choices:
@@ -586,6 +638,18 @@ class VerbSession:
         }
         routes.update(
             {
+                ("task", action): getattr(self.config, action)
+                for action in ("state_create", "state_update", "label_create", "label_update")
+            }
+        )
+        routes.update(
+            {
+                ("intake", action): getattr(self.intake, action)
+                for action in ("list", "show", "add", "accept", "decline", "snooze", "duplicate")
+            }
+        )
+        routes.update(
+            {
                 ("module", action): partial(self.module, action=action)
                 for action in ("list", "show", "tasks", "create", "update", "add", "remove")
             }
@@ -609,6 +673,7 @@ class VerbSession:
         handler = self.routes().get((group, action))
         if handler is None:
             raise UsageError("Unknown verb")
+        owner_gate.guard(group, action, self.intake.root)
         parameters = dict(arguments)
         explicit = parameters.pop("project", None)
         project = canonical(explicit or project)
@@ -671,7 +736,7 @@ class FacadeCore:
 
     async def _execute(self, group, action, arguments, call, project):
         if self.session is None or self.session.call is not call:
-            self.session = VerbSession(call)
+            self.session = VerbSession(call, self.root)
         return await self.session.execute(group, action, arguments, project)
 
     async def execute(self, group, action, arguments):
@@ -681,6 +746,7 @@ class FacadeCore:
             values = self.environment()
             if values.get("PLANE_ENABLED") == "true" and group not in {"raw", "contract"}:
                 validate_arguments(group, action, arguments)
+                owner_gate.guard(group, action, self.root)
             return await self.sessions.run(partial(self._execute, group, action, arguments), values)
         except PendingWriteError:
             # The facade hands the caller's own unsent Markdown back; it is not a ToolError.

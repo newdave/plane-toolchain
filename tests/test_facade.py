@@ -205,6 +205,7 @@ def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
             "comment",
             "relation",
             "module",
+            "intake",
             "raw",
         }
         assert len(json.dumps([tool.model_dump(by_alias=True) for tool in tools]).encode()) < 8000
@@ -220,10 +221,10 @@ def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
             # The test host documents no per-action lists, so every action is a fallback.
             assert {k: checked[k] for k in ("status", "tools", "actions")} == {
                 "status": "ok",
-                "tools": 9,
-                "actions": 30,
+                "tools": 10,
+                "actions": 41,
             }
-            assert len(checked["fallback"]) == 30
+            assert len(checked["fallback"]) == 41
         assert len(opened) == 1
         assert any(c["arguments"].get("description_html") for c in host.calls)
 
@@ -337,6 +338,85 @@ def test_raw_stays_in_the_configured_project_unless_another_is_named(tmp_path):
                     dict(tool="project", arguments={"project_id": other}, project=PROJECT),
                 )
         assert [call["tool"] for call in host.calls] == ["project", "project"]
+
+    asyncio.run(go())
+
+
+def described_core(tmp_path, descriptions):
+    host = Host()
+
+    @asynccontextmanager
+    async def connect(values):
+        listing = await schema()
+        for tool in listing["tools"]:
+            tool["description"] = descriptions.get(tool["name"], "")
+
+        async def call(name, arguments):
+            return listing if name == "tools/list" else await host.call(name, arguments)
+
+        yield call
+
+    return FacadeCore(env=dict(ENV), root=tmp_path, connect=connect), host
+
+
+PAGE_ACTIONS = (
+    "Pages.\n\nActions:\n  archive (page_id; optional project_id, archive);\n"
+    "  delete (page_id; optional project_id)\n  set_collection (page_id, collection_id)\n"
+)
+
+
+def test_raw_defaults_project_id_where_the_action_documents_it(tmp_path):
+    async def go():
+        core, host = described_core(tmp_path, {"page": PAGE_ACTIONS})
+        async with core:
+            for action, project in (("archive", None), ("delete", None), ("delete", OTHER)):
+                await core.execute(
+                    "raw",
+                    action,
+                    dict(
+                        tool="page", arguments={"page_id": PAGE}, destructive=True, project=project
+                    ),
+                )
+        assert [call["arguments"] for call in host.calls] == [
+            {"action": "archive", "page_id": PAGE, "project_id": PROJECT},
+            {"action": "delete", "page_id": PAGE, "project_id": PROJECT},
+            {"action": "delete", "page_id": PAGE, "project_id": OTHER},
+        ]
+
+    asyncio.run(go())
+
+
+def test_raw_leaves_project_id_out_where_the_action_does_not_document_it(tmp_path):
+    async def go():
+        core, host = described_core(tmp_path, {"page": PAGE_ACTIONS})
+        async with core:
+            await core.execute(
+                "raw", "set_collection", dict(tool="page", arguments={"page_id": PAGE})
+            )
+            await core.execute("raw", "retrieve", dict(tool="project", arguments={}))
+        assert [call["arguments"] for call in host.calls] == [
+            {"action": "set_collection", "page_id": PAGE},
+            {"action": "retrieve"},
+        ]
+
+    asyncio.run(go())
+
+
+def test_raw_still_refuses_a_mismatching_explicit_project_id_when_defaulting(tmp_path):
+    async def go():
+        core, host = described_core(tmp_path, {"page": PAGE_ACTIONS})
+        async with core:
+            with pytest.raises(ToolError, match="differs from the configured project"):
+                await core.execute(
+                    "raw",
+                    "delete",
+                    dict(
+                        tool="page",
+                        arguments={"page_id": PAGE, "project_id": OTHER},
+                        destructive=True,
+                    ),
+                )
+        assert host.calls == []
 
     asyncio.run(go())
 
