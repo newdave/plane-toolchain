@@ -24,7 +24,6 @@ def pick(*paths):
     [
         "README.md",
         "CONTRIBUTING.md",
-        "CHANGELOG.md",
         "LICENSE",
         "docs/architecture.md",
         "docs/decisions/0007-local-mcp-facade.md",
@@ -233,3 +232,63 @@ def test_ci_workflow_selects_checks_and_always_reports():
     assert "${{" not in partial["run"]
     mise = (ROOT / "mise.toml").read_text()
     assert "--no-cov" in mise.split('[tasks."test:partial"]')[1].split("[tasks.")[0]
+
+
+def test_changelog_selects_the_version_test_without_broadening_docs_runs():
+    assert pick("CHANGELOG.md") == (False, "partial", ["tests/test_version.py"])
+    assert pick("CHANGELOG.md", "README.md") == (False, "partial", ["tests/test_version.py"])
+    assert pick("README.md") == (False, "none", [])
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {},
+        {"pytest": "", "lint_ci": "true", "tests": ""},
+        {"pytest": "bogus", "lint_ci": "true", "tests": ""},
+        {"pytest": "none", "lint_ci": "yes", "tests": ""},
+        {"pytest": "none", "lint_ci": "", "tests": ""},
+        {"pytest": "partial", "lint_ci": "false", "tests": ""},
+        {"pytest": "full", "lint_ci": "true", "tests": "tests/test_x.py"},
+    ],
+)
+def test_validate_rejects_missing_or_invalid_outputs(values):
+    with pytest.raises(SystemExit):
+        sel.validate(values)
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"pytest": "none", "lint_ci": "false", "tests": ""},
+        {"pytest": "partial", "lint_ci": "true", "tests": "tests/test_a.py tests/test_b.py"},
+        {"pytest": "full", "lint_ci": "true", "tests": ""},
+    ],
+)
+def test_validate_accepts_selector_outputs(values):
+    sel.validate(values)
+
+
+def test_validate_flag_reads_the_environment(monkeypatch):
+    for key in ("SELECT_PYTEST", "SELECT_LINT_CI", "SELECT_TESTS"):
+        monkeypatch.delenv(key, raising=False)
+    with pytest.raises(SystemExit):
+        sel.main(["--validate"])
+    monkeypatch.setenv("SELECT_PYTEST", "full")
+    monkeypatch.setenv("SELECT_LINT_CI", "true")
+    monkeypatch.setenv("SELECT_TESTS", "")
+    sel.main(["--validate"])
+
+
+def test_ci_fails_on_selector_failure_and_validates_outputs():
+    ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+    steps = ci["jobs"]["check"]["steps"]
+    select = next(s for s in steps if s.get("id") == "select")
+    # A pipe to tee would hide the selector's exit status behind tee's.
+    assert "|" not in select["run"].replace("||", "")
+    assert '>> "$GITHUB_OUTPUT"' in select["run"]
+    ids = [s.get("id") for s in steps]
+    validate = steps[ids.index("select") + 1]
+    assert "--validate" in validate["run"]
+    assert "if" not in validate
+    assert validate["env"]["SELECT_PYTEST"] == "${{ steps.select.outputs.pytest }}"
