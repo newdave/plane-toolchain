@@ -83,7 +83,9 @@ Run a subset of tests with `uv run pytest -q tests/test_x.py`. `mise run test` (
 
 The `check` job in `ci.yml` always runs and always reports a result, because the ruleset requires it and the release `publish` job looks for a green `check` on the release commit. What changes is the work inside it. The step `Select checks` runs `scripts/select-checks.py`, which reads the changed paths and decides which checks follow. For a pull request it compares the pull request base with the merge commit, and for a push to `main` it runs everything without looking at the diff.
 
-The ruff lint always runs. Documentation-only changes run nothing else. Documentation means Markdown files at the top level, under `docs/` or directly in `.github/`, plus `LICENSE` and `.github/ISSUE_TEMPLATE/`. The exceptions are `docs/github-actions.md` and the `docs/decisions/0002-*` record, which tests read, so those also run `tests/test_github_actions.py`. `docs/agent-workflow.md` is read by `tests/test_project_skill.py`, so it runs that file.
+The selection step writes its result straight to `$GITHUB_OUTPUT` rather than through a pipe, so a failing selector fails the step and therefore the required `check`. The next step, `Validate the selection`, runs `scripts/select-checks.py --validate` and fails the job when the `pytest`, `lint_ci` or `tests` output is missing or invalid, or when `partial` names no test files. A missing output can therefore never be mistaken for a lint-only run.
+
+The ruff lint always runs. Documentation-only changes run nothing else. Documentation means Markdown files at the top level, under `docs/` or directly in `.github/`, plus `LICENSE` and `.github/ISSUE_TEMPLATE/`. The exceptions are `CHANGELOG.md`, which `tests/test_version.py` reads to compare the released version with `pyproject.toml` and so runs that file alone, `docs/github-actions.md` and the `docs/decisions/0002-*` record, which tests read, so those also run `tests/test_github_actions.py`. `docs/agent-workflow.md` is read by `tests/test_project_skill.py`, so it runs that file.
 
 Changes with a known, narrow effect run only the tests that cover them, without the coverage floor:
 
