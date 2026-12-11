@@ -1,0 +1,67 @@
+.gitignore
+  s_3fe6495dff3027::t_c0101cc71bfa43 40-43
+.release-please-manifest.json
+  s_3fe6495dff3027::t_d3e1064f88441c 2
+CHANGELOG.md
+  s_3fe6495dff3027::t_9f4b240ed6a173 88-100
+README.md
+  s_3fe6495dff3027::t_80b94121cbbb13 99-100,120-121
+docs/cli.md
+  s_3fe6495dff3027::t_000026f486b85d 76-78,81-83,145-164,201,214-215,296
+docs/configuration.md
+  s_3fe6495dff3027::t_52f8f70a9ed917 36
+docs/facade.md
+  s_3fe6495dff3027::t_c7ac7caa9a109a 8,43-45,83
+docs/project-install.md
+  s_3fe6495dff3027::t_78a44ba0496621 74-85
+pyproject.toml
+  s_3fe6495dff3027::t_c0f1daa8313cf5 7
+src/plane_toolchain/cli.py
+  s_3fe6495dff3027::t_c40e4624b11871 106-107,129-136,208-211,222-224,230-263,433
+src/plane_toolchain/cli_commands.py
+  s_3fe6495dff3027::t_f2fc1a300c0844 5,166,185-186,197,232-235,263-275,279-314,445,457-522,573-577,682-683,685-701,703,1086,1095
+src/plane_toolchain/facade.py
+  s_3fe6495dff3027::t_c1de6fa8199f4d 85
+src/plane_toolchain/measure_live.py
+  s_3fe6495dff3027::t_c57dd013297052 1-419
+src/plane_toolchain/measure_replay.py
+  s_3fe6495dff3027::t_19b1d9483fbbba 1-39
+src/plane_toolchain/measure_scenarios.py
+  s_3fe6495dff3027::t_e27d22fafbe9db 1-579
+src/plane_toolchain/measure_write.py
+  s_3fe6495dff3027::t_2673c71496e005 1-637
+src/plane_toolchain/names.py
+  s_3fe6495dff3027::t_a5b66e9fb75d5f 116-144
+src/plane_toolchain/verbs.py
+  s_3fe6495dff3027::t_73f764210b25e1 21,50,71,176-177,179,191,428-429,449-450,459,462-464,476-480,565,571,626-627,629-632,642-655
+tests/fixtures/plane.sh.v0.15.0
+  s_3fe6495dff3027::t_3b6d77a74190c3 1-302
+tests/support_facade_host.py
+  s_3fe6495dff3027::t_f63f8c1e89c5d5 21,39,114-119,189-191,265-266
+tests/test_cli.py
+  s_3fe6495dff3027::t_e5acaadc4f7126 832-849,1164-1348
+tests/test_facade.py
+  s_3fe6495dff3027::t_1d7a2d68bfc522 60-62,78,141-142,148-150,224,226
+tests/test_measure_write.py
+  s_3fe6495dff3027::t_f91e5ce0086578 1-578
+tests/test_project_upgrade.py
+  s_3fe6495dff3027::t_fd9f0a04326014 1-133
+uv.lock
+  s_3fe6495dff3027::t_ffb7e97d9096ea 528
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "64d0a2a06e8d7144be8120e1e724f48dbcaedc4a",
+  "prompts": {},
+  "sessions": {
+    "s_3fe6495dff3027": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3acd9b20-052f-4e9b-a46d-46c1cf061ee9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
