@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from plane_toolchain.cli_commands import Call, UsageError, task_reference
+from plane_toolchain.cli_commands import Call, UsageError, task_reference, trim_pql_error
 from plane_toolchain.connection import paginated
 from plane_toolchain.ids import canonical, is_uuid
 from plane_toolchain.markdown import to_markdown
@@ -106,7 +106,7 @@ class ReadSession:
             raise UsageError("Cannot combine --all and --cursor")
         if complete:
             return await paginated(self.call, tool, arguments)
-        return await self.call(tool, arguments)
+        return trim_pql_error(await self.call(tool, arguments))
 
     async def task_list(
         self,
@@ -132,6 +132,8 @@ class ReadSession:
         if pql:
             arguments["pql"] = pql
         result = await self._list("workitem", arguments, complete)
+        if isinstance(result, dict) and "error" in result and "hint" in result:
+            return result
         rows = result.get("results", []) if isinstance(result, dict) else result
         converted = [await self._task(project, row, fields) for row in rows]
         return {**result, "results": converted} if isinstance(result, dict) else converted
@@ -142,7 +144,9 @@ class ReadSession:
             arguments["pql"] = pql
         if group_by:
             arguments["group_by"] = group_by
-        result = await self.call("workitem", arguments)
+        result = trim_pql_error(await self.call("workitem", arguments))
+        if isinstance(result, dict) and "hint" in result:
+            return result
         empty = isinstance(result, dict) and (
             result.get("total_count") == 0 or result.get("count") == 0
         )
