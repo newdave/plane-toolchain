@@ -179,7 +179,7 @@ def test_create_markdown_with_parent_confirms_stored_response_once(tmp_path):
         "action": "create",
         "project_id": PROJECT,
         "name": "Plan",
-        "description_html": "<p>Body</p>\n",
+        "description_html": "<p>Body</p>",
         "access": 1,
         "parent_id": OTHER,
     }

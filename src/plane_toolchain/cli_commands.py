@@ -83,6 +83,13 @@ def body_text(html: Any) -> str:
     return " ".join(" ".join(parser.parts).split())
 
 
+def html_body(namespace: argparse.Namespace) -> str:
+    """Return --html or --file text compacted, so Plane's editor adds no empty blocks."""
+    from plane_toolchain.markdown import compact
+
+    return compact(read_body(namespace, "--html or --file"))
+
+
 def read_body(namespace: argparse.Namespace, option: str) -> str:
     """Return text from --html or --file (- is stdin); exactly one is required."""
     html, path = namespace.html, namespace.file
@@ -170,18 +177,10 @@ def validate(namespace: argparse.Namespace) -> None:
         )
         if not has_body and all(getattr(namespace, field) is None for field in TASK_FIELDS):
             raise UsageError("Nothing to update")
-        namespace.body = (
-            read_body(namespace, "--html or --file")
-            if has_body and namespace.markdown is None
-            else None
-        )
+        namespace.body = html_body(namespace) if has_body and namespace.markdown is None else None
     if key == ("comment", "add"):
         namespace.markdown = markdown_body(namespace)
-        namespace.body = (
-            read_body(namespace, "--html or --file")
-            if namespace.markdown is None
-            else namespace.markdown
-        )
+        namespace.body = html_body(namespace) if namespace.markdown is None else namespace.markdown
         if namespace.markdown is not None:
             from plane_toolchain.write_commands import markdown_html
 
@@ -199,9 +198,7 @@ def validate(namespace: argparse.Namespace) -> None:
             raise UsageError("--name must not be empty")
         namespace.markdown = markdown_body(namespace)
         namespace.body = (
-            namespace.markdown
-            if namespace.markdown is not None
-            else read_body(namespace, "--html or --file")
+            namespace.markdown if namespace.markdown is not None else html_body(namespace)
         )
         if namespace.markdown is not None:
             from plane_toolchain.write_commands import markdown_html
@@ -311,6 +308,14 @@ async def task_create(call: Call, project: str, namespace: argparse.Namespace) -
         dependencies=namespace.blocked_by,
         external_id=namespace.external_id,
         external_source=namespace.external_source,
+    )
+
+
+async def task_repair(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    from plane_toolchain.write_commands import WriteSession
+
+    return await WriteSession(call).task_repair(
+        project, namespace.ref, explicit=getattr(namespace, "project", None)
     )
 
 
@@ -730,6 +735,7 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("task", "count"): task_count,
     ("task", "show"): task_show,
     ("task", "update"): task_update,
+    ("task", "repair"): task_repair,
     ("comment", "list"): comment_list,
     ("comment", "add"): comment_add,
     ("page", "list"): page_list,

@@ -223,7 +223,7 @@ def test_skill_is_short_and_names_the_verbs_and_rules():
     ):
         assert needed in text, needed
     for verb in (
-        "show, list, count, create, update, start, pause, block, unblock, finish",
+        "show, list, count, create, update, repair, start, pause, block, unblock, finish",
         "list, show, create, patch, link",
     ):
         assert verb in text, verb

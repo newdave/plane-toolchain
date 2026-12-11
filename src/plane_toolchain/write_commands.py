@@ -16,6 +16,8 @@ from plane_toolchain.lifecycle import ConflictError
 from plane_toolchain.connection import paginated, PageWriteError, PendingWriteError
 from plane_toolchain.markdown import (
     LAYOUT,
+    clean,
+    empty_items,
     to_html,
     headings,
     check_layout,
@@ -154,10 +156,28 @@ class WriteSession:
             nodes = section_nodes(html, section)
             if nodes[0].name != "h2":
                 raise UsageError("Task section must be a level-2 heading: " + section)
-            updated = replace_section(html, section, replacement)
+            # Cleaning the whole body also repairs empty items elsewhere in the task.
+            updated = clean(replace_section(html, section, replacement))
         except ValueError as error:
             raise UsageError(str(error)) from None
         warn_size(updated)
+        return await self._replace_body(ids, html, updated)
+
+    async def task_repair(self, project: str, ref: str, *, explicit=None):
+        """Remove the empty list items and paragraphs Plane's editor made from whitespace."""
+        project, uuid = await resolve_task(self.call, project, ref, explicit)
+        ids = {"project_id": project, "workitem_id": uuid}
+        old = await self.call(
+            "workitem", {"action": "retrieve", **ids, "fields": "description_html"}
+        )
+        html = (old.get("description_html") if isinstance(old, dict) else None) or ""
+        repaired = clean(html)
+        if structure(repaired) == structure(html):
+            return {"id": uuid, "repaired": False}
+        await self._replace_body(ids, html, repaired)
+        return {"id": uuid, "repaired": True, "empty_list_items_removed": empty_items(html)}
+
+    async def _replace_body(self, ids: dict, html: str, updated: str):
         # The hosted update takes no version precondition, so reread right before the write
         # and refuse when another client changed the body after it was read.
         latest = await self.call(

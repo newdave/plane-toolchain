@@ -77,7 +77,7 @@ mise run plane:cli -- task update PTC-12 --file description.html
 
 A hosted `HTTP 403: Forbidden` on any verb exits 4 with `Plane refused access (HTTP 403): check PLANE_PROJECT and that the API key can see that project`. Check `PLANE_PROJECT` and the key's project membership. Other remote errors keep the fixed `Plane MCP tool failed; remote outcome must be checked` message, which never echoes remote text. A tool error that begins with `HTTP 429` or an `HTTP 5xx` status keeps a fixed message too, `Plane MCP tool failed (HTTP <status>); remote outcome must be checked`, so the GitHub evidence driver can recognise a rate limit or server error and retry its reads. The retry does not wait for a `Retry-After` value, because the fixed message does not carry one.
 
-`page show` returns just `name` and Markdown `description`, and accepts `--section`. `comment list` converts `comment_html` into Markdown `comment`, with `--all` available for a complete list. Unknown HTML elements are preserved and accompanied by an explicit notice. The supported conversion subset comprises headings, nested and ordered lists, code spans and blocks, bold text, links and tables. A shared `ReadSession(call)` keeps project state, label and member names cached for subsequent verbs in the same hosted session.
+`page show` returns just `name` and Markdown `description`, and accepts `--section`. `comment list` converts `comment_html` into Markdown `comment`, with `--all` available for a complete list. Unknown HTML elements are preserved and accompanied by an explicit notice. Empty list items are left out of the Markdown, and a notice gives their number and says that `task repair` removes them. The supported conversion subset comprises headings, nested and ordered lists, code spans and blocks, bold text, links and tables. A shared `ReadSession(call)` keeps project state, label and member names cached for subsequent verbs in the same hosted session.
 
 ### Markdown writes
 
@@ -94,7 +94,15 @@ A new task requires level-two `Context`, `Scope` and `Acceptance` headings, in t
 
 The Markdown subset supports headings, nested and ordered lists, code spans and blocks, bold text, links and tables. Raw HTML is escaped. Other Markdown constructs are refused with the resulting unsupported tag named. Creation validates the body before opening a connection, returns `id` and `sequence_id`, and confirms its stored fields from the create response. Module assignment is verified by listing module work items. Dependencies become blocked-by relations through the existing relation planner. A failed verification or follow-up reports the created task ID for recovery and makes no automatic retry.
 
-`task update --section` replaces only a layout section's body. It requires one Markdown input option, accepts no simultaneous name, state or priority change, and refuses level-one or level-two headings in the replacement. Existing unknown or duplicate section headings prevent the write. The response must preserve the parsed elements and text outside the changed section, including unknown HTML. Editor metadata and list paragraph wrappers are normalized for comparison. A missing or mismatching response fails verification.
+`task update --section` replaces only a layout section's body. It requires one Markdown input option, accepts no simultaneous name, state or priority change, and refuses level-one or level-two headings in the replacement. Existing unknown or duplicate section headings prevent the write. The response must preserve the parsed elements and text outside the changed section, including unknown HTML. Editor metadata and list paragraph wrappers are normalized for comparison. A missing or mismatching response fails verification. A section update also removes empty list items and empty paragraphs from the rest of the description, so it repairs a damaged task as a side effect.
+
+Every HTML body the CLI sends, whether converted from Markdown or given with `--html` or `--file`, has the whitespace between block elements removed. Plane's web editor turns each such whitespace text node into an empty paragraph, or an empty bullet inside a list, and saves that change back as soon as someone opens the task. Whitespace inside code blocks and between inline elements is kept.
+
+```sh
+mise run plane:cli -- task repair PTC-12
+```
+
+`task repair` removes the empty list items and empty paragraphs from a task description that was damaged in this way. It writes nothing when the description has none, and otherwise applies the same changed-since-read guard and response check as `task update --section`. The result reports whether the task was repaired and how many empty list items were removed.
 
 `comment add` accepts the same Markdown options and confirms its ID and comparable body from the create response. Its HTML options retain their meaning. `task update --html` and `--file` continue replacing the full HTML description and verifying it through a reread.
 
@@ -232,7 +240,7 @@ Lifecycle commands and `page patch` print one plain-text confirmation line to st
 
 Every write is confirmed before the command reports success. Decision [0007](decisions/0007-local-mcp-facade.md) sets the rule: a response that returns the stored object is the confirmation, and a call that returns nothing needs one read.
 
-- **From the write response:** `task create`, `task update --section`, `comment add`, `page create`, `page patch`, `module create`, `module update` and the lifecycle verbs check what they sent in the object the server returns. A lifecycle update whose response has no object gets one read.
+- **From the write response:** `task create`, `task update --section`, `task repair`, `comment add`, `page create`, `page patch`, `module create`, `module update` and the lifecycle verbs check what they sent in the object the server returns. A lifecycle update whose response has no object gets one read.
 - **By a read after the write:** `task update` with `--name`, `--state`, `--priority`, `--html` or `--file`; `page link`; `relation add`; `relation plan --apply`; the `--module` step of `task create`; `module add` and `module remove`; and the label change in `task block` and `task unblock`.
 
 Body comparisons ignore tags and whitespace, because Plane rewrites HTML when it saves. Page creation checks its identity, name, access, non-empty body and requested parent. A Page patch compares the expected elements and text across the full returned body. If a write is not confirmed, the CLI exits 5, normally with `plane: write not confirmed by readback; check the remote state`. The write may still have happened. Check the remote state before resubmitting.

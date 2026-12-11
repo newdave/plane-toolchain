@@ -4,7 +4,7 @@ This project's client registrations run `templates/project/plane.sh mcp` through
 
 | Tool | Actions |
 | --- | --- |
-| `task` | `show`, `list`, `count`, `create`, `update`, `start`, `pause`, `block`, `unblock`, `finish` |
+| `task` | `show`, `list`, `count`, `create`, `update`, `repair`, `start`, `pause`, `block`, `unblock`, `finish` |
 | `page` | `list`, `show`, `create`, `patch`, `link` |
 | `comment` | `list`, `add` |
 | `relation` | `list`, `add`, `plan` |

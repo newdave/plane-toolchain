@@ -46,12 +46,16 @@ class _Converter(MarkdownConverter):
 
 def to_markdown(html: str, section: str | None = None) -> str:
     """Convert supported markup and retain unknown elements as HTML with a notice."""
-    soup = BeautifulSoup(html or "", "html.parser")
+    empty = empty_items(html)
+    html = clean(html)
+    soup = BeautifulSoup(html, "html.parser")
     if section is not None:
         selected = section_nodes(html, section)
         soup = BeautifulSoup("".join(str(node) for node in selected), "html.parser")
     converter = _Converter()
     text = converter.convert_soup(soup).strip()
+    if empty:
+        text += f"\n\n[{empty} empty list items hidden; `task repair` removes them]"
     if converter.preserved:
         text += (
             "\n\n[HTML preserved for unsupported elements: "
@@ -94,7 +98,60 @@ def to_html(markdown: str) -> str:
     unsupported = sorted({tag.name for tag in soup.find_all(True)} - SUPPORTED_TAGS)
     if unsupported:
         raise ValueError("Unsupported Markdown construct: " + ", ".join(unsupported))
-    return html
+    return compact(html)
+
+
+# Elements Plane's editor treats as blocks: a text node between two of them becomes a block.
+BLOCKS = frozenset(
+    {"p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "pre", "blockquote", "hr"}
+    | {"table", "thead", "tbody", "tr", "th", "td", "div"}
+)
+
+
+def _between_blocks(node) -> bool:
+    from bs4 import Tag
+
+    return all(
+        sibling is None or (isinstance(sibling, Tag) and sibling.name in BLOCKS)
+        for sibling in (node.previous_sibling, node.next_sibling)
+    )
+
+
+def compact(html: str) -> str:
+    """Drop whitespace-only text between block elements.
+
+    Plane's editor turns each such text node into an empty paragraph, or an empty bullet
+    inside a list, and saves that back when the task is opened. Text in pre and code, and
+    whitespace between inline elements, is kept.
+    """
+    soup = BeautifulSoup(html or "", "html.parser")
+    for text in list(soup.find_all(string=True)):
+        if not text.strip() and not text.find_parent(["pre", "code"]) and _between_blocks(text):
+            text.extract()
+    return str(soup)
+
+
+def _empty(node) -> bool:
+    # Mentions, images and other elements carry no text but are content, so only
+    # paragraphs and line breaks may be left in an empty block.
+    return not node.get_text().strip() and not node.find(lambda tag: tag.name not in {"p", "br"})
+
+
+def clean(html: str) -> str:
+    """Compact the HTML and remove the empty list items and paragraphs it caused."""
+    soup = BeautifulSoup(compact(html), "html.parser")
+    for item in soup.find_all("li"):
+        if _empty(item):
+            item.decompose()
+    for paragraph in soup.find_all("p"):
+        if paragraph.parent is not None and _empty(paragraph):
+            paragraph.decompose()
+    return compact(str(soup))
+
+
+def empty_items(html: str) -> int:
+    """Count list items with no content."""
+    return sum(_empty(item) for item in BeautifulSoup(html or "", "html.parser").find_all("li"))
 
 
 def headings(html: str) -> list[str]:

@@ -82,7 +82,7 @@ def test_comment_markdown_uses_create_response(tmp_path):
     code, _, err = run(["comment", "add", OTHER, "--md", "**Hi**"], fake, tmp_path)
     assert code == 0, err
     assert len(fake.calls) == 1
-    assert fake.calls[0][1]["comment_html"] == "<p><strong>Hi</strong></p>\n"
+    assert fake.calls[0][1]["comment_html"] == "<p><strong>Hi</strong></p>"
 
 
 @pytest.mark.parametrize(
@@ -428,3 +428,64 @@ def test_section_update_refuses_a_body_changed_between_the_read_and_the_write(tm
     )
     assert code == 6 and "Task description changed since it was read" in err
     assert [a["action"] for _, a in fake.calls] == ["retrieve", "retrieve"]
+
+
+# Plane's editor turns each whitespace text node between blocks into an empty paragraph,
+# or an empty bullet inside a list, and saves that back when the task is opened.
+DAMAGED = (
+    "<h2>Context</h2><p>\n</p><p>Why.</p><h2>Scope</h2>"
+    "<ul><li><p>\n</p></li><li><p>Change</p></li><li><p>\n</p></li></ul>"
+    "<h2>Acceptance</h2><ul><li><p>Works</p></li></ul>"
+)
+
+
+def test_markdown_writes_send_no_whitespace_between_blocks():
+    html = to_html(BODY.replace("* Change", "* Change\n* `code` (more)\n\n```\na\n\n b\n```"))
+    assert ">\n<" not in html.replace("<pre><code>a\n\n b\n</code></pre>", "")
+    assert "<pre><code>a\n\n b\n</code></pre>" in html
+    assert to_html("Line `a`\n`b`") == "<p>Line <code>a</code>\n<code>b</code></p>"
+
+
+def test_html_input_is_compacted(tmp_path):
+    fake = Fake([None, {"description_html": "<ul><li>A</li></ul>"}])
+    code, _, err = run(
+        ["task", "update", OTHER, "--html", "<ul>\n<li>A</li>\n</ul>\n"], fake, tmp_path
+    )
+    assert code == 0, err
+    assert fake.calls[0][1]["description_html"] == "<ul><li>A</li></ul>"
+
+
+def test_repair_removes_empty_items_and_verifies(tmp_path):
+    repaired = to_html(BODY)
+    fake = Fake(
+        [
+            {"description_html": DAMAGED},
+            {"description_html": DAMAGED},
+            {"description_html": repaired},
+        ]
+    )
+    code, out, err = run(["task", "repair", OTHER], fake, tmp_path)
+    assert code == 0, err
+    assert [a["action"] for _, a in fake.calls] == ["retrieve", "retrieve", "update"]
+    assert structure(fake.calls[2][1]["description_html"]) == structure(repaired)
+    assert '"empty_list_items_removed": 2' in out
+
+
+def test_repair_of_a_clean_task_writes_nothing(tmp_path):
+    fake = Fake([{"description_html": to_html(BODY)}])
+    code, out, err = run(["task", "repair", OTHER], fake, tmp_path)
+    assert code == 0, err
+    assert [a["action"] for _, a in fake.calls] == ["retrieve"]
+    assert '"repaired": false' in out
+
+
+def test_section_update_also_repairs_other_sections(tmp_path):
+    new = to_html(BODY.replace("* Works", "* Better"))
+    fake = Fake(
+        [{"description_html": DAMAGED}, {"description_html": DAMAGED}, {"description_html": new}]
+    )
+    code, _, err = run(
+        ["task", "update", OTHER, "--section", "Acceptance", "--md", "* Better"], fake, tmp_path
+    )
+    assert code == 0, err
+    assert structure(fake.calls[2][1]["description_html"]) == structure(new)
