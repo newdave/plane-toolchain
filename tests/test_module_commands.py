@@ -20,6 +20,7 @@ STORED = {
 LEAN = {
     key: STORED[key]
     for key in ("id", "name", "description", "status", "start_date", "target_date", "lead")
+    if STORED[key] is not None
 }
 
 
