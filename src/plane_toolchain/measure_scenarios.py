@@ -9,6 +9,7 @@ the object after every write.
 
 from datetime import date
 
+from plane_toolchain.connection import ToolError
 from plane_toolchain.write_commands import markdown_html
 
 FACADE, EXPERT, TYPICAL = "facade", "expert", "typical"
@@ -486,6 +487,217 @@ async def sc_invalid_pql(d):
         )
 
 
+# ----- the verbs added after the first benchmark, each run cold and then warm -----
+
+
+async def prepared_attachment(d):
+    """Unmeasured: attach the large Page to the task once, so the attached read has a result."""
+    if d.ctx.get("attached"):
+        return
+    with d.prepare():
+        if d.facade:
+            await d.call(
+                "page", d.verb("link", page_id=d.ctx["bigpage"], task=d.ctx["task"]), write=True
+            )
+        else:
+            await d.call(
+                "page",
+                d.hosted_args(
+                    "page",
+                    "attach_to_workitem",
+                    workitem_id=d.ctx["task"],
+                    page_id=d.ctx["bigpage"],
+                ),
+                write=True,
+            )
+    d.ctx["attached"] = True
+
+
+async def sc_search(d):
+    query = d.run_id
+    if d.facade:
+        await d.call("task", d.verb("search", query=query))
+    else:
+        await d.call("workitem", {"action": "search", "query": query})
+
+
+async def sc_module_tasks(d):
+    module = d.ctx["module"]
+    if d.facade:
+        await d.call("module", d.verb("tasks", module_id=module))
+    elif d.profile == EXPERT:
+        await d.call(
+            "module",
+            d.hosted_args(
+                "module",
+                "list_workitems",
+                module_id=module,
+                fields="id,name,state",
+                expand="state",
+                per_page=100,
+            ),
+        )
+    else:
+        await d.call("module", d.hosted_args("module", "list_workitems", module_id=module))
+
+
+async def sc_projects(d):
+    if d.facade:
+        await d.call("task", d.verb("projects"))
+    else:
+        await d.call("project", {"action": "list"})
+
+
+async def sc_states(d):
+    if d.facade:
+        await d.call("task", d.verb("states"))
+    else:
+        await d.call("state", d.hosted_args("state", "list"))
+
+
+async def sc_labels(d):
+    if d.facade:
+        await d.call("task", d.verb("labels"))
+    else:
+        await d.call("label", d.hosted_args("label", "list"))
+
+
+async def sc_members(d):
+    if d.facade:
+        await d.call("task", d.verb("members"))
+    else:
+        await d.call("member", d.hosted_args("member", "list_project"))
+
+
+async def sc_task_me(d):
+    if d.facade:
+        await d.call("task", d.verb("me"))
+    else:
+        await d.call("member", {"action": "me"})
+
+
+async def sc_parent(d):
+    """Create a child with a parent, clear the parent, then set it again."""
+    parent, name = d.ctx["task2"], d.name("child task")
+    if d.facade:
+        created = await d.call(
+            "task",
+            d.verb("create", name=name, priority="low", markdown=TASK_MD, parent=parent),
+            write=True,
+            need=lambda r: (r["id"],),
+        )
+    else:
+        created = await d.call(
+            "workitem",
+            d.hosted_args(
+                "workitem",
+                "create",
+                name=name,
+                priority="low",
+                description_html=markdown_html(TASK_MD),
+                parent=parent,
+            ),
+            write=True,
+            need=lambda r: (r["id"],),
+        )
+    child = created["id"]
+    d.created("task", child)
+    await reread(d, "workitem", "workitem_id", child)
+    if d.facade:
+        await d.call("task", d.verb("update", ref=child, clear_parent=True), write=True)
+        await d.call("task", d.verb("update", ref=child, parent=parent), write=True)
+        return
+    for target in (None, parent):
+        await d.call(
+            "workitem",
+            d.hosted_args("workitem", "update", workitem_id=child, parent=target),
+            write=True,
+        )
+        await reread(d, "workitem", "workitem_id", child)
+
+
+async def sc_state_name(d):
+    """Move the task to a named state and back; the facade takes the names, direct calls UUIDs."""
+    task = d.ctx["task"]
+    for group in ("started", d.ctx["alternate_group"]):
+        if d.facade:
+            name = d.ctx["state_names"][group]
+            await d.call("task", d.verb("update", ref=task, state=name), write=True)
+            continue
+        with d.batch():
+            await lookup_task(d)
+            state = await state_id(d, group)
+        await update_task(d, state=state)
+
+
+async def sc_label_name(d):
+    """Add the awaiting-decision label by name and remove it again."""
+    task = d.ctx["task"]
+    if d.facade:
+        name = d.ctx["label_name"]
+        await d.call("task", d.verb("update", ref=task, add_label=name), write=True)
+        await d.call("task", d.verb("update", ref=task, remove_label=name), write=True)
+        return
+    for key in ("add_label_id", "remove_label_id"):
+        with d.batch():
+            await lookup_task(d)
+            label = await label_id(d)
+        await d.call(
+            "workitem",
+            d.hosted_args("workitem", "manage_label", workitem_id=task, **{key: label}),
+            write=True,
+        )
+        await reread(d, "workitem", "workitem_id", task)
+
+
+async def sc_assignee(d):
+    """Assign the authenticated member to the task and unassign them again."""
+    task = d.ctx["task"]
+    if d.facade:
+        await d.call("task", d.verb("update", ref=task, assign="me"), write=True)
+        await d.call("task", d.verb("update", ref=task, unassign="me"), write=True)
+        return
+    for key in ("add_user_id", "remove_user_id"):
+        member = d.ctx["me"]
+        if d.profile == TYPICAL:
+            with d.batch():
+                await lookup_task(d)
+                me = await d.call("member", {"action": "me"}, need=lambda r: (r["id"],))
+            member = me["id"]
+        await d.call(
+            "workitem",
+            d.hosted_args("workitem", "manage_assignee", workitem_id=task, **{key: member}),
+            write=True,
+        )
+        await reread(d, "workitem", "workitem_id", task)
+
+
+async def sc_page_attached(d):
+    await prepared_attachment(d)
+    task = d.ctx["task"]
+    if d.facade:
+        await d.call("page", d.verb("attached", task=task))
+    else:
+        await d.call("page", d.hosted_args("page", "list_workitem_pages", workitem_id=task))
+
+
+# (verb, script, what it needs from an earlier scenario); each is run cold and then warm.
+VERB_SCENARIOS = (
+    ("search", sc_search, "task"),
+    ("module_tasks", sc_module_tasks, "module"),
+    ("projects", sc_projects, None),
+    ("states", sc_states, None),
+    ("labels", sc_labels, None),
+    ("members", sc_members, None),
+    ("task_me", sc_task_me, None),
+    ("parent", sc_parent, ("task", "task2")),
+    ("state_name", sc_state_name, "task"),
+    ("label_name", sc_label_name, "task"),
+    ("assignee", sc_assignee, ("task", "me")),
+    ("page_attached", sc_page_attached, ("task", "bigpage")),
+)
+
+
 SCENARIOS = (
     ("task_create", sc_task_create),
     ("task_edit", sc_task_edit),
@@ -510,6 +722,24 @@ SCENARIOS = (
     ("module_add_task", sc_module_add_task),
     ("invalid_pql", sc_invalid_pql),
 )
+
+
+def cold_then_warm(script):
+    async def cold(d):
+        await d.cold()
+        await script(d)
+
+    return cold, script
+
+
+SCENARIOS += tuple(
+    entry
+    for verb, script, _ in VERB_SCENARIOS
+    for entry in zip((f"{verb}_cold", f"{verb}_warm"), cold_then_warm(script), strict=True)
+)
+VERB_NAMES = tuple(verb for verb, _, _ in VERB_SCENARIOS)
+# A warm scenario is only meaningful after its cold one, so it is skipped when that one failed.
+WARM_AFTER = {f"{verb}_warm": f"{verb}_cold" for verb in VERB_NAMES}
 SCENARIO_NAMES = tuple(name for name, _ in SCENARIOS)
 # The scenarios that existed in the first, one-off benchmark.
 EXISTING_WRITES = (
@@ -540,6 +770,12 @@ NEEDS = {
     "page_edit": "page",
     "module_edit": "module",
     "module_status": "module",
+    **{
+        f"{verb}_{temperature}": needs
+        for verb, _, needs in VERB_SCENARIOS
+        if needs
+        for temperature in ("cold", "warm")
+    },
 }
 
 
@@ -555,8 +791,10 @@ async def setup(d):
     """One-off, unmeasured preparation: UUIDs the expert caches, a second task and a large Page."""
     states = await catalogue(d, "state")
     d.ctx["states"] = {row["group"]: row["id"] for row in states if row.get("group")}
+    d.ctx["state_names"] = {row["group"]: row["name"] for row in states if row.get("group")}
     labels = await catalogue(d, "label")
     d.ctx["label"] = next(row["id"] for row in labels if row.get("name") == "awaiting-decision")
+    d.ctx["label_name"] = "awaiting-decision"
     name = d.name("related task")
     if d.facade:
         other = await d.call(
@@ -577,3 +815,16 @@ async def setup(d):
     d.created("task", other["id"])
     d.ctx["task2"] = other["id"]
     d.ctx["bigpage"] = await create_page(d, d.name("large page"), large_page_markdown())
+    await member_setup(d)
+
+
+async def member_setup(d):
+    """The authenticated member's id; without it the assignee scenarios are skipped."""
+    try:
+        if d.facade:
+            me = await d.call("task", d.verb("me"), need=lambda r: (r["id"],))
+        else:
+            me = await d.call("member", {"action": "me"}, need=lambda r: (r["id"],))
+    except ToolError:
+        return
+    d.ctx["me"] = me["id"]

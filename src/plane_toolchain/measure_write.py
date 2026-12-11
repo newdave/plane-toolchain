@@ -26,6 +26,8 @@ from plane_toolchain.measure_scenarios import (
     SCENARIO_NAMES,
     SCENARIOS,
     TYPICAL,
+    VERB_NAMES,
+    WARM_AFTER,
     setup,
 )
 
@@ -148,7 +150,9 @@ class Driver:
         sleep=asyncio.sleep,
         clock=time.monotonic,
         rep=0,
+        fresh_session=None,
     ):
+        self.fresh_session, self.cold_starts = fresh_session, 0
         self.send, self.project, self.profile, self.run_id = send, project, profile, run_id
         self.ledger = ledger or Ledger()
         self.pause, self.sleep, self.clock, self.rep = pause, sleep, clock, rep
@@ -185,6 +189,24 @@ class Driver:
     def scenario(self, name: str):
         self.scenario_name, self.turn = name, 0
         yield
+
+    async def cold(self) -> None:
+        """Start the facade's session afresh, so its name cache is empty for the next call.
+
+        Direct calls keep no cache between calls, so for them this changes nothing."""
+        if self.facade and self.fresh_session is not None:
+            await self.fresh_session()
+            self.cold_starts += 1
+
+    @contextmanager
+    def prepare(self):
+        """Calls inside are recorded as unmeasured setup; the running scenario carries on after."""
+        name, turn = self.scenario_name, self.turn
+        self.scenario_name = "setup"
+        try:
+            yield
+        finally:
+            self.scenario_name, self.turn = name, turn
 
     @contextmanager
     def batch(self):
@@ -251,7 +273,12 @@ async def run_scenarios(d: Driver, names=SCENARIO_NAMES) -> PathRun:
     for name, script in SCENARIOS:
         if name not in names:
             continue
-        if NEEDS.get(name) and NEEDS[name] not in d.ctx:
+        needs = NEEDS.get(name, ())
+        needs = (needs,) if isinstance(needs, str) else needs
+        if (
+            any(key not in d.ctx for key in needs)
+            or WARM_AFTER.get(name) in d.run.failed + d.run.skipped
+        ):
             d.run.skipped.append(name)
             continue
         try:
@@ -483,6 +510,54 @@ def number(value) -> str:
     return str(int(value)) if float(value).is_integer() else f"{value:.1f}"
 
 
+def temperature_section(rows) -> list[str]:
+    """Cold and warm figures side by side for each newer verb and path; only fixed names appear."""
+    found = {(r["scenario"], r["path"]): r for r in rows}
+    table_rows = []
+    for verb in VERB_NAMES:
+        for path in dict.fromkeys(r["path"] for r in rows if r["scenario"] == f"{verb}_cold"):
+            cold, warm = found.get((f"{verb}_cold", path)), found.get((f"{verb}_warm", path))
+            if cold is None and warm is None:
+                continue
+            cell = lambda row, key: number(row[key]) if row else "n/a"  # noqa: E731
+            table_rows.append(
+                [
+                    verb,
+                    path,
+                    cell(cold, "tokens"),
+                    cell(warm, "tokens"),
+                    cell(cold, "calls"),
+                    cell(warm, "calls"),
+                    f"{cold['latency']:.2f}" if cold else "n/a",
+                    f"{warm['latency']:.2f}" if warm else "n/a",
+                ]
+            )
+    if not table_rows:
+        return []
+    return [
+        "",
+        "## Newer verbs, cold and warm name cache",
+        "",
+        "Cold means the facade was started afresh just before the scenario, so its name cache was "
+        "empty. Warm means the same scenario straight afterwards in the same session. Direct "
+        "paths keep no cache, so their two figures differ only by chance.",
+        "",
+        table(
+            [
+                "verb",
+                "path",
+                "tokens cold",
+                "tokens warm",
+                "calls cold",
+                "calls warm",
+                "latency p50 s cold",
+                "latency p50 s warm",
+            ],
+            table_rows,
+        ),
+    ]
+
+
 def render(
     summary, *, counter, repetitions, context_tokens, pause, fixed=(), cleanup=None, unavailable=()
 ):
@@ -533,6 +608,7 @@ def render(
             ],
         ),
     ]
+    out += temperature_section(summary["rows"])
     out += [
         "",
         "## Totals per path (sum of scenario medians, setup excluded)",
