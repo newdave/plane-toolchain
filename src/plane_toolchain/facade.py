@@ -82,7 +82,7 @@ def create_server(core):
 
     @server.tool(structured_output=False)
     async def page(action: str, arguments: dict[str, Any]) -> Any:
-        """Page verbs. Optional project UUID. list(). show(page_id,section?). create(name,body,parent_id?,access?). patch(page_id,markdown,section? or append_section?). link(page_id,task). Bodies are Markdown both ways; never send or expect HTML."""
+        """Page verbs. Optional project UUID. list(). show(page_id,section?). create(name,body,parent_id?,access?). patch(page_id,markdown,section? or append_section?). link(page_id,task). attached(task) lists the Pages attached to a task. Bodies are Markdown both ways; never send or expect HTML."""
         return await invoke("page", action, arguments)
 
     @server.tool(structured_output=False)

@@ -184,6 +184,10 @@ def parser() -> argparse.ArgumentParser:
     patch_body = page_patch.add_mutually_exclusive_group(required=True)
     patch_body.add_argument("--md", default=None, help="Markdown section body")
     patch_body.add_argument("--md-file", default=None, help="UTF-8 Markdown file, - for stdin")
+    page_attached = page.add_parser(
+        "attached", parents=[common], help="list the Pages attached to a task"
+    )
+    page_attached.add_argument("task", help="task UUID or identifier such as PTC-12")
     page_link = page.add_parser(
         "link", parents=[common], help="link a Page to a task by its web URL"
     )

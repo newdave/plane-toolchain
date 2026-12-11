@@ -829,6 +829,20 @@ def test_page_link_attaches_the_page_and_rereads(tmp_path):
     assert json.loads(out) == {"created": True, "page_id": PAGE, "title": "Plan"}
 
 
+def test_page_attached_lists_lean_rows(tmp_path):
+    rows = ATTACHED + [{"id": "wp2", "page": {"id": "p2", "name": "Spec", "x": 1}}, "junk"]
+    fake = Fake([rows])
+    code, out, _ = run(["page", "attached", OTHER], fake, tmp_path)
+    assert code == 0
+    assert fake.calls == [("page", {"action": "list_workitem_pages", **LINK_IDS})]
+    assert json.loads(out) == [{"id": PAGE, "name": "Plan"}, {"id": "p2", "name": "Spec"}]
+
+
+def test_page_attached_rejects_a_bad_task_without_connecting(tmp_path):
+    code, _, err = run(["page", "attached", "x"], Fake([]), tmp_path)
+    assert code == 2
+
+
 def test_page_link_is_idempotent(tmp_path):
     fake = Fake([PLAN_PAGE, ATTACHED, ATTACHED])
     code, out, _ = run(LINK_ARGV, fake, tmp_path)
