@@ -329,6 +329,19 @@ def delete_endpoint(monkeypatch, *, actions, answers):
     """Mock endpoint whose `module` tool lists ``actions`` and answers calls from ``answers``."""
     real = conn.httpx2.AsyncClient
     seen = []
+    fake_now = [0.0]
+
+    async def fake_sleep(delay):
+        fake_now[0] += delay
+
+    real_paced = conn.paced
+    monkeypatch.setattr(
+        conn,
+        "paced",
+        lambda call, **kw: real_paced(
+            call, **{**kw, "clock": lambda: fake_now[0], "sleep": fake_sleep}
+        ),
+    )
 
     def handler(request):
         if request.method != "POST":
