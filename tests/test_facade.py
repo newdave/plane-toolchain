@@ -592,7 +592,8 @@ async def stdio_calls(env, cases, stderr, *, command=None, args=None, cwd=ROOT, 
     params = StdioServerParameters(
         command=command or sys.executable,
         args=args or ["-m", "plane_toolchain.facade"],
-        env=env,
+        # The child keeps its rate-budget state in the per-test cache, not in the user's real one.
+        env={**env, "XDG_CACHE_HOME": os.environ["XDG_CACHE_HOME"]},
         cwd=cwd,
     )
     async with stdio_client(params, errlog=stderr) as streams:
@@ -1043,3 +1044,27 @@ def test_facade_results_are_compact_json_without_indentation(tmp_path):
         assert isinstance(json.loads(text), list)
 
     asyncio.run(go())
+
+
+def test_rate_note_is_added_only_to_dict_results_when_delayed_or_low(tmp_path):
+    from plane_toolchain.rate_budget import USAGE
+
+    class Core:
+        def __init__(self, result, used, waited):
+            self.result, self.used, self.waited = result, used, waited
+
+        async def execute(self, group, action, arguments):
+            USAGE.budget, USAGE.used, USAGE.waited = 45, self.used, self.waited
+            return self.result
+
+    async def go(result, used, waited):
+        reply = await create_server(Core(result, used, waited)).call_tool(
+            "task", dict(action="list", arguments={})
+        )
+        return reply.content[0].text
+
+    assert asyncio.run(go({"a": 1}, 5, 0)) == '{"a":1}'
+    assert asyncio.run(go({"a": 1}, 40, 0)) == '{"a":1,"rate":{"used":40,"budget":45,"waited":0}}'
+    assert asyncio.run(go({"a": 1}, 5, 12.4)) == '{"a":1,"rate":{"used":5,"budget":45,"waited":12}}'
+    assert asyncio.run(go([1], 44, 30)) == "[1]"
+    assert asyncio.run(go("text", 44, 30)) == "text"

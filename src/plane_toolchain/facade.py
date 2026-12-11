@@ -13,6 +13,7 @@ from mcp.server.mcpserver.exceptions import ToolError as MCPToolError
 
 from plane_toolchain.cli import quiet_logging
 from plane_toolchain.connection import PendingWriteError, ToolError
+from plane_toolchain.rate_budget import USAGE
 from plane_toolchain.verbs import FacadeCore
 
 INSTRUCTIONS = """Plane owns scope, acceptance and status. Read the task before writing. Start only active work. For a human decision, post the exact question and options, add awaiting-decision, and pause unless other work continues. Remove the label when answered. Finish only after acceptance and required merge, deployment and health checks. Preserve unrelated work and planned dates under project policy. Use Markdown task sections Context, Scope and Acceptance, with lists for Scope and Acceptance. New tasks need urgent, high, medium or low priority. Put planning narratives in project Pages. Existing Page edits use patch with a heading or append_section. A stored write response verifies a write. Uncertain outcomes require a read before retry. Credentials remain in the environment. raw serves hosted actions without a verb and requires sparse fields where supported. Read local AGENTS.md for the project's decisions and exact lifecycle conventions."""
@@ -27,10 +28,14 @@ def create_server(core):
     server = MCPServer("plane", instructions=INSTRUCTIONS, lifespan=lifespan)
 
     async def invoke(group, action, arguments):
+        USAGE.reset()
         try:
             result = await core.execute(group, action, arguments)
         except (ToolError, PendingWriteError) as error:
             raise MCPToolError(str(error)) from None
+        # Only a dict result can carry the note without changing its shape.
+        if isinstance(result, dict) and (note := USAGE.note()):
+            result = {**result, "rate": note}
         # Compact JSON: the SDK would otherwise indent every result, and indentation costs tokens.
         return (
             result
