@@ -271,7 +271,7 @@ def classify(error: BaseException) -> tuple[int, str | None]:
     ):
         hits = [leaf for leaf in found if isinstance(leaf, kind)]
         if hits:
-            return code, message or str(hits[0])
+            return code, str(hits[0]) or message
     if any(isinstance(leaf, KeyboardInterrupt) for leaf in found):
         return 130, None
     if any(getattr(getattr(leaf, "response", None), "status_code", None) == 403 for leaf in found):
