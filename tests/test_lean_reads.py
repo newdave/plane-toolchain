@@ -245,6 +245,7 @@ def test_name_lookup_member_envelope_and_unknown_id():
         {"assignees": ["m"]},
         {"results": [{"id": "m", "first_name": "Alex"}]},
         {"assignees": ["missing"]},
+        {"results": [{"id": "m", "first_name": "Alex"}]},
     )
 
     async def run():
@@ -257,7 +258,8 @@ def test_name_lookup_member_envelope_and_unknown_id():
         }
 
     asyncio.run(run())
-    assert len(call.calls) == 3
+    # The unknown id forces one refetch, and a repeated miss does not fetch again.
+    assert len(call.calls) == 4
 
 
 def test_task_count_is_available_through_cli(tmp_path):

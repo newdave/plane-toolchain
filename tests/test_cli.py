@@ -334,10 +334,26 @@ def test_task_update_sends_only_given_fields_and_rereads(tmp_path):
 
 
 def test_task_update_state_and_html_readback(tmp_path):
-    fake = Fake([{}, {"state": OTHER, "description_html": "<p>x</p>"}])
+    states = {"results": [{"id": OTHER, "name": "Todo", "group": "unstarted"}]}
+    fake = Fake([states, {}, {"state": OTHER, "description_html": "<p>x</p>"}])
     code, _, _ = run(["task", "update", OTHER, "--state", OTHER, "--html", "x"], fake, tmp_path)
     assert code == 0
-    assert fake.calls[0][1]["description_html"] == "x"
+    assert fake.calls[1][1]["description_html"] == "x"
+
+
+def test_task_update_state_name_resolves_before_the_write(tmp_path):
+    states = {"results": [{"id": OTHER, "name": "Todo", "group": "unstarted"}]}
+    fake = Fake([states, {}, {"state": OTHER}])
+    assert run(["task", "update", OTHER, "--state", "todo"], fake, tmp_path)[0] == 0
+    assert fake.calls[1][1]["state"] == OTHER
+
+
+def test_task_update_unknown_state_name_is_refused_before_any_write(tmp_path):
+    states = {"results": [{"id": OTHER, "name": "Todo", "group": "unstarted"}]}
+    fake = Fake([states])
+    code, _, err = run(["task", "update", OTHER, "--state", "NoSuch"], fake, tmp_path)
+    assert code == 2 and "Unknown state NoSuch" in err
+    assert [name for name, _ in fake.calls] == ["state"]
 
 
 def test_task_update_body_mismatch_exits_5(tmp_path):

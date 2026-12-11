@@ -15,6 +15,7 @@ from plane_toolchain.connection import PendingWriteError, ToolError, connection,
 from plane_toolchain.ids import RELATION_TYPES, canonical
 from plane_toolchain.lean_reads import ReadSession
 from plane_toolchain.lifecycle import LifecycleSession
+from plane_toolchain.names import NameResolver
 from plane_toolchain.markdown import request_html, result_markdown
 from plane_toolchain.persistent import FAILED, PersistentSession
 from plane_toolchain.session import ROOT
@@ -305,9 +306,10 @@ class VerbSession:
 
     def __init__(self, call):
         self.call = call
-        self.reader = ReadSession(call)
+        self.names = NameResolver(call)
+        self.reader = ReadSession(call, self.names)
         self.writer = WriteSession(call)
-        self.lifecycle = LifecycleSession(call)
+        self.lifecycle = LifecycleSession(call, self.names)
         self.listing = None
 
     async def schemas(self):
@@ -429,6 +431,7 @@ class VerbSession:
             file=None,
         )
         cli_commands.validate(namespace)
+        namespace.names = self.names
         result = await cli_commands.task_update(self.call, project, namespace)
         return {key: result[key] for key in ("id", "name", "state", "priority") if key in result}
 
