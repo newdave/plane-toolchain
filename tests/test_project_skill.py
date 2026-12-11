@@ -206,7 +206,7 @@ def test_shipped_text_has_no_downstream_paths_or_private_identities(path):
 
 def test_skill_is_short_and_names_the_verbs_and_rules():
     text = TEMPLATE.read_text()
-    assert len(TEMPLATE.read_bytes()) < 4_000
+    assert len(TEMPLATE.read_bytes()) < 5_200
     assert text.startswith("---\nname: plane-tasks\ndescription: ")
     for needed in (
         ".plane/plane.sh cli",
@@ -296,7 +296,7 @@ def test_revert_leaves_a_directory_swapped_for_a_symlink(tmp_path):
 
 def test_skill_says_when_to_use_the_lifecycle_verbs():
     text = TEMPLATE.read_text()
-    assert len(TEMPLATE.read_bytes()) < 4_000
+    assert len(TEMPLATE.read_bytes()) < 5_200
     for needed in (
         "## When",
         "`task block`",

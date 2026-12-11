@@ -209,7 +209,7 @@ class WriteSession:
             or body_text(result.get("comment_html")) != body_text(html)
         ):
             raise ReadbackError
-        return result
+        return {key: result[key] for key in ("id", "created_at") if result.get(key) is not None}
 
     async def page_patch(
         self, project: str, page_id: str, markdown: str, *, section=None, append_section=None

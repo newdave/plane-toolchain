@@ -106,7 +106,7 @@ mise run plane:cli -- task repair PTC-12
 
 `task repair` removes the empty list items and empty paragraphs from a task description that was damaged in this way. It writes nothing when the description has none, and otherwise applies the same changed-since-read guard and response check as `task update --section`. The result reports whether the task was repaired and how many empty list items were removed.
 
-`comment add` accepts the same Markdown options and confirms its ID and comparable body from the create response. Its HTML options retain their meaning. `task update --html` and `--file` continue replacing the full HTML description and verifying it through a reread.
+`comment add` accepts the same Markdown options and confirms its ID and comparable body from the create response. It prints only the new comment's `id` and `created_at`, not the whole stored comment. Its HTML options retain their meaning. `task update --html` and `--file` continue replacing the full HTML description and verifying it through a reread.
 
 Measurement (read-only):
 
@@ -224,7 +224,7 @@ Body options: `--html TEXT` or `--file PATH`. Use `--file -` to read standard in
 
 ## Output
 
-Lifecycle commands and `page patch` print one plain-text confirmation line to standard output. Other commands print one JSON document, with sorted keys and two-space indent. Errors go to standard error, prefixed `plane: `. A failed Page patch also prints its caller-supplied pending Markdown. The CLI keeps transport tracebacks, remote response bodies, headers and credentials out of error output.
+Lifecycle commands and `page patch` print one plain-text confirmation line to standard output. Other commands print one JSON document, with sorted keys and two-space indent. Write commands print only what identifies the result, such as the comment `id`, and `relation add` prints the task, the relation type and the related task IDs. `page list` prints one row per Page with `id`, `name`, `access`, `parent_id`, `archived_at` and `updated_at`, leaving out any field that is null. It still lists archived Pages, which you can tell by their `archived_at` value. Errors go to standard error, prefixed `plane: `. A failed Page patch also prints its caller-supplied pending Markdown. The CLI keeps transport tracebacks, remote response bodies, headers and credentials out of error output.
 
 ## Exit codes
 

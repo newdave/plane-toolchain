@@ -53,6 +53,17 @@ Put unapproved or discovered scope in Intake with `raw`, after a duplicate check
 
 Brainstorms, designs and plans go in project Pages, never repository files. Work items own scope and acceptance. This overrides plugin defaults that write specs to the repository. Check existing Pages and tasks first, and match by identity, not title. Edit a Page only with `page patch`.
 
+## Without the facade
+Prefer the facade whenever the client can run it. A client that reaches only the hosted Plane MCP server pays several times the tokens, so keep each call small.
+
+- Pass sparse `fields` on every read that supports them, and read one task with `retrieve_by_identifier` plus `fields`.
+- Resolve project, state, label and member UUIDs once per session and reuse them.
+- A write response that returns the stored object verifies the write; do not read it again.
+- Use `count` and PQL, such as `stateGroup IN openStates()` or a `title` match, instead of listing and filtering locally.
+- Send compact HTML with no whitespace between tags, and use `comment_html` for comments.
+- Retrieve the complete Page or task body before replacing it, and keep the unrelated content.
+- Never write from tokenade-folded output. Recover the folded value with `tokenade expand-ref <hash>`, using `--grep` or `--prompt` first.
+
 ## Safety
 
 - Credentials stay in the environment (`PLANE_API_KEY`). Never print, write or commit them.
