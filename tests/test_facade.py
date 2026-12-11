@@ -98,6 +98,7 @@ CASES = [
         {
             "tool": "workitem",
             "arguments": {"project_id": PROJECT, "workitem_id": ITEM, "assignees": [OTHER]},
+            "destructive": True,
         },
     ),
     (
@@ -252,7 +253,7 @@ def test_raw_is_action_aware_and_cannot_bypass_verbs(tmp_path):
                 (
                     "workitem",
                     "update",
-                    {"name": "New", "assignees": [OTHER]},
+                    {"name": "New", "point": 3},
                     "Separate verb-covered",
                 ),
                 (
@@ -335,6 +336,128 @@ def test_raw_refuses_destructive_actions_without_the_flag(tmp_path, action):
                 "raw", action, dict(tool="page", arguments=arguments, destructive=True)
             )
         assert [call["arguments"]["action"] for call in host.calls] == [action]
+
+    asyncio.run(go())
+
+
+@pytest.mark.parametrize(
+    ("tool", "action", "arguments", "message"),
+    [
+        ("release_label", "detach", {"release_id": "r", "label_id": "l"}, "action"),
+        (
+            "workitem_property",
+            "manage_type_properties",
+            {"detach_ids": ["a"]},
+            "argument detach_ids",
+        ),
+        (
+            "customer",
+            "manage_workitems",
+            {"customer_id": "c", "unlink_ids": ["w"]},
+            "argument unlink_ids",
+        ),
+        (
+            "cycle",
+            "manage_workitems",
+            {"cycle_id": "c", "remove_ids": ["w"]},
+            "argument remove_ids",
+        ),
+        (
+            "workitem",
+            "manage_assignee",
+            {"workitem_id": "w", "remove_user_id": "u"},
+            "argument remove_user_id",
+        ),
+        (
+            "workitem",
+            "manage_label",
+            {"workitem_id": "w", "remove_label_id": "l"},
+            "argument remove_label_id",
+        ),
+        (
+            "workitem_subscriber",
+            "manage",
+            {"workitem_id": "w", "remove_user_id": "u"},
+            "argument remove_user_id",
+        ),
+        ("page", "update", {"page_id": "p", "archive": False}, "argument archive"),
+        ("collection", "remove_page", {"collection_id": "c"}, "action"),
+        (
+            "collection",
+            "add_pages",
+            {"collection_id": "c", "archive_pages": True},
+            "argument archive_pages",
+        ),
+        ("dashboard", "update_widget", {"widget_id": "w", "clear": True}, "argument clear"),
+        ("workitem", "update", {"workitem_id": "w", "labels": []}, "replacement of labels"),
+        (
+            "workitem",
+            "update",
+            {"workitem_id": "w", "assignees": ["u"]},
+            "replacement of assignees",
+        ),
+        ("module", "update", {"module_id": "m", "members": ["u"]}, "replacement of members"),
+        (
+            "initiative",
+            "update",
+            {"initiative_id": "i", "project_ids": []},
+            "replacement of project_ids",
+        ),
+        ("customer_property", "set_values", {"values": ["x"]}, "replacement of values"),
+    ],
+)
+def test_raw_refuses_removal_arguments_and_list_replacement(
+    tmp_path, tool, action, arguments, message
+):
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        async with core:
+            with pytest.raises(ToolError, match="Destructive hosted " + message):
+                await core.execute("raw", action, dict(tool=tool, arguments=arguments))
+            assert host.calls == []
+
+    asyncio.run(go())
+
+
+@pytest.mark.parametrize(
+    ("tool", "action", "arguments"),
+    [
+        ("workitem", "create", {"name": "n", "labels": ["l"], "assignees": ["u"]}),
+        ("workitem", "manage_assignee", {"workitem_id": "w", "add_user_id": "u"}),
+        ("workitem", "manage_label", {"workitem_id": "w", "add_label_id": "l"}),
+        ("cycle", "manage_workitems", {"cycle_id": "c", "add_ids": ["w"], "remove_ids": []}),
+        ("module", "list", {"project_id": PROJECT, "archived": True}),
+        ("project", "update", {"project_id": PROJECT, "archive_in": 6, "close_in": 3}),
+        ("release_label", "attach", {"release_id": "r", "label_ids": ["l"]}),
+        ("customer", "manage_workitems", {"customer_id": "c", "link_ids": ["w"]}),
+        ("workitem", "update", {"workitem_id": "w", "point": 3}),
+    ],
+)
+def test_raw_allows_additive_calls_without_the_flag(tmp_path, tool, action, arguments):
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        async with core:
+            try:
+                await core.execute("raw", action, dict(tool=tool, arguments=arguments))
+            except ToolError as error:
+                assert "Destructive" not in str(error)
+
+    asyncio.run(go())
+
+
+def test_raw_destructive_flag_lets_a_removal_argument_through(tmp_path):
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        async with core:
+            arguments = {"workitem_id": "w", "remove_label_id": "l"}
+            try:
+                await core.execute(
+                    "raw",
+                    "manage_label",
+                    dict(tool="workitem", arguments=arguments, destructive=True),
+                )
+            except ToolError as error:
+                assert "Destructive" not in str(error)
 
     asyncio.run(go())
 
