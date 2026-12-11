@@ -47,7 +47,7 @@ supported. Completion stays with the deployment workflow in `plane-complete.yml`
 
 The example step uses `continue-on-error`, and the command reports a warning and a job summary
 line. It resolves every referenced task before it writes any comment, so an unknown ID writes
-nothing.
+nothing. Each referenced task is read by its own identifier, never by listing the project.
 
 ## Consequences
 

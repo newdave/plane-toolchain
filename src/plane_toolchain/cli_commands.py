@@ -161,6 +161,7 @@ def validate(namespace: argparse.Namespace) -> None:
             raise UsageError("Dependencies must be identifiers such as PTC-12")
     if key == ("task", "update"):
         namespace.markdown = markdown_body(namespace)
+        validate_labels(namespace)
         if bool(namespace.section) != (namespace.markdown is not None):
             raise UsageError(
                 "--section requires --md or --md-file, and Markdown updates require --section"
@@ -179,7 +180,8 @@ def validate(namespace: argparse.Namespace) -> None:
             or namespace.file is not None
             or namespace.markdown is not None
         )
-        if not has_body and all(getattr(namespace, field) is None for field in TASK_FIELDS):
+        no_label = all(getattr(namespace, o, None) is None for o in ("add_label", "remove_label"))
+        if no_label and not has_body and all(getattr(namespace, f) is None for f in TASK_FIELDS):
             raise UsageError("Nothing to update")
         namespace.body = html_body(namespace) if has_body and namespace.markdown is None else None
     if key == ("comment", "add"):
@@ -339,6 +341,57 @@ def validate_repair(namespace: argparse.Namespace) -> None:
 
 
 TASK_FIELDS = ("name", "state", "priority")
+LIFECYCLE_LABEL = "awaiting-decision"
+
+
+def validate_labels(namespace: argparse.Namespace) -> None:
+    """Refuse a label change that is mixed with another change or owned by a lifecycle verb."""
+    add = getattr(namespace, "add_label", None)
+    remove = getattr(namespace, "remove_label", None)
+    if add is None and remove is None:
+        return
+    if (
+        any(getattr(namespace, field) is not None for field in TASK_FIELDS)
+        or namespace.section
+        or namespace.markdown is not None
+        or namespace.html is not None
+        or namespace.file is not None
+    ):
+        raise UsageError("A label change cannot be combined with other task changes")
+    for value in (add, remove):
+        if value is not None and not value.strip():
+            raise UsageError("A label name must not be empty")
+        if value is not None and value.strip().casefold() == LIFECYCLE_LABEL:
+            raise UsageError(f"{LIFECYCLE_LABEL} belongs to task block and task unblock")
+    if add is not None and add == remove:
+        raise UsageError("Add and remove name the same label")
+
+
+async def task_update_labels(
+    call: Call, project: str, namespace: argparse.Namespace, ids: dict
+) -> Any:
+    """Add or remove one label through manage_label and prove the stored label set."""
+    from plane_toolchain.lifecycle import labels
+    from plane_toolchain.names import NameResolver
+
+    names = getattr(namespace, "names", None) or NameResolver(call)
+    add, remove = getattr(namespace, "add_label", None), getattr(namespace, "remove_label", None)
+    add_id = await names.label_id(ids["project_id"], add) if add is not None else None
+    remove_id = await names.label_id(ids["project_id"], remove) if remove is not None else None
+    before = await call("workitem", {"action": "retrieve", **ids, "fields": "labels"})
+    if not isinstance(before, dict) or "labels" not in before:
+        raise ReadbackError
+    wanted = (labels(before) - {remove_id}) | ({add_id} - {None})
+    if wanted != labels(before):
+        sent = {"add_label_id": add_id, "remove_label_id": remove_id}
+        await call(
+            "workitem",
+            {"action": "manage_label", **ids, **{k: v for k, v in sent.items() if v}},
+        )
+    item = await call("workitem", {"action": "retrieve", **ids, "fields": "id,labels"})
+    if not isinstance(item, dict) or "labels" not in item or labels(item) != wanted:
+        raise ReadbackError
+    return item
 
 
 async def task_update(call: Call, project: str, namespace: argparse.Namespace) -> Any:
@@ -359,6 +412,11 @@ async def task_update(call: Call, project: str, namespace: argparse.Namespace) -
     )
     from plane_toolchain.names import NameResolver
 
+    if getattr(namespace, "add_label", None) is not None or (
+        getattr(namespace, "remove_label", None) is not None
+    ):
+        ids = {"project_id": project_id, "workitem_id": workitem_id}
+        return await task_update_labels(call, project, namespace, ids)
     sent: dict = {}
     for field in TASK_FIELDS:
         if getattr(namespace, field) is not None:

@@ -1072,3 +1072,92 @@ def test_cli_accepts_any_https_endpoint_unlike_the_facade(tmp_path):
         env=dict(ENV, PLANE_MCP_URL="http://plane.example.com/mcp"),
     )
     assert code == 3 and "requires HTTPS" in err
+
+
+L1 = "00000000-0000-0000-0000-0000000000a1"
+L2 = "00000000-0000-0000-0000-0000000000a2"
+L3 = "00000000-0000-0000-0000-0000000000a3"
+LABELS = {
+    "results": [
+        {"id": L1, "name": "alpha"},
+        {"id": L2, "name": "beta"},
+        {"id": L3, "name": "awaiting-decision"},
+    ]
+}
+
+
+def label_calls(fake):
+    return [args for name, args in fake.calls if name == "workitem"]
+
+
+def test_task_update_add_label_by_name_uses_manage_label_and_verifies(tmp_path):
+    fake = Fake([LABELS, {"labels": [L1]}, {}, {"id": OTHER, "labels": [L1, L2]}])
+    code, out, _ = run(["task", "update", OTHER, "--add-label", "beta"], fake, tmp_path)
+    assert code == 0
+    ids = {"project_id": PROJECT, "workitem_id": OTHER}
+    assert label_calls(fake) == [
+        {"action": "retrieve", **ids, "fields": "labels"},
+        {"action": "manage_label", **ids, "add_label_id": L2},
+        {"action": "retrieve", **ids, "fields": "id,labels"},
+    ]
+    assert json.loads(out)["labels"] == [L1, L2]
+
+
+def test_task_update_remove_label_by_name_keeps_the_others(tmp_path):
+    fake = Fake([LABELS, {"labels": [L1, L2]}, {}, {"id": OTHER, "labels": [L2]}])
+    code, _, _ = run(["task", "update", OTHER, "--remove-label", "alpha"], fake, tmp_path)
+    assert code == 0
+    assert label_calls(fake)[1]["remove_label_id"] == L1
+    assert "labels" not in label_calls(fake)[1]
+
+
+def test_task_update_label_readback_that_lost_another_label_exits_5(tmp_path):
+    fake = Fake([LABELS, {"labels": [L1]}, {}, {"id": OTHER, "labels": [L2]}])
+    code, _, err = run(["task", "update", OTHER, "--add-label", "beta"], fake, tmp_path)
+    assert code == 5 and err.startswith("plane: write not confirmed")
+
+
+def test_task_update_label_already_in_place_writes_nothing(tmp_path):
+    fake = Fake([LABELS, {"labels": [L1]}, {"id": OTHER, "labels": [L1]}])
+    code, _, _ = run(["task", "update", OTHER, "--add-label", "alpha"], fake, tmp_path)
+    assert code == 0
+    assert [a["action"] for a in label_calls(fake)] == ["retrieve", "retrieve"]
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--name", "New"],
+        ["--state", "Todo"],
+        ["--priority", "high"],
+        ["--html", "x"],
+        ["--section", "Scope", "--md", "- a"],
+    ],
+)
+def test_task_update_label_change_refuses_other_changes_before_connecting(tmp_path, extra):
+    fake = Fake()
+    code, _, err = run(["task", "update", OTHER, "--add-label", "alpha", *extra], fake, tmp_path)
+    assert code == 2 and "label" in err
+    assert fake.entered == 0
+
+
+def test_task_update_label_unknown_name_is_refused_before_any_write(tmp_path):
+    fake = Fake([LABELS])
+    code, _, err = run(["task", "update", OTHER, "--add-label", "nope"], fake, tmp_path)
+    assert code == 2 and "nope" in err
+    assert label_calls(fake) == []
+
+
+@pytest.mark.parametrize("option", ["--add-label", "--remove-label"])
+def test_task_update_label_leaves_awaiting_decision_to_the_lifecycle(tmp_path, option):
+    fake = Fake()
+    code, _, err = run(["task", "update", OTHER, option, "awaiting-decision"], fake, tmp_path)
+    assert code == 2 and "task block" in err
+    assert fake.entered == 0
+
+
+def test_task_update_label_added_and_removed_together_is_refused(tmp_path):
+    fake = Fake()
+    argv = ["task", "update", OTHER, "--add-label", "alpha", "--remove-label", "alpha"]
+    assert run(argv, fake, tmp_path)[0] == 2
+    assert fake.entered == 0
