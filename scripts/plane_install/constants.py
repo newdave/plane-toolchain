@@ -60,8 +60,23 @@ SKILL_PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-task
 # templates/project/skills/plane-tasks/SKILL.md (git log --follow on main), in LF and CRLF
 # form; the current template is excluded (it matches by text). TO ADD A VERSION: when SKILL.md
 # changes, keep the outgoing template here (both forms) with a fixture under tests/fixtures;
-# the test checks the set equals exactly the digests of the fixture forms.
+# the test checks the set equals exactly the digests of the fixture forms. Every released tag is
+# also covered: tests/fixtures/plane-tasks-skill-releases.json maps each released digest to its
+# fixture, and tests/test_skill_release_manifest.py fails when a tag carries an unlisted skill, so
+# after a release that changed SKILL.md add the new version to the manifest as well.
 KNOWN_SKILL_SHA256 = {
+    # Skill released in v0.13.0 (before the no-facade economy section), LF.
+    "3f7fa0ceac8c0c3b96f2c74b57fa69b03cb20a5c08477d78a127b21937926ea0",
+    # Skill released in v0.13.0, CRLF.
+    "189a3776a4ee6e0dd0cfe01d4bd1011f78f981d78607d7e66c62d25db56bca17",
+    # Skill released from v0.8.0 to v0.12.1, LF.
+    "d34940dec9f9bb2829b9815cef7fd140d2195b1234691dae332c0a459517417f",
+    # Skill released from v0.8.0 to v0.12.1, CRLF.
+    "d8d277d7d48d38a62d98d6c9866d5595768b772ce4563c582a9212c86bef3a54",
+    # Skill released in v0.7.0, LF.
+    "12325985f6242bdcaf9aa8d14d9dbec349aab0b82dbca5c06660011f32c2ed68",
+    # Skill released in v0.7.0, CRLF.
+    "721d97efff29a5c97f27e92c12fff26ee81c8d06b7c02b73e97e657721a67715",
     # Short facade skill before the no-facade economy section (PTC-263), LF.
     "a4cc16116d4746f11026155daeaa3933ef9356857a17fd4768cda5a80852661e",
     # Short facade skill before the no-facade economy section, CRLF.
