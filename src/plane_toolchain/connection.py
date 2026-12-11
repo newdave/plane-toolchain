@@ -131,6 +131,20 @@ class StatusError(ToolError):
         self.status = status
 
 
+class ClientRefused(StatusError):
+    """The hosted server definitely refused the request with an HTTP 4xx status.
+
+    A 4xx answer means the request was rejected before it changed anything, so unlike an
+    unclassified failure its message says that nothing changed. It stays fixed text.
+    """
+
+    def __init__(self, status: int):
+        ToolError.__init__(
+            self, f"Plane refused the request (HTTP {status}); nothing was changed on the remote"
+        )
+        self.status = status
+
+
 RATE_LIMITED = (
     "Plane rate limit exceeded (HTTP 429): {wait} before retrying; a read can be repeated, "
     "but check the remote state before repeating a write"
@@ -163,7 +177,7 @@ class ServerError(StatusError):
     """The hosted server reported an HTTP 5xx status inside a tool result."""
 
 
-_TOOL_STATUS = re.compile(r"\s*HTTP (\d{3})\b")
+_TOOL_STATUS = re.compile(r"\s*(?:Error calling tool '[\w.-]{1,64}':\s*)?HTTP (\d{3})\b")
 
 
 def _tool_status(result) -> int | None:
@@ -187,8 +201,16 @@ def _text_retry_after(result) -> int | None:
     return None
 
 
-def decode(result, *, page_write=False) -> Any:
-    """Unwrap FastMCP union results without mistaking an API error for data."""
+# A timeout (408) or too early (425) answer does not prove the request was not processed.
+AMBIGUOUS_CLIENT_STATUSES = frozenset({408, 425})
+
+
+def decode(result, *, page_write=False, delete=False) -> Any:
+    """Unwrap FastMCP union results without mistaking an API error for data.
+
+    ``delete`` marks a delete action: Plane answers a successful delete with an empty body,
+    which is then a success carrying no data (None) rather than an unexpected result.
+    """
     if result.is_error:
         if page_write and any(
             block.type == "text" and PAGE_DOCUMENT_REFUSED in block.text for block in result.content
@@ -204,9 +226,13 @@ def decode(result, *, page_write=False) -> Any:
             raise RateLimited(_text_retry_after(result))
         if status is not None and 500 <= status <= 599:
             raise ServerError(status)
+        if status is not None and 400 <= status <= 499 and status not in AMBIGUOUS_CLIENT_STATUSES:
+            raise ClientRefused(status)
         raise ToolError("Plane MCP tool failed; remote outcome must be checked")
     data = result.structured_content
     if data is None:
+        if delete and not result.content:
+            return None
         blocks = [block.text for block in result.content if block.type == "text"]
         if len(blocks) != 1:
             raise ToolError("Unexpected MCP result")
@@ -290,6 +316,7 @@ async def connection(env: Mapping[str, str] | None = None):
             return decode(
                 result,
                 page_write=name == "page" and arguments.get("action") in {"create", "update"},
+                delete=arguments.get("action") == "delete",
             )
 
         yield paced(call, interval=pacing_interval(env))

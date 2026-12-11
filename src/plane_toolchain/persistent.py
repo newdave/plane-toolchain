@@ -4,7 +4,7 @@ import asyncio
 from contextlib import AsyncExitStack, suppress
 
 from plane_toolchain.cli_commands import ReadbackError, UsageError
-from plane_toolchain.connection import RateLimited, ToolError, connection
+from plane_toolchain.connection import ClientRefused, RateLimited, ToolError, connection
 from plane_toolchain.lifecycle import ConflictError
 from plane_toolchain.settings import Settings
 
@@ -14,7 +14,7 @@ NOT_SENT = "Plane MCP session ended before this request was sent; nothing change
 # Refusals that come from the code's own checks or from a settled answer, not from the transport,
 # leave the connection healthy, so the next request reuses it and skips initialize and pacing.
 # A rate limit is kept too: reconnecting would spend more requests against the same limit.
-KEEP_OPEN = (UsageError, ConflictError, ReadbackError, RateLimited)
+KEEP_OPEN = (UsageError, ConflictError, ReadbackError, RateLimited, ClientRefused)
 
 
 class PersistentSession:
