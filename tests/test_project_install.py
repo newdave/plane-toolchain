@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import tomllib
 from pathlib import Path
@@ -260,7 +261,7 @@ def test_installed_project_without_config_still_reads_and_switches_plane_directo
     (tmp_path / "config").rmdir() if not list((tmp_path / "config").iterdir()) else None
     assert plane_session.connection(tmp_path, {}) == {"PLANE_WORKSPACE": "demo"}
     env = {**os.environ, "PLANE_CONFIG_ROOT": str(tmp_path)}
-    run = [shutil.which("python3") or "python3", "-m", "plane_toolchain.config", "enable"]
+    run = [sys.executable, "-m", "plane_toolchain.config", "enable"]
     subprocess.run(run, env=env, cwd=ROOT, check=True)  # noqa: S603
     assert "PLANE_ENABLED=true" in (tmp_path / ".plane/local.env").read_text()
     assert not (tmp_path / "config/local.env").exists()
