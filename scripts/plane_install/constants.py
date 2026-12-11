@@ -55,6 +55,10 @@ SELFHOSTED_SKILL_PATHS = (
 # One copy per client: Claude Code reads .claude/skills, Codex and other agents .agents/skills.
 SKILL_PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-tasks/SKILL.md")
 
+# Earlier plane-tasks-selfhosted skill versions, recognised like the list below, with the fixtures
+# tests/fixtures/plane-tasks-selfhosted-SKILL.md.v<N> and the manifest
+# tests/fixtures/plane-tasks-selfhosted-skill-releases.json. The current template is excluded.
+# TO ADD A VERSION: keep the outgoing template here in both forms and add it to the manifest.
 # Earlier plane-tasks skill versions, so revert and the outdated notice still recognise an
 # installation from an earlier release. Each is the SHA-256 of a previously committed
 # templates/project/skills/plane-tasks/SKILL.md (git log --follow on main), in LF and CRLF
@@ -64,6 +68,13 @@ SKILL_PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-task
 # also covered: tests/fixtures/plane-tasks-skill-releases.json maps each released digest to its
 # fixture, and tests/test_skill_release_manifest.py fails when a tag carries an unlisted skill, so
 # after a release that changed SKILL.md add the new version to the manifest as well.
+KNOWN_SELFHOSTED_SKILL_SHA256 = {
+    # Self-hosted skill released in v0.6.0 (before PTC-208 brought it up to date), LF.
+    "fd11c8f3f51639082d7f8abd05f7ab92e3bb7903b8be0f4322567634343641a6",
+    # Self-hosted skill released in v0.6.0, CRLF.
+    "84fa57a15d523711b1af0234f593d00f0a526650308ec22d8ae1437aef9a23fe",
+}
+
 KNOWN_SKILL_SHA256 = {
     # Skill released in v0.13.0 (before the no-facade economy section), LF.
     "3f7fa0ceac8c0c3b96f2c74b57fa69b03cb20a5c08477d78a127b21937926ea0",
@@ -81,6 +92,10 @@ KNOWN_SKILL_SHA256 = {
     "a4cc16116d4746f11026155daeaa3933ef9356857a17fd4768cda5a80852661e",
     # Short facade skill before the no-facade economy section, CRLF.
     "bb76973de0eba0e7c212c32a02bc688ee0280ff64feee328c03cc9f0192ae963",
+    # Skill released in v0.14.0 (still listed external-ID task flags), LF.
+    "b910099920b991f750649e55658c938facb1e4af926911f383db58e6457a101c",
+    # Skill released in v0.14.0, CRLF.
+    "d4d60645073680ca901e1b7834281d17c3fc581c4c52c1904883fe4065c917f1",
     # Long hosted-MCP skill (PTC-198), LF.
     "83fa94ade7f0665f8d849179a9b823c173e69a38cdda475529c2658b93c089ac",
     # Long hosted-MCP skill, CRLF.

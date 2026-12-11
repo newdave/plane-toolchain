@@ -90,7 +90,7 @@ def parser() -> argparse.ArgumentParser:
     show.add_argument(
         "--fields",
         default=None,
-        help="comma-separated fields to return (default id,name,state,priority,external_id,external_source)",
+        help="comma-separated fields to return (default id,name,state,priority)",
     )
     show.add_argument("--section", default=None, help="return only this description heading")
 
@@ -99,8 +99,6 @@ def parser() -> argparse.ArgumentParser:
     create.add_argument("--priority", choices=PRIORITIES[:-1], required=True)
     create.add_argument("--module", default=None, help="module UUID")
     create.add_argument("--blocked-by", nargs="+", default=[], help="prerequisite task identifiers")
-    create.add_argument("--external-id", default=None, help="id of the task in an outside system")
-    create.add_argument("--external-source", default=None, help="name of that outside system")
     create.add_argument("--md", default=None)
     create.add_argument("--md-file", default=None)
 
@@ -114,8 +112,6 @@ def parser() -> argparse.ArgumentParser:
         default=None,
         help="new priority; 'none' only clears an existing priority and must never be set on a new task",
     )
-    update.add_argument("--external-id", default=None, help="id of the task in an outside system")
-    update.add_argument("--external-source", default=None, help="name of that outside system")
     update.add_argument("--section", default=None)
     body(update, markdown=True)
 

@@ -26,6 +26,7 @@ Inject these values into the process environment using your secret manager or CI
 | `PLANE_WORKSPACE` | Existing workspace slug |
 | `PLANE_PROJECT` | Project UUID; resolve it with the authenticated MCP project tool |
 | `PLANE_MCP_PACING_SECONDS` | Test-only. The toolchain waits one second between hosted tool starts. This variable can only shorten that wait, to a value between 0 and 1, and the stdio tests use it so they do not wait out the real spacing. No launcher or configuration file sets it, and any other value keeps the one-second default |
+| `PLANE_RATE_BUDGET` | Optional. The number of hosted requests the toolchain sends in any one minute, from 1 to 60; default 45. Plane Cloud refuses more than 60 a minute for each key, so the default leaves room for other clients. Any other value keeps the default. See [the rate budget](cli.md#the-rate-budget) |
 | `PLANE_API_KEY` | Secret Plane Cloud API key for a user with the required project access. Read from the environment only |
 
 The client needs the hosted MCP endpoint, not the Plane web URL. HTTP is allowed only for loopback development. Keys are never accepted in URL query strings or command arguments. The client never follows a redirect: every request carries the API key, so a 3xx answer from the endpoint fails the call with "Plane MCP endpoint answered with a redirect; check PLANE_MCP_URL" instead of sending the key to another address.
@@ -60,7 +61,7 @@ The read-only hosted contract check runs before using a new upstream tool versio
 mise exec -- uv run --locked python -m plane_toolchain.facade --check-contract
 ```
 
-The check compares the tool, action and argument names the verb core uses with the hosted `tools/list` response and exits non-zero on a missing contract. See [facade tools](facade.md) for arguments, connection recovery and the registration rollback.
+The check compares the tool, action and argument names the verb core uses with the hosted `tools/list` response, using each action's own argument list from the tool description, and exits non-zero on a missing contract. The facade also runs this check once per session at startup and logs a warning to standard error when it finds drift, without failing any request. See [facade tools](facade.md) for arguments, connection recovery and the registration rollback.
 
 Codex and Claude have project SessionStart hooks calling the same offline status reporter. Restart a session to load MCP configuration or new hooks. `PLANE_ENABLED` is enforced by the facade and the CLI. A user-level Plane connector can coexist with this project's registration.
 

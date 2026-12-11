@@ -13,11 +13,8 @@ inputs:
   project:
     description: Plane project UUID (not the short identifier) the references resolve in. Resolve it with the authenticated MCP project tool.
     required: true
-  task-source:
-    description: Work item external_source that task references match.
-    required: true
   comment-source:
-    description: external_source recorded on the comments this action writes.
+    description: Name that marks the comments this action writes, so that a rerun does not post them twice.
     required: true
   github-token:
     description: Token for GitHub API reads and, for the gate, the status write.
@@ -93,7 +90,6 @@ runs:
         PLANE_MCP_URL: ${{ inputs.mcp-url }}
         PLANE_WORKSPACE: ${{ inputs.workspace }}
         PLANE_PROJECT: ${{ inputs.project }}
-        PLANE_TASK_SOURCE: ${{ inputs.task-source }}
         PLANE_COMMENT_SOURCE: ${{ inputs.comment-source }}
         GH_TOKEN: ${{ inputs.github-token }}
         PLANE_GITHUB_ENTERPRISE_HOST: ${{ inputs.github-enterprise-host }}

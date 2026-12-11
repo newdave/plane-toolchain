@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import time
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
@@ -322,3 +323,122 @@ def conn_leaves(error):
     if isinstance(error, BaseExceptionGroup):
         return [leaf for inner in error.exceptions for leaf in conn_leaves(inner)]
     return [error]
+
+
+def delete_endpoint(monkeypatch, *, actions, answers):
+    """Mock endpoint whose `module` tool lists ``actions`` and answers calls from ``answers``."""
+    real = conn.httpx2.AsyncClient
+    seen = []
+
+    def handler(request):
+        if request.method != "POST":
+            return conn.httpx2.Response(405)
+        message = json.loads(request.content)
+        method = message.get("method")
+        if "id" not in message:
+            return conn.httpx2.Response(202)
+        if method == "tools/call":
+            seen.append(message["params"]["arguments"])
+            outcome = answers.pop(0)
+        else:
+            outcome = {
+                "initialize": {
+                    "protocolVersion": message.get("params", {}).get("protocolVersion"),
+                    "capabilities": {"tools": {}},
+                    "serverInfo": {"name": "mock", "version": "1"},
+                },
+                "tools/list": {
+                    "tools": [
+                        {
+                            "name": "module",
+                            "inputSchema": {
+                                "type": "object",
+                                "properties": {"action": {"enum": actions}},
+                            },
+                        }
+                    ]
+                },
+            }[method]
+        return conn.httpx2.Response(
+            200, json={"jsonrpc": "2.0", "id": message["id"], "result": outcome}
+        )
+
+    monkeypatch.setattr(
+        conn.httpx2,
+        "AsyncClient",
+        lambda **kw: real(transport=conn.httpx2.MockTransport(handler), **kw),
+    )
+    return seen
+
+
+EMPTY = {"content": [], "isError": False}
+NOT_FOUND = {"content": [{"type": "text", "text": "HTTP 404: Not Found"}], "isError": True}
+FOUND = {"content": [{"type": "text", "text": '{"id": "m1"}'}], "isError": False}
+
+
+def delete_call():
+    return run_call("module", {"action": "delete", "module_id": "m1"})
+
+
+def test_an_empty_delete_is_confirmed_by_a_retrieve_that_answers_404(monkeypatch):
+    seen = delete_endpoint(monkeypatch, actions=["delete", "retrieve"], answers=[EMPTY, NOT_FOUND])
+    assert delete_call() == {"deleted": True}
+    assert seen == [
+        {"action": "delete", "module_id": "m1"},
+        {"action": "retrieve", "module_id": "m1"},
+    ]
+
+
+def test_a_delete_whose_retrieve_still_finds_the_object_is_not_confirmed(monkeypatch):
+    delete_endpoint(monkeypatch, actions=["delete", "retrieve"], answers=[EMPTY, FOUND])
+    with pytest.raises(BaseException) as caught:
+        delete_call()
+    found = [e for e in conn_leaves(caught.value) if isinstance(e, conn.ToolError)]
+    assert found and "not confirmed" in str(found[0]) and "m1" not in str(found[0])
+
+
+def test_a_delete_without_a_retrieve_action_reports_it_unconfirmed(monkeypatch):
+    seen = delete_endpoint(monkeypatch, actions=["delete"], answers=[EMPTY])
+    assert delete_call() == {"deleted": True, "confirmed": False}
+    assert len(seen) == 1
+
+
+def test_a_delete_with_a_data_result_is_returned_unchanged(monkeypatch):
+    delete_endpoint(monkeypatch, actions=["delete", "retrieve"], answers=[FOUND])
+    assert delete_call() == {"id": "m1"}
+
+
+def test_a_confirming_retrieve_failing_otherwise_propagates(monkeypatch):
+    refused = {"content": [{"type": "text", "text": "HTTP 400: bad"}], "isError": True}
+    delete_endpoint(monkeypatch, actions=["delete", "retrieve"], answers=[EMPTY, refused])
+    with pytest.raises(BaseException) as caught:
+        delete_call()
+    assert any(isinstance(e, conn.ClientRefused) for e in conn_leaves(caught.value))
+
+
+def _state(env):
+    import glob
+
+    (path,) = glob.glob(env["XDG_CACHE_HOME"] + "/plane-toolchain/rate-*.json")
+    return json.loads(__import__("pathlib").Path(path).read_text())
+
+
+def test_every_hosted_request_is_counted(monkeypatch, tmp_path):
+    env = {**ENV, "XDG_CACHE_HOME": str(tmp_path)}
+    Transport(monkeypatch)
+    run_call(env=env)
+    run_call(env=env)
+    assert len(_state(env)["calls"]) == 6  # initialize, tools/list and one call, twice
+
+
+def test_a_hosted_429_blocks_the_shared_window_until_retry_after(monkeypatch, tmp_path):
+    env = {**ENV, "XDG_CACHE_HOME": str(tmp_path)}
+    Transport(
+        monkeypatch,
+        answer=result(error=True, content=[text("HTTP 429: Too Many Requests. Retry-After: 40")]),
+    )
+    before = time.time()
+    with pytest.raises(conn.RateLimited):
+        run_call(env=env)
+    blocked = _state(env)["blocked_until"]
+    assert before + 39 <= blocked <= time.time() + 41

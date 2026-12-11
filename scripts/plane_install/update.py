@@ -13,12 +13,14 @@ from .constants import (
     HOSTED_CODEX_BLOCK,
     HOSTED_MCP_ENTRY,
     KNOWN_SHIM_SHA256,
+    KNOWN_SELFHOSTED_SKILL_SHA256,
     KNOWN_SKILL_SHA256,
     LEGACY_BLOCK,
     LEGACY_CODEX_BLOCK,
     MCP_ENTRY,
     PRE_CONFIG_BLOCK,
     RECEIPT,
+    SELFHOSTED_SKILL,
     SELFHOSTED_SKILL_PATHS,
     SHIM,
     SKILL,
@@ -37,6 +39,12 @@ from .receipt import (
     skill_paths,
     write,
 )
+
+
+KNOWN_SKILLS = {
+    "skill": KNOWN_SKILL_SHA256,
+    "skill-selfhosted": KNOWN_SELFHOSTED_SKILL_SHA256,
+}
 
 
 def outdated(target, receipt):
@@ -72,8 +80,8 @@ def outdated(target, receipt):
                 "Run update to get the current block."
             )
         if (
-            entry["kind"] == "skill"
-            and hashlib.sha256(text.encode()).hexdigest() in KNOWN_SKILL_SHA256
+            entry["kind"] in KNOWN_SKILLS
+            and hashlib.sha256(text.encode()).hexdigest() in KNOWN_SKILLS[entry["kind"]]
         ):
             notes.append(
                 f"{rel}: skill is not the current version. Run update to update this installation."
@@ -164,6 +172,11 @@ def refreshed(kind, text, created, kinds):
             return text
         if sha256_text(text) in KNOWN_SKILL_SHA256:
             result = SKILL.replace("\n", eol(text))
+    elif kind == "skill-selfhosted":
+        if text in (SELFHOSTED_SKILL, SELFHOSTED_SKILL.replace("\n", "\r\n")):
+            return text
+        if sha256_text(text) in KNOWN_SELFHOSTED_SKILL_SHA256:
+            result = SELFHOSTED_SKILL.replace("\n", eol(text))
     elif kind == "block":
         if any(found in text for found in variants(BLOCK)):
             return text

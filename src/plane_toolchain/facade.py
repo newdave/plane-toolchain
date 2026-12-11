@@ -13,24 +13,56 @@ from mcp.server.mcpserver.exceptions import ToolError as MCPToolError
 
 from plane_toolchain.cli import quiet_logging
 from plane_toolchain.connection import PendingWriteError, ToolError
+from plane_toolchain.rate_budget import USAGE
 from plane_toolchain.verbs import FacadeCore
 
 INSTRUCTIONS = """Plane owns scope, acceptance and status. Read the task before writing. Start only active work. For a human decision, post the exact question and options, add awaiting-decision, and pause unless other work continues. Remove the label when answered. Finish only after acceptance and required merge, deployment and health checks. Preserve unrelated work and planned dates under project policy. Use Markdown task sections Context, Scope and Acceptance, with lists for Scope and Acceptance. New tasks need urgent, high, medium or low priority. Put planning narratives in project Pages. Existing Page edits use patch with a heading or append_section. A stored write response verifies a write. Uncertain outcomes require a read before retry. Credentials remain in the environment. raw serves hosted actions without a verb and requires sparse fields where supported. Read local AGENTS.md for the project's decisions and exact lifecycle conventions."""
+
+
+async def warn_on_contract_drift(core):
+    """Check the hosted contract once and log any drift to stderr; never raise.
+
+    The check runs in the background after the session starts, so a slow or failing hosted call
+    cannot delay or fail a request. A disabled project makes no hosted call."""
+    try:
+        if core.environment().get("PLANE_ENABLED") != "true":
+            return
+        result = await core.execute("contract", "check", {})
+    except asyncio.CancelledError:
+        raise
+    except Exception as error:
+        print(f"plane facade: hosted contract check: {error}", file=sys.stderr)
+        return
+    if result.get("fallback"):
+        print(
+            "plane facade: hosted contract checked tool-wide only for "
+            + ", ".join(result["fallback"]),
+            file=sys.stderr,
+        )
 
 
 def create_server(core):
     @asynccontextmanager
     async def lifespan(server):
         async with core:
-            yield
+            check = asyncio.create_task(warn_on_contract_drift(core))
+            try:
+                yield
+            finally:
+                check.cancel()
+                await asyncio.gather(check, return_exceptions=True)
 
     server = MCPServer("plane", instructions=INSTRUCTIONS, lifespan=lifespan)
 
     async def invoke(group, action, arguments):
+        USAGE.reset()
         try:
             result = await core.execute(group, action, arguments)
         except (ToolError, PendingWriteError) as error:
             raise MCPToolError(str(error)) from None
+        # Only a dict result can carry the note without changing its shape.
+        if isinstance(result, dict) and (note := USAGE.note()):
+            result = {**result, "rate": note}
         # Compact JSON: the SDK would otherwise indent every result, and indentation costs tokens.
         return (
             result
@@ -43,7 +75,7 @@ def create_server(core):
         action: str,
         arguments: dict[str, Any],
     ) -> Any:
-        """Task verbs. Optional project UUID. show(ref,fields?,section?). list(fields?,pql?,per_page?,cursor?,complete?). count(pql?,group_by?). create(name,priority,markdown,module?,dependencies?,external_id?,external_source?). update(ref,name?/state?/priority?/external_id?/external_source? or section,markdown). repair(ref) removes empty list items. start/unblock(ref). pause(ref,done,remaining,next_step). block(ref,question,options,keep_active?). finish(ref,done?). Lifecycle accepts if_unchanged_since."""
+        """Task verbs. Optional project UUID. show(ref,fields?,section?). list(fields?,pql?,per_page?,cursor?,complete?). count(pql?,group_by?). create(name,priority,markdown,module?,dependencies?). update(ref,name?/state?/priority? or section,markdown). repair(ref) removes empty list items. start/unblock(ref). pause(ref,done,remaining,next_step). block(ref,question,options,keep_active?). finish(ref,done?). Lifecycle accepts if_unchanged_since."""
         return await invoke("task", action, arguments)
 
     @server.tool(structured_output=False)

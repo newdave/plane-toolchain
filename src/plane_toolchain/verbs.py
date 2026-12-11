@@ -10,6 +10,7 @@ from jsonschema import Draft202012Validator
 from plane_toolchain import cli_commands, relation_plan
 from plane_toolchain.cli import PRIORITIES, classify, environment
 from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.contract_text import action_arguments
 from plane_toolchain.connection import PendingWriteError, ToolError, connection, paginated
 from plane_toolchain.ids import RELATION_TYPES, canonical
 from plane_toolchain.lean_reads import ReadSession
@@ -31,8 +32,6 @@ CONTRACT = {
             "name",
             "priority",
             "description_html",
-            "external_id",
-            "external_source",
         },
         "update": {
             "project_id",
@@ -43,8 +42,6 @@ CONTRACT = {
             "state",
             "start_date",
             "target_date",
-            "external_id",
-            "external_source",
         },
         "manage_label": {"project_id", "workitem_id", "add_label_id", "remove_label_id"},
     },
@@ -133,7 +130,7 @@ COVERED = {
         "manage_workitems": "module add or module remove",
     },
 }
-# Module fields the module verbs send; raw keeps the rest, such as external ids.
+# Module fields the module verbs send; raw keeps the rest.
 MODULE_VERB_FIELDS = frozenset(cli_commands.MODULE_FIELDS)
 # Hosted action-level support, checked against the schema before forwarding. A
 # tool-wide fields property alone does not make every action accept fields.
@@ -156,8 +153,6 @@ ARGUMENTS = {
         "markdown",
         "module",
         "dependencies",
-        "external_id",
-        "external_source",
     },
     ("task", "update"): {
         "ref",
@@ -166,8 +161,6 @@ ARGUMENTS = {
         "name",
         "state",
         "priority",
-        "external_id",
-        "external_source",
     },
     ("task", "repair"): {"ref"},
     ("task", "start"): {"ref", "if_unchanged_since"},
@@ -223,8 +216,15 @@ def tool_index(listing):
 
 
 def check_contract(listing):
+    """Compare each contracted action's arguments with what the hosted tool documents for it.
+
+    The hosted description lists every action's own arguments. An action the description does not
+    list is checked against the tool-wide schema properties instead, which is weaker because
+    another action of the same tool may still accept an argument this one dropped. Those actions
+    are returned under `fallback` so the weaker check is visible."""
     tools = tool_index(listing)
     missing = []
+    fallback = []
     for name, actions in CONTRACT.items():
         tool = tools.get(name)
         if tool is None:
@@ -232,17 +232,23 @@ def check_contract(listing):
             continue
         properties = tool.get("inputSchema", {}).get("properties", {})
         choices = properties.get("action", {}).get("enum")
+        documented = action_arguments(tool.get("description"))
         for action, arguments in actions.items():
             if choices is not None and action not in choices:
                 missing.append(f"{name}.{action}")
-            missing.extend(
-                f"{name}.{action}.{arg}" for arg in sorted(arguments - properties.keys())
-            )
+            known = documented.get(action)
+            if known is None:
+                fallback.append(f"{name}.{action}")
+                known = properties.keys()
+            missing.extend(f"{name}.{action}.{arg}" for arg in sorted(arguments - known))
         if "action" not in properties:
             missing.append(f"{name}.action")
     if missing:
         raise UsageError("Hosted contract missing " + ", ".join(missing))
-    return {"status": "ok", "tools": len(CONTRACT), "actions": sum(map(len, CONTRACT.values()))}
+    result = {"status": "ok", "tools": len(CONTRACT), "actions": sum(map(len, CONTRACT.values()))}
+    if fallback:
+        result["fallback"] = fallback
+    return result
 
 
 def destructive_reason(words, arguments):
@@ -375,13 +381,11 @@ class VerbSession:
         section=None,
         markdown=None,
         explicit=None,
-        external_id=None,
-        external_source=None,
     ):
         if priority is not None and priority not in PRIORITIES:
             raise UsageError("Invalid task priority")
         if (section is not None or markdown is not None) and any(
-            value is not None for value in (name, state, priority, external_id, external_source)
+            value is not None for value in (name, state, priority)
         ):
             raise UsageError("A section update cannot also change task fields")
         namespace = argparse.Namespace(
@@ -392,8 +396,6 @@ class VerbSession:
             name=name,
             state=state,
             priority=priority,
-            external_id=external_id,
-            external_source=external_source,
             section=section,
             md=markdown,
             md_file=None,
@@ -402,11 +404,7 @@ class VerbSession:
         )
         cli_commands.validate(namespace)
         result = await cli_commands.task_update(self.call, project, namespace)
-        return {
-            key: result[key]
-            for key in ("id", "name", "state", "priority", "external_id", "external_source")
-            if key in result
-        }
+        return {key: result[key] for key in ("id", "name", "state", "priority") if key in result}
 
     async def page_list(self, project):
         rows = await paginated(self.call, "page", {"action": "list", "project_id": project})

@@ -1,9 +1,10 @@
-"""Every released plane-tasks skill is recognised by the installer through a committed fixture.
+"""Every released plane-tasks and plane-tasks-selfhosted skill is recognised through a fixture.
 
 The manifest tests/fixtures/plane-tasks-skill-releases.json lists each fixture with its SHA-256
 digest and the release tags that shipped it. The first two tests need no git history. The tag
 test compares the skill in every release tag with the manifest and is skipped when the checkout
-has no release tags, for example in a shallow clone.
+has no release tags, for example in a shallow clone. The self-hosted skill has its own manifest,
+tests/fixtures/plane-tasks-selfhosted-skill-releases.json, checked the same way.
 """
 
 import hashlib
@@ -17,7 +18,11 @@ from support_installer import load_installer
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures"
 MANIFEST = json.loads((FIXTURES / "plane-tasks-skill-releases.json").read_text())["releases"]
+SELFHOSTED_MANIFEST = json.loads(
+    (FIXTURES / "plane-tasks-selfhosted-skill-releases.json").read_text()
+)["releases"]
 SKILL_FILE = "templates/project/skills/plane-tasks/SKILL.md"
+SELFHOSTED_SKILL_FILE = "templates/project/skills/plane-tasks-selfhosted/SKILL.md"
 installer = load_installer()
 
 
@@ -64,4 +69,56 @@ def test_every_released_skill_has_a_fixture():
         f"Released tags {missing} ship a plane-tasks skill without a fixture. Save it with "
         f"git show <tag>:{SKILL_FILE}, add the fixture, its two digests in constants.py and "
         "an entry in tests/fixtures/plane-tasks-skill-releases.json."
+    )
+
+
+def test_selfhosted_manifest_digests_match_their_fixtures():
+    for entry in SELFHOSTED_MANIFEST:
+        assert (
+            hashlib.sha256((FIXTURES / entry["fixture"]).read_bytes()).hexdigest()
+            == (entry["sha256"])
+        ), entry["fixture"]
+
+
+def test_installer_recognises_every_selfhosted_manifest_entry_in_both_line_endings():
+    current = hashlib.sha256(installer["SELFHOSTED_SKILL"].encode()).hexdigest()
+    known = installer["KNOWN_SELFHOSTED_SKILL_SHA256"]
+    for entry in SELFHOSTED_MANIFEST:
+        text = (FIXTURES / entry["fixture"]).read_text()
+        if entry["sha256"] == current:
+            # The current template matches by text, so it is deliberately not in the list.
+            assert entry["sha256"] not in known, entry["fixture"]
+            continue
+        for form in (text, text.replace("\n", "\r\n")):
+            assert hashlib.sha256(form.encode()).hexdigest() in known, entry["fixture"]
+
+
+def test_selfhosted_known_digests_are_only_manifest_forms():
+    forms = set()
+    for entry in SELFHOSTED_MANIFEST:
+        text = (FIXTURES / entry["fixture"]).read_text()
+        forms |= {
+            hashlib.sha256(f.encode()).hexdigest() for f in (text, text.replace("\n", "\r\n"))
+        }
+    assert installer["KNOWN_SELFHOSTED_SKILL_SHA256"] <= forms
+
+
+def test_every_released_selfhosted_skill_has_a_fixture():
+    tags = release_tags()
+    if not tags:
+        pytest.skip("no release tags in this checkout (shallow clone); run git fetch --tags")
+    recognised = {entry["sha256"] for entry in SELFHOSTED_MANIFEST}
+    recognised.add(hashlib.sha256(installer["SELFHOSTED_SKILL"].encode()).hexdigest())
+    missing = []
+    for tag in tags:
+        shown = git("show", f"{tag}:{SELFHOSTED_SKILL_FILE}")
+        if shown.returncode != 0 or not shown.stdout:
+            continue
+        if hashlib.sha256(shown.stdout).hexdigest() not in recognised:
+            missing.append(tag)
+    assert not missing, (
+        f"Released tags {missing} ship a plane-tasks-selfhosted skill without a fixture. Save it "
+        f"with git show <tag>:{SELFHOSTED_SKILL_FILE}, add the fixture, its two digests in "
+        "KNOWN_SELFHOSTED_SKILL_SHA256 and an entry in "
+        "tests/fixtures/plane-tasks-selfhosted-skill-releases.json."
     )
