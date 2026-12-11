@@ -204,6 +204,29 @@ def test_create_parent_mismatch_fails_without_retry(tmp_path):
     assert code == 5 and len(fake.calls) == 1
 
 
+def test_create_accepts_editor_transformed_body(tmp_path):
+    fake = Fake(
+        [
+            {
+                "id": PAGE,
+                "name": "Plan",
+                "access": 1,
+                "description_html": '<ul class="x"><li><p>One</p></li></ul>',
+            }
+        ]
+    )
+    code, _, err = run(["page", "create", "--name", "Plan", "--md", "- One"], fake, tmp_path)
+    assert (code, err) == (0, "") and len(fake.calls) == 1
+
+
+def test_create_different_nonempty_body_fails_without_retry(tmp_path):
+    fake = Fake(
+        [{"id": PAGE, "name": "Plan", "access": 1, "description_html": "<p>Something else</p>"}]
+    )
+    code, _, _ = run(["page", "create", "--name", "Plan", "--md", "Body"], fake, tmp_path)
+    assert code == 5 and len(fake.calls) == 1
+
+
 def test_shared_write_session_has_page_methods_without_namespace():
     from plane_toolchain.write_commands import WriteSession
 
@@ -286,3 +309,35 @@ def test_patch_refuses_a_page_changed_between_the_read_and_the_write(tmp_path, c
     code, _, err = run(patch_args(), fake, tmp_path)
     assert code == 6 and "Page changed since it was read" in err
     assert [a["action"] for _, a in fake.calls] == ["retrieve", "retrieve"]
+
+
+TABLE_OLD = "<h2>Risks</h2><p>Old</p><h2>Keep</h2><p>Same</p>"
+
+
+def stored_table(cell_attrs):
+    return (
+        f"<h2>Risks</h2><table><tbody><tr><th{cell_attrs}><p>A</p></th></tr>"
+        f"<tr><td{cell_attrs}><p>b</p></td></tr></tbody></table><h2>Keep</h2><p>Same</p>"
+    )
+
+
+@pytest.mark.parametrize(
+    "attrs, expected",
+    [
+        ("", 0),
+        (' colspan="1" rowspan="1"', 0),
+        (' colspan="2"', 5),
+        (' rowspan="2"', 5),
+    ],
+)
+def test_patch_readback_requires_meaningful_table_spans(tmp_path, attrs, expected):
+    fake = Fake(
+        [
+            {"description_html": TABLE_OLD},
+            {"description_html": TABLE_OLD},
+            {"id": PAGE, "description_html": stored_table(attrs)},
+        ]
+    )
+    args = ["page", "patch", PAGE, "--section", "Risks", "--md", "| A |\n| --- |\n| b |\n"]
+    code, _, _ = run(args, fake, tmp_path)
+    assert code == expected and len(fake.calls) == 3
