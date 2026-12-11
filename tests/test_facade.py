@@ -131,6 +131,8 @@ BAD = [
     ("task", "unknown", {}),
     ("task", "update", {"ref": ITEM, "priority": "invalid"}),
     ("task", "update", {"ref": ITEM, "name": "X", "section": "Scope", "markdown": "- X"}),
+    ("task", "update", {"ref": ITEM, "add_label": "alpha", "priority": "low"}),
+    ("task", "update", {"ref": ITEM, "remove_label": "awaiting-decision"}),
     ("module", "show", {}),
     ("module", "show", {"module_id": "bad"}),
     ("module", "create", {"name": " "}),
