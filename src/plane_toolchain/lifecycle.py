@@ -7,6 +7,7 @@ from html import escape
 from plane_toolchain.cli_commands import ReadbackError, UsageError, body_text, task_reference
 from plane_toolchain.connection import paginated
 from plane_toolchain.ids import canonical, is_uuid
+from plane_toolchain.names import NameResolver
 
 
 class ConflictError(Exception):
@@ -40,36 +41,15 @@ def normal(field, value):
 class LifecycleSession:
     """One hosted session, with project state and label catalogues remembered."""
 
-    def __init__(self, call):
+    def __init__(self, call, names=None):
         self.call = call
-        self.catalogues = {}
-
-    async def catalogue(self, project, tool):
-        key = (project, tool)
-        if key not in self.catalogues:
-            self.catalogues[key] = await paginated(
-                self.call, tool, {"action": "list", "project_id": project}
-            )
-        return self.catalogues[key]
+        self.names = names or NameResolver(call)
 
     async def state_for(self, project, name, group):
-        states = await self.catalogue(project, "state")
-        named = [state for state in states if state["name"].casefold() == name.casefold()]
-        candidates = named or [state for state in states if state["group"] == group]
-        if len(candidates) != 1:
-            names = ", ".join(state["name"] for state in candidates) or "(none)"
-            raise UsageError(f"Cannot resolve {name}; candidates: {names}")
-        return candidates[0]["id"]
+        return await self.names.state_for(project, name, group)
 
     async def label_id(self, project):
-        matches = [
-            label
-            for label in await self.catalogue(project, "label")
-            if label["name"] == "awaiting-decision"
-        ]
-        if len(matches) != 1:
-            raise UsageError("label awaiting-decision not found; run the installer's label step")
-        return matches[0]["id"]
+        return await self.names.label_id(project, "awaiting-decision")
 
     async def current(self, project, ref, if_unchanged_since=None, explicit=None):
         task_reference(ref)

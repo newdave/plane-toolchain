@@ -96,7 +96,7 @@ The driver retrieves the task in the configured project, verifies the target sta
 
 Two composite actions tie pull requests to Plane tasks. `plane-pr-gate` posts the `Plane task references` status from the `Plane-Tasks` field in the PR body (1 to 3 IDs). `plane-evidence` comments CI and build results on those tasks. Both write comments and a status only. They never change a task's state and never record deployed health.
 
-Each ID is the task's Plane identifier: the project's short identifier, a hyphen and the task's number, for example `PTC-12`. An ID resolves only in the project that the `project` input names, so an ID with another project's identifier fails the gate as a missing task. Tasks need no other setup.
+Each ID is the task's Plane identifier: the project's short identifier, a hyphen and the task's number, for example `PTC-12`. An ID resolves only in the project that the `project` input names, so an ID with another project's identifier fails the gate as a missing task without any lookup. The gate and the evidence commands read each distinct ID with one hosted retrieve by identifier, which asks Plane for only the task's id, number and project. They never page through the whole project, so the number of requests depends on how many IDs you reference and not on how many tasks the project holds. A task that does not exist, or whose project is not the one named by the `project` input, fails closed as a missing task before any comment is written. Tasks need no other setup.
 
 Pin each action to a full 40-character commit SHA: copy the `Pin:` line from the release notes. A tag or branch is not accepted. The actions run with your Plane key.
 

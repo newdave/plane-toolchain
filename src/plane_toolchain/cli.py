@@ -105,7 +105,7 @@ def parser() -> argparse.ArgumentParser:
     update = task.add_parser("update", parents=[common], help="update a task")
     update.add_argument("ref", help="task UUID or identifier such as PTC-12")
     update.add_argument("--name", default=None)
-    update.add_argument("--state", default=None, help="state UUID")
+    update.add_argument("--state", default=None, help="state name or UUID")
     update.add_argument(
         "--priority",
         choices=PRIORITIES,

@@ -6,6 +6,7 @@ from plane_toolchain.cli_commands import Call, UsageError, task_reference, trim_
 from plane_toolchain.connection import paginated
 from plane_toolchain.ids import canonical, is_uuid
 from plane_toolchain.markdown import to_markdown
+from plane_toolchain.names import NameResolver
 
 DEFAULT_FIELDS = "name,state,priority"
 SHOW_FIELDS = "id,name,state,priority"
@@ -25,40 +26,12 @@ def hosted_fields(fields: str) -> str:
 class ReadSession:
     """One hosted session and its project-scoped name cache."""
 
-    def __init__(self, call: Call):
+    def __init__(self, call: Call, names: NameResolver | None = None):
         self.call = call
-        self.names: dict[tuple[str, str], dict[str, str]] = {}
-        self.loaded_names: set[tuple[str, str]] = set()
+        self.resolver = names or NameResolver(call)
 
     async def _name(self, project: str, kind: str, value: Any) -> str:
-        if isinstance(value, dict):
-            name = value.get("name") or value.get("display_name")
-            if name:
-                self.names.setdefault((project, kind), {})[value.get("id", "")] = name
-                return name
-            value = value.get("id")
-        key = (project, kind)
-        if value not in self.names.get(key, {}) and key not in self.loaded_names:
-            tool, action = {
-                "state": ("state", "list"),
-                "labels": ("label", "list"),
-                "assignees": ("member", "list_project"),
-            }[kind]
-            if kind == "assignees":
-                rows = await self.call(tool, {"action": action, "project_id": project})
-                if isinstance(rows, dict):
-                    rows = rows.get("results", [])
-            else:
-                rows = await paginated(self.call, tool, {"action": action, "project_id": project})
-            self.names[key] = {
-                row["id"]: row.get("name")
-                or row.get("display_name")
-                or row.get("first_name")
-                or row["id"]
-                for row in rows
-            }
-            self.loaded_names.add(key)
-        return self.names.get(key, {}).get(value, value)
+        return await self.resolver.display(project, kind, value)
 
     async def _task(self, project: str, row: dict, fields: str, section=None) -> dict:
         result = {}

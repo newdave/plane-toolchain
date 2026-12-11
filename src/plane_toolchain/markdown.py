@@ -49,12 +49,16 @@ class _Converter(MarkdownConverter):
 
 def to_markdown(html: str, section: str | None = None) -> str:
     """Convert supported markup and retain unknown elements as HTML with a notice."""
-    empty = empty_items(html)
-    html = clean(html)
-    soup = BeautifulSoup(html, "html.parser")
+    soup = BeautifulSoup(html or "", "html.parser")
+    empty = _count_empty(soup)
+    _clean_soup(soup)
     if section is not None:
-        selected = section_nodes(html, section)
-        soup = BeautifulSoup("".join(str(node) for node in selected), "html.parser")
+        selected = _section_nodes(soup, section)
+        for node in selected:
+            node.extract()
+        soup.clear()
+        for node in selected:
+            soup.append(node)
     converter = _Converter()
     text = converter.convert_soup(soup).strip()
     if empty:
@@ -128,10 +132,14 @@ def compact(html: str) -> str:
     whitespace between inline elements, is kept.
     """
     soup = BeautifulSoup(html or "", "html.parser")
+    _compact_soup(soup)
+    return str(soup)
+
+
+def _compact_soup(soup) -> None:
     for text in list(soup.find_all(string=True)):
         if not text.strip() and not text.find_parent(["pre", "code"]) and _between_blocks(text):
             text.extract()
-    return str(soup)
 
 
 def _empty(node) -> bool:
@@ -142,14 +150,21 @@ def _empty(node) -> bool:
 
 def clean(html: str) -> str:
     """Compact the HTML and remove the empty list items and paragraphs it caused."""
-    soup = BeautifulSoup(compact(html), "html.parser")
+    soup = BeautifulSoup(html or "", "html.parser")
+    _clean_soup(soup)
+    return str(soup)
+
+
+def _clean_soup(soup) -> None:
+    """Apply clean() to an already parsed tree in place."""
+    _compact_soup(soup)
     for item in soup.find_all("li"):
         if _empty(item):
             item.decompose()
     for paragraph in soup.find_all("p"):
         if paragraph.parent is not None and _empty(paragraph):
             paragraph.decompose()
-    return compact(str(soup))
+    _compact_soup(soup)
 
 
 def needs_repair(html: str) -> bool:
@@ -170,7 +185,11 @@ def has_block_whitespace(html: str) -> bool:
 
 def empty_items(html: str) -> int:
     """Count list items with no content."""
-    return sum(_empty(item) for item in BeautifulSoup(html or "", "html.parser").find_all("li"))
+    return _count_empty(BeautifulSoup(html or "", "html.parser"))
+
+
+def _count_empty(soup) -> int:
+    return sum(_empty(item) for item in soup.find_all("li"))
 
 
 def headings(html: str) -> list[str]:
@@ -197,7 +216,10 @@ def check_layout(titles: list[str], *, required=True) -> list[str]:
 
 def section_nodes(html: str, title: str) -> list:
     """Return the unique heading and siblings through the next same/higher heading."""
-    soup = BeautifulSoup(html, "html.parser")
+    return _section_nodes(BeautifulSoup(html, "html.parser"), title)
+
+
+def _section_nodes(soup, title: str) -> list:
     matches = [
         h
         for h in soup.find_all(["h1", "h2", "h3", "h4", "h5", "h6"])
@@ -241,6 +263,8 @@ MARKS = {
 }
 # Attributes Plane's editor adds to table rows and cells; the Markdown renderer sets none of them.
 TABLE_ATTRS = {"colspan", "rowspan", "colwidth", "background", "style"}
+# Of those, spans change the layout, so only their default value of one counts as absent.
+SPAN_ATTRS = {"colspan", "rowspan"}
 
 
 def structure(html: str) -> tuple:
@@ -321,8 +345,16 @@ def structure(html: str) -> tuple:
         return result
 
     def element(node):
-        drop = ignored | (TABLE_ATTRS if node.name in {"tr", "td", "th"} else set())
-        attrs = tuple(sorted((k, str(v)) for k, v in node.attrs.items() if k not in drop))
+        table = node.name in {"tr", "td", "th"}
+        drop = ignored | (TABLE_ATTRS if table else set())
+        attrs = [(k, str(v)) for k, v in node.attrs.items() if k not in drop]
+        if table:
+            attrs += [
+                (k, str(node.attrs[k]).strip())
+                for k in SPAN_ATTRS
+                if k in node.attrs and str(node.attrs[k]).strip() not in {"", "1"}
+            ]
+        attrs = tuple(sorted(attrs))
         children = nodes(node)
         if (
             (node.name == "p" and node.parent.name in {"li", "td", "th"})

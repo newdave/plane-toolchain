@@ -15,6 +15,7 @@ from plane_toolchain.connection import PendingWriteError, ToolError, connection,
 from plane_toolchain.ids import RELATION_TYPES, canonical
 from plane_toolchain.lean_reads import ReadSession
 from plane_toolchain.lifecycle import LifecycleSession
+from plane_toolchain.names import NameResolver
 from plane_toolchain.markdown import request_html, result_markdown
 from plane_toolchain.persistent import FAILED, PersistentSession
 from plane_toolchain.session import ROOT
@@ -254,6 +255,18 @@ def check_contract(listing):
     return result
 
 
+def null_field(value):
+    """Return the name of the first field set to null inside an update body, or None."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if item is None:
+                return str(key)
+            found = null_field(item)
+            if found:
+                return found
+    return None
+
+
 def destructive_reason(words, arguments):
     """Name why a raw call removes, hides, detaches or replaces stored data, or return None.
 
@@ -261,9 +274,16 @@ def destructive_reason(words, arguments):
     hosted tool added later is covered when it uses the same vocabulary."""
     if DESTRUCTIVE & words:
         return "action"
+    if {"transfer", "value"} & words and ("transfer" in words or "set" in words):
+        return "action"
+    if {"change", "role"} <= words:
+        return "action"
     if not isinstance(arguments, dict):
         return None
     updating = bool({"update", "set"} & words)
+    cleared = null_field(arguments) if updating else None
+    if cleared:
+        return f"null for {cleared}"
     for key, value in arguments.items():
         name = str(key)
         if name in ARCHIVE_ARGUMENTS and value is not None:
@@ -286,9 +306,10 @@ class VerbSession:
 
     def __init__(self, call):
         self.call = call
-        self.reader = ReadSession(call)
+        self.names = NameResolver(call)
+        self.reader = ReadSession(call, self.names)
         self.writer = WriteSession(call)
-        self.lifecycle = LifecycleSession(call)
+        self.lifecycle = LifecycleSession(call, self.names)
         self.listing = None
 
     async def schemas(self):
@@ -410,6 +431,7 @@ class VerbSession:
             file=None,
         )
         cli_commands.validate(namespace)
+        namespace.names = self.names
         result = await cli_commands.task_update(self.call, project, namespace)
         return {key: result[key] for key in ("id", "name", "state", "priority") if key in result}
 
