@@ -23,6 +23,18 @@ def hosted_fields(fields: str) -> str:
     return ",".join(names)
 
 
+def member_row(row: dict) -> dict:
+    """Keep a member's id, display name and role. Emails and every other field stay out.
+
+    A display name that looks like an email address is replaced by the first name, so a member
+    who used their address as a name still leaks nothing."""
+    name = row.get("display_name")
+    if not name or "@" in name:
+        name = row.get("first_name") or None
+    lean = {"id": row.get("id"), "name": name, "role": row.get("role_slug") or row.get("role")}
+    return {key: value for key, value in lean.items() if value is not None}
+
+
 class ReadSession:
     """One hosted session and its project-scoped name cache."""
 
@@ -173,3 +185,77 @@ class ReadSession:
                 item["comment"] = to_markdown(html)
             converted.append(item)
         return {**result, "results": converted} if isinstance(result, dict) else converted
+
+    async def task_search(self, project: str, query: str) -> dict:
+        """Search task names and keep only results whose own project is the configured one.
+
+        The hosted search takes no project, page size or cursor, and ignores fields, so it
+        searches the whole workspace and returns one fixed set of rows. Each row names its
+        project, and a row that does not name this project, or names none, is left out."""
+        if not query.strip():
+            raise UsageError("query must not be empty")
+        found = await self.call("workitem", {"action": "search", "query": query})
+        rows = found.get("issues", []) if isinstance(found, dict) else []
+        wanted = canonical(project)
+        results = []
+        for row in rows:
+            try:
+                same = canonical(str(row.get("project_id") or "")) == wanted
+            except ValueError:
+                same = False
+            if not same:
+                continue
+            identifier = f"{row['project__identifier']}-{row['sequence_id']}"
+            results.append({"id": row["id"], "identifier": identifier, "name": row.get("name")})
+        result: dict = {"results": results}
+        if len(rows) > len(results):
+            result["other_projects_omitted"] = len(rows) - len(results)
+        return result
+
+    async def module_tasks(
+        self,
+        project: str,
+        module_id: str,
+        *,
+        fields=DEFAULT_FIELDS,
+        per_page=MAX_PAGE_SIZE,
+        cursor=None,
+        complete=False,
+    ):
+        """List the tasks of one module as lean rows, with the same fields as task list."""
+        fields = hosted_fields(fields)
+        arguments = {
+            "action": "list_workitems",
+            "project_id": project,
+            "module_id": canonical(module_id),
+            "fields": fields,
+            "per_page": min(per_page, MAX_PAGE_SIZE),
+        }
+        expand = ",".join(f for f in ("state", "labels", "assignees") if f in fields.split(","))
+        if expand:
+            arguments["expand"] = expand
+        if cursor:
+            arguments["cursor"] = cursor
+        result = await self._list("module", arguments, complete)
+        rows = result.get("results", []) if isinstance(result, dict) else result
+        converted = [await self._task(project, row, fields) for row in rows]
+        return {**result, "results": converted} if isinstance(result, dict) else converted
+
+    async def projects(self, project: str | None = None) -> list[dict]:
+        """List the workspace's projects as id, identifier and name."""
+        rows = await paginated(self.call, "project", {"action": "list"})
+        keys = ("id", "identifier", "name")
+        return [{key: row[key] for key in keys if row.get(key) is not None} for row in rows]
+
+    async def states(self, project: str) -> list[dict]:
+        rows = await self.resolver.rows(project, "state", fresh=True)
+        return [{key: row[key] for key in ("id", "name", "group") if key in row} for row in rows]
+
+    async def labels(self, project: str) -> list[dict]:
+        rows = await self.resolver.rows(project, "labels", fresh=True)
+        return [{key: row[key] for key in ("id", "name") if key in row} for row in rows]
+
+    async def members(self, project: str) -> list[dict]:
+        """List project members as id, name and role; no other member field is ever returned."""
+        rows = await self.resolver.rows(project, "assignees", fresh=True)
+        return [member_row(row) for row in rows]

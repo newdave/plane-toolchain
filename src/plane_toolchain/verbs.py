@@ -46,8 +46,10 @@ CONTRACT = {
             "target_date",
         },
         "manage_label": {"project_id", "workitem_id", "add_label_id", "remove_label_id"},
+        "search": {"query"},
         "manage_assignee": {"project_id", "workitem_id", "add_user_id", "remove_user_id"},
     },
+    "project": {"list": {"cursor", "per_page"}},
     "page": {
         "list": {"project_id", "cursor", "per_page"},
         "retrieve": {"project_id", "page_id"},
@@ -150,6 +152,11 @@ ARGUMENTS = {
     ("task", "show"): {"ref", "fields", "section"},
     ("task", "list"): {"fields", "per_page", "cursor", "pql", "complete"},
     ("task", "count"): {"pql", "group_by"},
+    ("task", "search"): {"query"},
+    ("task", "projects"): set(),
+    ("task", "states"): set(),
+    ("task", "labels"): set(),
+    ("task", "members"): set(),
     ("task", "create"): {
         "name",
         "priority",
@@ -189,6 +196,7 @@ ARGUMENTS = {
     ("relation", "plan"): {"pairs", "apply"},
     ("module", "list"): set(),
     ("module", "show"): {"module_id"},
+    ("module", "tasks"): {"module_id", "fields", "per_page", "cursor", "complete"},
     ("module", "create"): MODULE_VERB_FIELDS,
     ("module", "update"): {"module_id"} | MODULE_VERB_FIELDS,
     ("module", "add"): {"module_id", "tasks"},
@@ -519,6 +527,7 @@ class VerbSession:
         # validation and one handler serve both surfaces.
         required = {
             "show": {"module_id"},
+            "tasks": {"module_id"},
             "create": {"name"},
             "update": {"module_id"},
             "add": {"module_id", "tasks"},
@@ -527,6 +536,13 @@ class VerbSession:
         if required - arguments.keys():
             raise UsageError("Invalid verb arguments")
         defaults = dict.fromkeys(cli_commands.MODULE_FIELDS)
+        if action == "tasks":
+            defaults |= {
+                "fields": "name,state,priority",
+                "per_page": 100,
+                "cursor": None,
+                "complete": False,
+            }
         namespace = argparse.Namespace(
             group="module", action=action, project=explicit, **(defaults | arguments)
         )
@@ -538,6 +554,11 @@ class VerbSession:
             ("task", "show"): self.reader.task_show,
             ("task", "list"): self.reader.task_list,
             ("task", "count"): self.reader.task_count,
+            ("task", "search"): self.reader.task_search,
+            ("task", "projects"): self.reader.projects,
+            ("task", "states"): self.reader.states,
+            ("task", "labels"): self.reader.labels,
+            ("task", "members"): self.reader.members,
             ("task", "create"): self.writer.task_create,
             ("task", "update"): self.task_update,
             ("task", "repair"): self.task_repair,
@@ -557,7 +578,7 @@ class VerbSession:
         routes.update(
             {
                 ("module", action): partial(self.module, action=action)
-                for action in ("list", "show", "create", "update", "add", "remove")
+                for action in ("list", "show", "tasks", "create", "update", "add", "remove")
             }
         )
         routes.update(

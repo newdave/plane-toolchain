@@ -77,7 +77,7 @@ def create_server(core):
         action: str,
         arguments: dict[str, Any],
     ) -> Any:
-        """Task verbs. Optional project UUID. show(ref,fields?,section?). fields may name description for the Markdown body. list(fields?,pql?,per_page?,cursor?,complete?). count(pql?,group_by?). create(name,priority,markdown,module?,dependencies?). update(ref,name?/state?/priority? or section,markdown). repair(ref) removes empty list items and whitespace between blocks; repair(all or every_project, apply?) finds them in the project or workspace and repairs only with apply. start/unblock(ref). pause(ref,done,remaining,next_step). block(ref,question,options,keep_active?). finish(ref,done?). Lifecycle accepts if_unchanged_since."""
+        """Task verbs. Optional project UUID. show(ref,fields?,section?). fields may name description for the Markdown body. list(fields?,pql?,per_page?,cursor?,complete?). count(pql?,group_by?). search(query) finds task names in the project. projects(), states(), labels() and members() list the workspace projects and the project's states, labels and members (members have no emails). create(name,priority,markdown,module?,dependencies?). update(ref,name?/state?/priority? or section,markdown). repair(ref) removes empty list items and whitespace between blocks; repair(all or every_project, apply?) finds them in the project or workspace and repairs only with apply. start/unblock(ref). pause(ref,done,remaining,next_step). block(ref,question,options,keep_active?). finish(ref,done?). Lifecycle accepts if_unchanged_since."""
         return await invoke("task", action, arguments)
 
     @server.tool(structured_output=False)
@@ -97,7 +97,7 @@ def create_server(core):
 
     @server.tool(structured_output=False)
     async def module(action: str, arguments: dict[str, Any]) -> Any:
-        """Module verbs. Optional project UUID. list(). show(module_id). create(name,description?,status?,start_date?,target_date?,lead?,members?). update(module_id, any create field). add/remove(module_id,tasks). Status: backlog, planned, in-progress, paused, completed or cancelled. Dates YYYY-MM-DD; lead and members are member UUIDs."""
+        """Module verbs. Optional project UUID. list(). show(module_id). tasks(module_id,fields?,per_page?,cursor?,complete?). create(name,description?,status?,start_date?,target_date?,lead?,members?). update(module_id, any create field). add/remove(module_id,tasks). Status: backlog, planned, in-progress, paused, completed or cancelled. Dates YYYY-MM-DD; lead and members are member UUIDs."""
         return await invoke("module", action, arguments)
 
     @server.tool(structured_output=False)

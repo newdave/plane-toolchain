@@ -1,0 +1,163 @@
+"""The read verbs for search, module tasks, projects, states, labels and members."""
+
+import asyncio
+import json
+
+import pytest
+from test_cli import OTHER, PROJECT, W1, W2, Fake, run
+
+from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.lean_reads import ReadSession
+from plane_toolchain.verbs import ARGUMENTS, VerbSession
+
+ROW = {
+    "id": W1,
+    "name": "Add read verbs",
+    "sequence_id": 274,
+    "project__identifier": "PTC",
+    "project_id": PROJECT,
+    "workspace__slug": "w",
+    "type_id": None,
+}
+FOREIGN = dict(ROW, id=W2, sequence_id=9, project__identifier="OTH", project_id=OTHER)
+MEMBER = {
+    "id": W1,
+    "display_name": "dave",
+    "email": "dave@example.com",
+    "first_name": "Dave",
+    "role": 20,
+    "role_slug": "admin",
+    "is_bot": False,
+}
+HIDDEN = dict(MEMBER, id=W2, display_name="eve@example.com", first_name="Eve", email="e@x.io")
+
+
+def page(*rows):
+    return {"results": list(rows), "next_page_results": False}
+
+
+def test_search_keeps_only_the_configured_project_and_sends_only_the_query(tmp_path):
+    fake = Fake([{"issues": [ROW, FOREIGN, {"name": "no project", "id": OTHER}]}])
+    code, out, err = run(["task", "search", "read verbs"], fake, tmp_path)
+    assert code == 0, err
+    assert json.loads(out) == {
+        "results": [{"id": W1, "identifier": "PTC-274", "name": "Add read verbs"}],
+        "other_projects_omitted": 2,
+    }
+    assert fake.calls == [("workitem", {"action": "search", "query": "read verbs"})]
+
+
+def test_search_without_other_projects_reports_no_omission(tmp_path):
+    fake = Fake([{"issues": [ROW]}])
+    code, out, _ = run(["task", "search", "verbs"], fake, tmp_path)
+    assert code == 0 and "other_projects_omitted" not in json.loads(out)
+
+
+def test_search_refuses_a_blank_query():
+    async def call(name, arguments):
+        raise AssertionError("no call expected")
+
+    with pytest.raises(UsageError):
+        asyncio.run(ReadSession(call).task_search(PROJECT, "  "))
+
+
+def test_module_tasks_lists_lean_rows_and_passes_the_cursor(tmp_path):
+    rows = {
+        "results": [
+            {"id": W1, "name": "A", "state": {"id": W1, "name": "Todo"}, "priority": "high"}
+        ],
+        "next_page_results": True,
+        "next_cursor": "c2",
+    }
+    fake = Fake([rows])
+    code, out, err = run(["module", "tasks", W2.upper(), "--cursor", "c1"], fake, tmp_path)
+    assert code == 0, err
+    assert json.loads(out)["next_cursor"] == "c2"
+    name, arguments = fake.calls[0]
+    assert name == "module"
+    assert arguments == {
+        "action": "list_workitems",
+        "project_id": PROJECT,
+        "module_id": W2,
+        "fields": "name,state,priority",
+        "per_page": 100,
+        "expand": "state",
+        "cursor": "c1",
+    }
+
+
+def test_module_tasks_all_follows_cursors(tmp_path):
+    first = {"results": [{"id": W1, "name": "A"}], "next_page_results": True, "next_cursor": "c2"}
+    second = {"results": [{"id": W2, "name": "B"}], "next_page_results": False}
+    fake = Fake([first, second])
+    code, out, err = run(["module", "tasks", W2, "--all", "--fields", "name"], fake, tmp_path)
+    assert code == 0, err
+    assert [row["name"] for row in json.loads(out)] == ["A", "B"]
+    assert fake.calls[1][1]["cursor"] == "c2"
+
+
+def test_module_tasks_needs_a_module_uuid(tmp_path):
+    code, _, err = run(["module", "tasks", "bad"], Fake(), tmp_path)
+    assert code == 2 and "UUID" in err
+
+
+def test_projects_follow_cursors_and_stay_lean(tmp_path):
+    first = {
+        "results": [{"id": PROJECT, "identifier": "PTC", "name": "Toolchain", "network": 2}],
+        "next_page_results": True,
+        "next_cursor": "c2",
+    }
+    second = page({"id": OTHER, "identifier": "OTH", "name": "Other", "description": "x"})
+    fake = Fake([first, second])
+    code, out, err = run(["task", "projects"], fake, tmp_path)
+    assert code == 0, err
+    assert json.loads(out) == [
+        {"id": PROJECT, "identifier": "PTC", "name": "Toolchain"},
+        {"id": OTHER, "identifier": "OTH", "name": "Other"},
+    ]
+    assert fake.calls[1][1]["cursor"] == "c2"
+
+
+def test_states_and_labels_are_lean(tmp_path):
+    states = page({"id": W1, "name": "Todo", "group": "unstarted", "color": "#fff", "sequence": 1})
+    code, out, _ = run(["task", "states"], Fake([states]), tmp_path)
+    assert json.loads(out) == [{"id": W1, "name": "Todo", "group": "unstarted"}]
+    labels = page({"id": W2, "name": "bug", "color": "#f00", "description": "x"})
+    code, out, _ = run(["task", "labels"], Fake([labels]), tmp_path)
+    assert json.loads(out) == [{"id": W2, "name": "bug"}]
+
+
+def test_members_never_include_emails(tmp_path):
+    fake = Fake([[MEMBER, HIDDEN]])
+    code, out, err = run(["task", "members"], fake, tmp_path)
+    assert code == 0, err
+    assert "@" not in out and "email" not in out
+    assert json.loads(out) == [
+        {"id": W1, "name": "dave", "role": "admin"},
+        {"id": W2, "name": "Eve", "role": "admin"},
+    ]
+
+
+def test_facade_routes_serve_every_new_verb():
+    keys = {("task", name) for name in ("search", "projects", "states", "labels", "members")}
+    keys.add(("module", "tasks"))
+    assert keys <= ARGUMENTS.keys()
+    routes = VerbSession(None).routes()
+    assert keys <= routes.keys()
+
+
+def test_facade_executes_search_and_module_tasks():
+    calls = []
+
+    async def call(name, arguments):
+        calls.append((name, arguments))
+        if name == "workitem":
+            return {"issues": [ROW, FOREIGN]}
+        return page({"id": W1, "name": "A", "state": {"id": W1, "name": "Todo"}, "priority": "low"})
+
+    session = VerbSession(call)
+    found = asyncio.run(session.execute("task", "search", {"query": "x"}, PROJECT))
+    assert [row["identifier"] for row in found["results"]] == ["PTC-274"]
+    listed = asyncio.run(session.execute("module", "tasks", {"module_id": W2}, PROJECT))
+    assert listed["results"][0]["name"] == "A"
+    assert calls[1][1]["module_id"] == W2

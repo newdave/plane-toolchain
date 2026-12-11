@@ -84,6 +84,15 @@ def parser() -> argparse.ArgumentParser:
     count = task.add_parser("count", parents=[common], help="count tasks")
     count.add_argument("--pql", default=None)
     count.add_argument("--group-by", default=None)
+    search = task.add_parser("search", parents=[common], help="search task names in the project")
+    search.add_argument("query", help="text to look for in task names")
+    for name, text in (
+        ("projects", "list the workspace's projects"),
+        ("states", "list the project's states"),
+        ("labels", "list the project's labels"),
+        ("members", "list the project's members, without emails"),
+    ):
+        task.add_parser(name, parents=[common], help=text)
     show = task.add_parser("show", parents=[common], help="show one task")
     show.add_argument("ref", help="task UUID or identifier such as PTC-12")
 
@@ -293,6 +302,16 @@ def parser() -> argparse.ArgumentParser:
         command.add_argument(
             "--member", dest="members", action="append", default=None, help="member UUID"
         )
+    module_tasks = module.add_parser("tasks", parents=[common], help="list a module's tasks")
+    module_tasks.add_argument("module_id", help="module UUID")
+    module_tasks.add_argument("--per-page", type=per_page, default=100)
+    module_tasks.add_argument("--cursor", default=None)
+    module_tasks.add_argument(
+        "--fields", default="name,state,priority", help="comma-separated fields to return"
+    )
+    module_tasks.add_argument(
+        "--all", dest="complete", action="store_true", help="follow all pages"
+    )
     for action, verb in (("add", "add tasks to"), ("remove", "remove tasks from")):
         membership = module.add_parser(action, parents=[common], help=f"{verb} a module")
         membership.add_argument("module_id", help="module UUID")

@@ -39,6 +39,11 @@ CASES = [
     ("task", "show", {"ref": ITEM}),
     ("task", "list", {}),
     ("task", "count", {}),
+    ("task", "search", {"query": "Example"}),
+    ("task", "projects", {}),
+    ("task", "states", {}),
+    ("task", "labels", {}),
+    ("task", "members", {}),
     (
         "task",
         "create",
@@ -79,6 +84,7 @@ CASES = [
     ("relation", "plan", {"pairs": [{"blocked": "ABC-1", "blocker": "ABC-2"}], "apply": True}),
     ("module", "list", {}),
     ("module", "show", {"module_id": PROJECT}),
+    ("module", "tasks", {"module_id": PROJECT}),
     (
         "module",
         "create",
@@ -214,10 +220,10 @@ def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
             # The test host documents no per-action lists, so every action is a fallback.
             assert {k: checked[k] for k in ("status", "tools", "actions")} == {
                 "status": "ok",
-                "tools": 8,
-                "actions": 28,
+                "tools": 9,
+                "actions": 30,
             }
-            assert len(checked["fallback"]) == 28
+            assert len(checked["fallback"]) == 30
         assert len(opened) == 1
         assert any(c["arguments"].get("description_html") for c in host.calls)
 

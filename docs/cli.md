@@ -1,6 +1,6 @@
 # Plane CLI
 
-`plane` is a thin command-line interface over the Plane MCP server. It lists, counts, creates and updates tasks, moves them through their lifecycle, adds comments, creates, patches and links Pages, adds task relations, lists, creates and updates modules and changes which tasks they contain, and measures payload sizes. Reads return Markdown and only the fields asked for; task bodies, task sections, comments and Pages can be written as Markdown. Each command maps to existing MCP tools. It has no REST client of its own, so the server's permissions apply.
+`plane` is a thin command-line interface over the Plane MCP server. It lists, counts, creates and updates tasks, moves them through their lifecycle, adds comments, creates, patches and links Pages, adds task relations, lists, creates and updates modules and changes which tasks they contain, searches tasks, lists a module's tasks, and lists the workspace's projects and the project's states, labels and members, and measures payload sizes. Reads return Markdown and only the fields asked for; task bodies, task sections, comments and Pages can be written as Markdown. Each command maps to existing MCP tools. It has no REST client of its own, so the server's permissions apply.
 
 ## Install and run
 
@@ -222,6 +222,18 @@ mise run plane:cli -- relation add PTC-12 PTC-3 --type blocking
 ```
 
 `--type` is one of `blocking`, `blocked_by` (default), `start_before`, `start_after`, `finish_before` or `finish_after`. The direction is from the first task's point of view. The tasks must be distinct, and a task cannot relate to itself. `relation list` prints the related tasks grouped by relation type, each with its `id`, `identifier` and `name`, and leaves out relation types that have no tasks. `relation add` prints the same grouped listing when it confirms a relation of a type other than `blocked_by`.
+
+Lookups. These read verbs return lean rows and write nothing:
+
+```sh
+mise run plane:cli -- task search "read verbs"
+mise run plane:cli -- task projects
+mise run plane:cli -- task states
+mise run plane:cli -- task labels
+mise run plane:cli -- task members
+mise run plane:cli -- module tasks MODULE_ID --all
+```
+`task search` sends only the text to the hosted `workitem` `search` action. The hosted search does not take a project, a page size or a cursor: Plane Cloud refuses each of them with an error that lists the arguments the action does take. It also ignores `fields`. It therefore searches the whole workspace and returns one fixed set of matches, which was ten at most in our probes. Every match names its own project, and the command keeps only the matches that belong to the configured project (or to `--project`). It prints `results`, each with `id`, `identifier` and `name`, and adds `other_projects_omitted` with a count when it dropped matches from other projects. A match that does not name its project is dropped as well, so a result from another project is never shown. Because the hosted search cannot page, a result list can be cut short by the server; narrow the text when a wanted task is missing. `task projects` prints the workspace's projects as `id`, `identifier` and `name`. `task states` prints the project's states as `id`, `name` and `group`, and `task labels` prints its labels as `id` and `name`. `task members` prints each project member's `id`, `name` and `role` (such as `admin`) and never prints an email address. `task projects`, `task states`, `task labels` and `task members` follow every page of results. `module tasks` takes a module UUID and prints the module's tasks the way `task list` does, with `--fields`, `--per-page`, `--cursor` and `--all`.
 
 Modules:
 

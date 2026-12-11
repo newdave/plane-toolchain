@@ -85,6 +85,18 @@ class Host:
                 ):
                     result["id"] = OTHER
                 return result
+            if action == "search":
+                return {
+                    "issues": [
+                        {
+                            "id": self.item["id"],
+                            "name": "Example",
+                            "sequence_id": 1,
+                            "project__identifier": "ABC",
+                            "project_id": PROJECT,
+                        }
+                    ]
+                }
             if action == "create":
                 self.item.update(
                     {key: args[key] for key in ("name", "priority", "description_html")}
@@ -203,6 +215,11 @@ class Host:
             rows = [{"id": item} for item in self.module_items]
             return {"results": rows, "next_page_results": False}
         if tool == "project":
+            if action == "list":
+                return {
+                    "results": [{"id": PROJECT, "identifier": "ABC", "name": "Example"}],
+                    "next_page_results": False,
+                }
             return {"id": PROJECT, "name": "Example"}
         return {"results": [], "next_page_results": False}
 
@@ -259,6 +276,7 @@ def create_server(host, *, missing_field=False):
         workitem_ids: list[str] | None = None,
         assignees: list[str] | None = None,
         relation_type: str | None = None,
+        query: str | None = None,
     ):
         values = locals()
         result = await host.call(
