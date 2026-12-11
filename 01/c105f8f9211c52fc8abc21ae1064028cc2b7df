@@ -1,0 +1,27 @@
+src/plane_toolchain/verbs.py
+  s_6f5a45e7a537bd::t_6235d25f925623 99-100,102-108,248-274,294-296
+  s_6f5a45e7a537bd::t_24081343b2306f 101
+  s_6f5a45e7a537bd::t_6060ba4bcf6942 297-299
+docs/facade.md
+  s_6f5a45e7a537bd::t_892d2ec5e50362 47
+tests/test_facade.py
+  s_6f5a45e7a537bd::t_ebd453438e1e86 101,256
+  s_6f5a45e7a537bd::t_892d2ec5e50362 343-346,383-384,391-392,399,406-408,412-464
+  s_6f5a45e7a537bd::t_6060ba4bcf6942 347-382,385-390,393-398,400-405,409-411
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "01c105f8f9211c52fc8abc21ae1064028cc2b7df",
+  "prompts": {},
+  "sessions": {
+    "s_6f5a45e7a537bd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eae67cae-d06f-442b-b277-4f0993d00bc7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
