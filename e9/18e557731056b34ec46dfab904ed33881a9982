@@ -1,0 +1,21 @@
+docs/cli.md
+  s_f7062be157d6b4::t_ec7257c91a54f7 78-80
+docs/facade.md
+  s_f7062be157d6b4::t_ec7257c91a54f7 51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e918e557731056b34ec46dfab904ed33881a9982",
+  "prompts": {},
+  "sessions": {
+    "s_f7062be157d6b4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "531dc86f-a36f-43a4-a6c3-b0c84938fc1c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
