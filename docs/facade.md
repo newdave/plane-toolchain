@@ -52,6 +52,12 @@ The facade opens its first hosted connection on demand. A dedicated task owns th
 
 Every request checks the local enable switch. Disabling an already-running facade closes its hosted connection and returns `Plane integration disabled`. Re-enabling it permits the next call to connect. Changed local configuration also selects a fresh connection. Restart the client to supply changed inherited environment values. Credentials remain in the launching process environment, including across reconnects.
 
+## Starting the facade directly
+
+The supported way to start the facade is `templates/project/plane.sh mcp` (or `.plane/plane.sh mcp` in an installed project). The launcher finds the toolchain, reads the project configuration, supplies `PLANE_API_KEY` from the environment or sops and runs `uv run --locked python -m plane_toolchain.facade`. Running that module yourself, for example from a benchmark harness, also works when the environment already holds the project settings (`PLANE_WORKSPACE`, `PLANE_PROJECT`) and `PLANE_API_KEY`. If the switch is enabled and those settings are missing or invalid, the facade now exits at start-up with a message that names the problem and points to the launcher, instead of failing every later call with a generic error.
+
+When a request fails because the transport task was cancelled, the failure message ends with `(cause: ...)` and lists the exception class names that caused it, for example `(cause: CancelledError)`. Only class names appear, never message text, so credentials and remote content stay out of the message. Hosted rate limits and `-32603` server errors surface this way too, so check for them before suspecting the entry point.
+
 ## Contract check and registration
 
 This command compares the hosted tool listing with the names and arguments used by the core.

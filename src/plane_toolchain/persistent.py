@@ -1,6 +1,7 @@
 """A single task owns the hosted transport across concurrent facade requests."""
 
 import asyncio
+import sys
 from contextlib import AsyncExitStack, suppress
 
 from plane_toolchain.cli_commands import ReadbackError, UsageError
@@ -15,6 +16,16 @@ NOT_SENT = "Plane MCP session ended before this request was sent; nothing change
 # leave the connection healthy, so the next request reuses it and skips initialize and pacing.
 # A rate limit is kept too: reconnecting would spend more requests against the same limit.
 KEEP_OPEN = (UsageError, ConflictError, ReadbackError, RateLimited, ClientRefused)
+
+
+def cause_names(error):
+    """Name the exception classes behind a cancelled worker; never include their messages."""
+    if error is None:
+        return ""
+    if isinstance(error, BaseExceptionGroup):
+        names = [cause_names(inner) for inner in error.exceptions]
+        return ", ".join(dict.fromkeys(name for name in names if name))
+    return type(error).__name__
 
 
 class PersistentSession:
@@ -90,7 +101,10 @@ class PersistentSession:
             # A transport task group can cancel its owner. Report an uncertain outcome
             # without retrying the active operation or stranding queued callers.
             if current is not None and not current.done():
-                current.set_exception(ToolError(FAILED if sent else NOT_SENT))
+                # Only class names are added, never message text, which may echo remote content.
+                names = cause_names(sys.exc_info()[1])
+                suffix = f" (cause: {names})" if names else ""
+                current.set_exception(ToolError((FAILED if sent else NOT_SENT) + suffix))
             while not self.queue.empty():
                 _, future, _ = self.queue.get_nowait()
                 if not future.done():
