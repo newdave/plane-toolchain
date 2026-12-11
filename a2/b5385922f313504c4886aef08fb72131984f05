@@ -1,0 +1,47 @@
+scripts/plane_install/cli.py
+  s_ba31638b60be34::t_73f2ab2143435b 60-67,82,88,96,99,106-119
+scripts/plane_install/kinds.py
+  s_ba31638b60be34::t_e80db49bd9c51d 126,129
+scripts/plane_install/receipt.py
+  s_ba31638b60be34::t_4fa32ed6c2b55c 11-17,168-172,174-183,185,189,191
+scripts/github_examples.py
+  s_ba31638b60be34::t_d870879af43134 55-57,65-69,78,102,105,115,133-140,147-151
+scripts/plane_install/apply.py
+  s_ba31638b60be34::t_f4e2e6d2599377 24-30,69
+tests/test_project_install.py
+  s_ba31638b60be34::t_5357546ed071f5 1439-1474
+README.md
+  s_ba31638b60be34::t_3701b96a644d20 89-90
+docs/project-install.md
+  s_ba31638b60be34::t_4e90c3ac92c87c 100,107-110,115,163,167
+tests/test_github_examples.py
+  s_ba31638b60be34::t_93b18b9cb41163 161-162,201,300-342
+scripts/plane_install/skills.py
+  s_ba31638b60be34::t_622c641fd4a0e9 23,27-29,47-52
+tests/test_project_skill.py
+  s_ba31638b60be34::t_25bf2af2909267 63-90
+scripts/install_project.py
+  s_ba31638b60be34::t_c0a71d037c2232 11-14
+scripts/release-files.txt
+  s_ba31638b60be34::t_61e760f77b229f 16-17
+templates/project/plane.sh
+  s_ba31638b60be34::t_f168f4c8151dfb 291-293,295
+tests/test_project_doctor.py
+  s_ba31638b60be34::t_a494734849b6a7 338-366
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a2b5385922f313504c4886aef08fb72131984f05",
+  "prompts": {},
+  "sessions": {
+    "s_ba31638b60be34": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6695b6d6-aba7-4daf-b8e5-cbf08f213633",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
