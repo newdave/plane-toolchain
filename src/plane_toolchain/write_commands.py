@@ -302,7 +302,8 @@ class WriteSession:
             or not is_uuid(page_id)
             or str(result.get("name") or "").strip() != name.strip()
             or result.get("access") != access
-            or not body_text(result.get("description_html"))
+            or not isinstance(result.get("description_html"), str)
+            or structure(result["description_html"]) != structure(html)
             or (parent_id is not None and result.get("parent_id") != canonical(parent_id))
         ):
             raise ReadbackError
