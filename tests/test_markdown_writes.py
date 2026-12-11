@@ -128,3 +128,22 @@ def test_structure_accepts_bold_split_around_code_but_not_lost_bold():
     assert structure(rendered) != structure(stored.replace("<code>workitem</code>", "workitem"))
     assert structure("<p><em>x</em></p>") != structure("<p><strong>x</strong></p>")
     assert structure('<p><a href="a">x</a></p>') != structure('<p><a href="b">x</a></p>')
+
+
+def test_structure_treats_absent_and_default_spans_as_equal():
+    plain = "<table><tbody><tr><td>x</td></tr></tbody></table>"
+    explicit = '<table><tbody><tr><td colspan="1" rowspan="1">x</td></tr></tbody></table>'
+    assert structure(plain) == structure(explicit)
+
+
+def test_structure_detects_meaningful_span_changes():
+    plain = "<table><tbody><tr><td>x</td></tr></tbody></table>"
+    for attrs in ('colspan="2"', 'rowspan="2"', 'colspan="2" rowspan="3"'):
+        spanned = f"<table><tbody><tr><td {attrs}>x</td></tr></tbody></table>"
+        assert structure(plain) != structure(spanned)
+    two = '<table><tbody><tr><th colspan="2">x</th></tr></tbody></table>'
+    three = '<table><tbody><tr><th colspan="3">x</th></tr></tbody></table>'
+    assert structure(two) != structure(three)
+    assert structure(EDITOR_TABLE) != structure(
+        EDITOR_TABLE.replace('colspan="1"', 'colspan="2"', 1)
+    )
