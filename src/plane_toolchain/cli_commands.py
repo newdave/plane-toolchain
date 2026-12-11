@@ -160,10 +160,13 @@ def validate(namespace: argparse.Namespace) -> None:
             raise UsageError("--module must be a UUID")
         if any(not IDENTIFIER.fullmatch(ref) for ref in namespace.blocked_by):
             raise UsageError("Dependencies must be identifiers such as PTC-12")
+        if getattr(namespace, "parent", None) is not None:
+            task_reference(namespace.parent)
     if key == ("task", "update"):
         namespace.markdown = markdown_body(namespace)
         validate_labels(namespace)
         validate_assignees(namespace)
+        validate_parent(namespace)
         if bool(namespace.section) != (namespace.markdown is not None):
             raise UsageError(
                 "--section requires --md or --md-file, and Markdown updates require --section"
@@ -184,6 +187,7 @@ def validate(namespace: argparse.Namespace) -> None:
         )
         own = ("add_label", "remove_label", "assign", "unassign")
         no_label = all(getattr(namespace, o, None) is None for o in own)
+        no_label = no_label and not parent_change(namespace)
         if no_label and not has_body and all(getattr(namespace, f) is None for f in TASK_FIELDS):
             raise UsageError("Nothing to update")
         namespace.body = html_body(namespace) if has_body and namespace.markdown is None else None
@@ -398,6 +402,7 @@ async def task_create(call: Call, project: str, namespace: argparse.Namespace) -
         namespace.markdown,
         module=namespace.module,
         dependencies=namespace.blocked_by,
+        parent=getattr(namespace, "parent", None),
     )
 
 
@@ -443,6 +448,7 @@ def validate_labels(namespace: argparse.Namespace) -> None:
         or namespace.html is not None
         or namespace.file is not None
         or any(getattr(namespace, o, None) is not None for o in ("assign", "unassign"))
+        or parent_change(namespace)
     ):
         raise UsageError("A label change cannot be combined with other task changes")
     for value in (add, remove):
@@ -469,10 +475,125 @@ def validate_assignees(namespace: argparse.Namespace) -> None:
         or namespace.html is not None
         or namespace.file is not None
         or any(getattr(namespace, o, None) is not None for o in ("add_label", "remove_label"))
+        or parent_change(namespace)
     ):
         raise UsageError("An assignee change cannot be combined with other task changes")
     if not (assign if assign is not None else unassign).strip():
         raise UsageError("A member name must not be empty")
+
+
+def parent_change(namespace: argparse.Namespace) -> bool:
+    """Report whether the namespace asks to set or clear the parent task."""
+    return getattr(namespace, "parent", None) is not None or bool(
+        getattr(namespace, "clear_parent", False)
+    )
+
+
+def validate_parent(namespace: argparse.Namespace) -> None:
+    """Refuse a parent change that is ambiguous or mixed with another change."""
+    parent = getattr(namespace, "parent", None)
+    clear = bool(getattr(namespace, "clear_parent", False))
+    if parent is None and not clear:
+        return
+    if parent is not None and clear:
+        raise UsageError("Set the parent or clear it, not both")
+    if (
+        any(getattr(namespace, field) is not None for field in TASK_FIELDS)
+        or namespace.section
+        or namespace.markdown is not None
+        or namespace.html is not None
+        or namespace.file is not None
+        or any(
+            getattr(namespace, o, None) is not None
+            for o in ("add_label", "remove_label", "assign", "unassign")
+        )
+    ):
+        raise UsageError("A parent change cannot be combined with other task changes")
+    if parent is not None:
+        task_reference(parent)
+
+
+PARENT_DEPTH = 100
+
+
+async def resolve_parent(call: Call, project: str, ref: str, task: str | None = None) -> str:
+    """Return the parent's UUID, refusing another project, the task itself and a cycle.
+
+    Every read happens before the caller writes. The walk follows the proposed parent's
+    ancestors and refuses when it reaches the task being updated.
+    """
+    from plane_toolchain.lifecycle import identifier
+
+    task_reference(ref)
+    if is_uuid(ref):
+        parent = canonical(ref)
+    else:
+        found = await call(
+            "workitem", {"action": "retrieve_by_identifier", "workitem_identifier": ref.upper()}
+        )
+        if not isinstance(found, dict) or not found.get("id"):
+            raise UsageError("Parent task not found")
+        if canonical(identifier(found.get("project")) or "") != canonical(project):
+            raise UsageError("The parent task is not in the project of the task")
+        parent = canonical(found["id"])
+    if parent == task:
+        raise UsageError("A task cannot be its own parent")
+    node = parent
+    seen = {parent}
+    for _ in range(PARENT_DEPTH):
+        item = await call(
+            "workitem",
+            {
+                "action": "retrieve",
+                "project_id": project,
+                "workitem_id": node,
+                "fields": "id,project,parent",
+            },
+        )
+        if not isinstance(item, dict) or canonical(str(item.get("id") or "")) != node:
+            raise UsageError("Parent task not found in the project")
+        stored = identifier(item.get("project"))
+        if stored and canonical(stored) != canonical(project):
+            raise UsageError("The parent task is not in the project of the task")
+        up = identifier(item.get("parent"))
+        if not up:
+            return parent
+        up = canonical(up)
+        if up == task:
+            raise UsageError("That parent would make the task its own ancestor")
+        if up in seen:
+            raise UsageError("The parent task's ancestors already form a cycle")
+        seen.add(up)
+        node = up
+    raise UsageError("The parent task's ancestor chain is too deep to check")
+
+
+async def task_update_parent(
+    call: Call, project: str, namespace: argparse.Namespace, ids: dict
+) -> Any:
+    """Set, change or clear the parent through update and prove the stored parent."""
+    from plane_toolchain.lifecycle import identifier
+
+    clear = bool(getattr(namespace, "clear_parent", False))
+    target = (
+        None
+        if clear
+        else await resolve_parent(call, ids["project_id"], namespace.parent, ids["workitem_id"])
+    )
+
+    def stored(item: Any) -> str | None:
+        if not isinstance(item, dict) or "parent" not in item:
+            raise ReadbackError
+        value = identifier(item["parent"])
+        return canonical(value) if value else None
+
+    before = await call("workitem", {"action": "retrieve", **ids, "fields": "id,parent"})
+    if stored(before) != target:
+        await call("workitem", {"action": "update", **ids, "parent": target})
+    item = await call("workitem", {"action": "retrieve", **ids, "fields": "id,parent"})
+    if stored(item) != target:
+        raise ReadbackError
+    return {"id": item.get("id"), "parent": target}
 
 
 def member_view(value: Any) -> Any:
@@ -575,6 +696,9 @@ async def task_update(call: Call, project: str, namespace: argparse.Namespace) -
     ):
         ids = {"project_id": project_id, "workitem_id": workitem_id}
         return await task_update_assignees(call, project, namespace, ids)
+    if parent_change(namespace):
+        ids = {"project_id": project_id, "workitem_id": workitem_id}
+        return await task_update_parent(call, project, namespace, ids)
     sent: dict = {}
     for field in TASK_FIELDS:
         if getattr(namespace, field) is not None:

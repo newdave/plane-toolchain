@@ -77,6 +77,7 @@ class WriteSession:
         *,
         module=None,
         dependencies=(),
+        parent=None,
     ):
         if not name.strip():
             raise UsageError("--name must not be empty")
@@ -88,6 +89,11 @@ class WriteSession:
         refs = list(dict.fromkeys(ref.upper() for ref in dependencies))
         if any(not IDENTIFIER.fullmatch(ref) for ref in refs):
             raise UsageError("Dependencies must be identifiers such as PTC-12")
+        parent_id = None
+        if parent is not None:
+            from plane_toolchain.cli_commands import resolve_parent
+
+            parent_id = await resolve_parent(self.call, canonical(project), parent)
         targets = []
         for ref in refs:
             try:
@@ -106,6 +112,8 @@ class WriteSession:
                 raise UsageError("Module not found in project")
         warn_size(html)
         sent = {"name": name, "priority": priority, "description_html": html}
+        if parent_id:
+            sent["parent"] = parent_id
         created = await self.call("workitem", {"action": "create", "project_id": project, **sent})
         uuid = created.get("id") if isinstance(created, dict) else None
         if not uuid or not is_uuid(uuid):
@@ -117,6 +125,23 @@ class WriteSession:
         ):
             raise PartialWriteError(uuid)
         try:
+            if parent_id:
+                from plane_toolchain.lifecycle import identifier
+
+                stored = created.get("parent") if "parent" in created else None
+                if "parent" not in created:
+                    again = await self.call(
+                        "workitem",
+                        {
+                            "action": "retrieve",
+                            "project_id": project,
+                            "workitem_id": uuid,
+                            "fields": "id,parent",
+                        },
+                    )
+                    stored = again.get("parent") if isinstance(again, dict) else None
+                if canonical(identifier(stored) or "") != parent_id:
+                    raise ReadbackError
             if module:
                 ids = {"project_id": project, "module_id": canonical(module)}
                 await self.call("module", {"action": "manage_workitems", **ids, "add_ids": uuid})
@@ -133,7 +158,10 @@ class WriteSession:
             # The create is already committed remotely. Preserve its identity for recovery,
             # and never retry a module/relation write with an uncertain outcome.
             raise PartialWriteError(uuid) from None
-        return {"id": uuid, "sequence_id": created.get("sequence_id")}
+        result = {"id": uuid, "sequence_id": created.get("sequence_id")}
+        if parent_id:
+            result["parent"] = parent_id
+        return result
 
     async def task_update_section(
         self, project: str, ref: str, section: str, markdown: str, *, explicit=None
