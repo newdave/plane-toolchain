@@ -391,6 +391,12 @@ class VerbSession:
         arguments = dict(arguments)
         if "action" in arguments:
             raise UsageError("Pass action separately")
+        # An optional project_id would otherwise make the hosted action search the workspace, so
+        # fill it in from the project raw works in when the action documents the argument.
+        documented = action_arguments(schema.get("description")).get(action, set())
+        if expected and "project_id" in documented and "project_id" in properties:
+            if arguments.get("project_id") is None:
+                arguments["project_id"] = expected
         if "action" in properties:
             choices = properties["action"].get("enum")
             if choices is not None and action not in choices:
