@@ -306,8 +306,6 @@ async def task_create(call: Call, project: str, namespace: argparse.Namespace) -
         namespace.markdown,
         module=namespace.module,
         dependencies=namespace.blocked_by,
-        external_id=namespace.external_id,
-        external_source=namespace.external_source,
     )
 
 
@@ -319,7 +317,7 @@ async def task_repair(call: Call, project: str, namespace: argparse.Namespace) -
     )
 
 
-TASK_FIELDS = ("name", "state", "priority", "external_id", "external_source")
+TASK_FIELDS = ("name", "state", "priority")
 
 
 async def task_update(call: Call, project: str, namespace: argparse.Namespace) -> Any:

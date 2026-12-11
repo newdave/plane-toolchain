@@ -111,6 +111,8 @@ CASES = [
     ),
 ]
 BAD = [
+    ("task", "create", {"name": "X", "priority": "high", "markdown": MARKDOWN, "external_id": "g"}),
+    ("task", "update", {"ref": ITEM, "external_source": "github"}),
     ("task", "finish", {"ref": ITEM, "done": "false"}),
     ("task", "block", {"ref": ITEM, "question": "?", "options": ["A", "B"], "keep_active": 1}),
     ("task", "pause", {"ref": ITEM, "done": False, "remaining": "x", "next_step": "y"}),
