@@ -73,6 +73,24 @@ CASES = [
     ("relation", "add", {"ref": ITEM, "others": [OTHER]}),
     ("relation", "add", {"ref": ITEM, "others": [OTHER], "type": "start_before"}),
     ("relation", "plan", {"pairs": [{"blocked": "ABC-1", "blocker": "ABC-2"}], "apply": True}),
+    ("module", "list", {}),
+    ("module", "show", {"module_id": PROJECT}),
+    (
+        "module",
+        "create",
+        {"name": "Example", "status": "planned", "start_date": "2026-12-01", "members": [OTHER]},
+    ),
+    ("module", "update", {"module_id": PROJECT, "status": "in-progress", "lead": OTHER}),
+    ("module", "add", {"module_id": PROJECT, "tasks": [OTHER]}),
+    ("module", "remove", {"module_id": PROJECT, "tasks": [OTHER]}),
+    (
+        "raw",
+        "update",
+        {
+            "tool": "module",
+            "arguments": {"project_id": PROJECT, "module_id": PROJECT, "external_id": "X-1"},
+        },
+    ),
     ("raw", "retrieve", {"tool": "project", "arguments": {"project_id": PROJECT}}),
     (
         "raw",
@@ -110,6 +128,18 @@ BAD = [
     ("task", "unknown", {}),
     ("task", "update", {"ref": ITEM, "priority": "invalid"}),
     ("task", "update", {"ref": ITEM, "name": "X", "section": "Scope", "markdown": "- X"}),
+    ("module", "show", {}),
+    ("module", "show", {"module_id": "bad"}),
+    ("module", "create", {"name": " "}),
+    ("module", "create", {"name": "X", "status": "done"}),
+    ("module", "create", {"name": "X", "target_date": "12/01/2026"}),
+    ("module", "create", {"name": "X", "members": "bad"}),
+    ("module", "create", {"name": "X", "lead": "bad"}),
+    ("module", "update", {"module_id": PROJECT}),
+    ("module", "update", {"module_id": PROJECT, "members": []}),
+    ("module", "add", {"module_id": PROJECT, "tasks": []}),
+    ("module", "remove", {"module_id": PROJECT, "tasks": ["bad"]}),
+    ("module", "archive", {"module_id": PROJECT}),
 ]
 
 
@@ -149,7 +179,14 @@ def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
         core, host, opened = unit_core(tmp_path)
         server = create_server(core)
         tools = await server.list_tools()
-        assert {tool.name for tool in tools} == {"task", "page", "comment", "relation", "raw"}
+        assert {tool.name for tool in tools} == {
+            "task",
+            "page",
+            "comment",
+            "relation",
+            "module",
+            "raw",
+        }
         assert len(json.dumps([tool.model_dump(by_alias=True) for tool in tools]).encode()) < 8000
         assert len(INSTRUCTIONS.encode()) < 1500
         async with core:
@@ -162,7 +199,7 @@ def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
             assert await core.execute("contract", "check", {}) == {
                 "status": "ok",
                 "tools": 8,
-                "actions": 23,
+                "actions": 26,
             }
         assert len(opened) == 1
         assert any(c["arguments"].get("description_html") for c in host.calls)
@@ -224,6 +261,14 @@ def test_raw_is_action_aware_and_cannot_bypass_verbs(tmp_path):
                     {"name": "New", "description_html": "<p>New</p>"},
                     "Separate verb-covered",
                 ),
+                ("module", "create", {"name": "New"}, "Use module create"),
+                ("module", "manage_workitems", {"add_ids": ITEM}, "Use module add or module"),
+                (
+                    "module",
+                    "update",
+                    {"status": "paused", "external_id": "X-1"},
+                    "Separate verb-covered",
+                ),
                 ("missing", "list", {}, "Unknown hosted tool"),
                 ("project", "retrieve", {"action": "update"}, "Pass action separately"),
                 ("project", "retrieve", {"fields": "name"}, "does not accept fields"),
@@ -238,7 +283,8 @@ def test_raw_is_action_aware_and_cannot_bypass_verbs(tmp_path):
             await core.execute(
                 "raw", "list_workitems", dict(tool="cycle", arguments={"fields": "id"})
             )
-        assert [call["tool"] for call in host.calls] == ["project", "cycle"]
+            await core.execute("raw", "list", dict(tool="module", arguments={"archived": True}))
+        assert [call["tool"] for call in host.calls] == ["project", "cycle", "module"]
 
     asyncio.run(go())
 

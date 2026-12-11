@@ -132,6 +132,8 @@ def test_maintenance_requires_bot_title_branch_base_and_paths():
     assert required(renovate_pr()) == []
     fork = {"ref": "renovate/x", "repo": {"full_name": "someone/demo"}}
     mutations = [
+        (dict(state="closed"), FILES),
+        (dict(draft=True), FILES),
         (dict(user={"login": "someone"}), FILES),
         (dict(title="fix: x"), FILES),
         (dict(head={"ref": "feature/x", "repo": {"full_name": REPO}}), FILES),
@@ -211,7 +213,7 @@ def test_pr_update_keys_and_html():
         "base": {"repo": {"full_name": REPO}},
     }
     update = ge.pr_update(event, pr, REPO)
-    assert update.pr is pr
+    assert update.source is pr
     assert update.key == "example/demo:pr:7:merged:2026-01-01T00:00:00Z"
     assert update.content == (
         f"<p>PR #7: merged. Head: {'b' * 40}. "
@@ -222,6 +224,9 @@ def test_pr_update_keys_and_html():
     assert ge.pr_update(dict(event, action="closed"), dict(pr, merged=False), REPO).key.endswith(
         ":closed:2026-01-01T00:00:00Z"
     )
+    assert ge.pr_update(
+        dict(event, action="ready_for_review"), dict(pr, merged=False), REPO
+    ).key.endswith(":ready_for_review:2026-01-01T00:00:00Z")
     assert ge.pr_update(dict(event, action="labeled"), pr, REPO) is None
     other = dict(pr, base={"repo": {"full_name": "other/demo"}})
     with pytest.raises(ValueError, match="Unexpected PR base repository"):
@@ -261,7 +266,7 @@ def test_run_updates_text():
         attempt=2,
         run_url="https://github.com/example/demo/actions/runs/42",
     )
-    assert update.pr is pr
+    assert update.source is pr
     assert update.key == "example/demo:run:42:2:pr:7"
     assert update.content == (
         f"<p>build: success. Revision: {sha}. "
@@ -539,3 +544,37 @@ def test_paginated_accepts_plain_list_and_caps_pages():
 
     with pytest.raises(ValueError, match="MCP pagination limit reached"):
         asyncio.run(ge.paginated(endless, "workitem", {}))
+
+
+def commit_row(message, sha="c" * 40):
+    return {
+        "sha": sha,
+        "html_url": f"https://github.com/example/demo/commit/{sha}",
+        "commit": {"message": message},
+    }
+
+
+def test_commit_update_key_and_html():
+    row = commit_row("feat: add <b>\n\nbody")
+    update = ge.commit_update(row, REPO, "main")
+    assert update.source is row
+    assert update.key == f"example/demo:commit:{'c' * 40}"
+    assert update.content == (
+        "<p>Commit ccccccc reached main: feat: add &lt;b&gt; "
+        f'<a href="https://github.com/example/demo/commit/{"c" * 40}">Commit</a></p>'
+    )
+    with pytest.raises(ValueError, match="Invalid commit SHA"):
+        ge.commit_update(commit_row("x", sha="abc"), REPO, "main")
+
+
+def test_commit_references_selects_skips_and_reports():
+    rules = ge.ReferenceRules()
+    rows = [
+        commit_row("feat: a\n\nPlane-Tasks: ENG-1, ENG-2", sha="1" * 40),
+        commit_row("chore: no field mentioning ENG-5", sha="2" * 40),
+        commit_row("fix: b\n\nPlane-Tasks: nope", sha="3" * 40),
+        commit_row("fix: c\n\n```\nPlane-Tasks: ENG-7\n```", sha="4" * 40),
+    ]
+    selected, problems = ge.commit_references(rows, REPO, "main", rules)
+    assert [(u.source["sha"][0], ids) for u, ids in selected] == [("1", ["ENG-1", "ENG-2"])]
+    assert problems == ["3333333: Plane-Tasks requires 1 to 3 stable task IDs"]

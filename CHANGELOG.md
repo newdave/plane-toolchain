@@ -85,6 +85,55 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.12.1](https://github.com/newdave/plane-toolchain/compare/v0.12.0...v0.12.1) (2026-12-09)
+
+
+### Fixed
+
+* **github:** refuse the maintenance exemption for draft and closed pull requests (PTC-223) ([#235](https://github.com/newdave/plane-toolchain/issues/235)) ([146b590](https://github.com/newdave/plane-toolchain/commit/146b590eb143eeedadb47108dcf37822cac4bb2f))
+
+## [0.12.0](https://github.com/newdave/plane-toolchain/compare/v0.11.0...v0.12.0) (2026-12-08)
+
+
+### Added
+
+* **github:** record pushed commits on Plane tasks ([#233](https://github.com/newdave/plane-toolchain/issues/233)) ([3e47731](https://github.com/newdave/plane-toolchain/commit/3e477318cb5161717c2c4b4b297977e50aaf15ff))
+* **install:** deploy the toolchain to the user data directory and let the shim find it (PTC-247) ([#232](https://github.com/newdave/plane-toolchain/issues/232)) ([a9abd5b](https://github.com/newdave/plane-toolchain/commit/a9abd5b14c04bd0f9df98cdbb1dde462d1bc2a81))
+
+
+### Fixed
+
+* **config:** keep revert from deleting a rotated PLANE_API_KEY secret (PTC-224) ([#222](https://github.com/newdave/plane-toolchain/issues/222)) ([c107f30](https://github.com/newdave/plane-toolchain/commit/c107f30a0871096474afef9e0dab5e80527826b7))
+* **config:** print a clear error when enable or disable is refused (PTC-237) ([#223](https://github.com/newdave/plane-toolchain/issues/223)) ([89fd710](https://github.com/newdave/plane-toolchain/commit/89fd7109d1c332308d66234085b6436eb6ee1335))
+* **connection:** classify hosted rate-limit and server errors so evidence reads retry (PTC-244) ([#219](https://github.com/newdave/plane-toolchain/issues/219)) ([5369ada](https://github.com/newdave/plane-toolchain/commit/5369ada139963c63eafa95c2c4e4a0f311edcf83))
+* **errors:** keep user text out of ToolError and check the tool name in the destructive guard (PTC-239) ([#213](https://github.com/newdave/plane-toolchain/issues/213)) ([2262e46](https://github.com/newdave/plane-toolchain/commit/2262e4643786ff42c3482adac27ef703e8b38c0d))
+* **facade:** keep the connection on settled refusals and read the environment once per request (PTC-238) ([#221](https://github.com/newdave/plane-toolchain/issues/221)) ([5dfbaf2](https://github.com/newdave/plane-toolchain/commit/5dfbaf21c63f41541cbc8c717eb446120825d22a))
+* **github:** report the configured reference bounds in the gate error (PTC-230) ([#228](https://github.com/newdave/plane-toolchain/issues/228)) ([3055408](https://github.com/newdave/plane-toolchain/commit/3055408d3e26f3a4466da3e6e7d6493a6212efe0))
+* **github:** validate GITHUB_API_URL before the gate sends the token (PTC-228) ([#225](https://github.com/newdave/plane-toolchain/issues/225)) ([7fa71a4](https://github.com/newdave/plane-toolchain/commit/7fa71a44394822e292c4c4d70aacc3a7c7f032a8))
+* **install:** create the awaiting-decision label through the hosted MCP connection (PTC-232) ([#214](https://github.com/newdave/plane-toolchain/issues/214)) ([b4376a2](https://github.com/newdave/plane-toolchain/commit/b4376a28922e431034c914cb53d5354efbf0370e))
+* **install:** repoint PLANE_TOOLCHAIN to the new release when update runs (PTC-234) ([#218](https://github.com/newdave/plane-toolchain/issues/218)) ([cb4037e](https://github.com/newdave/plane-toolchain/commit/cb4037e81abf16505189bd6564f84a7b8c32d223))
+* **install:** share one env-file normaliser across session, installer and shim (PTC-243) ([#226](https://github.com/newdave/plane-toolchain/issues/226)) ([e787652](https://github.com/newdave/plane-toolchain/commit/e787652f82ed41374ae019a1a1ac362e8cafe99b))
+* remove dead code and fix small CLI inconsistencies (PTC-242) ([#229](https://github.com/newdave/plane-toolchain/issues/229)) ([1760720](https://github.com/newdave/plane-toolchain/commit/1760720fc0456dc774b7827bba4be601c7ac60f0))
+* **shim:** fail clearly on an old system python3 (PTC-233) ([#215](https://github.com/newdave/plane-toolchain/issues/215)) ([f46a136](https://github.com/newdave/plane-toolchain/commit/f46a1364bb2764259c772539ebfe88f943c14467))
+* **shim:** fail clearly on an old system python3 (PTC-233) ([#215](https://github.com/newdave/plane-toolchain/issues/215)) ([#220](https://github.com/newdave/plane-toolchain/issues/220)) ([26b3665](https://github.com/newdave/plane-toolchain/commit/26b36653cd61cafbf55e5536d32140b25580ddaf))
+* **write:** refuse page patch and task section edits over a concurrent change (PTC-227) ([#217](https://github.com/newdave/plane-toolchain/issues/217)) ([c2ca277](https://github.com/newdave/plane-toolchain/commit/c2ca2777ba34104b5aa675ac73296b55499b2c34))
+
+
+### Performance
+
+* **facade:** make the hosted pacing interval injectable for the stdio tests (PTC-241) ([#227](https://github.com/newdave/plane-toolchain/issues/227)) ([5142d22](https://github.com/newdave/plane-toolchain/commit/5142d22d3dd93012fef04259bae8b8973b7b539a))
+
+
+### Changed
+
+* **install:** split the installer into a package behind a thin entry script (PTC-246) ([#230](https://github.com/newdave/plane-toolchain/issues/230)) ([2f0c2c0](https://github.com/newdave/plane-toolchain/commit/2f0c2c01ac771ee6b50250ec46d51646c595b1a1))
+
+
+### Documentation
+
+* **config:** document the intentional endpoint difference between the CLI and the facade (PTC-240) ([#224](https://github.com/newdave/plane-toolchain/issues/224)) ([ecd24e5](https://github.com/newdave/plane-toolchain/commit/ecd24e5445f519953201e55479578b499836422b))
+* **install:** list doctor and skills in the shim command table (PTC-245) ([#231](https://github.com/newdave/plane-toolchain/issues/231)) ([aab0d65](https://github.com/newdave/plane-toolchain/commit/aab0d651d03b34b595d469af64bfb484afe5b1c6))
+
 ## [0.11.0](https://github.com/newdave/plane-toolchain/compare/v0.10.0...v0.11.0) (2026-12-08)
 
 

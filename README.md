@@ -115,12 +115,12 @@ The installer adds the skill that suits the project's platform: `plane-tasks` fo
 
 ## What it provides
 
-- **Plane CLI:** task, comment, Page and relation commands over the hosted MCP server. Reads return Markdown and only the fields asked for. Writes accept Markdown, check the task description layout and confirm what was stored. Lifecycle verbs (`task start`, `pause`, `block`, `unblock`, `finish`) apply the state, date and label rules, and `measure` reports payload sizes without writing. Run it with `mise run plane:cli -- <command>`. See [Plane CLI](docs/cli.md).
-- **Local MCP facade:** this checkout's Codex, Claude and Antigravity registrations expose five stdio tools over the same verb core, with an enforced enable switch and environment-only API-key authentication. See [facade tools](docs/facade.md).
+- **Plane CLI:** task, comment, Page, relation and module commands over the hosted MCP server. Reads return Markdown and only the fields asked for. Writes accept Markdown, check the task description layout and confirm what was stored. Lifecycle verbs (`task start`, `pause`, `block`, `unblock`, `finish`) apply the state, date and label rules, and `measure` reports payload sizes without writing. Run it with `mise run plane:cli -- <command>`. See [Plane CLI](docs/cli.md).
+- **Local MCP facade:** this checkout's Codex, Claude and Antigravity registrations expose six stdio tools over the same verb core, with an enforced enable switch and environment-only API-key authentication. See [facade tools](docs/facade.md).
 - **Project controls:** `mise run plane:enable`, `plane:disable` and offline `plane:status`.
 - **Agent integration:** a zsh prompt badge and shared SessionStart status for Codex and Claude.
 - **Project installer:** connects another checkout to Plane through the local stdio facade (`bash .plane/plane.sh mcp`), installs the short `plane-tasks` skill and makes Plane its authoritative task system. Plane Cloud is the default; a self-hosted Plane skill can be selected.
-- **GitHub Actions:** composite actions for a pull request gate and delivery evidence, plus example workflows that take explicit task IDs. The project installer adds the examples to `.github/workflows` by default.
+- **GitHub Actions:** composite actions for a pull request gate and delivery evidence, plus example workflows that take explicit task IDs or record pushed commits on the tasks their `Plane-Tasks:` trailer names. The project installer adds the examples to `.github/workflows` by default.
 
 ## Documentation
 
@@ -131,7 +131,7 @@ Start with the guide for the job in hand:
 | Connect, upgrade or remove a project integration | [Installing into other projects](docs/project-install.md) |
 | Set up credentials, enable access or check the local switch | [Configuration and client integration](docs/configuration.md) |
 | Work with tasks, comments, Pages and dependencies from a terminal | [Plane CLI](docs/cli.md) |
-| Call the five facade tools or recover from a failed request | [Local MCP facade](docs/facade.md) |
+| Call the six facade tools or recover from a failed request | [Local MCP facade](docs/facade.md) |
 | Gate a pull request or attach deployment evidence | [GitHub Actions integration](docs/github-actions.md) |
 | Understand how agents select, verify and complete work | [Agent workflow guide](docs/agent-workflow.md) |
 

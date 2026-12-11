@@ -31,3 +31,9 @@ pnpm-debug.log*
 .nuxt/
 .turbo/
 *.tsbuildinfo
+
+# tokenade — per-project cache / scaffold flag / dedup refs
+.tokenade/
+
+# tokenade — legacy per-project embedding model cache (now global)
+.fastembed_cache/

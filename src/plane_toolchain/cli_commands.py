@@ -3,6 +3,7 @@
 import argparse
 import re
 import sys
+from datetime import date
 from html.parser import HTMLParser
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -119,6 +120,8 @@ def validate(namespace: argparse.Namespace) -> None:
     if getattr(namespace, "project", None):
         namespace.project = canonical(namespace.project)
     key = (namespace.group, namespace.action)
+    if key[0] == "module":
+        validate_module(namespace)
     if key in {("task", "show"), ("task", "update"), ("comment", "list"), ("comment", "add")}:
         task_reference(namespace.ref)
     if key[0] == "task" and key[1] in {"start", "pause", "block", "unblock", "finish"}:
@@ -553,7 +556,169 @@ async def task_lifecycle(call: Call, project: str, namespace: argparse.Namespace
     return await getattr(namespace.lifecycle, namespace.action)(project, namespace.ref, **arguments)
 
 
+# Hosted module statuses, as the hosted module tool documents them.
+MODULE_STATUSES = ("backlog", "planned", "in-progress", "paused", "completed", "cancelled")
+# Module fields a create or update may send; lead and members are member UUIDs.
+MODULE_FIELDS = ("name", "description", "status", "start_date", "target_date", "lead", "members")
+# Module fields a list or show returns, so a read stays lean.
+MODULE_READ = ("id", "name", "description", "status", "start_date", "target_date", "lead")
+
+
+def module_id(value: str) -> str:
+    if not is_uuid(value):
+        raise UsageError("Module must be a UUID")
+    return canonical(value)
+
+
+def validate_module(namespace: argparse.Namespace) -> None:
+    """Check module arguments before any connection, so the hosted tool sees valid input."""
+    if namespace.action in {"show", "update", "add", "remove"}:
+        namespace.module_id = module_id(namespace.module_id)
+    if namespace.action in {"add", "remove"}:
+        if not namespace.tasks:
+            raise UsageError("Name at least one task")
+        for ref in namespace.tasks:
+            task_reference(ref)
+        if len({ref.upper() for ref in namespace.tasks}) != len(namespace.tasks):
+            raise UsageError("Module tasks must be distinct")
+    if namespace.action not in {"create", "update"}:
+        return
+    if namespace.name is not None and not namespace.name.strip():
+        raise UsageError("--name must not be empty")
+    if namespace.status is not None and namespace.status not in MODULE_STATUSES:
+        raise UsageError("Status must be one of " + ", ".join(MODULE_STATUSES))
+    for option in ("start_date", "target_date"):
+        value = getattr(namespace, option)
+        if value is not None:
+            try:
+                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+                    raise ValueError
+                date.fromisoformat(value)
+            except ValueError:
+                raise UsageError("Dates must be YYYY-MM-DD") from None
+    if namespace.members is not None and not namespace.members:
+        # The hosted tool ignores an empty member list, so it cannot clear members.
+        raise UsageError("members must name at least one member")
+    people = ([namespace.lead] if namespace.lead is not None else []) + list(
+        namespace.members or []
+    )
+    if any(not is_uuid(person) for person in people):
+        raise UsageError("Lead and members must be member UUIDs")
+    if namespace.lead is not None:
+        namespace.lead = canonical(namespace.lead)
+    if namespace.members is not None:
+        namespace.members = [canonical(member) for member in namespace.members]
+    if namespace.action == "update" and all(
+        getattr(namespace, field) is None for field in MODULE_FIELDS
+    ):
+        raise UsageError("Nothing to update")
+
+
+def lean_module(module: Any) -> dict:
+    if not isinstance(module, dict):
+        raise ReadbackError
+    return {key: module.get(key) for key in MODULE_READ}
+
+
+def module_sent(namespace: argparse.Namespace) -> dict:
+    sent = {
+        field: getattr(namespace, field)
+        for field in MODULE_FIELDS
+        if getattr(namespace, field) is not None
+    }
+    if "members" in sent:
+        # The hosted tool takes member ids as one comma-separated string.
+        sent["members"] = ",".join(sent["members"])
+    return sent
+
+
+def module_stored(stored: Any, sent: dict) -> dict:
+    """Return the lean module when the stored response holds every value sent."""
+    if not isinstance(stored, dict) or not is_uuid(str(stored.get("id") or "")):
+        raise ReadbackError
+    for field, value in sent.items():
+        found = stored.get(field)
+        if field == "members":
+            if {canonical(str(item)) for item in found or []} != set(value.split(",")):
+                raise ReadbackError
+        elif field == "lead":
+            if canonical(str(found or "")) != value:
+                raise ReadbackError
+        elif field in {"name", "description"}:
+            if str(found or "").strip() != value.strip():
+                raise ReadbackError
+        elif found != value:
+            raise ReadbackError
+    return lean_module(stored)
+
+
+async def module_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    rows = await paginated(call, "module", {"action": "list", "project_id": project})
+    return [lean_module(row) for row in rows]
+
+
+async def module_show(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return lean_module(
+        await call(
+            "module",
+            {"action": "retrieve", "project_id": project, "module_id": namespace.module_id},
+        )
+    )
+
+
+async def module_create(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    sent = module_sent(namespace)
+    stored = await call("module", {"action": "create", "project_id": project, **sent})
+    return module_stored(stored, sent)
+
+
+async def module_update(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    sent = module_sent(namespace)
+    ids = {"project_id": project, "module_id": namespace.module_id}
+    stored = await call("module", {"action": "update", **ids, **sent})
+    return module_stored(stored, sent)
+
+
+async def module_members(call: Call, ids: dict) -> set[str]:
+    rows = await paginated(call, "module", {"action": "list_workitems", **ids, "fields": "id"})
+    return {canonical(row["id"]) for row in rows if isinstance(row, dict) and row.get("id")}
+
+
+async def module_tasks(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    """Add tasks to a module, or remove them, and confirm membership by reading it back."""
+    explicit = getattr(namespace, "project", None)
+    target = canonical(explicit or project)
+    tasks = []
+    for ref in namespace.tasks:
+        found_project, uuid = await resolve_task(call, target, ref, explicit)
+        if found_project != target:
+            raise UsageError(f"Task {ref} is not in the module's project")
+        tasks.append(uuid)
+    if len(set(tasks)) != len(tasks):
+        raise UsageError("Module tasks must be distinct")
+    ids = {"project_id": target, "module_id": namespace.module_id}
+    found = await call("module", {"action": "retrieve", **ids})
+    if not isinstance(found, dict) or canonical(str(found.get("id") or "")) != ids["module_id"]:
+        raise UsageError("Module not found in project")
+    adding = namespace.action == "add"
+    before = await module_members(call, ids)
+    pending = [uuid for uuid in tasks if (uuid in before) != adding]
+    if pending:
+        key = "add_ids" if adding else "remove_ids"
+        await call("module", {"action": "manage_workitems", **ids, key: ",".join(pending)})
+        after = await module_members(call, ids)
+        if any((uuid in after) != adding for uuid in tasks):
+            raise ReadbackError
+    return {"module_id": ids["module_id"], "changed": len(pending), "tasks": tasks}
+
+
 HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaitable[Any]]] = {
+    ("module", "list"): module_list,
+    ("module", "show"): module_show,
+    ("module", "create"): module_create,
+    ("module", "update"): module_update,
+    ("module", "add"): module_tasks,
+    ("module", "remove"): module_tasks,
     ("measure", "run"): measure_run,
     ("task", "start"): task_lifecycle,
     ("task", "pause"): task_lifecycle,

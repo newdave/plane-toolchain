@@ -671,6 +671,13 @@ def test_gate_fetches_files_only_for_maintenance_marker(tmp_path):
         0,
         True,
     )
+    draft_pr = dict(pr, draft=True)
+    draft_api = FakeGitHub(pr=draft_pr, files=["uv.lock"])
+    draft_code, _ = gate(tmp_path, gate_event("opened"), draft_api, Server(), **changes)
+    assert (draft_code, draft_api.states) == (1, ["pending", "failure"])
+    ready_api, ready_server = FakeGitHub(), Server()
+    ready_code, _ = gate(tmp_path, gate_event("ready_for_review"), ready_api, ready_server)
+    assert (ready_code, ready_api.states, ready_server.creates) == (0, ["pending", "success"], 1)
 
 
 def test_edited_title_only_exits_before_status(tmp_path):
@@ -1043,3 +1050,149 @@ def test_enterprise_host_input_allows_only_that_host():
     for other in ("https://ghe.example.com/api/v3", "https://evil.example.com:8443/api/v3"):
         with pytest.raises(ValueError, match="GITHUB_API_URL"):
             cli.inputs(env(GITHUB_API_URL=other, **ghe), "gate")
+
+
+BEFORE = "d" * 40
+
+
+def commit(sha, message="feat: thing\n\nPlane-Tasks: ENG-1"):
+    return {
+        "sha": sha,
+        "html_url": f"https://example.test/{REPO}/commit/{sha}",
+        "commit": {"message": message},
+    }
+
+
+class CommitGitHub(FakeGitHub):
+    def __init__(self, commits=()):
+        super().__init__()
+        self.commits = list(commits)
+
+    def commit(self, sha):
+        self.calls.append(("commit", sha))
+        return self.commits[0]
+
+    def compare(self, base, head):
+        self.calls.append(("compare", base, head))
+        return self.commits
+
+
+def push_event(before=BEFORE, after=HEAD):
+    return {"before": before, "after": after, "repository": {"default_branch": "main"}}
+
+
+def commits(tmp_path, github, server, event=None, **changes):
+    changes.setdefault("GITHUB_EVENT_NAME", "push")
+    changes.setdefault("GITHUB_REF", "refs/heads/main")
+    config, values, summary = configure(tmp_path, event or push_event(), "commits", **changes)
+    return run(cli.run_commits(config, github, server.connect, values)), summary
+
+
+def test_commits_records_one_comment_per_commit_and_task(tmp_path, capsys):
+    api = CommitGitHub([commit(HEAD), commit(MERGE, "docs: tidy"), commit("e" * 40)])
+    server = Server()
+    code, summary = commits(tmp_path, api, server)
+    assert (code, server.creates) == (0, 2)
+    assert api.calls == [("compare", BEFORE, HEAD)]
+    assert server.comments[0]["external_id"] == f"{REPO}:commit:{HEAD}:task:w-ENG-1"
+    assert f"Commit {HEAD[:7]} reached main: feat: thing" in server.comments[0]["comment_html"]
+    assert "checked 3 commits, recorded 2 of 2" in summary.read_text()
+    assert "::notice title=Plane commits::" in capsys.readouterr().out
+
+
+def test_commits_replay_is_a_noop(tmp_path):
+    api, server = CommitGitHub([commit(HEAD)]), Server()
+    assert commits(tmp_path, api, server)[0] == 0
+    assert commits(tmp_path, api, server)[0] == 0
+    assert server.creates == 1
+
+
+def test_commits_new_branch_reads_only_the_head_commit(tmp_path):
+    api, server = CommitGitHub([commit(HEAD)]), Server()
+    code, _ = commits(tmp_path, api, server, event=push_event(before=cli.NO_COMMIT))
+    assert (code, server.creates, api.calls) == (0, 1, [("commit", HEAD)])
+
+
+def test_commits_deleted_branch_is_skipped(tmp_path):
+    api, server = CommitGitHub(), Server()
+    code, _ = commits(tmp_path, api, server, event=push_event(after=cli.NO_COMMIT))
+    assert (code, api.calls, server.connects) == (0, [], 0)
+
+
+def test_commits_without_references_never_connects(tmp_path):
+    api, server = CommitGitHub([commit(HEAD, "chore: nothing")]), Server()
+    assert commits(tmp_path, api, server)[0] == 0
+    assert server.connects == 0
+
+
+def test_commits_html_in_subject_is_escaped(tmp_path):
+    message = "fix: <script>alert(1)</script>\n\nPlane-Tasks: ENG-1"
+    api, server = CommitGitHub([commit(HEAD, message)]), Server()
+    commits(tmp_path, api, server)
+    html = server.comments[0]["comment_html"]
+    assert "<script>" not in html
+    assert "&lt;script&gt;" in html
+
+
+def test_commits_malformed_field_skips_that_commit_only(tmp_path, capsys):
+    api = CommitGitHub([commit(HEAD, "x\n\nPlane-Tasks: nope"), commit(MERGE)])
+    server = Server()
+    code, summary = commits(tmp_path, api, server)
+    assert (code, server.creates) == (1, 1)
+    assert f"::warning title=Plane commits::{HEAD[:7]}: Plane-Tasks requires" in (
+        capsys.readouterr().out
+    )
+    assert "skipped commits" in summary.read_text()
+
+
+def test_commits_unknown_task_writes_nothing(tmp_path, capsys):
+    api = CommitGitHub([commit(HEAD), commit(MERGE, "x\n\nPlane-Tasks: ENG-9")])
+    server = Server()
+    code, _ = commits(tmp_path, api, server)
+    assert (code, server.creates) == (1, 0)
+    assert "Referenced Plane task missing: ENG-9" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"GITHUB_EVENT_NAME": "pull_request"},
+        {"GITHUB_EVENT_NAME": "pull_request_target"},
+        {"GITHUB_REF": "refs/heads/feature"},
+    ],
+)
+def test_commits_refusals(tmp_path, capsys, changes):
+    api, server = CommitGitHub([commit(HEAD)]), Server()
+    code, _ = commits(tmp_path, api, server, **changes)
+    assert (code, server.connects, api.calls) == (1, 0, [])
+    assert "::warning title=Plane commits::" in capsys.readouterr().out
+
+
+def test_commits_without_key_skips_quietly(tmp_path, capsys):
+    api, server = CommitGitHub([commit(HEAD)]), Server()
+    code, _ = commits(tmp_path, api, server, PLANE_API_KEY="")
+    assert (code, api.calls, server.connects) == (0, [], 0)
+    assert "Plane commits skipped: no PLANE_API_KEY" in capsys.readouterr().out
+
+
+def test_compare_paginates_and_bounds():
+    def handler(total):
+        def respond(request):
+            page = int(request.url.params["page"])
+            rows = [{"sha": f"{page}"}] * (100 if page < 3 else 50)
+            return httpx2.Response(200, json={"total_commits": total, "commits": rows})
+
+        return respond
+
+    assert len(github(handler(250)).compare(BEFORE, HEAD)) == 250
+    with pytest.raises(cli.Failure, match="Commit listing incomplete"):
+        github(handler(900)).compare(BEFORE, HEAD)
+    with pytest.raises(cli.Failure, match="Invalid commit SHA"):
+        github(handler(1)).compare("main", HEAD)
+
+
+def test_commit_path():
+    seen = []
+    api = github(lambda request: httpx2.Response(200, json={"sha": HEAD}), seen)
+    assert api.commit(HEAD) == {"sha": HEAD}
+    assert seen[0].url.path == f"/repos/example/demo/commits/{HEAD}"

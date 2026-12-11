@@ -205,6 +205,33 @@ def parser() -> argparse.ArgumentParser:
     relation_plan.add_argument(
         "--pause", type=float, default=0.5, help="seconds between writes (default 0.5)"
     )
+
+    module = groups.add_parser("module", help="project modules").add_subparsers(
+        dest="action", required=True
+    )
+    module.add_parser("list", parents=[common], help="list modules")
+    module_show = module.add_parser("show", parents=[common], help="show one module")
+    module_show.add_argument("module_id", help="module UUID")
+    module_new = module.add_parser("create", parents=[common], help="create a module")
+    module_new.add_argument("--name", required=True)
+    module_change = module.add_parser("update", parents=[common], help="update a module")
+    module_change.add_argument("module_id", help="module UUID")
+    module_change.add_argument("--name", default=None)
+    for command in (module_new, module_change):
+        command.add_argument("--description", default=None, help="plain-text description")
+        command.add_argument("--status", choices=cli_commands.MODULE_STATUSES, default=None)
+        command.add_argument("--start-date", default=None, metavar="YYYY-MM-DD")
+        command.add_argument("--target-date", default=None, metavar="YYYY-MM-DD")
+        command.add_argument("--lead", default=None, help="member UUID")
+        command.add_argument(
+            "--member", dest="members", action="append", default=None, help="member UUID"
+        )
+    for action, verb in (("add", "add tasks to"), ("remove", "remove tasks from")):
+        membership = module.add_parser(action, parents=[common], help=f"{verb} a module")
+        membership.add_argument("module_id", help="module UUID")
+        membership.add_argument(
+            "tasks", nargs="+", metavar="task_ref", help="task UUIDs or identifiers"
+        )
     return root
 
 
