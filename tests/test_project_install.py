@@ -693,6 +693,7 @@ SKILL_FIXTURES = [
     "tests/fixtures/plane-tasks-SKILL.md.v10",
     "tests/fixtures/plane-tasks-SKILL.md.v11",
     "tests/fixtures/plane-tasks-SKILL.md.v12",
+    "tests/fixtures/plane-tasks-SKILL.md.v13",
 ]
 SKILL_PATH = ".claude/skills/plane-tasks/SKILL.md"
 
