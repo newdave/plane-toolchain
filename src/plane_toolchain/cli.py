@@ -200,11 +200,42 @@ def parser() -> argparse.ArgumentParser:
         "measure", parents=[common], help="read-only: result bytes of wide versus lean reads"
     )
     measuring.set_defaults(action="run")
-    measuring.add_argument("--task", required=True, help="task identifier such as PTC-12")
+    measuring.add_argument(
+        "--task", default=None, help="task identifier such as PTC-12 (read-only mode)"
+    )
     measuring.add_argument(
         "--baseline-only",
         action="store_true",
         help="measure schemas, skill and payloads without task lists",
+    )
+    measuring.add_argument(
+        "--write",
+        action="store_true",
+        help="write benchmark: creates and deletes labelled test objects in --project",
+    )
+    measuring.add_argument("--repetitions", type=int, default=3, help="write mode runs (default 3)")
+    measuring.add_argument(
+        "--context-tokens",
+        type=int,
+        default=20000,
+        help="write mode: conversation tokens re-sent for each extra turn (default 20000)",
+    )
+    measuring.add_argument(
+        "--pause", type=float, default=12.0, help="write mode: seconds between calls (min 10)"
+    )
+    measuring.add_argument(
+        "--launcher", default=None, help="write mode: plane.sh to start the facade"
+    )
+    measuring.add_argument(
+        "--ledger", default=None, help="write mode: private file listing created objects"
+    )
+    measuring.add_argument(
+        "--cleanup-ledger",
+        default=None,
+        help="write mode: only delete what this ledger file lists, after an interrupted run",
+    )
+    measuring.add_argument(
+        "--count-model", default=None, help="write mode: model for token counting"
     )
     measuring.add_argument("--page", default=None, help="parent Page UUID")
     measuring.add_argument("--child-page", default=None, help="child Page UUID")
@@ -365,6 +396,7 @@ def run_cli(
             settings = Settings.from_env(merged)
         except ValueError as error:
             return fail(3, str(error))
+        namespace.environment, namespace.root = merged, root
         data = asyncio.run(run(namespace, merged, settings.project, connect))
     except SystemExit:
         raise
