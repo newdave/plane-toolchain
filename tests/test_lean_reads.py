@@ -299,3 +299,17 @@ def test_count_zero_probes_project_access_and_surfaces_error():
 def test_count_zero_for_accessible_project_is_kept():
     call = Hosted({"total_count": 0}, {"results": []})
     assert asyncio.run(ReadSession(call).task_count(PROJECT)) == {"total_count": 0}
+
+
+def test_empty_list_items_are_hidden_with_a_notice():
+    html = "<h2>Scope</h2><p>\n</p><ul><li><p>\n</p></li><li><p>A</p></li><li><p>\n</p></li></ul>"
+    assert to_markdown(html) == (
+        "## Scope\n\n* A\n\n[2 empty list items hidden; `task repair` removes them]"
+    )
+
+
+def test_items_with_only_a_mention_are_kept():
+    from plane_toolchain.markdown import clean
+
+    html = '<ul><li><p><mention-component id="x"></mention-component></p></li></ul>'
+    assert "mention-component" in clean(html)

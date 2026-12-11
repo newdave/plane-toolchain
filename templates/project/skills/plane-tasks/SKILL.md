@@ -15,7 +15,8 @@ The verbs enforce lifecycle, labels, layout, priority and Markdown conversion. U
 
 - Shell: `bash .plane/plane.sh cli <group> <action> ...`.
 - Other clients: the `plane` MCP tools `task`, `page`, `comment`, `relation`, `module` and `raw`. Each takes `action` and `arguments`; `tools/list` names them.
-- `task`: show, list, count, create, update, start, pause, block, unblock, finish.
+- `task`: show, list, count, create, update, repair, start, pause, block, unblock, finish.
+  `repair` removes the empty bullets and paragraphs that Plane's editor can add to a task description; run it when a read reports hidden empty list items.
   `create` and `update` take `--external-id` and `--external-source` (`external_id`, `external_source` over MCP); `show` returns them.
 - `page`: list, show, create, patch, link.
 - `comment`: list, add. `relation`: list, add, plan.

@@ -113,7 +113,7 @@ The installer adds the skill that suits the project's platform: `plane-tasks` fo
 
 ## What it provides
 
-- **Plane CLI:** task, comment, Page, relation and module commands over the hosted MCP server. Reads return Markdown and only the fields asked for. Writes accept Markdown, check the task description layout and confirm what was stored. Lifecycle verbs (`task start`, `pause`, `block`, `unblock`, `finish`) apply the state, date and label rules, and `measure` reports payload sizes without writing. Run it with `mise run plane:cli -- <command>`. See [Plane CLI](docs/cli.md).
+- **Plane CLI:** task, comment, Page, relation and module commands over the hosted MCP server. Reads return Markdown and only the fields asked for. Writes accept Markdown, check the task description layout, send compact HTML that Plane's editor cannot turn into empty bullets, and confirm what was stored. `task repair` cleans up tasks that already have empty bullets. Lifecycle verbs (`task start`, `pause`, `block`, `unblock`, `finish`) apply the state, date and label rules, and `measure` reports payload sizes without writing. Run it with `mise run plane:cli -- <command>`. See [Plane CLI](docs/cli.md).
 - **Local MCP facade:** this checkout's Codex, Claude and Antigravity registrations expose six stdio tools over the same verb core, with an enforced enable switch and environment-only API-key authentication. See [facade tools](docs/facade.md).
 - **Project controls:** `mise run plane:enable`, `plane:disable` and offline `plane:status`.
 - **Agent integration:** a zsh prompt badge and shared SessionStart status for Codex and Claude.

@@ -31,6 +31,7 @@ WRITES = {
     ("task", "unblock"),
     ("task", "finish"),
     ("task", "update"),
+    ("task", "repair"),
     ("task", "create"),
     ("comment", "add"),
     ("page", "create"),
@@ -117,6 +118,11 @@ def parser() -> argparse.ArgumentParser:
     update.add_argument("--external-source", default=None, help="name of that outside system")
     update.add_argument("--section", default=None)
     body(update, markdown=True)
+
+    repair = task.add_parser(
+        "repair", parents=[common], help="remove empty list items and paragraphs from a task"
+    )
+    repair.add_argument("ref", help="task UUID or identifier such as PTC-12")
 
     for action in ("start", "pause", "block", "unblock", "finish"):
         lifecycle = task.add_parser(action, parents=[common], help=f"{action} a task")
