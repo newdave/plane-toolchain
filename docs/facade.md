@@ -5,7 +5,7 @@ This project's client registrations run `templates/project/plane.sh mcp` through
 | Tool | Actions |
 | --- | --- |
 | `task` | `show`, `list`, `count`, `create`, `update`, `repair`, `start`, `pause`, `block`, `unblock`, `finish` |
-| `page` | `list`, `show`, `create`, `patch`, `link` |
+| `page` | `list`, `show`, `create`, `patch`, `link`, `attached` |
 | `comment` | `list`, `add` |
 | `relation` | `list`, `add`, `plan` |
 | `module` | `list`, `show`, `create`, `update`, `add`, `remove` |
@@ -41,6 +41,8 @@ This `task` call replaces the Acceptance section.
 ```
 
 `task create` needs `name`, `priority` and `markdown`. `task update` accepts `name`, `state` and `priority` together, where `state` is a state name or a state UUID of the task's own project, or one Markdown section replacement. It also accepts `add_label` or `remove_label`, the exact name of one label of the task's own project, which is a separate operation: it is refused when combined with any other field or section change, it never touches the `awaiting-decision` label that `task block` and `task unblock` own, and it uses the hosted `manage_label` action so the task's other labels are never replaced. The stored labels are read back and compared before the result is returned. Its result contains verified task metadata. `page create` takes `name` and Markdown `body`, with optional `parent_id` and `access` (`0` or `1`). `page patch` takes `page_id`, `markdown`, and one of `section` or `append_section`. `page patch` and a `task update` section replacement reread the body just before writing and refuse with a conflict error when another client changed it, so a concurrent edit is never overwritten. `comment add` takes `ref` and Markdown `body`, and returns only the new comment's `id` and `created_at` after checking the stored body. `page list` returns lean rows without null fields, and `relation add` returns the task, relation type and related task IDs. The facade sends every result as compact JSON without indentation, which saves tokens; `raw` returns the hosted object, with two exceptions that the `full` option turns off.
+
+`page attached` takes `task`, a work item UUID or identifier, and returns the Pages attached to it as a list of rows with `id` and `name`. It is read-only and returns an empty list when nothing is attached.
 
 `module list` and `module show` (which takes `module_id`) return each module's `id`, `name`, `description`, `status`, `start_date`, `target_date` and `lead`. `module create` needs `name`, and `module update` needs `module_id` and at least one field to change. Both accept `description` as plain text, `status` (one of `backlog`, `planned`, `in-progress`, `paused`, `completed` or `cancelled`), `start_date` and `target_date` as `YYYY-MM-DD`, `lead` as a member UUID and `members` as a list of member UUIDs. An update changes only the fields it names. Both check the module the server returns against the values they sent. `module add` and `module remove` take `module_id` and a non-empty `tasks` list of task references in the module's project. They read the module's work items first, send one write for the tasks whose membership must change, and read the work items again to confirm the change. Archiving or deleting a module has no verb and stays with `raw`, which refuses it unless `destructive` is `true`.
 
