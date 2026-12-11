@@ -200,7 +200,7 @@ Revert never deletes the label, because work items may still use it. It drops th
 
 ## Connection values
 
-The shim sets `PLANE_CONFIG_ROOT` to the target project. The session reader then reads `PLANE_ENABLED`, `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` only from the target's `config/local.env`; exported values still take precedence. It does not read the target's `.env` or its other `config/` files. The agent's MCP client needs no key of its own, because `.plane/plane.sh mcp` resolves `PLANE_API_KEY` as described above. Owner tasks that call Plane (`owner:project:label`) take `PLANE_API_KEY` from the environment, as described in [configuration](configuration.md).
+The shim sets `PLANE_CONFIG_ROOT` to the target project. The session reader then reads `PLANE_ENABLED`, `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` only from the target's `config/local.env`; exported values still take precedence. It does not read the target's `.env` or its other `config/` files. Before it starts the facade, `.plane/plane.sh mcp` exports `PLANE_PROJECT` from that same file when it is not already exported, because the enabled facade accepts the project only from its own environment. An exported value, including one set in the MCP client's configuration, takes precedence over the file, and an exported empty value is replaced by the file value. The agent's MCP client needs no key of its own, because `.plane/plane.sh mcp` resolves `PLANE_API_KEY` as described above. Owner tasks that call Plane (`owner:project:label`) take `PLANE_API_KEY` from the environment, as described in [configuration](configuration.md).
 
 ## Toolchain location
 
