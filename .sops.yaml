@@ -1,0 +1,24 @@
+# SOPS encryption rules for the homelab-iac-refactor workspace.
+#
+# Every file matching the path_regex below is encrypted with the
+# listed age recipient(s) at `sops -e`. New recipients are added by
+# appending comma-separated public keys to the `age:` field.
+#
+# Operator workflow:
+#   1. Generate a personal age key once:  `age-keygen -o ~/.config/sops/age/keys.txt`
+#   2. Add the matching `# public key: age1...` line to the `age:`
+#      field below as a new comma-separated entry, then re-encrypt
+#      affected files: `sops updatekeys config/secrets.enc.yaml`
+#
+# The decryption key location is set in .mise.toml ([env]
+# SOPS_AGE_KEY_FILE) so every `mise run` task inherits it.
+
+creation_rules:
+  - path_regex: kubernetes/infrastructure-talos/ceph-csi-rbd/secret\.sops\.yaml$
+    encrypted_regex: ^(data|stringData)$
+    age: age13gwem7rrvumnvl4pcfedpenpttsuv6tlruzhl4uk8um8x76teqmsdc655t
+  - path_regex: kubernetes/infrastructure-talos/external-secrets-config/sops-root-secret\.sops\.yaml$
+    encrypted_regex: ^(data|stringData)$
+    age: age13gwem7rrvumnvl4pcfedpenpttsuv6tlruzhl4uk8um8x76teqmsdc655t
+  - path_regex: \.enc\.(env|ya?ml|json)$
+    age: age13gwem7rrvumnvl4pcfedpenpttsuv6tlruzhl4uk8um8x76teqmsdc655t
