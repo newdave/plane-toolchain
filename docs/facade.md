@@ -1,6 +1,6 @@
 # Local Plane facade
 
-This project's client registrations run `templates/project/plane.sh mcp` through mise. The launcher finds `PLANE_API_KEY` in the environment or decrypts it with sops, and then starts `python -m plane_toolchain.facade` with uv. The five stdio tools share the existing CLI implementations. Task descriptions, Page bodies and comments use the shared Markdown converter. Metadata remains structured JSON.
+This project's client registrations run `templates/project/plane.sh mcp` through mise. The launcher finds `PLANE_API_KEY` in the environment or decrypts it with sops, and then starts `python -m plane_toolchain.facade` with uv. The six stdio tools share the existing CLI implementations. Task descriptions, Page bodies and comments use the shared Markdown converter. Metadata remains structured JSON.
 
 | Tool | Actions |
 | --- | --- |
@@ -8,6 +8,7 @@ This project's client registrations run `templates/project/plane.sh mcp` through
 | `page` | `list`, `show`, `create`, `patch`, `link` |
 | `comment` | `list`, `add` |
 | `relation` | `list`, `add`, `plan` |
+| `module` | `list`, `show`, `create`, `update`, `add`, `remove` |
 | `raw` | One supported hosted action |
 
 Each verb takes `action` and an `arguments` object. The descriptions returned by `tools/list` name each action's arguments. An optional `project` UUID selects an explicit project, otherwise the configured project is used. References accept task UUIDs or identifiers such as `ABC-12`. Lists retain pagination unless `complete` is explicitly `true`.
@@ -39,9 +40,11 @@ This `task` call replaces the Acceptance section.
 
 `task create` needs `name`, `priority` and `markdown`. `task create` and `task update` also accept `external_id` and `external_source`. `task update` accepts `name`, `state`, `priority` and external-ID metadata together, or one Markdown section replacement. Its result contains verified task metadata. `page create` takes `name` and Markdown `body`, with optional `parent_id` and `access` (`0` or `1`). `page patch` takes `page_id`, `markdown`, and one of `section` or `append_section`. `page patch` and a `task update` section replacement reread the body just before writing and refuse with a conflict error when another client changed it, so a concurrent edit is never overwritten. `comment add` takes `ref` and Markdown `body`.
 
+`module list` and `module show` (which takes `module_id`) return each module's `id`, `name`, `description`, `status`, `start_date`, `target_date` and `lead`. `module create` needs `name`, and `module update` needs `module_id` and at least one field to change. Both accept `description` as plain text, `status` (one of `backlog`, `planned`, `in-progress`, `paused`, `completed` or `cancelled`), `start_date` and `target_date` as `YYYY-MM-DD`, `lead` as a member UUID and `members` as a list of member UUIDs. An update changes only the fields it names. Both check the module the server returns against the values they sent. `module add` and `module remove` take `module_id` and a non-empty `tasks` list of task references in the module's project. They read the module's work items first, send one write for the tasks whose membership must change, and read the work items again to confirm the change. Archiving or deleting a module has no verb and stays with `raw`, which refuses it unless `destructive` is `true`.
+
 Lifecycle verbs accept `if_unchanged_since` to detect a changed task snapshot. `pause` needs `done`, `remaining` and `next_step` strings. `block` needs a `question` and an `options` list. `keep_active`, `finish`'s `done`, and relation plan `apply` take JSON booleans. The core validates JSON types before a write.
 
-`raw` takes separate `tool`, `action` and `arguments` values. For a hosted tool without an action parameter, use `action` equal to `read`. The hosted schema determines available tools, actions and argument types. Updates covered by a verb return the corresponding verb name. Raw-only task or Page metadata updates remain available, and a mixture of covered and raw-only changes requires separate calls. Sparse fields are required for supported work-item reads and module/cycle `list_workitems`. Page and project reads use their own action contracts. Like the verbs, `raw` works in the configured project: a `project_id` in `arguments` that names a different project is refused before any hosted call, unless the separate `project` value names that same project. Hosted actions and tools whose names contain `archive`, `unarchive`, `delete`, `remove` or `destroy` are refused unless `destructive` is `true`. Agents pass it only when the owner asked for that exact change.
+`raw` takes separate `tool`, `action` and `arguments` values. For a hosted tool without an action parameter, use `action` equal to `read`. The hosted schema determines available tools, actions and argument types. Updates covered by a verb return the corresponding verb name. Raw-only task, Page or module metadata updates, such as a module's external ID, and archived module lists remain available, and a mixture of covered and raw-only changes requires separate calls. Sparse fields are required for supported work-item reads and module/cycle `list_workitems`. Page and project reads use their own action contracts. Like the verbs, `raw` works in the configured project: a `project_id` in `arguments` that names a different project is refused before any hosted call, unless the separate `project` value names that same project. Hosted actions and tools whose names contain `archive`, `unarchive`, `delete`, `remove` or `destroy` are refused unless `destructive` is `true`. Agents pass it only when the owner asked for that exact change.
 
 ## Connection and recovery
 
