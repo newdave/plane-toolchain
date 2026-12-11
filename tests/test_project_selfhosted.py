@@ -148,3 +148,47 @@ def test_selfhosted_label_setup_never_uses_the_cloud_client(tmp_path):
     apply(tmp_path, platform="selfhosted")
     with pytest.raises(ValueError, match="configured self-hosted MCP"):
         installer["label"](tmp_path, client=lambda *args: pytest.fail("unexpected REST call"))
+
+
+EARLIER_SELFHOSTED_SKILL = ROOT / "tests/fixtures/plane-tasks-selfhosted-SKILL.md.v0"
+
+
+def earlier_forms():
+    text = EARLIER_SELFHOSTED_SKILL.read_text()
+    return text, text.replace("\n", "\r\n")
+
+
+@pytest.mark.parametrize("crlf", [False, True])
+def test_earlier_selfhosted_skill_is_reported_outdated_and_reverts(tmp_path, capsys, crlf):
+    connections(tmp_path)
+    apply(tmp_path, platform="selfhosted")
+    for rel in PATHS:
+        (tmp_path / rel).write_bytes(earlier_forms()[crlf].encode())
+    capsys.readouterr()
+    apply(tmp_path)
+    assert "skill is not the current version" in capsys.readouterr().out
+    revert(tmp_path)
+    assert not any((tmp_path / rel).exists() for rel in PATHS)
+
+
+@pytest.mark.parametrize("crlf", [False, True])
+def test_update_refreshes_an_earlier_selfhosted_skill(tmp_path, crlf):
+    connections(tmp_path)
+    apply(tmp_path, platform="selfhosted")
+    for rel in PATHS:
+        (tmp_path / rel).write_bytes(earlier_forms()[crlf].encode())
+    installer["update"](tmp_path)
+    current = installer["SELFHOSTED_SKILL"]
+    expected = current.replace("\n", "\r\n") if crlf else current
+    for rel in PATHS:
+        assert (tmp_path / rel).read_bytes().decode() == expected
+
+
+def test_edited_earlier_selfhosted_skill_is_still_refused(tmp_path):
+    connections(tmp_path)
+    apply(tmp_path, platform="selfhosted")
+    (tmp_path / PATHS[0]).write_text(earlier_forms()[0] + "\nLocal rule.\n")
+    before = snapshot(tmp_path)
+    with pytest.raises(ValueError, match="changed since installation"):
+        revert(tmp_path)
+    assert snapshot(tmp_path) == before
