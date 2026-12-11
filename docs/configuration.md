@@ -61,7 +61,7 @@ The read-only hosted contract check runs before using a new upstream tool versio
 mise exec -- uv run --locked python -m plane_toolchain.facade --check-contract
 ```
 
-The check compares the tool, action and argument names the verb core uses with the hosted `tools/list` response and exits non-zero on a missing contract. See [facade tools](facade.md) for arguments, connection recovery and the registration rollback.
+The check compares the tool, action and argument names the verb core uses with the hosted `tools/list` response, using each action's own argument list from the tool description, and exits non-zero on a missing contract. The facade also runs this check once per session at startup and logs a warning to standard error when it finds drift, without failing any request. See [facade tools](facade.md) for arguments, connection recovery and the registration rollback.
 
 Codex and Claude have project SessionStart hooks calling the same offline status reporter. Restart a session to load MCP configuration or new hooks. `PLANE_ENABLED` is enforced by the facade and the CLI. A user-level Plane connector can coexist with this project's registration.
 

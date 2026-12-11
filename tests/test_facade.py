@@ -199,11 +199,14 @@ def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
                     data = dict(action=action, **arguments)
                 result = await server.call_tool(group, data)
                 assert not result.is_error, (group, action, result)
-            assert await core.execute("contract", "check", {}) == {
+            checked = await core.execute("contract", "check", {})
+            # The test host documents no per-action lists, so every action is a fallback.
+            assert {k: checked[k] for k in ("status", "tools", "actions")} == {
                 "status": "ok",
                 "tools": 8,
                 "actions": 26,
             }
+            assert len(checked["fallback"]) == 26
         assert len(opened) == 1
         assert any(c["arguments"].get("description_html") for c in host.calls)
 
