@@ -11,11 +11,12 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from plane_toolchain import cli_commands, session
+from plane_toolchain import cli_commands, owner_gate, session
 from plane_toolchain.cli_commands import ReadbackError, UsageError, PartialWriteError
 from plane_toolchain.connection import ACCESS_REFUSED, PendingWriteError, ToolError, connection
 from plane_toolchain.lifecycle import ConflictError
 from plane_toolchain.ids import RELATION_TYPES
+from plane_toolchain.intake import STATUS_CODES
 from plane_toolchain.session import ROOT
 from plane_toolchain.settings import Settings
 
@@ -39,6 +40,8 @@ WRITES = {
     ("page", "link"),
     ("relation", "add"),
     ("relation", "plan"),
+    ("intake", "add"),
+    *owner_gate.GATED,
 }
 NOISY_LOGGERS = ("mcp", "httpx", "httpx2", "httpcore")
 PRIORITIES = ["urgent", "high", "medium", "low", "none"]
@@ -293,6 +296,42 @@ def parser() -> argparse.ArgumentParser:
         "--pause", type=float, default=0.5, help="seconds between writes (default 0.5)"
     )
 
+    intake = groups.add_parser("intake", help="the project's Intake queue").add_subparsers(
+        dest="action", required=True
+    )
+    intake_list = intake.add_parser("list", parents=[common], help="list Intake items")
+    intake_list.add_argument("--status", choices=list(STATUS_CODES), default=None)
+    intake_list.add_argument("--per-page", type=per_page, default=100)
+    intake_list.add_argument("--cursor", default=None)
+    intake_list.add_argument("--all", dest="complete", action="store_true", help="follow all pages")
+    intake_show = intake.add_parser("show", parents=[common], help="show one Intake item")
+    intake_show.add_argument("ref", help="task identifier such as PTC-12 or work item UUID")
+    intake_add = intake.add_parser(
+        "add", parents=[common], help="add an Intake item from Markdown after a duplicate check"
+    )
+    intake_add.add_argument("--name", required=True)
+    intake_add.add_argument("--priority", choices=PRIORITIES[:-1], required=True)
+    intake_add.add_argument("--force", action="store_true", help="add despite possible duplicates")
+    intake_add.add_argument("--md", default=None)
+    intake_add.add_argument("--md-file", default=None)
+    for verb in ("accept", "decline"):
+        triage = intake.add_parser(
+            verb, parents=[common], help=f"{verb} an Intake item (owner switch required)"
+        )
+        triage.add_argument("ref", help="task identifier or work item UUID")
+    snooze = intake.add_parser(
+        "snooze", parents=[common], help="snooze an Intake item (owner switch required)"
+    )
+    snooze.add_argument("ref", help="task identifier or work item UUID")
+    snooze.add_argument("--until", required=True, metavar="YYYY-MM-DD")
+    duplicate = intake.add_parser(
+        "duplicate",
+        parents=[common],
+        help="mark an Intake item a duplicate (owner switch required)",
+    )
+    duplicate.add_argument("ref", help="task identifier or work item UUID")
+    duplicate.add_argument("--of", required=True, help="the task it duplicates, in this project")
+
     module = groups.add_parser("module", help="project modules").add_subparsers(
         dest="action", required=True
     )
@@ -432,6 +471,7 @@ def run_cli(
         return stop.code if isinstance(stop.code, int) else 2
     try:
         cli_commands.validate(namespace)
+        owner_gate.guard(namespace.group, namespace.action, root)
         merged = environment(env, root)
         if namespace.project:
             merged["PLANE_PROJECT"] = namespace.project

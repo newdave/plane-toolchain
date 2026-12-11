@@ -1,6 +1,6 @@
 # Plane CLI
 
-`plane` is a thin command-line interface over the Plane MCP server. It lists, counts, creates and updates tasks, moves them through their lifecycle, adds comments, creates, patches and links Pages, adds task relations, lists, creates and updates modules and changes which tasks they contain, searches tasks, lists a module's tasks, and lists the workspace's projects and the project's states, labels and members, and measures payload sizes. Reads return Markdown and only the fields asked for; task bodies, task sections, comments and Pages can be written as Markdown. Each command maps to existing MCP tools. It has no REST client of its own, so the server's permissions apply.
+`plane` is a thin command-line interface over the Plane MCP server. It lists, counts, creates and updates tasks, moves them through their lifecycle, adds comments, creates, patches and links Pages, adds task relations, lists, creates and updates modules and changes which tasks they contain, lists, shows and adds Intake items and, while the owner allows it, triages them, searches tasks, lists a module's tasks, and lists the workspace's projects and the project's states, labels and members, and measures payload sizes. Reads return Markdown and only the fields asked for; task bodies, task sections, comments and Pages can be written as Markdown. Each command maps to existing MCP tools. It has no REST client of its own, so the server's permissions apply.
 
 ## Install and run
 
@@ -252,6 +252,22 @@ mise run plane:cli -- module remove MODULE_ID PTC-13
 
 `module list` and `module show` print each module's `id`, `name`, `description`, `status`, `start_date`, `target_date` and `lead`. Fields that have no value are left out of the output, so a module without a lead or dates simply has no such keys. `module create` needs `--name`, and `module update` needs at least one option. Both accept `--description` (plain text), `--status` (`backlog`, `planned`, `in-progress`, `paused`, `completed` or `cancelled`), `--start-date` and `--target-date` as `YYYY-MM-DD`, `--lead` with a member UUID, and `--member` once for each member UUID. An update changes only the options it is given. Invalid values exit 2 before any connection is opened.
 
+### Intake
+
+```sh
+mise run plane:cli -- intake list --status pending --all
+mise run plane:cli -- intake show PTC-12
+mise run plane:cli -- intake add --name "Export profiles" --priority low --md-file request.md
+mise run plane:cli -- intake accept PTC-12
+mise run plane:cli -- intake decline PTC-12
+mise run plane:cli -- intake snooze PTC-12 --until 2027-01-05
+mise run plane:cli -- intake duplicate PTC-12 --of PTC-3
+```
+
+`intake list` prints lean rows with the status as a word (`pending`, `declined`, `snoozed`, `accepted` or `duplicate`), and `--status` keeps one status after following every page. `intake show` prints the item with its body as Markdown. A task reference is an identifier or a work item UUID in the configured project. `intake add` needs `--name`, `--priority` and Markdown in the task description layout. It checks the body before it opens a connection, confirms that Intake is enabled, refuses with the names of any matching tasks or pending Intake items, and then creates the item and reads back what was stored. `--force` skips only the duplicate check. The facade documentation describes the duplicate rule in [Intake](facade.md#intake).
+
+`intake accept`, `decline`, `snooze` and `duplicate` run only while the owner has set `PLANE_AGENT_CONFIG_WRITES=true` in `config/local.env`; see [the owner's switch](configuration.md#the-owners-switch-for-agent-writes). With the switch off, they exit 2 with a message that names it, before the CLI reads any other setting or opens a connection. With it on, each one confirms the change by reading the item back, and `duplicate` also checks the stored duplicate target.
+
 `module add` and `module remove` take a module UUID and one or more task references, which must be distinct and in the module's project. They check that the module exists, read its work items, send one write for the tasks whose membership must change, and read the work items again. They print `module_id`, the number of tasks `changed` and the task UUIDs. Rerunning is safe, because tasks that already have the wanted membership are not written again. The CLI does not archive or delete modules.
 
 ### Relation plans
@@ -297,14 +313,14 @@ Lifecycle commands and `page patch` print one plain-text confirmation line to st
 Every write is confirmed before the command reports success. Decision [0007](decisions/0007-local-mcp-facade.md) sets the rule: a response that returns the stored object is the confirmation, and a call that returns nothing needs one read.
 
 - **From the write response:** `task create`, `task update --section`, `task repair`, `comment add`, `page create`, `page patch`, `module create` and the lifecycle verbs check what they sent in the object the server returns. A lifecycle update whose response has no object gets one read. `module update` accepts a response that carries the module id and every sent value; when the hosted server returns a module with a null id or missing values, it reads the module once with `retrieve` and compares the sent values with that. `module create` cannot be read back without an id, so a create response without one fails with an error that says so, and the module should then be looked up with `module list` before any retry.
-- **By a read after the write:** `task update` with `--name`, `--state`, `--priority`, `--html`, `--file`, `--add-label`, `--remove-label`, `--assign`, `--unassign`, `--parent` or `--clear-parent`; `page link`; `relation add`; `relation plan --apply`; the `--module` step of `task create`; `module add` and `module remove`; and the label change in `task block` and `task unblock`.
+- **By a read after the write:** `intake accept`, `intake decline`, `intake snooze` and `intake duplicate` (status, snooze date and duplicate target); `task update` with `--name`, `--state`, `--priority`, `--html`, `--file`, `--add-label`, `--remove-label`, `--assign`, `--unassign`, `--parent` or `--clear-parent`; `page link`; `relation add`; `relation plan --apply`; the `--module` step of `task create`; `module add` and `module remove`; and the label change in `task block` and `task unblock`.
 
 Body comparisons ignore tags and whitespace, because Plane rewrites HTML when it saves. Page creation checks its identity, name, access and requested parent, and compares the full returned body with the submitted body using the same structural comparison as a Page patch, so a different non-empty stored body is refused. A Page patch compares the expected elements and text across the full returned body. The comparison accepts the changes Plane's editor makes when it stores a body: it adds classes, identifiers and default table attributes (a column or row span of one counts the same as no span), wraps list item and table cell text in paragraphs, merges a table head and body into one body, and stores bold or italic text around inline code as separate formatted runs. It still fails when any text, element, heading level, link target, formatting or non-default column or row span is missing or different. If a write is not confirmed, the CLI exits 5, normally with `plane: write not confirmed by readback; check the remote state`. The write may still have happened. Check the remote state before resubmitting.
 
 ## Limits
 
 - Page editing uses the hosted whole-body update with a locally prepared section replacement or appended section.
-- No relation deletion, and no module archiving or deletion.
+- No relation deletion, no module archiving or deletion, and no Intake deletion; use `raw` through the facade for an Intake delete the owner asks for.
 - Relation tasks must all be in one project.
 - No retries. After a failed or uncertain write, check the remote state first.
 - Task comments and Pages accept HTML or the documented Markdown input options.

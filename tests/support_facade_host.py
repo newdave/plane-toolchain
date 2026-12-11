@@ -215,6 +215,8 @@ class Host:
             rows = [{"id": item} for item in self.module_items]
             return {"results": rows, "next_page_results": False}
         if tool == "project":
+            if action == "get_features":
+                return {"intakes": True, "modules": True}
             if action == "list":
                 return {
                     "results": [{"id": PROJECT, "identifier": "ABC", "name": "Example"}],
@@ -278,6 +280,8 @@ def create_server(host, *, missing_field=False):
         assignees: list[str] | None = None,
         relation_type: str | None = None,
         query: str | None = None,
+        snoozed_till: str | None = None,
+        duplicate_to: str | None = None,
     ):
         values = locals()
         result = await host.call(
@@ -303,6 +307,7 @@ def create_server(host, *, missing_field=False):
         "member",
         "module",
         "project",
+        "intake",
         "cycle",
     ):
         tool = partial(tool_call, name)

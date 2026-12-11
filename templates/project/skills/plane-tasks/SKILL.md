@@ -50,7 +50,7 @@ Use these `##` headings in this order; unmarked ones are required. Scope and Acc
 
 ## Intake
 
-Put unapproved or discovered scope in Intake with `raw`, after a duplicate check. Record the problem, the evidence and the proposed outcome. Intake is not approval; do not start the work. Owner-approved work goes to Backlog.
+Put unapproved or discovered scope in Intake with `intake add`, which checks duplicates. Record the problem, evidence and proposed outcome. Intake is not approval; do not start the work. Owner-approved work goes to Backlog.
 
 ## Planning destinations
 
