@@ -74,13 +74,20 @@ def test_raw_page_update_keeps_identity_and_a_body_check():
     assert size(result) < size(PAGE_RESULT) / 10
 
 
-def test_raw_full_returns_the_hosted_result_unchanged():
+def test_raw_full_converts_the_html_and_keeps_the_other_fields():
     async def go():
         verbs = await session(PAGE_RESULT)
         arguments = {"project_id": PROJECT, "page_id": PAGE_ID, "name": "Plan"}
         return await verbs.raw("page", "update", arguments, full=True)
 
-    assert asyncio.run(go()) == PAGE_RESULT
+    expected = {k: v for k, v in PAGE_RESULT.items() if k != "description_html"}
+    expected["description"] = "## Scope\n\n" + "Body text. " * 40
+    result = asyncio.run(go())
+    assert "description_html" not in result
+    assert result["description"].startswith("## Scope")
+    assert {k: v for k, v in result.items() if k != "description"} == {
+        k: v for k, v in expected.items() if k != "description"
+    }
 
 
 def test_raw_other_results_are_not_trimmed():
@@ -88,7 +95,8 @@ def test_raw_other_results_are_not_trimmed():
         verbs = await session({"id": PROJECT, "name": "P", "description_html": HTML})
         return await verbs.raw("project", "retrieve", {"project_id": PROJECT})
 
-    assert asyncio.run(go())["description_html"] == HTML
+    result = asyncio.run(go())
+    assert "description_html" not in result and result["description"].startswith("## Scope")
 
 
 def test_pql_error_drops_the_reference_and_points_at_it():

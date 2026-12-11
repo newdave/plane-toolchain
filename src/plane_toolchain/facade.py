@@ -18,7 +18,7 @@ from plane_toolchain.settings import Settings
 from plane_toolchain.rate_budget import USAGE
 from plane_toolchain.verbs import FacadeCore
 
-INSTRUCTIONS = """Plane owns scope, acceptance and status. Read the task before writing. Start only active work. For a human decision, post the exact question and options, add awaiting-decision, and pause unless other work continues. Remove the label when answered. Finish only after acceptance and required merge, deployment and health checks. Preserve unrelated work and planned dates under project policy. Use Markdown task sections Context, Scope and Acceptance, with lists for Scope and Acceptance. New tasks need urgent, high, medium or low priority. Put planning narratives in project Pages. Existing Page edits use patch with a heading or append_section. A stored write response verifies a write. Uncertain outcomes require a read before retry. Credentials remain in the environment. raw serves hosted actions without a verb and requires sparse fields where supported. Read local AGENTS.md for the project's decisions and exact lifecycle conventions."""
+INSTRUCTIONS = """Plane owns scope, acceptance and status. Read the task before writing. Start only active work. For a human decision, post the exact question and options, add awaiting-decision, and pause unless other work continues. Remove the label when answered. Finish only after acceptance and required merge, deployment and health checks. Preserve unrelated work and planned dates under project policy. Use Markdown task sections Context, Scope and Acceptance, with lists for Scope and Acceptance. New tasks need urgent, high, medium or low priority. Put planning narratives in project Pages. Bodies are Markdown both ways: the facade converts to and from Plane's HTML, so never send or expect HTML. Existing Page edits use patch with a heading or append_section. A stored write response verifies a write. Uncertain outcomes require a read before retry. Credentials remain in the environment. raw serves hosted actions without a verb and requires sparse fields where supported. Read local AGENTS.md for the project's decisions and exact lifecycle conventions."""
 
 
 async def warn_on_contract_drift(core):
@@ -77,17 +77,17 @@ def create_server(core):
         action: str,
         arguments: dict[str, Any],
     ) -> Any:
-        """Task verbs. Optional project UUID. show(ref,fields?,section?). list(fields?,pql?,per_page?,cursor?,complete?). count(pql?,group_by?). create(name,priority,markdown,module?,dependencies?). update(ref,name?/state?/priority? or section,markdown). repair(ref) removes empty list items. start/unblock(ref). pause(ref,done,remaining,next_step). block(ref,question,options,keep_active?). finish(ref,done?). Lifecycle accepts if_unchanged_since."""
+        """Task verbs. Optional project UUID. show(ref,fields?,section?). fields may name description for the Markdown body. list(fields?,pql?,per_page?,cursor?,complete?). count(pql?,group_by?). create(name,priority,markdown,module?,dependencies?). update(ref,name?/state?/priority? or section,markdown). repair(ref) removes empty list items. start/unblock(ref). pause(ref,done,remaining,next_step). block(ref,question,options,keep_active?). finish(ref,done?). Lifecycle accepts if_unchanged_since."""
         return await invoke("task", action, arguments)
 
     @server.tool(structured_output=False)
     async def page(action: str, arguments: dict[str, Any]) -> Any:
-        """Page verbs. Optional project UUID. list(). show(page_id,section?). create(name,body,parent_id?,access?). patch(page_id,markdown,section? or append_section?). link(page_id,task). Bodies use Markdown."""
+        """Page verbs. Optional project UUID. list(). show(page_id,section?). create(name,body,parent_id?,access?). patch(page_id,markdown,section? or append_section?). link(page_id,task). Bodies are Markdown both ways; never send or expect HTML."""
         return await invoke("page", action, arguments)
 
     @server.tool(structured_output=False)
     async def comment(action: str, arguments: dict[str, Any]) -> Any:
-        """Comment verbs. Optional project UUID. list(ref,per_page?,cursor?,complete?). add(ref,body). Body uses Markdown."""
+        """Comment verbs. Optional project UUID. list(ref,per_page?,cursor?,complete?). add(ref,body). Bodies are Markdown both ways; never send or expect HTML."""
         return await invoke("comment", action, arguments)
 
     @server.tool(structured_output=False)
@@ -109,7 +109,7 @@ def create_server(core):
         destructive: bool = False,
         full: bool = False,
     ) -> Any:
-        """One hosted action without a verb. Use read for a hosted tool without action. Pass only that action's supported arguments. Sparse read fields are required where supported. project_id must be the configured project unless project names the same UUID. Archive, delete and remove actions need destructive true and only on the owner's request. Page create and update results are trimmed to id, name, access, updated_at, body_length and body_sha256, and a failed PQL query returns its error with a short hint; pass full true for the unchanged hosted result."""
+        """One hosted action without a verb. Use read for a hosted tool without action. Pass only that action's supported arguments. Sparse read fields are required where supported. project_id must be the configured project unless project names the same UUID. Bodies are Markdown both ways: write Markdown in any `*_html` argument, which the facade converts and refuses when it already is HTML, and read `description` and `comment` in place of `description_html` and `comment_html`, with the stripped, binary and JSON body copies left out. Archive, delete and remove actions need destructive true and only on the owner's request. Page create and update results are trimmed to id, name, access, updated_at, body_length and body_sha256, and a failed PQL query returns its error with a short hint; pass full true to keep every other hosted field, including the body copies and a Page write's body check, unchanged; bodies are still Markdown."""
         return await invoke(
             "raw",
             action,

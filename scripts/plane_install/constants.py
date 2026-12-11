@@ -76,6 +76,10 @@ KNOWN_SELFHOSTED_SKILL_SHA256 = {
 }
 
 KNOWN_SKILL_SHA256 = {
+    # Skill released in v0.15.0 (before bodies were Markdown in raw), LF.
+    "0c0b85219e4b71e8042f32cba29fa2df3df8fc10d35485b1706bc08d061eb9a7",
+    # Skill released in v0.15.0, CRLF.
+    "b27db162a102b0905e0510444558902927a7f162b9cb10438069bdd8825e70ac",
     # Skill released in v0.13.0 (before the no-facade economy section), LF.
     "3f7fa0ceac8c0c3b96f2c74b57fa69b03cb20a5c08477d78a127b21937926ea0",
     # Skill released in v0.13.0, CRLF.

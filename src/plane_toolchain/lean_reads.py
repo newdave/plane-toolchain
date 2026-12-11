@@ -12,6 +12,16 @@ SHOW_FIELDS = "id,name,state,priority"
 MAX_PAGE_SIZE = 100
 
 
+def hosted_fields(fields: str) -> str:
+    """Name the Markdown body `description`; `description_html` stays as a deprecated alias."""
+    names = []
+    for name in (part.strip() for part in fields.split(",")):
+        name = "description_html" if name == "description" else name
+        if name not in names:
+            names.append(name)
+    return ",".join(names)
+
+
 class ReadSession:
     """One hosted session and its project-scoped name cache."""
 
@@ -76,7 +86,7 @@ class ReadSession:
         task_reference(ref)
         if section and fields is not None:
             raise UsageError("--fields cannot be combined with --section")
-        fields = "description_html" if section else fields or SHOW_FIELDS
+        fields = "description_html" if section else hosted_fields(fields or SHOW_FIELDS)
         arguments = {"fields": fields}
         expand = ",".join(f for f in ("state", "labels", "assignees") if f in fields.split(","))
         if expand:
@@ -118,6 +128,7 @@ class ReadSession:
         pql=None,
         complete=False,
     ):
+        fields = hosted_fields(fields)
         arguments = {
             "action": "list",
             "project_id": project,

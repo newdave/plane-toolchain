@@ -15,6 +15,7 @@ from plane_toolchain.connection import PendingWriteError, ToolError, connection,
 from plane_toolchain.ids import RELATION_TYPES, canonical
 from plane_toolchain.lean_reads import ReadSession
 from plane_toolchain.lifecycle import LifecycleSession
+from plane_toolchain.markdown import request_html, result_markdown
 from plane_toolchain.persistent import FAILED, PersistentSession
 from plane_toolchain.session import ROOT
 from plane_toolchain.settings import CLOUD_MCP_URL
@@ -363,12 +364,16 @@ class VerbSession:
             raise UsageError("fields is required for this hosted read")
         if not Draft202012Validator(schema["inputSchema"]).is_valid(arguments):
             raise UsageError("Invalid hosted argument types")
+        try:
+            arguments = request_html(arguments)
+        except ValueError as error:
+            raise UsageError(str(error)) from None
         result = await self.call(tool, arguments)
         if full is True:
-            return result
+            return result_markdown(result, drop_copies=False)
         if tool == "page" and action in {"create", "update"}:
-            return cli_commands.lean_page_write(result)
-        return cli_commands.trim_pql_error(result)
+            result = cli_commands.lean_page_write(result)
+        return result_markdown(cli_commands.trim_pql_error(result))
 
     async def task_update(
         self,
