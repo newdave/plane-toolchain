@@ -1,0 +1,64 @@
+scripts/plane_install/update.py
+  s_d31135a04bd41a::t_bd81456d3e5c31 50-60,90
+src/plane_toolchain/facade.py
+  s_d31135a04bd41a::t_bd81456d3e5c31 80
+src/plane_toolchain/cli_commands.py
+  s_d31135a04bd41a::t_bd81456d3e5c31 135-136,318-337
+src/plane_toolchain/cli.py
+  s_d31135a04bd41a::t_bd81456d3e5c31 119-133
+.github/workflows/release.yml
+  s_d31135a04bd41a::t_bd81456d3e5c31 121-140
+templates/project/skills/plane-tasks/SKILL.md
+  s_d31135a04bd41a::t_bd81456d3e5c31 21
+tests/test_connection_transport.py
+  s_d31135a04bd41a::t_bd81456d3e5c31 332-344
+tests/test_page_writes.py
+  s_d31135a04bd41a::t_bd81456d3e5c31 207-229
+tests/test_project_install.py
+  s_d31135a04bd41a::t_bd81456d3e5c31 9,264,1532-1536
+tests/test_release_config.py
+  s_d31135a04bd41a::t_bd81456d3e5c31 92-110
+.github/workflows/ci.yml
+  s_d31135a04bd41a::t_bd81456d3e5c31 61-69
+CONTRIBUTING.md
+  s_d31135a04bd41a::t_bd81456d3e5c31 61,79,87-89
+docs/project-install.md
+  s_d31135a04bd41a::t_bd81456d3e5c31 41,175
+src/plane_toolchain/markdown.py
+  s_d31135a04bd41a::t_bd81456d3e5c31 155-170
+docs/cli.md
+  s_d31135a04bd41a::t_bd81456d3e5c31 109-110,113-115,176,256
+src/plane_toolchain/verbs.py
+  s_d31135a04bd41a::t_bd81456d3e5c31 166,199-201,427-442,497
+docs/facade.md
+  s_d31135a04bd41a::t_bd81456d3e5c31 14-15
+src/plane_toolchain/write_commands.py
+  s_d31135a04bd41a::t_bd81456d3e5c31 3,17,22-23,60-65,67,69,172-176,178-236,238-249,251-277,280,285,403-404
+tests/test_write_commands.py
+  s_d31135a04bd41a::t_bd81456d3e5c31 473-620
+scripts/plane_install/constants.py
+  s_d31135a04bd41a::t_bd81456d3e5c31 103-106
+scripts/select-checks.py
+  s_d31135a04bd41a::t_bd81456d3e5c31 4-6,21,42,274-294,297,300-304,306-316
+README.md
+  s_d31135a04bd41a::t_bd81456d3e5c31 57
+  s_d31135a04bd41a::t_7b73b0b5e9b832 118
+tests/test_select_checks.py
+  s_d31135a04bd41a::t_bd81456d3e5c31 235-294
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "65df97fae7efa9e00c3f4f86158ca74f35d5f423",
+  "prompts": {},
+  "sessions": {
+    "s_d31135a04bd41a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9fef8c79-7247-49bf-9a4b-5ec193a470bc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
