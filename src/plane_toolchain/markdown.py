@@ -225,6 +225,8 @@ MARKS = {
 }
 # Attributes Plane's editor adds to table rows and cells; the Markdown renderer sets none of them.
 TABLE_ATTRS = {"colspan", "rowspan", "colwidth", "background", "style"}
+# Of those, spans change the layout, so only their default value of one counts as absent.
+SPAN_ATTRS = {"colspan", "rowspan"}
 
 
 def structure(html: str) -> tuple:
@@ -305,8 +307,16 @@ def structure(html: str) -> tuple:
         return result
 
     def element(node):
-        drop = ignored | (TABLE_ATTRS if node.name in {"tr", "td", "th"} else set())
-        attrs = tuple(sorted((k, str(v)) for k, v in node.attrs.items() if k not in drop))
+        table = node.name in {"tr", "td", "th"}
+        drop = ignored | (TABLE_ATTRS if table else set())
+        attrs = [(k, str(v)) for k, v in node.attrs.items() if k not in drop]
+        if table:
+            attrs += [
+                (k, str(node.attrs[k]).strip())
+                for k in SPAN_ATTRS
+                if k in node.attrs and str(node.attrs[k]).strip() not in {"", "1"}
+            ]
+        attrs = tuple(sorted(attrs))
         children = nodes(node)
         if (
             (node.name == "p" and node.parent.name in {"li", "td", "th"})
