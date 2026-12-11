@@ -829,6 +829,24 @@ def test_page_link_attaches_the_page_and_rereads(tmp_path):
     assert json.loads(out) == {"created": True, "page_id": PAGE, "title": "Plan"}
 
 
+def test_page_attached_lists_lean_rows(tmp_path):
+    rows = ATTACHED + [
+        {"id": "wp2", "page": {"id": "p2", "name": "Spec", "x": 1}},
+        "junk",
+        {"id": "wp3"},
+    ]
+    fake = Fake([rows])
+    code, out, _ = run(["page", "attached", OTHER], fake, tmp_path)
+    assert code == 0
+    assert fake.calls == [("page", {"action": "list_workitem_pages", **LINK_IDS})]
+    assert json.loads(out) == [{"id": PAGE, "name": "Plan"}, {"id": "p2", "name": "Spec"}]
+
+
+def test_page_attached_rejects_a_bad_task_without_connecting(tmp_path):
+    code, _, err = run(["page", "attached", "x"], Fake([]), tmp_path)
+    assert code == 2
+
+
 def test_page_link_is_idempotent(tmp_path):
     fake = Fake([PLAN_PAGE, ATTACHED, ATTACHED])
     code, out, _ = run(LINK_ARGV, fake, tmp_path)
@@ -1259,3 +1277,72 @@ def test_task_update_assign_and_unassign_of_an_empty_name_is_refused(tmp_path):
     fake = Fake()
     assert run(["task", "update", OTHER, "--assign", " "], fake, tmp_path)[0] == 2
     assert fake.entered == 0
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--task", "PTC-7"],
+        ["--page", PAGE],
+        ["--baseline-only"],
+        ["--repetitions", "0"],
+        ["--context-tokens", "-1"],
+        ["--pause", "9"],
+    ],
+)
+def test_measure_write_rejects_invalid_options(tmp_path, extra):
+    fake = Fake()
+    code, _, err = run(["measure", "--project", PROJECT, "--write", *extra], fake, tmp_path)
+    assert (code, fake.entered) == (2, 0)
+    assert err.startswith("plane: ")
+
+
+def test_measure_without_task_is_refused_outside_write_mode(tmp_path):
+    fake = Fake()
+    code, _, err = run(["measure", "--project", PROJECT], fake, tmp_path)
+    assert (code, fake.entered) == (2, 0)
+    assert "--task" in err
+
+
+def test_measure_write_hands_its_options_to_the_benchmark(tmp_path, monkeypatch):
+    from plane_toolchain import measure_live
+
+    seen = {}
+
+    async def benchmark(**options):
+        seen.update(options)
+        return "report text\n"
+
+    monkeypatch.setattr(measure_live, "run_benchmark", benchmark)
+    argv = ["measure", "--project", PROJECT, "--write", "--repetitions", "2", "--pause", "11"]
+    code, out, _ = run(argv + ["--context-tokens", "5000"], Fake(), tmp_path)
+    assert (code, out) == (0, "report text\n\n")
+    assert (seen["repetitions"], seen["pause"], seen["context_tokens"]) == (2, 11.0, 5000)
+    assert seen["project"] == PROJECT and seen["root"] == tmp_path
+
+
+def test_measure_write_cleanup_ledger_prints_the_counts(tmp_path, monkeypatch):
+    from plane_toolchain import measure_live
+
+    async def cleanup(env, project, path):
+        assert path == "ledger.json" and project == PROJECT
+        return {"tasks deleted and verified": 2}
+
+    monkeypatch.setattr(measure_live, "cleanup_ledger", cleanup)
+    argv = ["measure", "--project", PROJECT, "--write", "--cleanup-ledger", "ledger.json"]
+    code, out, _ = run(argv, Fake(), tmp_path)
+    assert (code, out) == (0, "- tasks deleted and verified: 2\n")
+
+
+def test_measure_write_from_runs_rebuilds_a_report(tmp_path, monkeypatch):
+    from plane_toolchain import measure_live, measure_write
+
+    monkeypatch.setattr(measure_write, "load_runs", lambda path: ([], {"x": 1}))
+
+    async def build(runs, extra, **options):
+        assert extra == {"x": 1} and options["root"] == tmp_path
+        return "rebuilt\n"
+
+    monkeypatch.setattr(measure_live, "build_report", build)
+    argv = ["measure", "--project", PROJECT, "--write", "--from-runs", "r.json"]
+    assert run(argv, Fake(), tmp_path)[:2] == (0, "rebuilt\n\n")
