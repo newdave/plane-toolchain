@@ -96,7 +96,16 @@ CONTRACT = {
     },
 }
 # Words in a hosted action name that mark it as destroying or hiding data.
-DESTRUCTIVE = frozenset({"archive", "unarchive", "delete", "remove", "destroy"})
+DESTRUCTIVE = frozenset({"archive", "unarchive", "delete", "remove", "destroy", "detach", "unlink"})
+# Words in an argument name that remove, hide or detach data when the value is set.
+DESTRUCTIVE_ARGUMENT_WORDS = (DESTRUCTIVE - {"archive"}) | {"unassign", "unsubscribe", "clear"}
+# Argument names that archive when truthy and unarchive when false; archived and archive_in are
+# a list filter and a project setting, so they are not listed.
+ARCHIVE_ARGUMENTS = frozenset({"archive", "archive_pages"})
+# List fields that replace the whole stored set when sent to an update or set action.
+REPLACING_ARGUMENTS = frozenset(
+    {"labels", "assignees", "members", "project_ids", "link_ids", "widget_ids", "row_ids"}
+)
 
 COVERED = {
     "workitem": {
@@ -236,6 +245,33 @@ def check_contract(listing):
     return {"status": "ok", "tools": len(CONTRACT), "actions": sum(map(len, CONTRACT.values()))}
 
 
+def destructive_reason(words, arguments):
+    """Name why a raw call removes, hides, detaches or replaces stored data, or return None.
+
+    The decision follows the action and argument names and values, not a list of tools, so a
+    hosted tool added later is covered when it uses the same vocabulary."""
+    if DESTRUCTIVE & words:
+        return "action"
+    if not isinstance(arguments, dict):
+        return None
+    updating = bool({"update", "set"} & words)
+    for key, value in arguments.items():
+        name = str(key)
+        if name in ARCHIVE_ARGUMENTS and value is not None:
+            return f"argument {name}"
+        if DESTRUCTIVE_ARGUMENT_WORDS & set(name.split("_")) and value not in (
+            None,
+            False,
+            "",
+            [],
+            {},
+        ):
+            return f"argument {name}"
+        if updating and (name in REPLACING_ARGUMENTS or isinstance(value, list | tuple)):
+            return f"replacement of {name}"
+    return None
+
+
 class VerbSession:
     """Reuse the same read and lifecycle caches for one hosted connection."""
 
@@ -255,8 +291,12 @@ class VerbSession:
         # Destructive hosted actions need an explicit flag, so a misled client cannot archive or
         # delete through raw by accident; Pages and relations are removed only on request.
         words = set(action.split("_")) | set(tool.split("_"))
-        if DESTRUCTIVE & words and destructive is not True:
-            raise UsageError("Destructive hosted action; pass destructive true only when asked")
+        if destructive is not True:
+            reason = destructive_reason(words, arguments)
+            if reason:
+                raise UsageError(
+                    f"Destructive hosted {reason}; pass destructive true only when asked"
+                )
         # Like the verbs, raw works in the configured project unless the caller names another.
         expected = project or configured
         given = arguments.get("project_id") if isinstance(arguments, dict) else None
