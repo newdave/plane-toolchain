@@ -1,0 +1,19 @@
+.gitignore
+  s_797dfbcdae0cd4::t_1a7f91a52dc622 34-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "515a37f4ff73df01110b3459f69ab8509997abcb",
+  "prompts": {},
+  "sessions": {
+    "s_797dfbcdae0cd4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "16252e39-c5b3-4070-9f55-b4e6b13d2883",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
