@@ -116,9 +116,22 @@ def parser() -> argparse.ArgumentParser:
     body(update, markdown=True)
 
     repair = task.add_parser(
-        "repair", parents=[common], help="remove empty list items and paragraphs from a task"
+        "repair",
+        parents=[common],
+        help="remove empty list items, empty paragraphs and whitespace between blocks",
     )
-    repair.add_argument("ref", help="task UUID or identifier such as PTC-12")
+    repair.add_argument("ref", nargs="?", help="task UUID or identifier such as PTC-12")
+    repair.add_argument(
+        "--all", dest="bulk", action="store_true", help="check every task in the project"
+    )
+    repair.add_argument(
+        "--every-project",
+        action="store_true",
+        help="check every task in every project of the workspace",
+    )
+    repair.add_argument(
+        "--apply", action="store_true", help="repair what --all or --every-project finds"
+    )
 
     for action in ("start", "pause", "block", "unblock", "finish"):
         lifecycle = task.add_parser(action, parents=[common], help=f"{action} a task")

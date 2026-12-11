@@ -58,7 +58,15 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           # The pull request base, or the commit before a push. Empty for manual runs.
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: python3 scripts/select-checks.py --event "$EVENT_NAME" --base "$BASE_SHA" | tee -a "$GITHUB_OUTPUT"
+        run: python3 scripts/select-checks.py --event "$EVENT_NAME" --base "$BASE_SHA" >> "$GITHUB_OUTPUT"
+      # A failed selector fails the step above. This step also rejects missing or malformed
+      # outputs, which the later steps would otherwise read as a lint-only run.
+      - name: Validate the selection
+        env:
+          SELECT_PYTEST: ${{ steps.select.outputs.pytest }}
+          SELECT_LINT_CI: ${{ steps.select.outputs.lint_ci }}
+          SELECT_TESTS: ${{ steps.select.outputs.tests }}
+        run: python3 scripts/select-checks.py --validate
       - name: Install pinned tools
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:

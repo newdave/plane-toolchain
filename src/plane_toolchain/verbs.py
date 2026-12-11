@@ -163,7 +163,7 @@ ARGUMENTS = {
         "state",
         "priority",
     },
-    ("task", "repair"): {"ref"},
+    ("task", "repair"): {"ref", "all", "every_project", "apply"},
     ("task", "start"): {"ref", "if_unchanged_since"},
     ("task", "pause"): {"ref", "done", "remaining", "next_step", "if_unchanged_since"},
     ("task", "block"): {"ref", "question", "options", "keep_active", "if_unchanged_since"},
@@ -196,7 +196,9 @@ def validate_arguments(group, action, arguments):
         raise UsageError("Unsupported verb arguments")
     for name, value in arguments.items():
         expected = str
-        if name in {"complete", "apply", "keep_active"} or (name == "done" and action == "finish"):
+        if name in {"complete", "apply", "keep_active", "all", "every_project"} or (
+            name == "done" and action == "finish"
+        ):
             expected = bool
         elif name in {"per_page", "access"}:
             expected = int
@@ -441,6 +443,22 @@ class VerbSession:
             argparse.Namespace(page_id=canonical(page_id), task=task, project=explicit),
         )
 
+    async def task_repair(
+        self, project, ref=None, *, all=False, every_project=False, apply=False, explicit=None
+    ):
+        """repair(ref) repairs one task; repair(all or every_project, apply?) finds many."""
+        namespace = argparse.Namespace(
+            group="task",
+            action="repair",
+            ref=ref,
+            bulk=all,
+            every_project=every_project,
+            apply=apply,
+            project=explicit,
+        )
+        cli_commands.validate_repair(namespace)
+        return await cli_commands.task_repair(self.call, project, namespace)
+
     async def comment_list(self, project, ref, *, explicit=None, **options):
         project, item = await cli_commands.resolve_task(self.call, project, ref, explicit)
         return await self.reader.comment_list(project, item, **options)
@@ -495,7 +513,7 @@ class VerbSession:
             ("task", "count"): self.reader.task_count,
             ("task", "create"): self.writer.task_create,
             ("task", "update"): self.task_update,
-            ("task", "repair"): self.writer.task_repair,
+            ("task", "repair"): self.task_repair,
             ("page", "list"): self.page_list,
             ("page", "show"): self.reader.page_show,
             ("page", "create"): self.writer.page_create,

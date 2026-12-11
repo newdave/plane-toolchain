@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Choose which CI checks the changed paths need.
 
+With `--validate` it instead checks the outputs that an earlier run wrote, taken from the
+environment, and exits non-zero unless they are complete.
+
 Prints `key=value` lines for `$GITHUB_OUTPUT`:
 
     lint=true            ruff lint and format check (always selected)
@@ -15,6 +18,7 @@ the coverage floor, so a partial run never replaces it for changes to the code u
 
 import argparse
 import fnmatch
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -35,6 +39,7 @@ DOC_PATTERNS = [
 # rules come before the general ones. A path that matches no rule selects the full suite.
 RULES = [
     # Tests read these documents.
+    ("CHANGELOG.md", False, ["tests/test_version.py"]),
     ("docs/github-actions.md", False, ["tests/test_github_actions.py"]),
     ("docs/decisions/0002-*.md", False, ["tests/test_github_actions.py"]),
     ("docs/agent-workflow.md", False, ["tests/test_project_skill.py"]),
@@ -266,12 +271,49 @@ def changed_paths(event, base, head):
     return result.stdout.splitlines()
 
 
+def validate(values):
+    """Exit with an error unless the outputs are a complete, consistent selection.
+
+    A missing or malformed output must never fall through to a lint-only run, because the
+    workflow treats anything other than `full` and `partial` as nothing more to run.
+    """
+    problems = []
+    mode = values.get("pytest")
+    if mode not in ("none", "partial", "full"):
+        problems.append(f"pytest must be none, partial or full, not {mode!r}")
+    if values.get("lint_ci") not in ("true", "false"):
+        problems.append(f"lint_ci must be true or false, not {values.get('lint_ci')!r}")
+    tests = values.get("tests")
+    if tests is None:
+        problems.append("tests output is missing")
+    elif (mode == "partial") != bool(tests.strip()):
+        problems.append("tests must name files exactly when pytest is partial")
+    if problems:
+        sys.exit("check selection is invalid: " + "; ".join(problems))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--event", required=True, help="GitHub event name")
+    parser.add_argument("--event", help="GitHub event name (required unless --validate)")
     parser.add_argument("--base", default="", help="PR base SHA, or the push's before SHA")
     parser.add_argument("--head", default="HEAD", help="Head revision (default HEAD)")
+    parser.add_argument(
+        "--validate",
+        action="store_true",
+        help="check SELECT_PYTEST, SELECT_LINT_CI and SELECT_TESTS from the environment",
+    )
     args = parser.parse_args(argv)
+    if args.validate:
+        validate(
+            {
+                key: os.environ[f"SELECT_{key.upper()}"]
+                for key in ("pytest", "lint_ci", "tests")
+                if f"SELECT_{key.upper()}" in os.environ
+            }
+        )
+        return
+    if not args.event:
+        parser.error("--event is required")
 
     paths = changed_paths(args.event, args.base, args.head)
     if args.event == "push":

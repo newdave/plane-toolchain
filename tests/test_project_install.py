@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import tomllib
 from pathlib import Path
@@ -260,7 +261,7 @@ def test_installed_project_without_config_still_reads_and_switches_plane_directo
     (tmp_path / "config").rmdir() if not list((tmp_path / "config").iterdir()) else None
     assert plane_session.connection(tmp_path, {}) == {"PLANE_WORKSPACE": "demo"}
     env = {**os.environ, "PLANE_CONFIG_ROOT": str(tmp_path)}
-    run = [shutil.which("python3") or "python3", "-m", "plane_toolchain.config", "enable"]
+    run = [sys.executable, "-m", "plane_toolchain.config", "enable"]
     subprocess.run(run, env=env, cwd=ROOT, check=True)  # noqa: S603
     assert "PLANE_ENABLED=true" in (tmp_path / ".plane/local.env").read_text()
     assert not (tmp_path / "config/local.env").exists()
@@ -1528,7 +1529,11 @@ def test_hosted_install_is_reported_outdated_and_reverts_cleanly(tmp_path, capsy
     capsys.readouterr()
     apply(tmp_path)
     out = capsys.readouterr().out
-    assert "hosted OAuth server" in out
+    hosted = [line for line in out.splitlines() if "hosted OAuth server" in line]
+    assert len(hosted) == 2  # one per affected entry, not one per branch
+    assert sorted(line.split(":")[0] for line in hosted) == [".codex/config.toml", ".mcp.json"]
+    assert all("Run update to update this installation." in line for line in hosted)
+    assert "Revert, then apply" not in out
     assert "skill is not the current version" in out
     assert "write-verification rule" in out
     revert(tmp_path)

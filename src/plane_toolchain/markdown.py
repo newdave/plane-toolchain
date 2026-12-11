@@ -152,6 +152,22 @@ def clean(html: str) -> str:
     return compact(str(soup))
 
 
+def needs_repair(html: str) -> bool:
+    """Report whether clean() would change the stored HTML.
+
+    structure() ignores whitespace, so it cannot see the newlines between blocks that Plane's
+    editor later turns into empty bullets. This compares serialised HTML instead. The stored
+    HTML is re-serialised by the same parser first, so attribute order and tag spelling do not
+    count as damage.
+    """
+    return bool(html) and clean(html) != str(BeautifulSoup(html, "html.parser"))
+
+
+def has_block_whitespace(html: str) -> bool:
+    """Report whether whitespace text sits between block elements."""
+    return bool(html) and compact(html) != str(BeautifulSoup(html, "html.parser"))
+
+
 def empty_items(html: str) -> int:
     """Count list items with no content."""
     return sum(_empty(item) for item in BeautifulSoup(html or "", "html.parser").find_all("li"))
@@ -225,6 +241,8 @@ MARKS = {
 }
 # Attributes Plane's editor adds to table rows and cells; the Markdown renderer sets none of them.
 TABLE_ATTRS = {"colspan", "rowspan", "colwidth", "background", "style"}
+# Of those, spans change the layout, so only their default value of one counts as absent.
+SPAN_ATTRS = {"colspan", "rowspan"}
 
 
 def structure(html: str) -> tuple:
@@ -305,8 +323,16 @@ def structure(html: str) -> tuple:
         return result
 
     def element(node):
-        drop = ignored | (TABLE_ATTRS if node.name in {"tr", "td", "th"} else set())
-        attrs = tuple(sorted((k, str(v)) for k, v in node.attrs.items() if k not in drop))
+        table = node.name in {"tr", "td", "th"}
+        drop = ignored | (TABLE_ATTRS if table else set())
+        attrs = [(k, str(v)) for k, v in node.attrs.items() if k not in drop]
+        if table:
+            attrs += [
+                (k, str(node.attrs[k]).strip())
+                for k in SPAN_ATTRS
+                if k in node.attrs and str(node.attrs[k]).strip() not in {"", "1"}
+            ]
+        attrs = tuple(sorted(attrs))
         children = nodes(node)
         if (
             (node.name == "p" and node.parent.name in {"li", "td", "th"})
