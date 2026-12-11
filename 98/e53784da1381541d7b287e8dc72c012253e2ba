@@ -1,0 +1,117 @@
+.github/actions/plane-evidence/action.yml
+  s_6f5a45e7a537bd::t_1479205ee5e2b7 17
+.github/actions/plane-pr-gate/action.yml
+  s_6f5a45e7a537bd::t_bff9d916c5be38 17
+CONTRIBUTING.md
+  s_6f5a45e7a537bd::t_136fa832ea6a01 57
+README.md
+  s_6f5a45e7a537bd::t_5463f989047bc5 120
+docs/cli.md
+  s_ff4516d6d8d7a6::t_b68e3788ad2625 76,78,82-85,150
+docs/configuration.md
+  s_6f5a45e7a537bd::t_6ca760a89ee54e 29,64
+docs/facade.md
+  s_ff4516d6d8d7a6::t_2af71791a95973 41,47,51-57,69-71
+docs/github-actions.md
+  s_6f5a45e7a537bd::t_8deb0765b2f189 99-100,109,173
+scripts/plane_install/constants.py
+  s_6f5a45e7a537bd::t_3d1a9dcb1e1eb2 58-61,71-77,95-98
+scripts/plane_install/receipt.py
+  s_6f5a45e7a537bd::t_6533fe8a2001bb 12,192-195
+scripts/plane_install/update.py
+  s_6f5a45e7a537bd::t_19cf0b6b358006 16,23,44-49,83-84,175-179
+src/plane_toolchain/cli.py
+  s_6f5a45e7a537bd::t_139dafd9b5c8c9 93
+src/plane_toolchain/cli_commands.py
+  s_6f5a45e7a537bd::t_a25421ff9bf7c0 321
+src/plane_toolchain/connection.py
+  s_6f5a45e7a537bd::t_cc36e5e0cb24a5 16,135-150,183,196-206,218-227,243-244,248-249,304-314,331-332,340-374,377
+src/plane_toolchain/contract_text.py
+  s_6f5a45e7a537bd::t_754ff3520ac4a5 1-33
+src/plane_toolchain/facade.py
+  s_6f5a45e7a537bd::t_6e3e8d344e4136 16,22-43,48-53,58,63-65,78
+src/plane_toolchain/github_evidence.py
+  s_6f5a45e7a537bd::t_8ea5357992f287 329-330,332,336-339
+src/plane_toolchain/github_evidence_cli.py
+  s_6f5a45e7a537bd::t_b9362f5294d307 234,360-361,377,391,473,478-481,490
+src/plane_toolchain/lean_reads.py
+  s_6f5a45e7a537bd::t_7ea26692d7ea13 11
+src/plane_toolchain/lifecycle.py
+  s_6f5a45e7a537bd::t_2f915697265d64 31-39,95-100,102-103,107-108,110-122
+src/plane_toolchain/persistent.py
+  s_6f5a45e7a537bd::t_2b2fa74c9b7253 7,17
+src/plane_toolchain/rate_budget.py
+  s_6f5a45e7a537bd::t_ce3a764a0c1a4f 1-158
+src/plane_toolchain/verbs.py
+  s_6f5a45e7a537bd::t_f66455e3d7322e 13,133,219-224,227,235,239-243,248-251,388,407
+tests/conftest.py
+  s_6f5a45e7a537bd::t_453de14015e977 13-18
+tests/fixtures/hosted_descriptions.json
+  s_6f5a45e7a537bd::t_15ffcd7ef97c04 1-6
+tests/fixtures/plane-tasks-SKILL.md.v12
+  s_6f5a45e7a537bd::t_a0fc0f817ba018 1-72
+tests/fixtures/plane-tasks-selfhosted-SKILL.md.v0
+  s_6f5a45e7a537bd::t_fcc2cf2e606e17 1-57
+tests/fixtures/plane-tasks-selfhosted-SKILL.md.v1
+  s_6f5a45e7a537bd::t_7c633864918e60 1-59
+tests/fixtures/plane-tasks-selfhosted-skill-releases.json
+  s_6f5a45e7a537bd::t_661f52b8a7c82e 1-30
+tests/fixtures/plane-tasks-skill-releases.json
+  s_6f5a45e7a537bd::t_5d847ce904dae0 82-88
+tests/test_cli.py
+  s_6f5a45e7a537bd::t_78e8cca4c10d3b 146,164
+tests/test_connection.py
+  s_6f5a45e7a537bd::t_8fb74fa177c936 102,135-178
+tests/test_connection_transport.py
+  s_6f5a45e7a537bd::t_5c074ef8fc9057 5,326-444
+tests/test_contract_check.py
+  s_6f5a45e7a537bd::t_8b1bcb6edca68f 1-110
+tests/test_facade.py
+  s_6f5a45e7a537bd::t_e65f124f4c4e42 114-115,202-204,209,598-599,1050-1073
+tests/test_github_evidence.py
+  s_6f5a45e7a537bd::t_45168b438a6af0 474,492-493,495,497-498,500-503
+tests/test_github_evidence_cli.py
+  s_6f5a45e7a537bd::t_eb8ff61812d7b8 534-535,554,985,990,1001,1003-1031
+tests/test_lean_reads.py
+  s_6f5a45e7a537bd::t_1479cad4fdcb15 37,40-43
+tests/test_lifecycle.py
+  s_6f5a45e7a537bd::t_ec7c88ad44b9b3 199-203,206-231,233-260
+tests/test_measure.py
+  s_6f5a45e7a537bd::t_fb10068c1b987b 181
+tests/test_project_install.py
+  s_6f5a45e7a537bd::t_19b2d176f75a33 695
+tests/test_project_selfhosted.py
+  s_6f5a45e7a537bd::t_cd1aaed302a631 151-194
+tests/test_project_update.py
+  s_6f5a45e7a537bd::t_eb3a2cbd9e5558 16
+tests/test_rate_budget.py
+  s_6f5a45e7a537bd::t_b0b9b69d513c1e 1-151
+tests/test_skill_release_manifest.py
+  s_6f5a45e7a537bd::t_fa6ce8d70a5728 1,6-7,21-23,25,73-124
+tests/test_write_commands.py
+  s_6f5a45e7a537bd::t_576e11e8c24612 389-400
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "98e53784da1381541d7b287e8dc72c012253e2ba",
+  "prompts": {},
+  "sessions": {
+    "s_6f5a45e7a537bd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eae67cae-d06f-442b-b277-4f0993d00bc7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    },
+    "s_ff4516d6d8d7a6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "599fdd25-30ff-4b01-90e9-952712323440",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
