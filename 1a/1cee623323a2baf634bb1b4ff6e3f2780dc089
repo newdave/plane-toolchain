@@ -1,0 +1,26 @@
+README.md
+  s_22cb7656ef3794::t_1aaa4de912b36b 57
+CONTRIBUTING.md
+  s_22cb7656ef3794::t_1aaa4de912b36b 61,79
+.github/workflows/release.yml
+  s_22cb7656ef3794::t_511b0e8f69e2e4 121-140
+tests/test_release_config.py
+  s_22cb7656ef3794::t_c837e2dc9c60fd 95-97
+  s_22cb7656ef3794::t_511b0e8f69e2e4 92-94,98-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1a1cee623323a2baf634bb1b4ff6e3f2780dc089",
+  "prompts": {},
+  "sessions": {
+    "s_22cb7656ef3794": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5811ef59-f700-444b-86e7-1efc731a300d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
