@@ -466,7 +466,9 @@ async def page_patch(call: Call, project: str, namespace: argparse.Namespace) ->
 async def attached_pages(call: Call, ids: dict) -> list[dict]:
     """Return the Pages attached to a work item as lean rows with the Page id and name."""
     rows = await call("page", {"action": "list_workitem_pages", **ids})
-    pages = [row["page"] for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+    pages = (
+        [row.get("page") for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+    )
     return [
         {"id": page["id"], "name": str(page.get("name") or "").strip()}
         for page in pages

@@ -830,7 +830,11 @@ def test_page_link_attaches_the_page_and_rereads(tmp_path):
 
 
 def test_page_attached_lists_lean_rows(tmp_path):
-    rows = ATTACHED + [{"id": "wp2", "page": {"id": "p2", "name": "Spec", "x": 1}}, "junk"]
+    rows = ATTACHED + [
+        {"id": "wp2", "page": {"id": "p2", "name": "Spec", "x": 1}},
+        "junk",
+        {"id": "wp3"},
+    ]
     fake = Fake([rows])
     code, out, _ = run(["page", "attached", OTHER], fake, tmp_path)
     assert code == 0
