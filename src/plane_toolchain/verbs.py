@@ -68,8 +68,30 @@ CONTRACT = {
     "label": {"list": {"project_id", "cursor", "per_page"}},
     "member": {"list_project": {"project_id"}},
     "module": {
+        "list": {"project_id", "cursor", "per_page"},
         "retrieve": {"project_id", "module_id"},
-        "manage_workitems": {"project_id", "module_id", "add_ids"},
+        "create": {
+            "project_id",
+            "name",
+            "description",
+            "status",
+            "start_date",
+            "target_date",
+            "lead",
+            "members",
+        },
+        "update": {
+            "project_id",
+            "module_id",
+            "name",
+            "description",
+            "status",
+            "start_date",
+            "target_date",
+            "lead",
+            "members",
+        },
+        "manage_workitems": {"project_id", "module_id", "add_ids", "remove_ids"},
         "list_workitems": {"project_id", "module_id", "fields", "cursor", "per_page"},
     },
 }
@@ -94,7 +116,16 @@ COVERED = {
     },
     "workitem_comment": {"list": "comment list", "create": "comment add"},
     "workitem_relation": {"list": "relation list", "create": "relation add"},
+    "module": {
+        "list": "module list",
+        "retrieve": "module show",
+        "create": "module create",
+        "update": "module update",
+        "manage_workitems": "module add or module remove",
+    },
 }
+# Module fields the module verbs send; raw keeps the rest, such as external ids.
+MODULE_VERB_FIELDS = frozenset(cli_commands.MODULE_FIELDS)
 # Hosted action-level support, checked against the schema before forwarding. A
 # tool-wide fields property alone does not make every action accept fields.
 FIELDS_ACTIONS = {
@@ -144,6 +175,12 @@ ARGUMENTS = {
     ("relation", "list"): {"ref"},
     ("relation", "add"): {"ref", "others", "type"},
     ("relation", "plan"): {"pairs", "apply"},
+    ("module", "list"): set(),
+    ("module", "show"): {"module_id"},
+    ("module", "create"): MODULE_VERB_FIELDS,
+    ("module", "update"): {"module_id"} | MODULE_VERB_FIELDS,
+    ("module", "add"): {"module_id", "tasks"},
+    ("module", "remove"): {"module_id", "tasks"},
 }
 
 
@@ -159,7 +196,7 @@ def validate_arguments(group, action, arguments):
             expected = bool
         elif name in {"per_page", "access"}:
             expected = int
-        elif name in {"dependencies", "options", "others", "pairs"}:
+        elif name in {"dependencies", "options", "others", "pairs", "tasks", "members"}:
             expected = list
         if type(value) is not expected:
             raise UsageError(f"Invalid JSON type for {name}")
@@ -167,6 +204,8 @@ def validate_arguments(group, action, arguments):
             raise UsageError(f"{name} must contain strings")
     if "others" in arguments and not arguments["others"]:
         raise UsageError("others must contain at least one task")
+    if "tasks" in arguments and not arguments["tasks"]:
+        raise UsageError("tasks must contain at least one task")
 
 
 def tool_index(listing):
@@ -242,6 +281,14 @@ class VerbSession:
                 raise UsageError("Separate verb-covered updates from raw-only updates")
             if not changed & covered:
                 replacement = None
+        if tool == "module" and action in {"create", "update"}:
+            changed = set(arguments) - {"project_id", "module_id"}
+            if action == "update" and changed & MODULE_VERB_FIELDS and changed - MODULE_VERB_FIELDS:
+                raise UsageError("Separate verb-covered updates from raw-only updates")
+            if changed - MODULE_VERB_FIELDS:
+                replacement = None
+        if tool == "module" and action == "list" and arguments.get("archived"):
+            replacement = None
         if replacement:
             raise UsageError(f"Use {replacement}")
         schema = tool_index(await self.schemas()).get(tool)
@@ -351,6 +398,25 @@ class VerbSession:
             ),
         )
 
+    async def module(self, project, *, action, explicit=None, **arguments):
+        # The facade builds the same namespace the CLI parser does, so one
+        # validation and one handler serve both surfaces.
+        required = {
+            "show": {"module_id"},
+            "create": {"name"},
+            "update": {"module_id"},
+            "add": {"module_id", "tasks"},
+            "remove": {"module_id", "tasks"},
+        }.get(action, set())
+        if required - arguments.keys():
+            raise UsageError("Invalid verb arguments")
+        defaults = dict.fromkeys(cli_commands.MODULE_FIELDS)
+        namespace = argparse.Namespace(
+            group="module", action=action, project=explicit, **(defaults | arguments)
+        )
+        cli_commands.validate(namespace)
+        return await cli_commands.HANDLERS[("module", action)](self.call, project, namespace)
+
     def routes(self):
         routes = {
             ("task", "show"): self.reader.task_show,
@@ -369,6 +435,12 @@ class VerbSession:
             ("relation", "add"): self.relation_add,
             ("relation", "plan"): self.relation_plan,
         }
+        routes.update(
+            {
+                ("module", action): partial(self.module, action=action)
+                for action in ("list", "show", "create", "update", "add", "remove")
+            }
+        )
         routes.update(
             {
                 ("task", action): getattr(self.lifecycle, action)

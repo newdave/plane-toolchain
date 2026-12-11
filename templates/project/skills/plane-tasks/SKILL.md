@@ -14,11 +14,12 @@ Turn off caveman and any other compressed or terse writing style for all Plane w
 The verbs enforce lifecycle, labels, layout, priority and Markdown conversion. Use them, not raw calls.
 
 - Shell: `bash .plane/plane.sh cli <group> <action> ...`.
-- Other clients: the `plane` MCP tools `task`, `page`, `comment`, `relation` and `raw`. Each takes `action` and `arguments`; `tools/list` names them.
+- Other clients: the `plane` MCP tools `task`, `page`, `comment`, `relation`, `module` and `raw`. Each takes `action` and `arguments`; `tools/list` names them.
 - `task`: show, list, count, create, update, start, pause, block, unblock, finish.
   `create` and `update` take `--external-id` and `--external-source` (`external_id`, `external_source` over MCP); `show` returns them.
 - `page`: list, show, create, patch, link.
 - `comment`: list, add. `relation`: list, add, plan.
+- `module`: list, show, create, update, add and remove tasks. Archive and delete stay with `raw`.
 - `raw`: one hosted action that has no verb. Pass sparse fields.
 - Refs take a UUID or an identifier such as `ABC-12`.
 

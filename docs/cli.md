@@ -1,6 +1,6 @@
 # Plane CLI
 
-`plane` is a thin command-line interface over the Plane MCP server. It lists, counts, creates and updates tasks, moves them through their lifecycle, adds comments, creates, patches and links Pages, adds task relations and measures payload sizes. Reads return Markdown and only the fields asked for; task bodies, task sections, comments and Pages can be written as Markdown. Each command maps to existing MCP tools. It has no REST client of its own, so the server's permissions apply.
+`plane` is a thin command-line interface over the Plane MCP server. It lists, counts, creates and updates tasks, moves them through their lifecycle, adds comments, creates, patches and links Pages, adds task relations, lists, creates and updates modules and changes which tasks they contain, and measures payload sizes. Reads return Markdown and only the fields asked for; task bodies, task sections, comments and Pages can be written as Markdown. Each command maps to existing MCP tools. It has no REST client of its own, so the server's permissions apply.
 
 ## Install and run
 
@@ -175,6 +175,21 @@ mise run plane:cli -- relation add PTC-12 PTC-3 --type blocking
 
 `--type` is one of `blocking`, `blocked_by` (default), `start_before`, `start_after`, `finish_before` or `finish_after`. The direction is from the first task's point of view. The tasks must be distinct, and a task cannot relate to itself.
 
+Modules:
+
+```sh
+mise run plane:cli -- module list
+mise run plane:cli -- module show MODULE_ID
+mise run plane:cli -- module create --name "Local facade" --status planned --start-date 2026-12-01
+mise run plane:cli -- module update MODULE_ID --status in-progress --lead MEMBER_ID --member MEMBER_ID
+mise run plane:cli -- module add MODULE_ID PTC-12 PTC-13
+mise run plane:cli -- module remove MODULE_ID PTC-13
+```
+
+`module list` and `module show` print each module's `id`, `name`, `description`, `status`, `start_date`, `target_date` and `lead`. `module create` needs `--name`, and `module update` needs at least one option. Both accept `--description` (plain text), `--status` (`backlog`, `planned`, `in-progress`, `paused`, `completed` or `cancelled`), `--start-date` and `--target-date` as `YYYY-MM-DD`, `--lead` with a member UUID, and `--member` once for each member UUID. An update changes only the options it is given. Invalid values exit 2 before any connection is opened.
+
+`module add` and `module remove` take a module UUID and one or more task references, which must be distinct and in the module's project. They check that the module exists, read its work items, send one write for the tasks whose membership must change, and read the work items again. They print `module_id`, the number of tasks `changed` and the task UUIDs. Rerunning is safe, because tasks that already have the wanted membership are not written again. The CLI does not archive or delete modules.
+
 ### Relation plans
 
 `relation plan` adds many `blocked_by` relations from a JSON file. The file is a list of pairs, or an object with that list under `pairs`:
@@ -217,15 +232,15 @@ Lifecycle commands and `page patch` print one plain-text confirmation line to st
 
 Every write is confirmed before the command reports success. Decision [0007](decisions/0007-local-mcp-facade.md) sets the rule: a response that returns the stored object is the confirmation, and a call that returns nothing needs one read.
 
-- **From the write response:** `task create`, `task update --section`, `comment add`, `page create`, `page patch` and the lifecycle verbs check what they sent in the object the server returns. A lifecycle update whose response has no object gets one read.
-- **By a read after the write:** `task update` with `--name`, `--state`, `--priority`, `--html` or `--file`; `page link`; `relation add`; `relation plan --apply`; the `--module` step of `task create`; and the label change in `task block` and `task unblock`.
+- **From the write response:** `task create`, `task update --section`, `comment add`, `page create`, `page patch`, `module create`, `module update` and the lifecycle verbs check what they sent in the object the server returns. A lifecycle update whose response has no object gets one read.
+- **By a read after the write:** `task update` with `--name`, `--state`, `--priority`, `--html` or `--file`; `page link`; `relation add`; `relation plan --apply`; the `--module` step of `task create`; `module add` and `module remove`; and the label change in `task block` and `task unblock`.
 
 Body comparisons ignore tags and whitespace, because Plane rewrites HTML when it saves. Page creation checks its identity, name, access, non-empty body and requested parent. A Page patch compares the expected elements and text across the full returned body. If a write is not confirmed, the CLI exits 5, normally with `plane: write not confirmed by readback; check the remote state`. The write may still have happened. Check the remote state before resubmitting.
 
 ## Limits
 
 - Page editing uses the hosted whole-body update with a locally prepared section replacement or appended section.
-- No relation deletion.
+- No relation deletion, and no module archiving or deletion.
 - Relation tasks must all be in one project.
 - No retries. After a failed or uncertain write, check the remote state first.
 - Task comments and Pages accept HTML or the documented Markdown input options.

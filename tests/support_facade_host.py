@@ -44,6 +44,18 @@ class Host:
         self.comments = []
         self.related = {"blocked_by": [], "blocking": []}
         self.attached = []
+        self.module = dict(
+            id=PROJECT,
+            name="Example",
+            description="",
+            status="backlog",
+            start_date=None,
+            target_date=None,
+            lead=None,
+            members=[],
+            view_props={},
+        )
+        self.module_items = [ITEM]
 
     def record(self, value):
         self.calls.append(value)
@@ -156,11 +168,30 @@ class Host:
         if tool == "member":
             return []
         if tool == "module":
+            fields = {
+                key: value
+                for key, value in args.items()
+                if key not in {"action", "project_id", "module_id"}
+            }
+            if "members" in fields:
+                fields["members"] = fields["members"].split(",")
+            if action in {"create", "update"}:
+                self.module.update(fields)
+                return deepcopy(self.module)
             if action == "retrieve":
-                return {"id": args["module_id"]}
+                return dict(deepcopy(self.module), id=args["module_id"])
             if action == "manage_workitems":
+                for item in (args.get("add_ids") or "").split(","):
+                    if item and item not in self.module_items:
+                        self.module_items.append(item)
+                for item in (args.get("remove_ids") or "").split(","):
+                    if item in self.module_items:
+                        self.module_items.remove(item)
                 return None
-            return {"results": [{"id": ITEM}], "next_page_results": False}
+            if action == "list":
+                return {"results": [deepcopy(self.module)], "next_page_results": False}
+            rows = [{"id": item} for item in self.module_items]
+            return {"results": rows, "next_page_results": False}
         if tool == "project":
             return {"id": PROJECT, "name": "Example"}
         return {"results": [], "next_page_results": False}
@@ -207,6 +238,12 @@ def create_server(host, *, missing_field=False):
         external_source: str | None = None,
         external_id: str | None = None,
         add_ids: str | None = None,
+        remove_ids: str | None = None,
+        description: str | None = None,
+        status: str | None = None,
+        lead: str | None = None,
+        members: str | None = None,
+        archived: bool | None = None,
         workitem_ids: list[str] | None = None,
         assignees: list[str] | None = None,
         relation_type: str | None = None,
