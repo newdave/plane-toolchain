@@ -1,0 +1,42 @@
+mise.toml
+  s_d31135a04bd41a::t_250918412937fb 51-53
+src/plane_toolchain/measure_write.py
+  s_d31135a04bd41a::t_46ce75eda81745 29-30,153,155,193-210,276-277
+  s_d31135a04bd41a::t_94ea980c3a896d 278-281
+  s_d31135a04bd41a::t_10fdc42a0ac235 513-560,611
+src/plane_toolchain/raw_recount.py
+  s_d31135a04bd41a::t_250918412937fb 1-50,56-169
+  s_d31135a04bd41a::t_94ea980c3a896d 51-55
+tests/test_measure_write.py
+  s_d31135a04bd41a::t_4a13fee5628dd4 97-148,565-566
+  s_d31135a04bd41a::t_379a20e9608af7 27-42,78
+  s_d31135a04bd41a::t_e9c32c32ceef67 526-533,567-568
+tests/test_raw_recount.py
+  s_d31135a04bd41a::t_94ea980c3a896d 8,24,71-72,108,115
+  s_d31135a04bd41a::t_250918412937fb 1-7,9-23,25-70,73-107,109-114,116-128
+src/plane_toolchain/measure_scenarios.py
+  s_d31135a04bd41a::t_130924b114dbed 12,490-700,725-742,773-778,794,797,818-830
+docs/cli.md
+  s_d31135a04bd41a::t_817fd08a121a65 163-164,315-318
+README.md
+  s_d31135a04bd41a::t_817fd08a121a65 120
+src/plane_toolchain/measure_live.py
+  s_d31135a04bd41a::t_10fdc42a0ac235 112-138,364,366-369,371,384
+  s_d31135a04bd41a::t_3aa2fd406c3bb5 48-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c0a2c10ed564f86631bbeb25585cf88bb0621b65",
+  "prompts": {},
+  "sessions": {
+    "s_d31135a04bd41a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9fef8c79-7247-49bf-9a4b-5ec193a470bc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
