@@ -1,0 +1,84 @@
+{
+  "releases": [
+    {
+      "fixture": "plane-tasks-SKILL.md.v0",
+      "sha256": "99d85ad66741ab203e914781c8f8cdbff905574489d923d066234669f8e827d4",
+      "tags": [
+        "v0.5.1"
+      ]
+    },
+    {
+      "fixture": "plane-tasks-SKILL.md.v1",
+      "sha256": "e85070da2d1bddcba43c2b68b59a15314d1b8139cbba7c907e5780a4e05a3e91",
+      "tags": []
+    },
+    {
+      "fixture": "plane-tasks-SKILL.md.v2",
+      "sha256": "19063f559d055c70e1d792d3a53acd425d556de52e7dfd45c68850ce83fd1517",
+      "tags": []
+    },
+    {
+      "fixture": "plane-tasks-SKILL.md.v3",
+      "sha256": "248a0feff78a70394e99b6f6da1fefb8fdae833f1f41ab5bf3fe03692050e181",
+      "tags": []
+    },
+    {
+      "fixture": "plane-tasks-SKILL.md.v4",
+      "sha256": "5796b8674d94d2d7e9f10b2941040c81c5d0b9fbbf9b9e2e545703201ae0759f",
+      "tags": []
+    },
+    {
+      "fixture": "plane-tasks-SKILL.md.v5",
+      "sha256": "726efabe28fa5554d49dca5b03b8db51a06552a8247517c36b64db1eb41ca1c9",
+      "tags": []
+    },
+    {
+      "fixture": "plane-tasks-SKILL.md.v6",
+      "sha256": "53c74e3ec0df8c365c78eedb9ec188fff893e4a74afbaf2b5c075c7fe7295dd0",
+      "tags": []
+    },
+    {
+      "fixture": "plane-tasks-SKILL.md.v7",
+      "sha256": "83fa94ade7f0665f8d849179a9b823c173e69a38cdda475529c2658b93c089ac",
+      "tags": [
+        "v0.6.0"
+      ]
+    },
+    {
+      "fixture": "plane-tasks-SKILL.md.v8",
+      "sha256": "a4cc16116d4746f11026155daeaa3933ef9356857a17fd4768cda5a80852661e",
+      "tags": [
+        "v0.13.1",
+        "v0.13.2"
+      ]
+    },
+    {
+      "fixture": "plane-tasks-SKILL.md.v9",
+      "sha256": "12325985f6242bdcaf9aa8d14d9dbec349aab0b82dbca5c06660011f32c2ed68",
+      "tags": [
+        "v0.7.0"
+      ]
+    },
+    {
+      "fixture": "plane-tasks-SKILL.md.v10",
+      "sha256": "d34940dec9f9bb2829b9815cef7fd140d2195b1234691dae332c0a459517417f",
+      "tags": [
+        "v0.8.0",
+        "v0.8.1",
+        "v0.9.0",
+        "v0.9.1",
+        "v0.10.0",
+        "v0.11.0",
+        "v0.12.0",
+        "v0.12.1"
+      ]
+    },
+    {
+      "fixture": "plane-tasks-SKILL.md.v11",
+      "sha256": "3f7fa0ceac8c0c3b96f2c74b57fa69b03cb20a5c08477d78a127b21937926ea0",
+      "tags": [
+        "v0.13.0"
+      ]
+    }
+  ]
+}
