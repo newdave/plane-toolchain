@@ -99,7 +99,7 @@ def test_hosted_rate_limit_names_the_limit_and_only_a_parsed_wait(text, wait):
     assert "secret" not in str(caught.value)
 
 
-@pytest.mark.parametrize("text", ["HTTP 404: Not Found", "failed with HTTP 500 later", "boom"])
+@pytest.mark.parametrize("text", ["HTTP 408: Timeout", "failed with HTTP 500 later", "boom"])
 def test_other_tool_errors_stay_generic(text):
     with pytest.raises(ToolError) as caught:
         decode(_error(text))
@@ -132,3 +132,47 @@ def test_paced_spaces_starts_by_the_interval():
 
     assert asyncio.run(go(1.0)) == [1.0]
     assert asyncio.run(go(0.5)) == [0.5]
+
+
+def test_definite_4xx_refusal_is_classified_with_a_fixed_message():
+    from plane_toolchain.connection import ClientRefused
+
+    text = "Error calling tool 'module': HTTP 400: Bad Request: Intake name is invalid"
+    with pytest.raises(ClientRefused) as caught:
+        decode(_error(text))
+    assert caught.value.status == 400
+    assert str(caught.value) == (
+        "Plane refused the request (HTTP 400); nothing was changed on the remote"
+    )
+    assert "Intake" not in str(caught.value)
+
+
+@pytest.mark.parametrize("status", [408, 425])
+def test_ambiguous_4xx_stays_unclassified(status):
+    from plane_toolchain.connection import ClientRefused
+
+    with pytest.raises(ToolError) as caught:
+        decode(_error(f"HTTP {status}: slow"))
+    assert not isinstance(caught.value, ClientRefused)
+
+
+def test_empty_delete_result_is_success_but_other_empty_results_are_not():
+    empty = SimpleNamespace(is_error=False, content=[], structured_content=None)
+    assert decode(empty, delete=True) is None
+    with pytest.raises(ToolError, match="Unexpected MCP result"):
+        decode(empty)
+
+
+def test_a_disabled_project_feature_gets_a_known_message_without_remote_text():
+    from plane_toolchain.connection import ClientRefused
+
+    text = (
+        "Error calling tool 'intake': HTTP 400: Bad Request: Intake IS NOT ENABLED for this project"
+    )
+    with pytest.raises(ClientRefused) as caught:
+        decode(_error(text))
+    assert str(caught.value) == (
+        "Plane refused the request (HTTP 400): this feature is not enabled for the project; "
+        "nothing was changed on the remote"
+    )
+    assert "Intake" not in str(caught.value)
