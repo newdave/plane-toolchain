@@ -585,6 +585,7 @@ def test_persistent_owner_survives_cancelled_caller_and_transport_owner():
 
 def test_settled_refusals_keep_the_connection_open_and_transport_errors_close_it():
     from plane_toolchain.cli_commands import ReadbackError, UsageError
+    from plane_toolchain.connection import RateLimited
     from plane_toolchain.lifecycle import ConflictError
 
     async def go():
@@ -606,7 +607,7 @@ def test_settled_refusals_keep_the_connection_open_and_transport_errors_close_it
 
         async with PersistentSession(lambda: ENV, connect=connect) as owner:
             assert await owner.run(result) == 1
-            for error in (UsageError("x"), ConflictError("x"), ReadbackError("x")):
+            for error in (UsageError("x"), ConflictError("x"), ReadbackError("x"), RateLimited()):
                 with pytest.raises(type(error)):
                     await owner.run(refuse(error))
                 assert await owner.run(result) == 1
@@ -848,3 +849,58 @@ def test_facade_endpoint_policy_is_cloud_or_loopback_only(tmp_path, url, accepte
     else:
         with pytest.raises(UsageError, match="Facade requires the hosted Plane API-key endpoint"):
             core.environment()
+
+
+def test_a_rate_limit_reaches_the_agent_with_its_wait_and_keeps_the_connection(tmp_path):
+    from mcp.server.mcpserver.exceptions import ToolError as MCPToolError
+    from plane_toolchain.connection import RateLimited
+
+    class Throttled(Host):
+        limited = True
+
+        async def call(self, tool, args):
+            if self.limited:
+                self.limited = False
+                raise RateLimited(7)
+            return await super().call(tool, args)
+
+    async def go():
+        core, host, opened = unit_core(tmp_path, host=Throttled())
+        server = create_server(core)
+        async with core:
+            data = dict(action="show", arguments={"ref": ITEM})
+            with pytest.raises(MCPToolError) as caught:
+                await server.call_tool("task", data)
+            text = str(caught.value)
+            assert "Plane rate limit exceeded (HTTP 429): wait 7 seconds" in text
+            assert "check the remote state before repeating a write" in text
+            await server.call_tool("task", data)
+        assert len(opened) == 1
+
+    asyncio.run(go())
+
+
+def test_a_throttled_handshake_never_leaves_the_closed_connection_in_use():
+    from plane_toolchain.connection import RateLimited
+
+    async def go():
+        attempts = []
+        envs = [ENV, {**ENV, "PLANE_PROJECT": OTHER}, ENV]
+
+        @asynccontextmanager
+        async def connect(values):
+            attempts.append(values["PLANE_PROJECT"])
+            if len(attempts) == 2:
+                raise RateLimited()
+            yield len(attempts)
+
+        async def result(call, project):
+            return call
+
+        async with PersistentSession(lambda: envs.pop(0), connect=connect) as owner:
+            assert await owner.run(result) == 1
+            with pytest.raises(RateLimited):
+                await owner.run(result)
+            assert await owner.run(result) == 3
+
+    asyncio.run(go())

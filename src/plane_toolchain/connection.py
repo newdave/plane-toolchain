@@ -12,6 +12,7 @@ from typing import Any
 import httpx2
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
+from mcp.shared.exceptions import MCPError
 from plane_toolchain.settings import Settings
 
 # Hosted `page retrieve` returns the body in several encodings; a long Page passes the SDK's
@@ -130,8 +131,32 @@ class StatusError(ToolError):
         self.status = status
 
 
+RATE_LIMITED = (
+    "Plane rate limit exceeded (HTTP 429): {wait} before retrying; a read can be repeated, "
+    "but check the remote state before repeating a write"
+)
+RETRY_AFTER_LIMIT = 3600
+
+
+def retry_seconds(value: str | None) -> int | None:
+    """A delay in whole seconds, capped at an hour; an HTTP-date or other text gives None."""
+    if value is None or not re.fullmatch(r"[0-9]{1,9}", value.strip()):
+        return None
+    return min(int(value), RETRY_AFTER_LIMIT)
+
+
 class RateLimited(StatusError):
-    """The hosted server reported HTTP 429 inside a tool result."""
+    """Plane reported HTTP 429, in a tool result or as the endpoint's own response.
+
+    The message is fixed text with at most the parsed number of seconds, never remote text.
+    ``retry_after`` keeps that number, or None when Plane did not give one.
+    """
+
+    def __init__(self, retry_after: int | None = None):
+        wait = "wait" if retry_after is None else f"wait {retry_after} seconds"
+        ToolError.__init__(self, RATE_LIMITED.format(wait=wait))
+        self.status = 429
+        self.retry_after = retry_after
 
 
 class ServerError(StatusError):
@@ -151,6 +176,17 @@ def _tool_status(result) -> int | None:
     return None
 
 
+_TEXT_RETRY = re.compile(r"retry-after\W+([0-9]+)|available in ([0-9]+) seconds?", re.I)
+
+
+def _text_retry_after(result) -> int | None:
+    """The wait a hosted 429 text names, as Retry-After or Plane's throttle wording."""
+    for block in getattr(result, "content", None) or []:
+        if block.type == "text" and (found := _TEXT_RETRY.search(block.text)):
+            return retry_seconds(found[1] or found[2])
+    return None
+
+
 def decode(result, *, page_write=False) -> Any:
     """Unwrap FastMCP union results without mistaking an API error for data."""
     if result.is_error:
@@ -165,7 +201,7 @@ def decode(result, *, page_write=False) -> Any:
             raise AccessError(ACCESS_REFUSED)
         status = _tool_status(result)
         if status == 429:
-            raise RateLimited(status)
+            raise RateLimited(_text_retry_after(result))
         if status is not None and 500 <= status <= 599:
             raise ServerError(status)
         raise ToolError("Plane MCP tool failed; remote outcome must be checked")
@@ -189,12 +225,42 @@ async def refuse_redirect(response: httpx2.Response) -> None:
         raise ToolError("Plane MCP endpoint answered with a redirect; check PLANE_MCP_URL")
 
 
+class Throttle:
+    """Notice an HTTP 429 answer to a request the client posted.
+
+    The MCP client turns that status into a generic "Server returned an error response" error,
+    so this response hook keeps the status and ``Retry-After`` for ``guard`` to report. The
+    standalone event stream uses GET; a 429 there belongs to no request, so it is ignored.
+    """
+
+    def __init__(self):
+        self.seen = False
+        self.retry_after: int | None = None
+
+    async def __call__(self, response: httpx2.Response) -> None:
+        if response.status_code == 429 and response.request.method == "POST":
+            self.seen = True
+            self.retry_after = retry_seconds(response.headers.get("Retry-After"))
+
+    async def guard(self, request):
+        """Await one MCP request and raise ``RateLimited`` if Plane throttled it."""
+        self.seen = False
+        self.retry_after = None
+        try:
+            return await request
+        except MCPError:
+            if self.seen:
+                raise RateLimited(self.retry_after) from None
+            raise
+
+
 @asynccontextmanager
 async def connection(env: Mapping[str, str] | None = None):
     """Yield an MCP tool caller; never log transport bodies or authentication."""
     env = os.environ if env is None else env
     # Use the validated settings: an unset PLANE_MCP_URL means the Plane Cloud endpoint.
     settings = Settings.from_env(env)
+    throttle = Throttle()
     headers = {
         "Authorization": "Bearer " + settings.key,
         "x-workspace-slug": settings.workspace,
@@ -204,15 +270,15 @@ async def connection(env: Mapping[str, str] | None = None):
             headers=headers,
             timeout=60,
             follow_redirects=False,
-            event_hooks={"response": [refuse_redirect]},
+            event_hooks={"response": [refuse_redirect, throttle]},
         ) as http,
         streamable_http_client(
             settings.url, http_client=http, max_sse_event_size=MAX_SSE_EVENT_SIZE
         ) as streams,
         ClientSession(streams[0], streams[1]) as session,
     ):
-        await session.initialize()
-        listing = await session.list_tools()
+        await throttle.guard(session.initialize())
+        listing = await throttle.guard(session.list_tools())
         names = {tool.name for tool in listing.tools}
 
         async def call(name: str, arguments: dict) -> Any:
@@ -220,7 +286,7 @@ async def connection(env: Mapping[str, str] | None = None):
                 return listing.model_dump(mode="json", by_alias=True, exclude_none=True)
             if name not in names:
                 raise ToolError("Required MCP tool unavailable")
-            result = await session.call_tool(name, arguments)
+            result = await throttle.guard(session.call_tool(name, arguments))
             return decode(
                 result,
                 page_write=name == "page" and arguments.get("action") in {"create", "update"},
