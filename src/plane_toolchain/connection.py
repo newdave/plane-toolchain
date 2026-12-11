@@ -13,6 +13,7 @@ import httpx2
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.shared.exceptions import MCPError
+from plane_toolchain.rate_budget import RateBudget, budget_size, state_path
 from plane_toolchain.settings import Settings
 
 # Hosted `page retrieve` returns the body in several encodings; a long Page passes the SDK's
@@ -300,6 +301,17 @@ async def connection(env: Mapping[str, str] | None = None):
     # Use the validated settings: an unset PLANE_MCP_URL means the Plane Cloud endpoint.
     settings = Settings.from_env(env)
     throttle = Throttle()
+    budget = RateBudget(state_path(env, settings.workspace), budget_size(env))
+
+    async def counted(request_factory):
+        """Wait for the local budget, send one hosted request, and share any 429 with other processes."""
+        await budget.acquire()
+        try:
+            return await throttle.guard(request_factory())
+        except RateLimited as limited:
+            budget.exhaust(limited.retry_after)
+            raise
+
     headers = {
         "Authorization": "Bearer " + settings.key,
         "x-workspace-slug": settings.workspace,
@@ -316,8 +328,8 @@ async def connection(env: Mapping[str, str] | None = None):
         ) as streams,
         ClientSession(streams[0], streams[1]) as session,
     ):
-        await throttle.guard(session.initialize())
-        listing = await throttle.guard(session.list_tools())
+        await counted(session.initialize)
+        listing = await counted(session.list_tools)
         names = {tool.name for tool in listing.tools}
 
         async def call(name: str, arguments: dict) -> Any:
@@ -325,12 +337,16 @@ async def connection(env: Mapping[str, str] | None = None):
                 return listing.model_dump(mode="json", by_alias=True, exclude_none=True)
             if name not in names:
                 raise ToolError("Required MCP tool unavailable")
-            result = await throttle.guard(session.call_tool(name, arguments))
-            return decode(
-                result,
-                page_write=name == "page" and arguments.get("action") in {"create", "update"},
-                delete=arguments.get("action") == "delete",
-            )
+            result = await counted(lambda: session.call_tool(name, arguments))
+            try:
+                return decode(
+                    result,
+                    page_write=name == "page" and arguments.get("action") in {"create", "update"},
+                    delete=arguments.get("action") == "delete",
+                )
+            except RateLimited as limited:
+                budget.exhaust(limited.retry_after)
+                raise
 
         def retrievable(name: str) -> bool:
             for tool in listing.model_dump(mode="json", by_alias=True, exclude_none=True)["tools"]:
