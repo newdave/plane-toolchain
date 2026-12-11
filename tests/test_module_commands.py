@@ -57,9 +57,44 @@ def test_create_sends_fields_and_checks_the_stored_module(tmp_path):
 
 
 def test_update_that_does_not_stick_is_a_readback_failure(tmp_path):
-    fake = Fake([dict(STORED, status="planned")])
+    fake = Fake([dict(STORED, status="planned"), dict(STORED, status="planned")])
     code, _, err = run(["module", "update", MODULE, "--status", "paused"], fake, tmp_path)
     assert code == 5 and "readback" in err
+    assert len(fake.calls) == 2
+
+
+def test_update_with_a_matching_response_makes_no_extra_call(tmp_path):
+    fake = Fake([dict(STORED, status="paused")])
+    code, out, err = run(["module", "update", MODULE, "--status", "paused"], fake, tmp_path)
+    assert code == 0, err
+    assert json.loads(out)["status"] == "paused" and len(fake.calls) == 1
+
+
+def test_update_with_a_null_id_response_is_confirmed_by_one_retrieve(tmp_path):
+    hollow = {"id": None, "name": "Facade", "description": "New", "status": "paused"}
+    fake = Fake([hollow, dict(STORED, description="New", status="paused")])
+    argv = ["module", "update", MODULE, "--description", "New", "--status", "paused"]
+    code, out, err = run(argv, fake, tmp_path)
+    assert code == 0, err
+    assert json.loads(out)["id"] == MODULE
+    assert fake.calls[1] == (
+        "module",
+        {"action": "retrieve", "project_id": PROJECT, "module_id": MODULE},
+    )
+
+
+def test_update_with_a_null_id_response_fails_when_the_retrieve_differs(tmp_path):
+    hollow = {"id": None, "status": "paused"}
+    fake = Fake([hollow, dict(STORED, status="planned")])
+    code, _, err = run(["module", "update", MODULE, "--status", "paused"], fake, tmp_path)
+    assert code == 5 and "readback" in err
+    assert len(fake.calls) == 2
+
+
+def test_create_without_a_module_id_fails_closed(tmp_path):
+    fake = Fake([dict(STORED, id=None)])
+    code, _, err = run(["module", "create", "--name", "Facade"], fake, tmp_path)
+    assert code == 5 and "no module id" in err
     assert len(fake.calls) == 1
 
 

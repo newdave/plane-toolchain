@@ -637,23 +637,34 @@ def module_sent(namespace: argparse.Namespace) -> dict:
     return sent
 
 
-def module_stored(stored: Any, sent: dict) -> dict:
-    """Return the lean module when the stored response holds every value sent."""
-    if not isinstance(stored, dict) or not is_uuid(str(stored.get("id") or "")):
-        raise ReadbackError
+def module_holds(stored: Any, sent: dict) -> bool:
+    """Say whether a module object carries every value sent."""
+    if not isinstance(stored, dict):
+        return False
     for field, value in sent.items():
         found = stored.get(field)
         if field == "members":
             if {canonical(str(item)) for item in found or []} != set(value.split(",")):
-                raise ReadbackError
+                return False
         elif field == "lead":
             if canonical(str(found or "")) != value:
-                raise ReadbackError
+                return False
         elif field in {"name", "description"}:
             if str(found or "").strip() != value.strip():
-                raise ReadbackError
+                return False
         elif found != value:
-            raise ReadbackError
+            return False
+    return True
+
+
+def module_stored(stored: Any, sent: dict) -> dict:
+    """Return the lean module when a response with a module id holds every value sent."""
+    if not isinstance(stored, dict) or not is_uuid(str(stored.get("id") or "")):
+        raise ReadbackError(
+            "The module response has no module id, so the write cannot be read back by id"
+        )
+    if not module_holds(stored, sent):
+        raise ReadbackError
     return lean_module(stored)
 
 
@@ -681,7 +692,18 @@ async def module_update(call: Call, project: str, namespace: argparse.Namespace)
     sent = module_sent(namespace)
     ids = {"project_id": project, "module_id": namespace.module_id}
     stored = await call("module", {"action": "update", **ids, **sent})
-    return module_stored(stored, sent)
+    if (
+        isinstance(stored, dict)
+        and is_uuid(str(stored.get("id") or ""))
+        and module_holds(stored, sent)
+    ):
+        return lean_module(stored)
+    # The hosted update can return a module with a null id or missing fields, which
+    # proves nothing, so one retrieve decides whether the write stuck.
+    stored = await call("module", {"action": "retrieve", **ids})
+    if not module_holds(stored, sent):
+        raise ReadbackError
+    return lean_module(stored)
 
 
 async def module_members(call: Call, ids: dict) -> set[str]:
