@@ -46,6 +46,7 @@ CONTRACT = {
             "target_date",
         },
         "manage_label": {"project_id", "workitem_id", "add_label_id", "remove_label_id"},
+        "manage_assignee": {"project_id", "workitem_id", "add_user_id", "remove_user_id"},
     },
     "page": {
         "list": {"project_id", "cursor", "per_page"},
@@ -65,7 +66,7 @@ CONTRACT = {
     },
     "state": {"list": {"project_id", "cursor", "per_page"}},
     "label": {"list": {"project_id", "cursor", "per_page"}},
-    "member": {"list_project": {"project_id"}},
+    "member": {"list_project": {"project_id"}, "me": set()},
     "module": {
         "list": {"project_id", "cursor", "per_page"},
         "retrieve": {"project_id", "module_id"},
@@ -165,7 +166,10 @@ ARGUMENTS = {
         "priority",
         "add_label",
         "remove_label",
+        "assign",
+        "unassign",
     },
+    ("task", "me"): set(),
     ("task", "repair"): {"ref", "all", "every_project", "apply"},
     ("task", "start"): {"ref", "if_unchanged_since"},
     ("task", "pause"): {"ref", "done", "remaining", "next_step", "if_unchanged_since"},
@@ -413,6 +417,8 @@ class VerbSession:
         markdown=None,
         add_label=None,
         remove_label=None,
+        assign=None,
+        unassign=None,
         explicit=None,
     ):
         if priority is not None and priority not in PRIORITIES:
@@ -432,6 +438,8 @@ class VerbSession:
             section=section,
             add_label=add_label,
             remove_label=remove_label,
+            assign=assign,
+            unassign=unassign,
             md=markdown,
             md_file=None,
             html=None,
@@ -440,8 +448,11 @@ class VerbSession:
         cli_commands.validate(namespace)
         namespace.names = self.names
         result = await cli_commands.task_update(self.call, project, namespace)
-        keys = ("id", "name", "state", "priority", "labels")
+        keys = ("id", "name", "state", "priority", "labels", "assignees")
         return {key: result[key] for key in keys if key in result}
+
+    async def task_me(self, project):
+        return await cli_commands.current_member(self.call)
 
     async def page_list(self, project):
         rows = await paginated(self.call, "page", {"action": "list", "project_id": project})
@@ -530,6 +541,7 @@ class VerbSession:
             ("task", "create"): self.writer.task_create,
             ("task", "update"): self.task_update,
             ("task", "repair"): self.task_repair,
+            ("task", "me"): self.task_me,
             ("page", "list"): self.page_list,
             ("page", "show"): self.reader.page_show,
             ("page", "create"): self.writer.page_create,

@@ -18,6 +18,7 @@ BACKLOG = "00000000-0000-4000-8000-000000000005"
 STARTED = "00000000-0000-4000-8000-000000000006"
 DONE = "00000000-0000-4000-8000-000000000007"
 LABEL = "00000000-0000-4000-8000-000000000008"
+USER = "00000000-0000-4000-8000-000000000009"
 BODY = "<h2>Context</h2><p>Example</p><h2>Scope</h2><ul><li>One</li></ul><h2>Acceptance</h2><ul><li>Check</li></ul>"
 MARKDOWN = "## Context\n\nExample\n\n## Scope\n\n- One\n\n## Acceptance\n\n- Check\n"
 
@@ -35,6 +36,7 @@ class Host:
             state=BACKLOG,
             description_html=BODY,
             labels=[],
+            assignees=[],
             start_date=None,
             target_date=None,
             updated_at="2026-12-05T00:00:00Z",
@@ -97,6 +99,12 @@ class Host:
                     }
                 )
                 return deepcopy(self.item)
+            if action == "manage_assignee":
+                if args.get("add_user_id"):
+                    self.item["assignees"] = [args["add_user_id"]]
+                if args.get("remove_user_id"):
+                    self.item["assignees"] = []
+                return None
             if action == "manage_label":
                 if args.get("add_label_id"):
                     self.item["labels"] = [LABEL]
@@ -166,7 +174,9 @@ class Host:
                 "next_page_results": False,
             }
         if tool == "member":
-            return []
+            if action == "me":
+                return {"id": USER, "display_name": "Ada", "email": "ada@example.test"}
+            return [{"id": USER, "display_name": "Ada", "email": "ada@example.test"}]
         if tool == "module":
             fields = {
                 key: value
@@ -235,6 +245,8 @@ def create_server(host, *, missing_field=False):
         target_date: str | None = None,
         add_label_id: str | None = None,
         remove_label_id: str | None = None,
+        add_user_id: str | None = None,
+        remove_user_id: str | None = None,
         external_source: str | None = None,
         external_id: str | None = None,
         add_ids: str | None = None,
