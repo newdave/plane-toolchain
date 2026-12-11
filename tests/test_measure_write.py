@@ -24,6 +24,22 @@ async def no_sleep(_seconds):
     return None
 
 
+NEW_VERBS = (
+    "search",
+    "module_tasks",
+    "projects",
+    "states",
+    "labels",
+    "members",
+    "task_me",
+    "parent",
+    "state_name",
+    "label_name",
+    "assignee",
+    "page_attached",
+)
+
+
 def driver(send, profile, **kw):
     return mw.Driver(send, PROJECT, profile, "abc123", pause=0, sleep=no_sleep, **kw)
 
@@ -59,6 +75,7 @@ def test_scenarios_cover_the_scope():
         "module_status",
         "module_add_task",
         "invalid_pql",
+        *(f"{verb}_{temperature}" for verb in NEW_VERBS for temperature in ("cold", "warm")),
     }
     assert required == set(sc.SCENARIO_NAMES)
     assert set(sc.EXISTING_WRITES) <= required and len(sc.EXISTING_WRITES) == 9
@@ -75,6 +92,58 @@ def test_every_scenario_runs_against_a_dry_server(profile):
     assert len({c.scenario for c in d.run.calls if not c.scenario == "setup"}) == len(
         sc.SCENARIO_NAMES
     )
+
+
+def test_report_covers_every_newer_verb_cold_and_warm_for_every_path():
+    runs, restarts = [], []
+    for profile in mw.PROFILES:
+        backend = measure_live.DryBackend()
+
+        async def fresh():
+            restarts.append(1)
+
+        d = driver(backend.send, profile, fresh_session=fresh)
+        asyncio.run(mw.run_scenarios(d))
+        assert not d.run.failed and not d.run.skipped and not d.run.failures
+        assert d.cold_starts == (len(NEW_VERBS) if profile == sc.FACADE else 0)
+        runs.append(d.run)
+    assert len(restarts) == len(NEW_VERBS)
+    summary = mw.summarise(runs, mw.EstimateCounter())
+    found = {(r["scenario"], r["profile"]) for r in summary["rows"]}
+    for verb in NEW_VERBS:
+        for temperature in ("cold", "warm"):
+            for profile in mw.PROFILES:
+                assert (f"{verb}_{temperature}", profile) in found
+    text = mw.render(
+        summary, counter=mw.EstimateCounter(), repetitions=1, context_tokens=100, pause=12.0
+    )
+    section = text.split("## Newer verbs, cold and warm name cache")[1].split("\n## ")[0]
+    for verb in NEW_VERBS:
+        assert f"| {verb} | facade |" in section
+    assert "tokens cold" in section and "tokens warm" in section and not UUID.search(text)
+
+
+def test_a_warm_scenario_is_skipped_when_its_cold_one_failed():
+    async def send(tool, arguments):
+        if tool == "project":
+            return "Internal error -32603", True
+        return await measure_live.DryBackend().send(tool, arguments)
+
+    d = driver(send, sc.EXPERT)
+    asyncio.run(mw.run_scenarios(d))
+    assert "projects_cold" in d.run.failed and "projects_warm" in d.run.skipped
+
+
+def test_assignee_scenarios_are_skipped_without_a_current_member():
+    async def send(tool, arguments):
+        if arguments.get("action") == "me":
+            return "HTTP 403: Forbidden", True
+        return await measure_live.DryBackend().send(tool, arguments)
+
+    d = driver(send, sc.EXPERT)
+    asyncio.run(mw.run_scenarios(d))
+    assert {"assignee_cold", "assignee_warm"} <= set(d.run.skipped)
+    assert "task_me_cold" in d.run.failed
 
 
 def test_typical_profile_costs_more_calls_and_sends_no_fields():
@@ -454,7 +523,14 @@ def test_run_benchmark_runs_every_path_cleans_up_and_reports(monkeypatch, tmp_pa
     async def fake_endpoint(*args):
         yield measure_live.Endpoint(None, {"tools": [{"name": "task"}]}, "words")
 
-    monkeypatch.setattr(measure_live, "facade_endpoint", fake_endpoint)
+    starts = []
+
+    @asynccontextmanager
+    async def counted_facade(*args):
+        starts.append(1)
+        yield measure_live.Endpoint(None, {"tools": [{"name": "task"}]}, "words")
+
+    monkeypatch.setattr(measure_live, "facade_endpoint", counted_facade)
     monkeypatch.setattr(measure_live, "hosted_endpoint", fake_endpoint)
 
     async def send(self, tool, arguments):
@@ -486,8 +562,10 @@ def test_run_benchmark_runs_every_path_cleans_up_and_reports(monkeypatch, tmp_pa
         )
     )
     assert len(messages) == 4 and messages[0].startswith("Estimated ")
-    assert len(deleted) == 9 and "private Pages left for the owner: 6" in text
-    assert "tasks deleted and verified: 6" in text and "modules deleted and verified: 3" in text
+    assert len(deleted) == 14 and "private Pages left for the owner: 6" in text
+    assert "tasks deleted and verified: 11" in text and "modules deleted and verified: 3" in text
+    assert len(starts) == 1 + len(NEW_VERBS), "one start, plus a fresh start per cold scenario"
+    assert "Newer verbs, cold and warm name cache" in text
     assert "Unavailable variants" in text and "direct native typical" in text
     assert (tmp_path / "ledger.json").exists() and not UUID.search(text)
     _, extra = mw.load_runs(tmp_path / "ledger.runs.json")

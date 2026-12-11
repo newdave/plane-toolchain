@@ -48,6 +48,9 @@ env = { VIRTUAL_ENV = false }
 [tasks."plane:measure"]
 run = "uv run --locked python -m plane_toolchain.cli measure"
 env = { VIRTUAL_ENV = false }
+[tasks."plane:recount"]
+run = "uv run --locked python -m plane_toolchain.raw_recount"
+env = { VIRTUAL_ENV = false }
 [tasks."plane:enable"]
 run = "uv run --locked python -m plane_toolchain.config enable"
 env = { VIRTUAL_ENV = false }

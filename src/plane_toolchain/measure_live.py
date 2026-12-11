@@ -45,6 +45,8 @@ HOSTED_USED = {
     "workitem_relation",
     "state",
     "label",
+    "member",
+    "project",
     "page",
     "module",
 }
@@ -105,6 +107,33 @@ async def hosted_endpoint(env):
         point = await endpoint(session)
         point.budget = RateBudget(state_path(env, settings.workspace), budget_size(env))
         yield point
+
+
+class FacadeSlot:
+    """The facade session, which can be started afresh to measure a cold name cache."""
+
+    def __init__(self, env, launcher: Path, root: Path):
+        self.env, self.launcher, self.root = env, launcher, root
+        self.stack: AsyncExitStack | None = None
+        self.endpoint: Endpoint | None = None
+
+    async def start(self) -> None:
+        self.stack = AsyncExitStack()
+        self.endpoint = await self.stack.enter_async_context(
+            facade_endpoint(self.env, self.launcher, self.root)
+        )
+
+    async def stop(self) -> None:
+        stack, self.stack = self.stack, None
+        if stack is not None:
+            await stack.aclose()
+
+    async def restart(self) -> None:
+        await self.stop()
+        await self.start()
+
+    async def send(self, tool, arguments):
+        return await self.endpoint.send(tool, arguments)
 
 
 # ----- tokenade replay -----
@@ -332,10 +361,14 @@ async def run_benchmark(
     runs, cleaned, finished = [], {}, False
     try:
         async with AsyncExitStack() as stack:
-            facade = await stack.enter_async_context(facade_endpoint(env, launcher, root))
+            # The facade is opened last, so restarting it closes the innermost session only.
             hosted = await stack.enter_async_context(hosted_endpoint(env))
+            slot = FacadeSlot(env, launcher, root)
+            await slot.start()
+            stack.push_async_callback(slot.stop)
+            facade = slot.endpoint
             clean = paced_send(hosted.send, pause, sleep)
-            senders = {FACADE: facade.send, EXPERT: hosted.send, TYPICAL: hosted.send}
+            senders = {FACADE: slot.send, EXPERT: hosted.send, TYPICAL: hosted.send}
             try:
                 for rep in range(repetitions):
                     for profile in (FACADE, EXPERT, TYPICAL):
@@ -348,6 +381,7 @@ async def run_benchmark(
                             pause=pause,
                             rep=rep,
                             sleep=sleep,
+                            fresh_session=slot.restart if profile == FACADE else None,
                         )
                         runs.append(await run_scenarios(driver))
                         progress(f"Repetition {rep + 1} of {repetitions}, {profile} done.")
