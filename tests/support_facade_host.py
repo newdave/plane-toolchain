@@ -43,6 +43,12 @@ class Host:
             sequence_id=1,
         )
         self.page = dict(id=PAGE, name="Example", description_html=BODY, access=1, parent_id=None)
+        self.states = [
+            dict(id=BACKLOG, name="Backlog", group="backlog"),
+            dict(id=STARTED, name="In Progress", group="started"),
+            dict(id=DONE, name="Done", group="completed"),
+        ]
+        self.labels = [dict(id=LABEL, name="awaiting-decision")]
         self.comments = []
         self.related = {"blocked_by": [], "blocking": []}
         self.attached = []
@@ -171,20 +177,22 @@ class Host:
                 else {"blocked_by": [], "blocking": []},
                 "custom": {},
             }
-        if tool == "state":
-            return {
-                "results": [
-                    dict(id=BACKLOG, name="Backlog", group="backlog"),
-                    dict(id=STARTED, name="In Progress", group="started"),
-                    dict(id=DONE, name="Done", group="completed"),
-                ],
-                "next_page_results": False,
+        if tool in {"state", "label"}:
+            rows = self.states if tool == "state" else self.labels
+            key = args.get(f"{tool}_id")
+            fields = {
+                name: value
+                for name, value in args.items()
+                if name in {"name", "color", "group", "description", "parent"}
             }
-        if tool == "label":
-            return {
-                "results": [dict(id=LABEL, name="awaiting-decision")],
-                "next_page_results": False,
-            }
+            if action == "create":
+                rows.append({"id": f"{len(rows):08d}-0000-4000-8000-00000000000f", **fields})
+                return deepcopy(rows[-1])
+            if action in {"retrieve", "update"}:
+                row = next(row for row in rows if row["id"] == key)
+                row.update(fields if action == "update" else {})
+                return deepcopy(row)
+            return {"results": deepcopy(rows), "next_page_results": False}
         if tool == "member":
             if action == "me":
                 return {"id": USER, "display_name": "Ada", "email": "ada@example.test"}
@@ -280,6 +288,10 @@ def create_server(host, *, missing_field=False):
         assignees: list[str] | None = None,
         relation_type: str | None = None,
         query: str | None = None,
+        state_id: str | None = None,
+        label_id: str | None = None,
+        color: str | None = None,
+        group: str | None = None,
         snoozed_till: str | None = None,
         duplicate_to: str | None = None,
     ):

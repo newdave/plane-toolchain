@@ -1240,7 +1240,44 @@ async def intake_triage(call: Call, project: str, namespace: argparse.Namespace)
     return await getattr(session, namespace.action)(project, namespace.ref)
 
 
+def config_session(call: Call, namespace: argparse.Namespace):
+    from plane_toolchain.config_writes import ConfigSession
+
+    if not hasattr(namespace, "config_session"):
+        namespace.config_session = ConfigSession(
+            call, reader(call, namespace).resolver, root=getattr(namespace, "root", None)
+        )
+    return namespace.config_session
+
+
+async def task_config_write(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    session = config_session(call, namespace)
+    # The option --group is stored as state_group because the parser's own group is the verb group.
+    fields = {
+        key: getattr(namespace, option)
+        for key, option in (
+            ("name", "name"),
+            ("color", "color"),
+            ("group", "state_group"),
+            ("description", "description"),
+            ("parent", "parent"),
+        )
+        if hasattr(namespace, option)
+    }
+    if namespace.action == "state_create":
+        return await session.state_create(project, **fields)
+    if namespace.action == "label_create":
+        return await session.label_create(project, **fields)
+    if namespace.action == "state_update":
+        return await session.state_update(project, namespace.state, **fields)
+    return await session.label_update(project, namespace.label, **fields)
+
+
 HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaitable[Any]]] = {
+    **{
+        ("task", action): task_config_write
+        for action in ("state_create", "state_update", "label_create", "label_update")
+    },
     ("intake", "list"): intake_list,
     ("intake", "show"): intake_show,
     ("intake", "add"): intake_add,

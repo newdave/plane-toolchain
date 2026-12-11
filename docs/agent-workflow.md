@@ -78,6 +78,8 @@ Unapproved requests and discovered scope go to Intake after a duplicate check. R
 
 With the local facade or the CLI, use the `intake` tool or the `intake` commands. `add` checks the project's tasks and pending Intake items for duplicates and enforces the task layout. `accept`, `decline`, `snooze` (with a date) and `duplicate` (with the canonical task) use words in place of numbers and read every change back, and they work only while the owner has set `PLANE_AGENT_CONFIG_WRITES=true` in `config/local.env`; otherwise ask the owner to decide. Only a project admin's key can decide. A client that reaches only the hosted MCP server uses the official `intake` tool, action `update` with `status`. Pass the record's `issue` ID as `workitem_id`, not its record ID. Statuses: `-2` pending, `-1` declined, `0` snoozed (needs `snoozed_till`), `1` accepted, `2` duplicate (needs `duplicate_to`, the canonical work item's UUID). Reread to verify the decision and the resulting work item.
 
+Project states and labels are shared configuration, so the `task` actions `state_create`, `state_update`, `label_create` and `label_update` work only while the owner has set `PLANE_AGENT_CONFIG_WRITES=true` in `config/local.env`. They refuse a name that would make `start`, `pause`, `block` or `finish` ambiguous, such as a second state named Done in another group or a label that differs from `awaiting-decision` only by case, and they read every change back. Otherwise ask the owner to make the change. Deleting a state or label has no verb and needs the owner's explicit request.
+
 ## Planning destinations
 
 One source per kind of planning information:
