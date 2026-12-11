@@ -85,6 +85,30 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.15.0](https://github.com/newdave/plane-toolchain/compare/v0.14.0...v0.15.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* task create and task update no longer accept --external-id or --external-source, and the facade task verbs no longer accept external_id or external_source.
+
+### Added
+
+* **connection:** keep a shared local rate budget and wait before Plane refuses (PTC-266) ([#260](https://github.com/newdave/plane-toolchain/issues/260)) ([a27dfc3](https://github.com/newdave/plane-toolchain/commit/a27dfc3c4106c065cbf78dd5e1124a06b24b9d02))
+* **facade:** trim remaining large passthrough responses (PTC-270) ([#256](https://github.com/newdave/plane-toolchain/issues/256)) ([90387a3](https://github.com/newdave/plane-toolchain/commit/90387a3ee24480c7f8e064c74653255c45db08d7))
+* remove external-ID task options and resolve PR gate references by Plane identifier (PTC-288) ([#259](https://github.com/newdave/plane-toolchain/issues/259)) ([0b11502](https://github.com/newdave/plane-toolchain/commit/0b11502eef92cd31a80ab4a2a1e4ec038990ee74))
+
+
+### Fixed
+
+* **connection:** accept empty delete results and classify definite 4xx refusals (PTC-268) ([#251](https://github.com/newdave/plane-toolchain/issues/251)) ([8bf9060](https://github.com/newdave/plane-toolchain/commit/8bf9060d546b0c8412539f964fffd521ee1857f4))
+* **contract:** check hosted contract per action and at facade startup (PTC-284) ([#262](https://github.com/newdave/plane-toolchain/issues/262)) ([ee0531e](https://github.com/newdave/plane-toolchain/commit/ee0531e5133414a3b31a4457cc341c0584b38f93))
+* **facade:** guard raw removal arguments, detach actions and list replacement (PTC-269) ([#253](https://github.com/newdave/plane-toolchain/issues/253)) ([bc48f83](https://github.com/newdave/plane-toolchain/commit/bc48f83f8d7526abb5f1934832ba3ea6caedcf60))
+* **facade:** refuse a misconfigured module start and name the cause of a cancelled worker (PTC-287) ([#261](https://github.com/newdave/plane-toolchain/issues/261)) ([24a9bdd](https://github.com/newdave/plane-toolchain/commit/24a9bddcdf3b36c4c31d429f5fb13cce45314925))
+* **lifecycle:** verify every changed field after a write (PTC-283) ([#258](https://github.com/newdave/plane-toolchain/issues/258)) ([9c93a44](https://github.com/newdave/plane-toolchain/commit/9c93a44efdd9807473b4addfe43b70b5bd0e0da6))
+* **markdown:** accept Plane's stored tables and inline marks in page readback (PTC-267) ([#254](https://github.com/newdave/plane-toolchain/issues/254)) ([57292a3](https://github.com/newdave/plane-toolchain/commit/57292a312a1622f4524ba3ddddf782e70b5817d8))
+* stop suggesting external_id in agent guidance and defaults (PTC-272) ([#250](https://github.com/newdave/plane-toolchain/issues/250)) ([86f7141](https://github.com/newdave/plane-toolchain/commit/86f71412630619810fefdc8100590f1812e9f44e))
+
 ## [0.14.0](https://github.com/newdave/plane-toolchain/compare/v0.13.2...v0.14.0) (2026-12-11)
 
 
