@@ -54,7 +54,7 @@ You never need to edit a shell profile or use an operating system keychain.
 
 ## How releases are made
 
-Releases are automated with [release-please](https://github.com/googleapis/release-please). Merged pull requests with [Conventional Commits](https://www.conventionalcommits.org/) titles (`feat:`, `fix:`, `feat!:` for breaking changes) feed one open release pull request. That pull request bumps the version in `pyproject.toml` and `uv.lock` and writes the `CHANGELOG.md` section. Merging it publishes a GitHub release with a `vX.Y.Z` tag, the three MCP integration ZIP files and a `Pin:` line giving the release commit SHA.
+Releases are automated with [release-please](https://github.com/googleapis/release-please). Merged pull requests with [Conventional Commits](https://www.conventionalcommits.org/) titles (`feat:`, `fix:`, `feat!:` for breaking changes) feed one open release pull request. That pull request bumps the version in `pyproject.toml` and `uv.lock` and writes the `CHANGELOG.md` section. Merging it publishes a GitHub release, but only after the release tag is confirmed to point at the commit the archives were built from. A missing or mismatched tag leaves the release as a draft. The published release has a `vX.Y.Z` tag, the three MCP integration ZIP files and a `Pin:` line giving the release commit SHA.
 
 - [Latest release](https://github.com/newdave/plane-toolchain/releases/latest)
 - [How releases work, recovery and the dry run](CONTRIBUTING.md#releases-and-the-release-dry-run)
