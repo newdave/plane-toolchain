@@ -1,0 +1,28 @@
+src/plane_toolchain/facade.py
+  s_6f5a45e7a537bd::t_50b1d63064ba27 15,101
+  s_6f5a45e7a537bd::t_44983eb23f2e5b 17,89-100,102-105,126-129
+docs/facade.md
+  s_6f5a45e7a537bd::t_4f33c5ff2d0f00 55-60
+tests/test_facade.py
+  s_6f5a45e7a537bd::t_171372961e98b4 1044-1060,1064,1068-1089,1093-1096
+  s_6f5a45e7a537bd::t_4953f95a0e7ea6 1090-1092
+  s_6f5a45e7a537bd::t_7b6a993bd4020d 11,1061-1063,1065-1067
+src/plane_toolchain/persistent.py
+  s_6f5a45e7a537bd::t_44983eb23f2e5b 4,21-30,104-107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d3e48785cdaa73591401bdf79d817954aaf612b3",
+  "prompts": {},
+  "sessions": {
+    "s_6f5a45e7a537bd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eae67cae-d06f-442b-b277-4f0993d00bc7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
