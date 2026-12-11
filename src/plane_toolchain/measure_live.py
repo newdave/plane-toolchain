@@ -32,6 +32,7 @@ from plane_toolchain.measure_write import (
     run_scenarios,
     summarise,
 )
+from plane_toolchain.rate_budget import RateBudget, budget_size, state_path
 from plane_toolchain.settings import Settings
 
 SKILL = Path("templates/project/skills/plane-tasks/SKILL.md")
@@ -52,15 +53,20 @@ HOSTED_USED = {
 class Endpoint:
     """One MCP session reduced to what the benchmark needs."""
 
-    def __init__(self, session, listing, instructions):
+    def __init__(self, session, listing, instructions, budget=None):
         self.session, self.listing, self.instructions = session, listing, instructions
+        self.budget = budget
 
     async def send(self, tool, arguments):
+        if self.budget is not None:
+            await self.budget.acquire()
         try:
             result = await self.session.call_tool(tool, arguments)
         except Exception as error:  # noqa: BLE001 - the text is only classified, never printed
             return f"{type(error).__name__} {getattr(error, 'code', '')} {error}", True
         text = "".join(c.text for c in result.content if getattr(c, "text", None) is not None)
+        if self.budget is not None and result.is_error and "HTTP 429" in text:
+            self.budget.exhaust(None)
         return text, bool(result.is_error)
 
 
@@ -96,7 +102,9 @@ async def hosted_endpoint(env):
         ) as streams,
         ClientSession(streams[0], streams[1]) as session,
     ):
-        yield await endpoint(session)
+        point = await endpoint(session)
+        point.budget = RateBudget(state_path(env, settings.workspace), budget_size(env))
+        yield point
 
 
 # ----- tokenade replay -----

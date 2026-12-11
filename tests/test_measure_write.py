@@ -549,3 +549,20 @@ def test_saved_runs_rebuild_the_same_report_without_plane(tmp_path, monkeypatch)
         )
     )
     assert "task_create" in text and "private Pages left for the owner: 1" in text
+
+
+def test_direct_sends_wait_for_the_shared_rate_budget_and_report_a_429():
+    events = []
+
+    class Budget:
+        async def acquire(self):
+            events.append("acquire")
+
+        def exhaust(self, seconds):
+            events.append(("exhaust", seconds))
+
+    point = measure_live.Endpoint(
+        FakeSession("HTTP 429: slow down", is_error=True), {}, "", Budget()
+    )
+    assert asyncio.run(point.send("workitem", {})) == ("HTTP 429: slow down", True)
+    assert events == ["acquire", ("exhaust", None)]
