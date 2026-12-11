@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import time
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
@@ -413,3 +414,31 @@ def test_a_confirming_retrieve_failing_otherwise_propagates(monkeypatch):
     with pytest.raises(BaseException) as caught:
         delete_call()
     assert any(isinstance(e, conn.ClientRefused) for e in conn_leaves(caught.value))
+
+
+def _state(env):
+    import glob
+
+    (path,) = glob.glob(env["XDG_CACHE_HOME"] + "/plane-toolchain/rate-*.json")
+    return json.loads(__import__("pathlib").Path(path).read_text())
+
+
+def test_every_hosted_request_is_counted(monkeypatch, tmp_path):
+    env = {**ENV, "XDG_CACHE_HOME": str(tmp_path)}
+    Transport(monkeypatch)
+    run_call(env=env)
+    run_call(env=env)
+    assert len(_state(env)["calls"]) == 6  # initialize, tools/list and one call, twice
+
+
+def test_a_hosted_429_blocks_the_shared_window_until_retry_after(monkeypatch, tmp_path):
+    env = {**ENV, "XDG_CACHE_HOME": str(tmp_path)}
+    Transport(
+        monkeypatch,
+        answer=result(error=True, content=[text("HTTP 429: Too Many Requests. Retry-After: 40")]),
+    )
+    before = time.time()
+    with pytest.raises(conn.RateLimited):
+        run_call(env=env)
+    blocked = _state(env)["blocked_until"]
+    assert before + 39 <= blocked <= time.time() + 41

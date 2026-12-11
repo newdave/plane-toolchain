@@ -10,6 +10,7 @@ from jsonschema import Draft202012Validator
 from plane_toolchain import cli_commands, relation_plan
 from plane_toolchain.cli import PRIORITIES, classify, environment
 from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.contract_text import action_arguments
 from plane_toolchain.connection import PendingWriteError, ToolError, connection, paginated
 from plane_toolchain.ids import RELATION_TYPES, canonical
 from plane_toolchain.lean_reads import ReadSession
@@ -215,8 +216,15 @@ def tool_index(listing):
 
 
 def check_contract(listing):
+    """Compare each contracted action's arguments with what the hosted tool documents for it.
+
+    The hosted description lists every action's own arguments. An action the description does not
+    list is checked against the tool-wide schema properties instead, which is weaker because
+    another action of the same tool may still accept an argument this one dropped. Those actions
+    are returned under `fallback` so the weaker check is visible."""
     tools = tool_index(listing)
     missing = []
+    fallback = []
     for name, actions in CONTRACT.items():
         tool = tools.get(name)
         if tool is None:
@@ -224,17 +232,23 @@ def check_contract(listing):
             continue
         properties = tool.get("inputSchema", {}).get("properties", {})
         choices = properties.get("action", {}).get("enum")
+        documented = action_arguments(tool.get("description"))
         for action, arguments in actions.items():
             if choices is not None and action not in choices:
                 missing.append(f"{name}.{action}")
-            missing.extend(
-                f"{name}.{action}.{arg}" for arg in sorted(arguments - properties.keys())
-            )
+            known = documented.get(action)
+            if known is None:
+                fallback.append(f"{name}.{action}")
+                known = properties.keys()
+            missing.extend(f"{name}.{action}.{arg}" for arg in sorted(arguments - known))
         if "action" not in properties:
             missing.append(f"{name}.action")
     if missing:
         raise UsageError("Hosted contract missing " + ", ".join(missing))
-    return {"status": "ok", "tools": len(CONTRACT), "actions": sum(map(len, CONTRACT.values()))}
+    result = {"status": "ok", "tools": len(CONTRACT), "actions": sum(map(len, CONTRACT.values()))}
+    if fallback:
+        result["fallback"] = fallback
+    return result
 
 
 def destructive_reason(words, arguments):
