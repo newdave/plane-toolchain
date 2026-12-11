@@ -37,3 +37,7 @@ pnpm-debug.log*
 
 # tokenade — legacy per-project embedding model cache (now global)
 .fastembed_cache/
+
+# Locally generated agent rule files (tokenade), not tracked
+.github/copilot-instructions.md
+.hermes.md
