@@ -1,0 +1,24 @@
+src/plane_toolchain/markdown.py
+  s_6f5a45e7a537bd::t_5e820c87d00e7b 214-222,268-270
+  s_6f5a45e7a537bd::t_b0f1f108d6bc8c 223-226,228-235,240-267,271-273,277-278,280-299,301-328
+docs/cli.md
+  s_6f5a45e7a537bd::t_af015bbc53bbe6 248
+tests/test_markdown_writes.py
+  s_6f5a45e7a537bd::t_5e820c87d00e7b 95-130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8f84c5072e7ddcdb5cae2b4504acb86667ccfe61",
+  "prompts": {},
+  "sessions": {
+    "s_6f5a45e7a537bd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eae67cae-d06f-442b-b277-4f0993d00bc7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
