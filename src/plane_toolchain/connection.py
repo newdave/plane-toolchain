@@ -138,9 +138,11 @@ class ClientRefused(StatusError):
     unclassified failure its message says that nothing changed. It stays fixed text.
     """
 
-    def __init__(self, status: int):
+    def __init__(self, status: int, *, feature_disabled: bool = False):
+        reason = ": this feature is not enabled for the project" if feature_disabled else ""
         ToolError.__init__(
-            self, f"Plane refused the request (HTTP {status}); nothing was changed on the remote"
+            self,
+            f"Plane refused the request (HTTP {status}){reason}; nothing was changed on the remote",
         )
         self.status = status
 
@@ -190,6 +192,17 @@ def _tool_status(result) -> int | None:
     return None
 
 
+_FEATURE_DISABLED = re.compile(r"is not enabled for this project", re.I)
+
+
+def _feature_disabled(result) -> bool:
+    """Whether the hosted text names a project feature that is switched off."""
+    return any(
+        block.type == "text" and _FEATURE_DISABLED.search(block.text)
+        for block in getattr(result, "content", None) or []
+    )
+
+
 _TEXT_RETRY = re.compile(r"retry-after\W+([0-9]+)|available in ([0-9]+) seconds?", re.I)
 
 
@@ -227,7 +240,7 @@ def decode(result, *, page_write=False, delete=False) -> Any:
         if status is not None and 500 <= status <= 599:
             raise ServerError(status)
         if status is not None and 400 <= status <= 499 and status not in AMBIGUOUS_CLIENT_STATUSES:
-            raise ClientRefused(status)
+            raise ClientRefused(status, feature_disabled=_feature_disabled(result))
         raise ToolError("Plane MCP tool failed; remote outcome must be checked")
     data = result.structured_content
     if data is None:
@@ -319,4 +332,30 @@ async def connection(env: Mapping[str, str] | None = None):
                 delete=arguments.get("action") == "delete",
             )
 
-        yield paced(call, interval=pacing_interval(env))
+        def retrievable(name: str) -> bool:
+            for tool in listing.model_dump(mode="json", by_alias=True, exclude_none=True)["tools"]:
+                if tool["name"] == name:
+                    action = ((tool.get("inputSchema") or {}).get("properties") or {}).get("action")
+                    return "retrieve" in ((action or {}).get("enum") or [])
+            return False
+
+        limited = paced(call, interval=pacing_interval(env))
+
+        async def confirming(name: str, arguments: dict) -> Any:
+            result = await limited(name, arguments)
+            if arguments.get("action") != "delete" or result is not None:
+                return result
+            if not retrievable(name):
+                return {"deleted": True, "confirmed": False}
+            lookup = {key: value for key, value in arguments.items() if key != "action"}
+            try:
+                await limited(name, {**lookup, "action": "retrieve"})
+            except ClientRefused as refused:
+                if refused.status == 404:
+                    return {"deleted": True}
+                raise
+            raise ToolError(
+                "Plane delete not confirmed: the object still exists; check the remote state"
+            )
+
+        yield confirming

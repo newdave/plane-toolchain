@@ -137,10 +137,7 @@ def test_paced_spaces_starts_by_the_interval():
 def test_definite_4xx_refusal_is_classified_with_a_fixed_message():
     from plane_toolchain.connection import ClientRefused
 
-    text = (
-        "Error calling tool 'intake': HTTP 400: Bad Request: Intake is not enabled for this "
-        "project enable it through the project's api"
-    )
+    text = "Error calling tool 'module': HTTP 400: Bad Request: Intake name is invalid"
     with pytest.raises(ClientRefused) as caught:
         decode(_error(text))
     assert caught.value.status == 400
@@ -164,3 +161,18 @@ def test_empty_delete_result_is_success_but_other_empty_results_are_not():
     assert decode(empty, delete=True) is None
     with pytest.raises(ToolError, match="Unexpected MCP result"):
         decode(empty)
+
+
+def test_a_disabled_project_feature_gets_a_known_message_without_remote_text():
+    from plane_toolchain.connection import ClientRefused
+
+    text = (
+        "Error calling tool 'intake': HTTP 400: Bad Request: Intake IS NOT ENABLED for this project"
+    )
+    with pytest.raises(ClientRefused) as caught:
+        decode(_error(text))
+    assert str(caught.value) == (
+        "Plane refused the request (HTTP 400): this feature is not enabled for the project; "
+        "nothing was changed on the remote"
+    )
+    assert "Intake" not in str(caught.value)
