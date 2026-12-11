@@ -690,6 +690,9 @@ SKILL_FIXTURES = [
     "tests/fixtures/plane-tasks-SKILL.md.v7",
     "tests/fixtures/plane-tasks-SKILL.md.v8",
     "tests/fixtures/plane-tasks-SKILL.md.v9",
+    "tests/fixtures/plane-tasks-SKILL.md.v10",
+    "tests/fixtures/plane-tasks-SKILL.md.v11",
+    "tests/fixtures/plane-tasks-SKILL.md.v12",
 ]
 SKILL_PATH = ".claude/skills/plane-tasks/SKILL.md"
 
@@ -1513,9 +1516,9 @@ def hosted_install(path):
     (path / "AGENTS.md").write_text(
         (path / "AGENTS.md").read_text().replace(installer["BLOCK"], installer["HOSTED_BLOCK"])
     )
-    (path / SKILL_PATH).write_text(known_skill_forms(SKILL_FIXTURES[-1])[0])
+    (path / SKILL_PATH).write_text(known_skill_forms(SKILL_FIXTURES[8])[0])
     (path / ".agents/skills/plane-tasks/SKILL.md").write_text(
-        known_skill_forms(SKILL_FIXTURES[-1])[0]
+        known_skill_forms(SKILL_FIXTURES[8])[0]
     )
 
 

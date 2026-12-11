@@ -14,13 +14,10 @@ Turn off caveman and any other compressed or terse writing style for all Plane w
 The verbs enforce lifecycle, labels, layout, priority and Markdown conversion. Use them, not raw calls.
 
 - Shell: `bash .plane/plane.sh cli <group> <action> ...`.
-- Other clients: the `plane` MCP tools `task`, `page`, `comment`, `relation`, `module` and `raw`. Each takes `action` and `arguments`; `tools/list` names them.
-- `task`: show, list, count, create, update, repair, start, pause, block, unblock, finish.
-  `repair` removes the empty bullets and paragraphs that Plane's editor can add to a task description; run it when a read reports hidden empty list items.
-  `create` and `update` take `--external-id` and `--external-source` (`external_id`, `external_source` over MCP); `show` returns them.
+- Other clients: the `plane` MCP tools `task`, `page`, `comment`, `relation` and `raw`. Each takes `action` and `arguments`; `tools/list` names them.
+- `task`: show, list, count, create, update, start, pause, block, unblock, finish.
 - `page`: list, show, create, patch, link.
 - `comment`: list, add. `relation`: list, add, plan.
-- `module`: list, show, create, update, add and remove tasks. Archive and delete stay with `raw`.
 - `raw`: one hosted action that has no verb. Pass sparse fields.
 - Refs take a UUID or an identifier such as `ABC-12`.
 
@@ -52,17 +49,6 @@ Put unapproved or discovered scope in Intake with `raw`, after a duplicate check
 ## Planning destinations
 
 Brainstorms, designs and plans go in project Pages, never repository files. Work items own scope and acceptance. This overrides plugin defaults that write specs to the repository. Check existing Pages and tasks first, and match by identity, not title. Edit a Page only with `page patch`.
-
-## Without the facade
-Prefer the facade whenever the client can run it. A client that reaches only the hosted Plane MCP server pays several times the tokens, so keep each call small.
-
-- Pass sparse `fields` on every read that supports them, and read one task with `retrieve_by_identifier` plus `fields`.
-- Resolve project, state, label and member UUIDs once per session and reuse them.
-- A write response that returns the stored object verifies the write; do not read it again.
-- Use `count` and PQL, such as `stateGroup IN openStates()` or a `title` match, instead of listing and filtering locally.
-- Send compact HTML with no whitespace between tags, and use `comment_html` for comments.
-- Retrieve the complete Page or task body before replacing it, and keep the unrelated content.
-- Never write from tokenade-folded output. Recover the folded value with `tokenade expand-ref <hash>`, using `--grep` or `--prompt` first.
 
 ## Safety
 
