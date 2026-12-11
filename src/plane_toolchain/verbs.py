@@ -534,6 +534,11 @@ class FacadeCore:
 
     def environment(self):
         values = environment(self.env, self.root)
+        # The facade works in one project, named by its own environment. A value found only in
+        # a checkout file does not count, so a start without the launcher cannot fall back to
+        # whichever checkout ROOT happens to name. The launcher exports it from local.env.
+        if values.get("PLANE_ENABLED") == "true" and not self.env.get("PLANE_PROJECT"):
+            raise UsageError("PLANE_PROJECT must be set in the facade's environment")
         url = values.get("PLANE_MCP_URL") or CLOUD_MCP_URL
         if (
             values.get("PLANE_ENABLED") == "true"

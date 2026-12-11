@@ -35,6 +35,7 @@ printf %s "$PLANE_API_KEY" >"$FAKE_DIR/child-key"
 printf '%s\\n' "$*" >"$FAKE_DIR/child-argv"
 pwd -P >"$FAKE_DIR/child-cwd"
 printf %s "$PLANE_CONFIG_ROOT" >"$FAKE_DIR/child-root"
+printf %s "${PLANE_PROJECT-unset}" >"$FAKE_DIR/child-project"
 env | grep '^SOPS_' >"$FAKE_DIR/child-sops" || true
 """,
 }
@@ -230,6 +231,36 @@ def test_disabled_plane_starts_without_a_key(project):
     assert child == ""
     assert calls(fake) == []
     assert "plane_toolchain.facade" in (fake / "child-argv").read_text()
+
+
+TEST_KEY = {"PLANE_API_KEY": "from-env_1"}
+FILE_PROJECT = "00000000-0000-4000-8000-000000000001"
+EXPORTED_PROJECT = "00000000-0000-4000-8000-000000000002"
+
+
+@pytest.mark.parametrize(
+    ("exported", "expected"),
+    [(None, FILE_PROJECT), ("", FILE_PROJECT), (EXPORTED_PROJECT, EXPORTED_PROJECT)],
+)
+def test_mcp_exports_the_project_from_local_env_unless_already_exported(
+    project, exported, expected
+):
+    target, fake = project
+    local = target / "config/local.env"
+    local.write_text(local.read_text() + f"PLANE_PROJECT={FILE_PROJECT}\n")
+    extra = dict(TEST_KEY)
+    if exported is not None:
+        extra["PLANE_PROJECT"] = exported
+    result, _ = run(project, "mcp", **extra)
+    assert result.returncode == 0, result.stderr
+    assert (fake / "child-project").read_text() == expected
+
+
+def test_mcp_without_a_project_leaves_it_unset_for_the_facade_to_refuse(project):
+    _, fake = project
+    result, _ = run(project, "mcp", **TEST_KEY)
+    assert result.returncode == 0, result.stderr
+    assert (fake / "child-project").read_text() == "unset"
 
 
 def test_the_shim_has_no_secret_store_or_key_subcommand():

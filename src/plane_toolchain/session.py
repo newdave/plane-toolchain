@@ -221,6 +221,11 @@ def main() -> None:
     if sys.argv[1:] == ["status"]:
         print(switch(ROOT, os.environ))
         return
+    if sys.argv[1:] == ["project"]:
+        # The launcher exports this for the facade, which reads the project only from its
+        # environment. An exported value wins, as everywhere else.
+        print(connection(ROOT, os.environ).get("PLANE_PROJECT", ""))
+        return
     message = status(ROOT, os.environ)
     print(
         json.dumps(
