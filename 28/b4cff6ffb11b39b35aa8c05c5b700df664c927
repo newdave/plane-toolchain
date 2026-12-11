@@ -1,0 +1,19 @@
+tests/test_project_install.py
+  s_22cb7656ef3794::t_79d541dc3f8ec0 9,264
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "28b4cff6ffb11b39b35aa8c05c5b700df664c927",
+  "prompts": {},
+  "sessions": {
+    "s_22cb7656ef3794": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5811ef59-f700-444b-86e7-1efc731a300d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
