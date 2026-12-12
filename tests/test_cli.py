@@ -343,9 +343,9 @@ def test_task_update_state_and_html_readback(tmp_path):
 
 def test_task_update_state_name_resolves_before_the_write(tmp_path):
     states = {"results": [{"id": OTHER, "name": "Todo", "group": "unstarted"}]}
-    fake = Fake([states, {}, {"state": OTHER}])
+    fake = Fake([states, {"state": None}, {}, {"state": OTHER}])
     assert run(["task", "update", OTHER, "--state", "todo"], fake, tmp_path)[0] == 0
-    assert fake.calls[1][1]["state"] == OTHER
+    assert fake.calls[2][1]["state"] == OTHER
 
 
 def test_task_update_unknown_state_name_is_refused_before_any_write(tmp_path):
