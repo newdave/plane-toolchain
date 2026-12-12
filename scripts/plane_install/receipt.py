@@ -16,7 +16,7 @@ from .constants import (
     SKILL,
     SKILL_PATHS,
 )
-from .kinds import Changed, KINDS, insert_file, load, member
+from .kinds import Changed, KINDS, insert_file, load, member, section_kinds
 
 
 def read(path):
@@ -108,6 +108,16 @@ def linked(target, rel):
     return any(part.is_symlink() for part in (path, *path.parents) if part.is_relative_to(target))
 
 
+def skill_kind(rel, kind):
+    """Receipt kind of one skill file: kind itself for SKILL.md, "skill/<name>" for a section."""
+    name = Path(rel).name
+    return kind if name == "SKILL.md" else f"skill/{name}"
+
+
+def is_skill_kind(kind):
+    return kind in ("skill", "skill-selfhosted") or kind.startswith("skill/")
+
+
 def skill_paths(target, selected_paths=SKILL_PATHS):
     """Skill copies to write. A client skills directory that is a symlink to the other
     client's real skills directory shares that copy; any other symlink is refused by guard."""
@@ -115,7 +125,7 @@ def skill_paths(target, selected_paths=SKILL_PATHS):
     root = target.resolve()
     for rel in selected_paths:
         skills = Path(rel).parents[1]
-        others = [Path(other).parents[1] for other in selected_paths if other != rel]
+        others = {Path(other).parents[1] for other in selected_paths} - {skills}
         if not (target / skills).is_symlink() or linked(target, skills.parent):
             continue
         try:
@@ -160,7 +170,7 @@ def plan(target, preapprove=True, platform="cloud"):
         (".claude/settings.json", settings_kind(target, preapprove)),
         (".codex/hooks.json", "hooks-json"),
         *(
-            (rel, "skill-selfhosted" if platform == "selfhosted" else "skill")
+            (rel, skill_kind(rel, "skill-selfhosted" if platform == "selfhosted" else "skill"))
             for rel in skill_paths(target, selected)
         ),
     ]
@@ -178,6 +188,7 @@ def installation_kinds(receipt, force=False):
             "skill": insert_file(
                 SKILL, also=(SKILL.replace("\n", "\r\n"),), digests=KNOWN_SKILL_SHA256, force=True
             ),
+            **section_kinds(force=True),
         }
         if force
         else KINDS

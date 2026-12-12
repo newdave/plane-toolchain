@@ -15,6 +15,7 @@ from .constants import (
     HOSTED_CODEX_BLOCK,
     HOSTED_MCP_ENTRY,
     KNOWN_SHIM_SHA256,
+    KNOWN_SKILL_SECTION_SHA256,
     KNOWN_SKILL_SHA256,
     LEGACY_BLOCK,
     LEGACY_CODEX_BLOCK,
@@ -23,6 +24,7 @@ from .constants import (
     PRE_CONFIG_BLOCK,
     SHIM,
     SKILL,
+    SKILL_SECTIONS,
 )
 
 
@@ -315,6 +317,19 @@ def remove_ignore(text, created):
     return strip(text, CONFIG_IGNORE, created or not text.replace(CONFIG_IGNORE, "").strip())
 
 
+def section_kinds(force=False):
+    """One kind for each plane-tasks section file, named "skill/<file name>"."""
+    return {
+        f"skill/{name}": insert_file(
+            text,
+            also=(text.replace("\n", "\r\n"),),
+            digests=KNOWN_SKILL_SECTION_SHA256[name],
+            force=force,
+        )
+        for name, text in SKILL_SECTIONS.items()
+    }
+
+
 KINDS = {
     "ignore": (insert_ignore, remove_ignore),
     "shim": insert_file(SHIM, digests=SHIM_DIGESTS, digest=shim_digest),
@@ -328,4 +343,5 @@ KINDS = {
     "settings-json": (insert_settings, remove_settings),
     "codex-toml": (insert_codex, remove_codex),
     "grok-toml": (insert_grok, remove_grok),
+    **section_kinds(),
 }

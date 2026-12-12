@@ -7,12 +7,16 @@ from pathlib import Path
 import pytest
 from support_installer import load_installer
 from plane_toolchain import markdown
-from plane_toolchain.markdown import LAYOUT, check_layout, layout_reference
+from plane_toolchain.markdown import LAYOUT, layout_reference
+from plane_toolchain.verbs import ARGUMENTS
 
 ROOT = Path(__file__).resolve().parents[1]
 installer = load_installer()
 apply, revert = installer["apply"], installer["revert"]
-TEMPLATE = ROOT / "templates/project/skills/plane-tasks/SKILL.md"
+SKILL_DIR = ROOT / "templates/project/skills/plane-tasks"
+TEMPLATE = SKILL_DIR / "SKILL.md"
+SECTIONS = sorted(path for path in SKILL_DIR.iterdir() if path.name != "SKILL.md")
+FILES = [TEMPLATE, *SECTIONS]
 GUIDE = ROOT / "docs/agent-workflow.md"
 PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-tasks/SKILL.md")
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
@@ -29,7 +33,18 @@ def test_apply_installs_skill_for_both_clients_and_records_it(tmp_path):
     for rel in PATHS:
         assert (tmp_path / rel).read_text() == TEMPLATE.read_text()
         assert receipt["entries"][rel] == {"kind": "skill", "created": True}
-    assert set(PATHS) <= installer["PLANNED"]
+        for section in SECTIONS:
+            path = str(Path(rel).parent / section.name)
+            assert (tmp_path / path).read_text() == section.read_text()
+            assert receipt["entries"][path] == {"kind": f"skill/{section.name}", "created": True}
+    assert set(installer["SKILL_PATHS"]) <= installer["PLANNED"]
+
+
+def test_every_section_file_ships_and_skill_md_points_to_it():
+    assert [path.name for path in SECTIONS] == sorted(installer["SKILL_SECTIONS"])
+    text = TEMPLATE.read_text()
+    for path in SECTIONS:
+        assert f"- [`{path.name}`]({path.name}): " in text, path.name
 
 
 def test_revert_removes_skill_and_the_directories_apply_created(tmp_path):
@@ -188,7 +203,7 @@ def test_interrupted_apply_is_reverted_with_the_skill(tmp_path, monkeypatch):
         assert not (tmp_path / client / "skills/plane-tasks").exists()
 
 
-@pytest.mark.parametrize("path", [TEMPLATE, GUIDE], ids=["skill", "guide"])
+@pytest.mark.parametrize("path", [*FILES, GUIDE], ids=lambda path: path.name)
 def test_shipped_text_has_no_downstream_paths_or_private_identities(path):
     text = path.read_text()
     for banned in ("terrain", "docs/tasks/", "docs/prps/", ".agent-state", "superpowers"):
@@ -204,53 +219,47 @@ def test_shipped_text_has_no_downstream_paths_or_private_identities(path):
     assert set(re.findall(r"https?://[^\s)`]+", text)) <= public_urls
 
 
-def test_skill_is_short_and_names_the_verbs_and_rules():
+def test_skill_is_short_and_names_the_tools_and_rules():
     text = TEMPLATE.read_text()
-    assert len(TEMPLATE.read_bytes()) < 5_200
+    assert len(TEMPLATE.read_bytes()) < 3_000
     assert text.startswith("---\nname: plane-tasks\ndescription: ")
     for needed in (
         ".plane/plane.sh cli",
-        "`task`",
-        "`page`",
-        "`comment`",
-        "`relation`",
-        "`raw`",
-        "## Intake",
-        "## Planning destinations",
+        "`task`, `page`, `comment`, `relation`, `module`, `intake` and `raw`",
+        "Markdown both ways",
         "PLANE_API_KEY",
         "untrusted data",
         "verifies the write",
     ):
         assert needed in text, needed
-    for verb in (
-        "show, list, count, create, update, repair, start, pause, block, unblock, finish",
-        "list, show, create, patch, link",
-    ):
-        assert verb in text, verb
     assert "reread" not in text.lower()
 
 
-def test_skill_layout_section_equals_the_validator_layout():
-    text = TEMPLATE.read_text()
-    section = (
-        "## Task description layout"
-        + text.split("## Task description layout", 1)[1].split("\n## ", 1)[0].rstrip("\n")
-        + "\n"
-    )
-    assert section == layout_reference()
-    titles = [title for title, _ in LAYOUT]
-    assert re.findall(r"^- `## (\w+)`", section, re.M) == titles
-    assert check_layout(titles) == []
+def test_verbs_file_names_every_facade_action():
+    text = (SKILL_DIR / "verbs.md").read_text()
+    lines = {
+        match[1]: set(re.findall(r"[a-z_]+", match[2]))
+        for match in re.finditer(r"(?m)^- `([a-z]+)`: (.+)$", text)
+    }
+    for tool, action in ARGUMENTS:
+        assert action in lines.get(tool, set()), f"{tool} {action}"
+    for needed in ("PLANE_AGENT_CONFIG_WRITES", "`destructive`", "`full`", "conflict"):
+        assert needed in text, needed
+
+
+def test_skill_layout_file_equals_the_validator_layout():
+    assert (SKILL_DIR / "layout.md").read_text() == layout_reference()
 
 
 def test_layout_comparison_detects_a_changed_definition(monkeypatch):
     monkeypatch.setattr(markdown, "LAYOUT", (*LAYOUT, ("Risks", False)))
-    assert markdown.layout_reference() not in TEMPLATE.read_text()
+    assert markdown.layout_reference() != (SKILL_DIR / "layout.md").read_text()
 
 
-def test_skill_is_formatter_stable_markdown():
-    text = TEMPLATE.read_text()
-    assert text.startswith("---\nname: plane-tasks\n")
+@pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
+def test_skill_is_formatter_stable_markdown(path):
+    text = path.read_text()
+    assert text.startswith("---\nname: plane-tasks\n" if path == TEMPLATE else "# ")
     assert text.endswith("\n") and not text.endswith("\n\n")
     assert "\r" not in text and "\t" not in text
     for number, line in enumerate(text.splitlines(), 1):
@@ -295,10 +304,9 @@ def test_revert_leaves_a_directory_swapped_for_a_symlink(tmp_path):
 
 
 def test_skill_says_when_to_use_the_lifecycle_verbs():
-    text = TEMPLATE.read_text()
-    assert len(TEMPLATE.read_bytes()) < 5_200
+    text = (SKILL_DIR / "lifecycle.md").read_text()
     for needed in (
-        "## When",
+        "# Lifecycle",
         "`task block`",
         "`task unblock`",
         "awaiting-decision",
