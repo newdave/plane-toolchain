@@ -1,0 +1,57 @@
+README.md
+  s_ede18c46952b00::t_c3539c752c0485 11
+tests/test_intake.py
+  s_ede18c46952b00::t_ab2b31a970659a 483,486-487
+  s_ede18c46952b00::t_eb7c8ddf65159e 284,328-334
+  s_ede18c46952b00::t_98574a52b70579 13,50,56-57,76-79,81-84,257-283,285-327,335-338
+scripts/plane_install/constants.py
+  s_ede18c46952b00::t_4a5c6b5415d7bc 114-119
+src/plane_toolchain/cli.py
+  s_ede18c46952b00::t_0e3c022558f0ad 401-409
+templates/project/skills/plane-tasks/SKILL.md
+  s_ede18c46952b00::t_4a5c6b5415d7bc 18
+tests/test_facade.py
+  s_ede18c46952b00::t_aa0c4f7c31ba94 245
+  s_ede18c46952b00::t_eb198f268e0a99 243
+templates/project/skills/plane-tasks/intake.md
+  s_ede18c46952b00::t_4a5c6b5415d7bc 8
+docs/configuration.md
+  s_ede18c46952b00::t_c3539c752c0485 40
+src/plane_toolchain/cli_commands.py
+  s_ede18c46952b00::t_0e3c022558f0ad 1631-1632,1674-1679,1734
+src/plane_toolchain/facade.py
+  s_ede18c46952b00::t_0e3c022558f0ad 105
+docs/cli.md
+  s_ede18c46952b00::t_eb7c8ddf65159e 302
+  s_ede18c46952b00::t_87e1e2b28163b3 353
+  s_ede18c46952b00::t_c3539c752c0485 297,303,360
+src/plane_toolchain/verbs.py
+  s_ede18c46952b00::t_0e3c022558f0ad 63,164,252
+  s_ede18c46952b00::t_f296f8e2d8322b 694-703
+docs/facade.md
+  s_ede18c46952b00::t_eb7c8ddf65159e 74
+  s_ede18c46952b00::t_87e1e2b28163b3 24,75-76
+src/plane_toolchain/owner_gate.py
+  s_ede18c46952b00::t_0e3c022558f0ad 7,19
+templates/project/skills/plane-tasks/verbs.md
+  s_ede18c46952b00::t_4a5c6b5415d7bc 10,38
+src/plane_toolchain/intake.py
+  s_ede18c46952b00::t_0e3c022558f0ad 3-5,20-21,24,273-304,312-314
+  s_ede18c46952b00::t_eb7c8ddf65159e 305-311
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f23d389dcf8ccc4581caacd6287988cb49f5048e",
+  "prompts": {},
+  "sessions": {
+    "s_ede18c46952b00": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15a89411-ccec-4715-816d-4905d447cf45",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
