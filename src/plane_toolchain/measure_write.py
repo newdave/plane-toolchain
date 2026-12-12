@@ -12,6 +12,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import statistics
 import time
 from contextlib import contextmanager
@@ -20,6 +21,7 @@ from pathlib import Path
 
 from plane_toolchain.connection import ToolError
 from plane_toolchain.measure_scenarios import (
+    COMBINED,
     EXPERT,
     FACADE,
     NEEDS,
@@ -36,6 +38,11 @@ PROFILES = (FACADE, EXPERT, TYPICAL)
 VARIANTS = ("native", "mcp-wrap", "shell-wrap")
 RECOVERY_COMMAND = "tokenade expand-ref 0123456789ab --raw"
 DEFAULT_CONTEXT_TOKENS = 20_000
+# In practice most of the re-sent conversation is read from the prompt cache, at a fraction of the
+# input price. These defaults match the published cache-read ratio of one tenth.
+DEFAULT_CACHE_SHARE = 0.9
+DEFAULT_CACHE_PRICE = 0.1
+REFUSED_ARGUMENTS = re.compile(r"unsupported|unknown|unexpected|not accepted", re.IGNORECASE)
 DEFAULT_PAUSE = 12.0
 MINIMUM_PAUSE = 10.0
 
@@ -79,6 +86,7 @@ class PathRun:
     failed: list = field(default_factory=list)
     skipped: list = field(default_factory=list)
     uncertain_creates: int = 0
+    features: dict = field(default_factory=dict)
 
 
 def failure_kind(text: str) -> str:
@@ -217,6 +225,25 @@ class Driver:
         finally:
             self.batching = False
 
+    async def attempt(self, feature, tool, arguments, **kw):
+        """Try a combined call; None when the server refuses its arguments before acting.
+
+        The refusal is neither recorded nor counted, and the answer is remembered for the run, so
+        the caller falls back to separate calls and the report can say which form was measured."""
+        if self.run.features.get(feature) is False:
+            return None
+        before, turn = len(self.run.calls), self.turn
+        result = await self.call(tool, arguments, expect_error=True, **kw)
+        if not self.run.calls[-1].error:
+            self.run.features[feature] = True
+            return result
+        if not REFUSED_ARGUMENTS.search(str(result)):
+            raise UncertainWrite("Benchmark call failed")
+        del self.run.calls[before:]
+        self.turn = turn
+        self.run.features[feature] = False
+        return None
+
     async def call(self, tool, arguments, *, write=False, expect_error=False, need=()):
         action = arguments.get("action", "")
         attempts = 1 if write else 3
@@ -237,7 +264,7 @@ class Driver:
             raise (UncertainWrite if write else ToolError)("Benchmark call failed")
         parsed = parse(text)
         if callable(need):
-            need = need(parsed)
+            need = () if error else need(parsed)
         if not (self.batching and self.batch_open):
             self.turn += 1
         self.batch_open = self.batching
@@ -308,6 +335,7 @@ def load_runs(path: Path):
         run.failures = [Failure(**f) for f in data["failures"]]
         run.failed, run.skipped = data["failed"], data["skipped"]
         run.uncertain_creates = data["uncertain_creates"]
+        run.features = data.get("features", {})
         runs.append(run)
     return runs, saved["extra"]
 
@@ -383,13 +411,25 @@ def path_label(profile: str, variant: str) -> str:
     return "facade" if profile == FACADE else f"direct {variant} {profile}"
 
 
-def summarise(runs, counter, context_tokens=DEFAULT_CONTEXT_TOKENS):
+def cached_turn_tokens(context_tokens, cache_share, cache_price):
+    """Input-token equivalent of re-sending the context once, when part of it is a cache read."""
+    return context_tokens * ((1 - cache_share) + cache_share * cache_price)
+
+
+def summarise(
+    runs,
+    counter,
+    context_tokens=DEFAULT_CONTEXT_TOKENS,
+    cache_share=DEFAULT_CACHE_SHARE,
+    cache_price=DEFAULT_CACHE_PRICE,
+):
     """Per-scenario rows (median, range, latency), totals and failure tallies."""
     texts = {t for r in runs for c in r.calls for t in (c.request, c.response, *c.seen.values())}
     texts |= {RECOVERY_COMMAND}
     ordered = sorted(texts)
     table = dict(zip(ordered, counter.count_many(ordered), strict=True))
     count = lambda text: table[text]  # noqa: E731
+    cached = cached_turn_tokens(context_tokens, cache_share, cache_price)
     cells: dict = {}
     for run in runs:
         failed = set(run.failed)
@@ -418,6 +458,7 @@ def summarise(runs, counter, context_tokens=DEFAULT_CONTEXT_TOKENS):
                 "min": min(tokens),
                 "max": max(tokens),
                 "turn_cost": max(turns - 1, 0) * context_tokens,
+                "turn_cost_cached": max(turns - 1, 0) * cached,
                 "latency": statistics.median(s for r in reps for s in r["latency"]),
                 "hidden": statistics.median(r["hidden"] for r in reps),
                 "reps": len(reps),
@@ -426,7 +467,22 @@ def summarise(runs, counter, context_tokens=DEFAULT_CONTEXT_TOKENS):
     order = {name: n for n, name in enumerate(("setup", *SCENARIO_NAMES))}
     paths = [path_label(p, v) for p in PROFILES for v in (("native",) if p == FACADE else VARIANTS)]
     rows.sort(key=lambda r: (order[r["scenario"]], paths.index(r["path"])))
-    return {"rows": rows, "totals": totals(rows, paths), "failures": failure_tally(runs)}
+    return {
+        "rows": rows,
+        "totals": totals(rows, paths),
+        "failures": failure_tally(runs),
+        "combined": combined_forms(runs),
+    }
+
+
+def combined_forms(runs) -> dict:
+    """For each combined facade call, whether the runs used it, fell back, or a mixture."""
+    found: dict = {}
+    for run in runs:
+        for feature, used in run.features.items():
+            found.setdefault(feature, set()).add(used)
+    names = {frozenset({True}): "combined call", frozenset({False}): "separate calls"}
+    return {feature: names.get(frozenset(forms), "mixed") for feature, forms in found.items()}
 
 
 def totals(rows, paths):
@@ -442,6 +498,7 @@ def totals(rows, paths):
                     "turns": sum(r["turns"] for r in mine),
                     "tokens": sum(r["tokens"] for r in mine),
                     "turn_cost": sum(r["turn_cost"] for r in mine),
+                    "turn_cost_cached": sum(r["turn_cost_cached"] for r in mine),
                     "hidden": sum(r["hidden"] for r in mine),
                 }
             )
@@ -558,8 +615,35 @@ def temperature_section(rows) -> list[str]:
     ]
 
 
+def combined_section(forms) -> list[str]:
+    if not forms:
+        return []
+    lines = [
+        "",
+        "## Facade workflow forms",
+        "",
+        "The facade workflow scenarios try the combined verb first and fall back to separate calls "
+        "when the running facade refuses its arguments. This run measured:",
+        "",
+    ]
+    lines += [
+        f"- {COMBINED.get(feature, feature)}: {form}" for feature, form in sorted(forms.items())
+    ]
+    return lines
+
+
 def render(
-    summary, *, counter, repetitions, context_tokens, pause, fixed=(), cleanup=None, unavailable=()
+    summary,
+    *,
+    counter,
+    repetitions,
+    context_tokens,
+    pause,
+    fixed=(),
+    cleanup=None,
+    unavailable=(),
+    cache_share=DEFAULT_CACHE_SHARE,
+    cache_price=DEFAULT_CACHE_PRICE,
 ):
     out = ["# Plane write benchmark", ""]
     out.append(
@@ -569,6 +653,14 @@ def render(
     out.append(
         "Tokens are request plus response per call (the figure the agent pays for). "
         "Facade latency includes the facade's own pacing between hosted requests."
+    )
+    out.append(
+        f"Turn cost is shown twice. Without caching, every extra turn re-sends {context_tokens} "
+        f"tokens at the full input price. With caching, {number(cache_share * 100)} percent of "
+        f"that context is billed as a prompt-cache read at {number(cache_price * 100)} percent of "
+        f"the input price and the rest at the full price, so one extra turn costs "
+        f"{number(cached_turn_tokens(context_tokens, cache_share, cache_price))} "
+        "full-price input tokens. Both figures are assumptions, not measurements."
     )
     if unavailable:
         out.append("Unavailable variants: " + ", ".join(unavailable) + ".")
@@ -586,6 +678,7 @@ def render(
                 "min",
                 "max",
                 "extra-turn cost",
+                "extra-turn cost cached",
                 "latency p50 s",
                 "folding hid values",
                 "reps",
@@ -600,6 +693,7 @@ def render(
                     number(r["min"]),
                     number(r["max"]),
                     number(r["turn_cost"]),
+                    number(r["turn_cost_cached"]),
                     f"{r['latency']:.2f}",
                     number(r["hidden"]),
                     r["reps"],
@@ -609,6 +703,7 @@ def render(
         ),
     ]
     out += temperature_section(summary["rows"])
+    out += combined_section(summary.get("combined"))
     out += [
         "",
         "## Totals per path (sum of scenario medians, setup excluded)",
@@ -621,7 +716,9 @@ def render(
                 "turns",
                 "tokens",
                 "extra-turn cost",
+                "extra-turn cost cached",
                 "total with turns",
+                "total with cached turns",
                 "folding hid values",
             ],
             [
@@ -632,7 +729,9 @@ def render(
                     number(t["turns"]),
                     number(t["tokens"]),
                     number(t["turn_cost"]),
+                    number(t["turn_cost_cached"]),
                     number(t["tokens"] + t["turn_cost"]),
+                    number(t["tokens"] + t["turn_cost_cached"]),
                     number(t["hidden"]),
                 ]
                 for t in summary["totals"]
