@@ -1,0 +1,25 @@
+README.md
+  s_438950c894283f::t_d28f0ca1f03b49 42
+docs/facade.md
+  s_438950c894283f::t_d28f0ca1f03b49 137,139
+docs/decisions/0011-progressive-disclosure-of-facade-arguments.md
+  s_438950c894283f::t_d28f0ca1f03b49 12,19
+templates/project/skills/plane-tasks/verbs.md
+  s_438950c894283f::t_8a894516c6678c 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e24a3f14ab4d60e694308cbe1262a04d93c0333d",
+  "prompts": {},
+  "sessions": {
+    "s_438950c894283f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a61639a-5776-445f-88f7-ff4939d8df24",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
