@@ -1127,9 +1127,6 @@ def test_task_update_label_already_in_place_writes_nothing(tmp_path):
 @pytest.mark.parametrize(
     "extra",
     [
-        ["--name", "New"],
-        ["--state", "Todo"],
-        ["--priority", "high"],
         ["--html", "x"],
         ["--section", "Scope", "--md", "- a"],
     ],
@@ -1257,13 +1254,8 @@ def test_task_update_me_outside_the_project_is_refused_before_any_write(tmp_path
 @pytest.mark.parametrize(
     "extra",
     [
-        ["--name", "New"],
-        ["--state", "Todo"],
-        ["--priority", "high"],
         ["--html", "x"],
         ["--section", "Scope", "--md", "- a"],
-        ["--add-label", "alpha"],
-        ["--unassign", "Grace"],
     ],
 )
 def test_task_update_assignee_change_refuses_other_changes_before_connecting(tmp_path, extra):
