@@ -20,6 +20,7 @@ installer templates/project/AGENTS.md
 installer templates/project/AGENTS.md.pre-config
 installer templates/project/AGENTS.md.v7
 installer templates/project/AGENTS.md.v8
+installer templates/project/AGENTS.md.v9
 installer templates/project/skills/plane-tasks/*.md
 installer templates/project/skills/plane-tasks-selfhosted/SKILL.md
 installer docs/project-install.md

@@ -17,6 +17,7 @@ from .constants import (
     KNOWN_SKILL_SECTION_SHA256,
     KNOWN_SKILL_SHA256,
     LEGACY_BLOCK,
+    BATCHING_BLOCK,
     MERGE_NOT_DONE_BLOCK,
     LEGACY_CODEX_BLOCK,
     MCP_ENTRY,
@@ -84,6 +85,11 @@ def outdated(target, receipt):
             notes.append(
                 f"{rel}: Plane block keeps merged work open until a release. Run update "
                 "to get the current block."
+            )
+        elif entry["kind"] == "block" and BLOCK not in text and BATCHING_BLOCK in text:
+            notes.append(
+                f"{rel}: Plane block does not yet tell agents to batch independent calls. "
+                "Run update to get the current block."
             )
         elif entry["kind"] == "block" and BLOCK not in text and PRE_CONFIG_BLOCK in text:
             notes.append(
@@ -163,7 +169,13 @@ def refreshed(kind, text, created, kinds):
     elif kind == "block":
         if any(found in text for found in variants(BLOCK)):
             return text
-        for old in (MERGE_NOT_DONE_BLOCK, HOSTED_BLOCK, PRE_CONFIG_BLOCK, LEGACY_BLOCK):
+        for old in (
+            BATCHING_BLOCK,
+            MERGE_NOT_DONE_BLOCK,
+            HOSTED_BLOCK,
+            PRE_CONFIG_BLOCK,
+            LEGACY_BLOCK,
+        ):
             result = swapped(text, old, BLOCK) or result
     elif kind == "codex-toml":
         if any(found in text for found in variants(CODEX_BLOCK)):
