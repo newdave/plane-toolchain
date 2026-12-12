@@ -1,0 +1,25 @@
+src/plane_toolchain/lifecycle.py
+  s_0553507074b06f::t_61c86ae5a7fc9c 281-283,285,287-289
+  s_0553507074b06f::t_0c461131ddd49c 280,284,290
+src/plane_toolchain/relation_plan.py
+  s_0553507074b06f::t_61c86ae5a7fc9c 115,117-118,142
+  s_0553507074b06f::t_0c461131ddd49c 114,116,119-141,143-151,180
+tests/test_lifecycle.py
+  s_0553507074b06f::t_61c86ae5a7fc9c 476-487
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "08ecb79a7ed764019605b1e04a717350c94bb15c",
+  "prompts": {},
+  "sessions": {
+    "s_0553507074b06f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "73d2c08f-e97c-48e8-a698-8e4b8ae62d71",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
