@@ -1,0 +1,19 @@
+src/plane_toolchain/facade_help.py
+  s_64bb360d60bd72::t_04ea79ca5213e5 196-199
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "13b52efbd3efb41974d5fb177d6edbfc3f043e8a",
+  "prompts": {},
+  "sessions": {
+    "s_64bb360d60bd72": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03dae942-b477-4221-aca4-f1eb8be801cb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
