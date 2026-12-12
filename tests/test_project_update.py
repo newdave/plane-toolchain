@@ -123,6 +123,39 @@ def test_update_adds_the_section_files_to_a_single_file_skill_install(tmp_path, 
     assert snapshot(project) == original
 
 
+def test_skills_update_adds_the_section_files_to_a_single_file_skill_install(tmp_path, capsys):
+    project, original = project_with(tmp_path)
+    apply(project)
+    receipt = json.loads((project / RECEIPT).read_text())
+    sections = [rel for rel in installer["SKILL_PATHS"] if not rel.endswith("/SKILL.md")]
+    for rel in sections:
+        del receipt["entries"][rel]
+        (project / rel).unlink()
+    (project / RECEIPT).write_text(json.dumps(receipt, indent=2) + "\n")
+    released = ROOT / "tests/fixtures/plane-tasks-SKILL.md.v15"
+    for rel in SKILL_PATHS:
+        (project / rel).write_text(released.read_text())
+    mine = project / sections[0]
+    mine.write_text("mine\n")
+    capsys.readouterr()
+    installer["skills"](project, "update")
+    out = capsys.readouterr().out
+    assert f"{sections[0]}: exists but is not recorded; left unchanged." in out
+    assert mine.read_text() == "mine\n"
+    receipt = json.loads((project / RECEIPT).read_text())
+    for rel in sections[1:]:
+        assert f"Added {rel}" in out
+        assert (project / rel).read_text() == installer["SKILL_SECTIONS"][Path(rel).name]
+        assert receipt["entries"][rel] == {"kind": f"skill/{Path(rel).name}", "created": True}
+    assert sections[0] not in receipt["entries"]
+    for rel in SKILL_PATHS:
+        assert (project / rel).read_text() == installer["SKILL"]
+    mine.unlink()
+    revert(project)
+    drop_kept(project)
+    assert snapshot(project) == original
+
+
 def test_skills_uninstall_and_install_cover_every_skill_file(tmp_path):
     project, _ = project_with(tmp_path)
     apply(project)

@@ -100,9 +100,26 @@ def skills(target, action, force=False):
                 continue
             if new != text:
                 changes[rel] = new
+        # A skill file that this release adds, such as a section file beside an earlier
+        # single-file SKILL.md, is installed and recorded like skills install would.
+        added = []
+        for rel in skill_paths(target, paths) if recorded else []:
+            if rel in entries:
+                continue
+            if read(guard(target, rel)) is not None:
+                notes.append(f"{rel}: exists but is not recorded; left unchanged.")
+                continue
+            changes[rel] = kinds[skill_kind(rel, kind)][0](None)
+            added.append(rel)
+        if added:
+            receipt["directories"] = new_directories(target, receipt, added)
+            for rel in added:
+                entries[rel] = {"kind": skill_kind(rel, kind), "created": True}
+            # The receipt goes first, as in install, so skills install can restore a copy it lacks.
+            write_receipt(receipt_path, receipt)
         for rel, text in changes.items():
             write(target / rel, text)
-            print(f"Updated {rel}")
+            print(f"{'Added' if rel in added else 'Updated'} {rel}")
         if not recorded:
             print("No Plane skill is installed; run skills install to add it.")
         elif not changes:
