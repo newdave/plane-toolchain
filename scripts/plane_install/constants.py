@@ -82,6 +82,9 @@ SKILL_SECTIONS = {
         "layout.md",
         "intake.md",
         "planning.md",
+        "removal.md",
+        "config.md",
+        "maintenance.md",
         "without-facade.md",
     )
 }
@@ -135,6 +138,12 @@ KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
 KNOWN_SKILL_SECTION_SHA256["intake.md"] |= {
     "080ebe58b318ba684fc2c8bc18a14217d8c100b64b7e9bbdc172849d51ff0aeb",
     "ef62c30fac6f72f35bb00c06fdc3c8009075e7971963910baf62e751ed468867",
+}
+
+# intake.md released in v0.24.0, before the owner's switch moved to config.md (PTC-387), LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["intake.md"] |= {
+    "7a2b315ccbfbf21777d20221561c5a208192f070ee458c2978ca396fb4bb8c93",
+    "868204340f2563887b63e01925483bed54cad21c79610bf17805f421610efcdf",
 }
 
 # Earlier plane-tasks-selfhosted skill versions, recognised like the list below, with the fixtures
