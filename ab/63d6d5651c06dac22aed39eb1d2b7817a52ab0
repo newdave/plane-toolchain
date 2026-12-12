@@ -10,6 +10,7 @@ src/plane_toolchain/facade.py
 src/plane_toolchain/facade_help.py
   s_438950c894283f::t_cfbed6ae277e8a 110-111,115
   s_438950c894283f::t_ca63606733f5a4 1-109,112-114,116-122,124-201
+  s_438950c894283f::t_67b04e9bd4013f 123
 templates/project/skills/plane-tasks/SKILL.md
   s_438950c894283f::t_964d0103e78513 13
 ---
