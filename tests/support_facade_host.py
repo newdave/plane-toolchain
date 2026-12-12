@@ -10,6 +10,8 @@ from pathlib import Path
 from mcp.server import MCPServer
 from mcp.types import CallToolResult, TextContent
 
+from plane_toolchain.connection import ToolError
+
 PROJECT = "00000000-0000-4000-8000-000000000001"
 ITEM = "00000000-0000-4000-8000-000000000002"
 OTHER = "00000000-0000-4000-8000-000000000003"
@@ -17,6 +19,7 @@ PAGE = "00000000-0000-4000-8000-000000000004"
 BACKLOG = "00000000-0000-4000-8000-000000000005"
 STARTED = "00000000-0000-4000-8000-000000000006"
 DONE = "00000000-0000-4000-8000-000000000007"
+LINK = "00000000-0000-4000-8000-00000000000a"
 LABEL = "00000000-0000-4000-8000-000000000008"
 USER = "00000000-0000-4000-8000-000000000009"
 BODY = "<h2>Context</h2><p>Example</p><h2>Scope</h2><ul><li>One</li></ul><h2>Acceptance</h2><ul><li>Check</li></ul>"
@@ -52,6 +55,9 @@ class Host:
         self.comments = []
         self.related = {"blocked_by": [], "blocking": []}
         self.attached = []
+        self.page_deleted = False
+        self.delete_refused = False
+        self.noop = False
         self.module = dict(
             id=PROJECT,
             name="Example",
@@ -161,12 +167,27 @@ class Host:
                 )
                 return deepcopy(self.page)
             if action == "attach_to_workitem":
-                self.attached = [{"page": {"id": PAGE}}]
+                self.attached = [{"id": LINK, "page": {"id": PAGE, "name": "Example"}}]
+                return None
+            if action == "detach_from_workitem":
+                if not self.noop:
+                    self.attached = [
+                        r for r in self.attached if r["id"] != args["workitem_page_id"]
+                    ]
+                return None
+            if action == "archive":
+                if not self.noop:
+                    self.page["archived_at"] = "2026-12-12T00:00:00Z"
+                return None
+            if action == "delete":
+                if self.delete_refused:
+                    raise ToolError("the service refuses Page deletion")
+                self.page_deleted = not self.noop
                 return None
             if action == "list_workitem_pages":
                 return self.attached
             if action == "retrieve":
-                return deepcopy(self.page)
+                return None if self.page_deleted else deepcopy(self.page)
             return {"results": [deepcopy(self.page)], "next_page_results": False}
         if tool == "workitem_relation":
             if action == "create":
@@ -308,6 +329,7 @@ def create_server(host, *, missing_field=False):
         group: str | None = None,
         snoozed_till: str | None = None,
         duplicate_to: str | None = None,
+        workitem_page_id: str | None = None,
     ):
         values = locals()
         result = await host.call(

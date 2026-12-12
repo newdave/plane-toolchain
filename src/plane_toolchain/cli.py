@@ -284,6 +284,20 @@ def parser() -> argparse.ArgumentParser:
     )
     page_link.add_argument("page_id", help="Page UUID")
     page_link.add_argument("--task", required=True, help="task UUID or identifier such as PTC-12")
+    for verb, text in (
+        ("archive", "archive a Page"),
+        ("delete", "delete an archived Page"),
+        ("unlink", "detach a Page from a task"),
+    ):
+        removal = page.add_parser(verb, parents=[common], help=f"{text} (needs --destructive)")
+        removal.add_argument("page_id", help="Page UUID")
+        if verb == "unlink":
+            removal.add_argument(
+                "--task", required=True, help="task UUID or identifier such as PTC-12"
+            )
+        removal.add_argument(
+            "--destructive", action="store_true", help="confirm the owner asked for this removal"
+        )
 
     measuring = groups.add_parser(
         "measure", parents=[common], help="read-only: result bytes of wide versus lean reads"

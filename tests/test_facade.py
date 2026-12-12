@@ -20,7 +20,7 @@ from plane_toolchain.facade import INSTRUCTIONS, create_server, main
 from plane_toolchain.cli_commands import UsageError
 from plane_toolchain.persistent import DISABLED, PersistentSession
 from plane_toolchain.verbs import FacadeCore, VerbSession, check_contract
-from support_facade_host import BODY, ITEM, MARKDOWN, OTHER, PAGE, PROJECT, STARTED, Host
+from support_facade_host import BODY, ITEM, LINK, MARKDOWN, OTHER, PAGE, PROJECT, STARTED, Host
 from support_facade_host import create_server as hosted_server
 
 ROOT = Path(__file__).parents[1]
@@ -76,6 +76,9 @@ CASES = [
     ("page", "patch", {"page_id": PAGE, "append_section": "Notes", "markdown": "Added"}),
     ("page", "link", {"page_id": PAGE, "task": ITEM}),
     ("page", "attached", {"task": ITEM}),
+    ("page", "unlink", {"page_id": PAGE, "task": ITEM, "destructive": True}),
+    ("page", "archive", {"page_id": PAGE, "destructive": True}),
+    ("page", "delete", {"page_id": PAGE, "destructive": True}),
     ("comment", "list", {"ref": ITEM}),
     ("comment", "add", {"ref": ITEM, "body": "**Checked**"}),
     ("relation", "list", {"ref": ITEM}),
@@ -125,6 +128,7 @@ CASES = [
 BAD = [
     ("relation", "delete", {"ref": ITEM, "others": [OTHER], "destructive": "true"}),
     ("comment", "delete", {"ref": ITEM, "comment_id": OTHER, "destructive": "true"}),
+    ("page", "archive", {"page_id": PAGE, "destructive": "true"}),
     ("task", "create", {"name": "X", "priority": "high", "markdown": MARKDOWN, "external_id": "g"}),
     ("task", "update", {"ref": ITEM, "external_source": "github"}),
     ("task", "finish", {"ref": ITEM, "done": "false"}),
@@ -242,9 +246,9 @@ def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
             assert {k: checked[k] for k in ("status", "tools", "actions")} == {
                 "status": "ok",
                 "tools": 10,
-                "actions": 44,
+                "actions": 47,
             }
-            assert len(checked["fallback"]) == 44
+            assert len(checked["fallback"]) == 47
         assert len(opened) == 1
         assert any(c["arguments"].get("description_html") for c in host.calls)
 
@@ -387,14 +391,14 @@ PAGE_ACTIONS = (
 
 def test_raw_defaults_project_id_where_the_action_documents_it(tmp_path):
     async def go():
-        core, host = described_core(tmp_path, {"page": PAGE_ACTIONS})
+        core, host = described_core(tmp_path, {"cycle": PAGE_ACTIONS})
         async with core:
             for action, project in (("archive", None), ("delete", None), ("delete", OTHER)):
                 await core.execute(
                     "raw",
                     action,
                     dict(
-                        tool="page", arguments={"page_id": PAGE}, destructive=True, project=project
+                        tool="cycle", arguments={"page_id": PAGE}, destructive=True, project=project
                     ),
                 )
         assert [call["arguments"] for call in host.calls] == [
@@ -408,10 +412,10 @@ def test_raw_defaults_project_id_where_the_action_documents_it(tmp_path):
 
 def test_raw_leaves_project_id_out_where_the_action_does_not_document_it(tmp_path):
     async def go():
-        core, host = described_core(tmp_path, {"page": PAGE_ACTIONS})
+        core, host = described_core(tmp_path, {"cycle": PAGE_ACTIONS})
         async with core:
             await core.execute(
-                "raw", "set_collection", dict(tool="page", arguments={"page_id": PAGE})
+                "raw", "set_collection", dict(tool="cycle", arguments={"page_id": PAGE})
             )
             await core.execute("raw", "retrieve", dict(tool="project", arguments={}))
         assert [call["arguments"] for call in host.calls] == [
@@ -424,14 +428,14 @@ def test_raw_leaves_project_id_out_where_the_action_does_not_document_it(tmp_pat
 
 def test_raw_still_refuses_a_mismatching_explicit_project_id_when_defaulting(tmp_path):
     async def go():
-        core, host = described_core(tmp_path, {"page": PAGE_ACTIONS})
+        core, host = described_core(tmp_path, {"cycle": PAGE_ACTIONS})
         async with core:
             with pytest.raises(ToolError, match="differs from the configured project"):
                 await core.execute(
                     "raw",
                     "delete",
                     dict(
-                        tool="page",
+                        tool="cycle",
                         arguments={"page_id": PAGE, "project_id": OTHER},
                         destructive=True,
                     ),
@@ -448,14 +452,14 @@ def test_raw_refuses_destructive_actions_without_the_flag(tmp_path, action):
         async with core:
             arguments = {"project_id": PROJECT, "page_id": PAGE}
             with pytest.raises(ToolError, match="Destructive hosted action"):
-                await core.execute("raw", action, dict(tool="page", arguments=arguments))
+                await core.execute("raw", action, dict(tool="cycle", arguments=arguments))
             with pytest.raises(ToolError, match="Destructive hosted action"):
                 await core.execute(
-                    "raw", action, dict(tool="page", arguments=arguments, destructive="yes")
+                    "raw", action, dict(tool="cycle", arguments=arguments, destructive="yes")
                 )
             assert host.calls == []
             await core.execute(
-                "raw", action, dict(tool="page", arguments=arguments, destructive=True)
+                "raw", action, dict(tool="cycle", arguments=arguments, destructive=True)
             )
         assert [call["arguments"]["action"] for call in host.calls] == [action]
 
@@ -610,7 +614,7 @@ def test_page_create_with_task_attaches_in_one_call_and_reports_a_failed_attachm
                 "page", "create", dict(name="Example", body=MARKDOWN, task=ITEM)
             )
             assert made["attached"] is True and made["id"] == PAGE
-            assert host.attached == [{"page": {"id": PAGE}}]
+            assert [row["page"]["id"] for row in host.attached] == [PAGE]
         core, _, _ = unit_core(tmp_path, host=Refusing())
         async with core:
             made = await core.execute(
@@ -1422,3 +1426,187 @@ def test_comment_delete_removes_one_comment_and_verifies(tmp_path):
         assert host.comments == [{"id": ITEM}]
 
     asyncio.run(go())
+
+
+def page_removal(tmp_path, action, arguments, *, setup=None):
+    """Run one Page removal verb against the fake host; return its result or the raised error."""
+
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        if setup:
+            setup(host)
+        async with core:
+            try:
+                return host, await core.execute("page", action, arguments)
+            except Exception as error:
+                return host, error
+
+    return asyncio.run(go())
+
+
+def hosted_actions(host):
+    return [c["arguments"].get("action") for c in host.calls if c["tool"] == "page"]
+
+
+@pytest.mark.parametrize(
+    "action,arguments",
+    [
+        ("archive", {"page_id": PAGE}),
+        ("delete", {"page_id": PAGE}),
+        ("unlink", {"page_id": PAGE, "task": ITEM}),
+    ],
+)
+def test_page_removals_without_destructive_are_refused_before_any_hosted_call(
+    tmp_path, action, arguments
+):
+    host, error = page_removal(tmp_path, action, arguments)
+    assert "Destructive hosted action" in str(error)
+    assert host.calls == []
+
+
+def test_page_archive_archives_one_page_and_verifies(tmp_path):
+    host, result = page_removal(tmp_path, "archive", {"page_id": PAGE, "destructive": True})
+    assert result["status"] == "archived" and result["title"] == "Example"
+    assert result["page_id"] == PAGE and result["archived_at"]
+    assert hosted_actions(host).count("archive") == 1
+
+
+def test_page_archive_of_an_archived_page_is_unchanged(tmp_path):
+    host, result = page_removal(
+        tmp_path,
+        "archive",
+        {"page_id": PAGE, "destructive": True},
+        setup=lambda host: host.page.update(archived_at="2026-12-01T00:00:00Z"),
+    )
+    assert result["status"] == "already archived"
+    assert "archive" not in hosted_actions(host)
+
+
+def test_page_archive_of_a_page_in_another_project_is_refused(tmp_path):
+    host, error = page_removal(
+        tmp_path,
+        "archive",
+        {"page_id": PAGE, "destructive": True},
+        setup=lambda host: host.page.update(project=OTHER),
+    )
+    assert "not in this project" in str(error)
+    assert "archive" not in hosted_actions(host)
+
+
+def test_page_archive_not_shown_by_the_follow_up_read_fails_verification(tmp_path):
+    host, error = page_removal(
+        tmp_path,
+        "archive",
+        {"page_id": PAGE, "destructive": True},
+        setup=lambda host: setattr(host, "noop", True),
+    )
+    assert "not confirmed by readback" in str(error)
+
+
+def test_page_delete_removes_an_archived_page_and_verifies(tmp_path):
+    host, result = page_removal(
+        tmp_path,
+        "delete",
+        {"page_id": PAGE, "destructive": True},
+        setup=lambda host: host.page.update(archived_at="2026-12-01T00:00:00Z"),
+    )
+    assert result["status"] == "deleted" and result["title"] == "Example"
+    assert hosted_actions(host).count("delete") == 1
+
+
+def test_page_delete_of_an_absent_page_is_unchanged_and_sends_no_delete(tmp_path):
+    host, result = page_removal(
+        tmp_path,
+        "delete",
+        {"page_id": PAGE, "destructive": True},
+        setup=lambda host: setattr(host, "page_deleted", True),
+    )
+    assert result["status"] == "already absent"
+    assert "delete" not in hosted_actions(host)
+
+
+def test_page_delete_requires_the_page_to_be_archived_first(tmp_path):
+    host, error = page_removal(tmp_path, "delete", {"page_id": PAGE, "destructive": True})
+    assert "Archive the Page first" in str(error)
+    assert "delete" not in hosted_actions(host)
+
+
+def test_page_delete_of_a_page_in_another_project_is_refused(tmp_path):
+    host, error = page_removal(
+        tmp_path,
+        "delete",
+        {"page_id": PAGE, "destructive": True},
+        setup=lambda host: host.page.update(project=OTHER, archived_at="2026-12-01"),
+    )
+    assert "not in this project" in str(error)
+    assert "delete" not in hosted_actions(host)
+
+
+def test_page_delete_still_stored_after_the_delete_fails_verification(tmp_path):
+    def setup(host):
+        host.page.update(archived_at="2026-12-01T00:00:00Z")
+        host.noop = True
+
+    host, error = page_removal(
+        tmp_path, "delete", {"page_id": PAGE, "destructive": True}, setup=setup
+    )
+    assert "not confirmed by readback" in str(error)
+
+
+def test_page_delete_refused_by_the_hosted_service_says_nothing_changed(tmp_path):
+    def setup(host):
+        host.page.update(archived_at="2026-12-01T00:00:00Z")
+        host.delete_refused = True
+
+    host, error = page_removal(
+        tmp_path, "delete", {"page_id": PAGE, "destructive": True}, setup=setup
+    )
+    assert isinstance(error, ToolError) and "nothing changed" in str(error)
+    assert not host.page_deleted
+
+
+def test_page_unlink_detaches_the_page_and_rereads_the_task_pages(tmp_path):
+    host, result = page_removal(
+        tmp_path,
+        "unlink",
+        {"page_id": PAGE, "task": ITEM, "destructive": True},
+        setup=lambda host: setattr(
+            host, "attached", [{"id": LINK, "page": {"id": PAGE, "name": "Example"}}]
+        ),
+    )
+    assert result["status"] == "unlinked" and result["title"] == "Example"
+    assert host.attached == []
+    detach = [c for c in host.calls if c["arguments"].get("action") == "detach_from_workitem"]
+    assert [c["arguments"]["workitem_page_id"] for c in detach] == [LINK]
+
+
+def test_page_unlink_of_an_unattached_page_is_unchanged(tmp_path):
+    host, result = page_removal(
+        tmp_path, "unlink", {"page_id": PAGE, "task": ITEM, "destructive": True}
+    )
+    assert result["status"] == "already unlinked"
+    assert "detach_from_workitem" not in hosted_actions(host)
+
+
+def test_page_unlink_leaves_a_page_attached_to_another_task_untouched(tmp_path):
+    host, result = page_removal(
+        tmp_path,
+        "unlink",
+        {"page_id": OTHER, "task": ITEM, "destructive": True},
+        setup=lambda host: setattr(
+            host, "attached", [{"id": LINK, "page": {"id": PAGE, "name": "Example"}}]
+        ),
+    )
+    assert result["status"] == "already unlinked"
+    assert len(host.attached) == 1
+
+
+def test_page_unlink_still_attached_after_the_detach_fails_verification(tmp_path):
+    def setup(host):
+        host.attached = [{"id": LINK, "page": {"id": PAGE, "name": "Example"}}]
+        host.noop = True
+
+    host, error = page_removal(
+        tmp_path, "unlink", {"page_id": PAGE, "task": ITEM, "destructive": True}, setup=setup
+    )
+    assert "not confirmed by readback" in str(error)
