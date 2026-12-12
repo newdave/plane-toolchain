@@ -28,10 +28,16 @@ class ReadbackError(Exception):
 class PartialWriteError(ReadbackError):
     """A valid task identity is available after an incomplete create workflow."""
 
-    def __init__(self, task_id: str):
+    def __init__(self, task_id: str, failed=None, pending=()):
         self.task_id = canonical(task_id)
+        detail = ""
+        if failed:
+            detail = f" Outcome unknown for {', '.join(failed)}."
+        if pending:
+            detail += f" Not attempted: {', '.join(pending)}."
         super().__init__(
-            f"Task created with id {self.task_id}; verification or follow-up failed. Inspect it before retrying"
+            f"Task created with id {self.task_id}; verification or follow-up failed.{detail}"
+            " Inspect it before retrying"
         )
 
 
@@ -188,6 +194,12 @@ def validate(namespace: argparse.Namespace) -> None:
             raise UsageError("Dependencies must be identifiers such as PTC-12")
         if getattr(namespace, "parent", None) is not None:
             task_reference(namespace.parent)
+        validate_create_setup(
+            getattr(namespace, "state", None),
+            getattr(namespace, "labels", None) or (),
+            getattr(namespace, "assignees", None) or (),
+            bool(getattr(namespace, "start", False)),
+        )
     if key == ("task", "update"):
         namespace.markdown = markdown_body(namespace)
         validate_update(namespace)
@@ -437,6 +449,10 @@ async def task_create(call: Call, project: str, namespace: argparse.Namespace) -
         module=namespace.module,
         dependencies=namespace.blocked_by,
         parent=getattr(namespace, "parent", None),
+        state=getattr(namespace, "state", None),
+        labels=getattr(namespace, "labels", None) or (),
+        assignees=getattr(namespace, "assignees", None) or (),
+        start=bool(getattr(namespace, "start", False)),
     )
 
 
@@ -474,6 +490,22 @@ def parent_change(namespace: argparse.Namespace) -> bool:
     return getattr(namespace, "parent", None) is not None or bool(
         getattr(namespace, "clear_parent", False)
     )
+
+
+def validate_create_setup(state, labels, assignees, start) -> None:
+    """Check the state, labels, assignees and start flag a task create may set."""
+    if state is not None and not state.strip():
+        raise UsageError("--state must not be empty")
+    if state is not None and start:
+        raise UsageError("--state cannot be combined with --start, which sets In Progress")
+    for name in labels:
+        if not name.strip():
+            raise UsageError("A label name must not be empty")
+        if name.strip().casefold() == LIFECYCLE_LABEL:
+            raise UsageError(f"{LIFECYCLE_LABEL} belongs to task block and task unblock")
+    for name in assignees:
+        if not name.strip():
+            raise UsageError("A member name must not be empty")
 
 
 CHANGE_OPTIONS = ("name", "state", "priority", "add_label", "remove_label", "assign", "unassign")

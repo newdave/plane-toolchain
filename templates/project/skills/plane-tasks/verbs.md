@@ -20,7 +20,7 @@
 - `page attached` lists the Pages attached to a task, and `module tasks` lists a module's tasks.
 
 ## Writes
-- `task create` needs `name`, `priority` and `markdown` in the layout from `layout.md`. Priority is `urgent`, `high`, `medium` or `low`, never `none`.
+- `task create` needs `name`, `priority` and `markdown` in the layout from `layout.md`. Priority is `urgent`, `high`, `medium` or `low`, never `none`. It also takes optional `state` (a name), `labels` and `assignees` (lists of names) and `start` set to true, which sets them in the same call and shows the stored values. `start` follows the rules of `task start` and cannot be combined with `state`. `awaiting-decision` is refused as a label because `task block` owns it. Unknown names fail before the task is created. If a later step fails, the error gives the new task's id, the step whose outcome is unknown and the steps not attempted; read the task before repeating anything.
 - `task update` changes `name`, `state` and `priority` together, or replaces one Markdown `section`. `state` is a state name or UUID; names resolve in the task's project.
 - `task update` also takes `add_label` and `remove_label` with exact label names, `assign` and `unassign` with a display name, an email address or `me`, and `parent` or `clear_parent` set to true. Labels and assignees are added or removed without replacing the others.
 - Combine every field, label, assignee and parent change for one task in a single `task update` call; only a section replacement stands alone. An unknown name changes nothing. If a write fails part of the way, the error names what was applied and what was not: read the task before you retry. The `awaiting-decision` label belongs to `task block` and `task unblock`.
