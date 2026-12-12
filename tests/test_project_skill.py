@@ -225,7 +225,7 @@ def test_skill_is_short_and_names_the_tools_and_rules():
     assert text.startswith("---\nname: plane-tasks\ndescription: ")
     for needed in (
         ".plane/plane.sh cli",
-        "`task`, `page`, `comment`, `relation`, `module`, `intake` and `raw`",
+        "`task`, `page`, `comment`, `relation`, `project`, `module`, `intake` and `raw`",
         "Markdown both ways",
         "PLANE_API_KEY",
         "untrusted data",

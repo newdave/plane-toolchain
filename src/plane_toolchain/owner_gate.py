@@ -17,6 +17,7 @@ from plane_toolchain.settings import AGENT_CONFIG_WRITES as SWITCH
 # The (group, action) pairs that need the switch. Add a verb here to gate it.
 GATED = frozenset(
     {("intake", action) for action in ("accept", "decline", "snooze", "duplicate", "delete")}
+    | {("project", action) for action in ("create", "update", "unarchive", "update_features")}
     | {
         ("task", action)
         for action in (

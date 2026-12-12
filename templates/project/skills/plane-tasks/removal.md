@@ -5,5 +5,6 @@ Archive, delete, unlink and detach verbs lose or hide stored data. Use one only 
 - `page`: archive, delete, unlink.
 - `comment`: delete (needs `destructive` true).
 - `relation`: delete (needs `destructive` true).
+- `project`: archive (needs `destructive` true), not behind the owner's switch, so use it only when the owner asks for that exact change. Project delete has no verb and stays available only through `raw`.
 - `module`: archive, delete (both need `destructive` true). `module archive` takes completed or cancelled modules only. `module delete` is refused for an archived module, which must be unarchived first, and it keeps the module's work items.
 - `intake`: delete (needs `destructive` true and the owner's switch described in `config.md`).

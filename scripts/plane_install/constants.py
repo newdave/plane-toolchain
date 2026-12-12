@@ -177,6 +177,10 @@ KNOWN_SELFHOSTED_SKILL_SHA256 = {
 }
 
 KNOWN_SKILL_SHA256 = {
+    # Skill released in v0.25.0, before the project tool (PTC-392), LF.
+    "620778ffd3b2ec3b555a5474c7bdd726f74341330c9e86ad1d884e69dfdd1168",
+    # Same skill, CRLF.
+    "bcddb927d9a36e65f006a224f1b2ec2701210c18163dcffac5237c70cb829f5f",
     # Skill released in v0.24.0, before the help action (PTC-388), LF.
     "821659343fbdf67ffc502aeb85cd524e77b819024e05faed18cb4a185dc227fc",
     # Same skill, CRLF.
@@ -400,7 +404,7 @@ DIRECTORIES = (
     ".agents/skills/plane-tasks-selfhosted",
 )
 
-# verbs.md released in v0.25.0, before comment show and comment update (PTC-393), LF and CRLF.
+# verbs.md released in v0.25.0, before comment show, comment update and the project tool (PTC-393, PTC-392), LF and CRLF.
 KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
     "78bd309638eb46954a52df888350af49f58e24647ac477002f28573aaf27a914",
     "c0fa9c447b721228a442e4a0d3411165a4404b2febf7a41adc35419953cff620",
@@ -410,4 +414,10 @@ KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
 KNOWN_SKILL_SECTION_SHA256["lifecycle.md"] |= {
     "37e7a8368a10277381a9732aeb05260079afb3cdfab118f0ef80ee2af6a0c3d7",
     "73b4476d9fdf1790e229c27e79a47f3c792b6f7b184262ee0ef35a7d9ddae914",
+}
+
+# removal.md released in v0.25.0, before the project tool (PTC-392), LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["removal.md"] |= {
+    "6e3e428521446824f7454750df155730da9139d5b27b583bbcabebff917c1529",
+    "06942487f8a1871a1c5f33f06ce141120cc6c87fd4607a171dd3daefd192090c",
 }

@@ -385,6 +385,14 @@ def create_server(host, *, missing_field=False):
         snoozed_till: str | None = None,
         duplicate_to: str | None = None,
         workitem_page_id: str | None = None,
+        identifier: str | None = None,
+        cycles: bool | None = None,
+        modules: bool | None = None,
+        views: bool | None = None,
+        pages: bool | None = None,
+        intakes: bool | None = None,
+        epics: bool | None = None,
+        timezone: str | None = None,
     ):
         values = locals()
         result = await host.call(

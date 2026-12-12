@@ -25,6 +25,10 @@ NOTES = {
         "UUIDs. type is blocking, blocked_by (the default), start_before, start_after, "
         "finish_before or finish_after, from the first task's point of view."
     ),
+    "project": (
+        "Every action takes an optional project UUID; otherwise the configured project is used. "
+        "create makes a new project and ignores it."
+    ),
     "module": (
         "Every action takes an optional project UUID. status is backlog, planned, in-progress, "
         "paused, completed or cancelled. Dates are YYYY-MM-DD; lead and members are member "
@@ -163,6 +167,20 @@ HELP = {
     ("relation", "plan"): (
         "plan(pairs, apply?). pairs contain blocked and blocker task identifiers; the plan is "
         "applied only with apply true."
+    ),
+    ("project", "create"): (
+        "create(name, identifier, description?). identifier is the short key, such as ABC, and "
+        "cannot be changed later. Returns id, name, identifier and description." + CONFIG
+    ),
+    ("project", "update"): (
+        "update(name?, description?); name one at least. Returns the stored project." + CONFIG
+    ),
+    ("project", "archive"): "archive(destructive true). Returns archived_at." + ON_REQUEST,
+    ("project", "unarchive"): "unarchive(). Returns the project with archived_at cleared." + CONFIG,
+    ("project", "worklog_summary"): "worklog_summary(). Returns the project's logged time totals.",
+    ("project", "update_features"): (
+        "update_features(cycles?, modules?, views?, pages?, intakes?); each is true or false and "
+        "you name at least one. Returns the stored values." + CONFIG
     ),
     ("module", "list"): "list().",
     ("module", "show"): "show(module_id).",
