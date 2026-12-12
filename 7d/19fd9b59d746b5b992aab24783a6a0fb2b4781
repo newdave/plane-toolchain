@@ -1,0 +1,49 @@
+tests/test_facade.py
+  s_ede18c46952b00::t_54781674b0e7c8 194-195
+  s_ede18c46952b00::t_dbc1f6b2fff672 18-19
+  s_ede18c46952b00::t_253f8ca181faeb 99-100
+  s_ede18c46952b00::t_5e9a4c744046b6 249,251
+tests/test_module_commands.py
+  s_ede18c46952b00::t_5e9a4c744046b6 159-267
+docs/cli.md
+  s_ede18c46952b00::t_0c1e44e36fa0e5 311-313
+templates/project/skills/plane-tasks/verbs.md
+  s_ede18c46952b00::t_0c1e44e36fa0e5 30
+  s_ede18c46952b00::t_67c6daacbd54fb 9
+src/plane_toolchain/facade.py
+  s_ede18c46952b00::t_a558bce2e21972 100
+docs/facade.md
+  s_ede18c46952b00::t_0c1e44e36fa0e5 82
+tests/support_facade_host.py
+  s_ede18c46952b00::t_f94712ce0384ab 232-233
+  s_ede18c46952b00::t_253f8ca181faeb 67,223-228,230-231,234
+src/plane_toolchain/verbs.py
+  s_ede18c46952b00::t_c784acfd2a96d4 122-123,179-180,270-271,663-664
+  s_ede18c46952b00::t_67c6daacbd54fb 734-744
+templates/project/skills/plane-tasks/SKILL.md
+  s_ede18c46952b00::t_8ce88a1b1afcce 18
+src/plane_toolchain/cli_commands.py
+  s_ede18c46952b00::t_a558bce2e21972 13,1661-1664,1667,1669,1673-1674
+  s_ede18c46952b00::t_c784acfd2a96d4 1500,1502-1503,1636-1652,1654-1660,1665-1666,1668,1670-1672,1675-1676,1678-1697,1699,1837-1838
+  s_ede18c46952b00::t_f94712ce0384ab 1653,1677,1698
+src/plane_toolchain/cli.py
+  s_ede18c46952b00::t_c784acfd2a96d4 46-47,459-466
+tests/test_cli.py
+  s_ede18c46952b00::t_253f8ca181faeb 41-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7d19fd9b59d746b5b992aab24783a6a0fb2b4781",
+  "prompts": {},
+  "sessions": {
+    "s_ede18c46952b00": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15a89411-ccec-4715-816d-4905d447cf45",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
