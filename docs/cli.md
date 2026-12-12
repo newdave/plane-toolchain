@@ -114,9 +114,13 @@ The toolchain never shows HTML: every verb returns Markdown, so a body read from
 ```sh
 mise run plane:cli -- task create --name "Add profile export" --priority high --md-file task.md
 mise run plane:cli -- task create --name "Add profile export" --priority high --md-file task.md --module 00000000-0000-0000-0000-000000000001 --blocked-by PTC-12
+mise run plane:cli -- task create --name "Add profile export" --priority high --md-file task.md --state Todo --label bug --assignee me
+mise run plane:cli -- task create --name "Add profile export" --priority high --md-file task.md --label bug --start
 mise run plane:cli -- task update PTC-12 --section Acceptance --md-file acceptance.md
 mise run plane:cli -- comment add PTC-12 --md "**Verified** the acceptance checks."
 ```
+
+`task create` can also set the new task's initial state, labels and assignees, and can start it, so that no second call is needed once the new identifier is known. `--state` takes a state name or UUID of the project. `--label` takes one or more label names and `--assignee` takes one or more members, each given as a display name, an email address or `me`. `--start` applies the same rules as `task start`: the task moves to the project's In Progress state and its start date is set to today unless it already has an earlier one. `--start` cannot be combined with `--state`, because it chooses the state itself. The label `awaiting-decision` is refused at creation, because it belongs to `task block` and `task unblock`. Every name is resolved before the task is created, so an unknown, ambiguous or non-member name is refused and nothing is created. After the task exists the steps run once each, in this order: parent, module, dependencies, state, labels, assignees and start. The command then reads the task back and prints its stored `state`, `labels`, `assignees` and `start_date` next to the new `id`. If a step fails after the task was created, the command exits 5 and the message names the new task's id, the step whose outcome is unknown and the steps that were not attempted. Nothing is retried, so inspect the task before you repeat any step.
 
 A new task requires level-two `Context`, `Scope` and `Acceptance` headings, in that order. Optional sections follow the shared layout definition: `Files` after Context, `Preconditions` after Scope, then `Dependencies` and `Notes` after Acceptance. Scope and Acceptance require lists. Unknown, duplicate or out-of-order section headings are refused. Priority must be urgent, high, medium or low. A description with more than 1,500 UTF-8 bytes of stripped text emits a warning.
 
