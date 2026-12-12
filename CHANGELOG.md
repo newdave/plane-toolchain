@@ -85,6 +85,28 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.25.0](https://github.com/newdave/plane-toolchain/compare/v0.24.0...v0.25.0) (2026-12-12)
+
+
+### Added
+
+* **comment:** return lean comment list rows of id, comment, created_at and author (PTC-384) ([#336](https://github.com/newdave/plane-toolchain/issues/336)) ([b0863cf](https://github.com/newdave/plane-toolchain/commit/b0863cf5140ff3a0b05742500682f02d15a66f22))
+* **facade:** name only actions in the tool listing and serve arguments through a help action (PTC-388) ([#335](https://github.com/newdave/plane-toolchain/issues/335)) ([c279919](https://github.com/newdave/plane-toolchain/commit/c279919de84bb0223bf05dd5c71b485f9fbb4f7c))
+* **facade:** verify every write from its response and read only when it cannot prove it (PTC-383) ([#337](https://github.com/newdave/plane-toolchain/issues/337)) ([08b3afe](https://github.com/newdave/plane-toolchain/commit/08b3afe6a90dad6c243e15c54df39d03488c5705))
+* **reads:** return paged lists as results, total_count and next_cursor only (PTC-385) ([#338](https://github.com/newdave/plane-toolchain/issues/338)) ([04d4b0d](https://github.com/newdave/plane-toolchain/commit/04d4b0db4c8871a27d31d87096edaf36886fc720))
+* **skill:** cut the plane-tasks text read before the first Plane call to 6,000 bytes (PTC-387) ([#339](https://github.com/newdave/plane-toolchain/issues/339)) ([e59426b](https://github.com/newdave/plane-toolchain/commit/e59426bfa677d84ea85a9b08a0b6fa3047b4fb7e))
+* **verbs:** accept a list for fields and a true or false string for done (PTC-386) ([#334](https://github.com/newdave/plane-toolchain/issues/334)) ([a4d0507](https://github.com/newdave/plane-toolchain/commit/a4d0507bd296133762d2760f703372b9bcedc409))
+
+
+### Fixed
+
+* **markdown:** support italics, keep links, and name the Page body body (PTC-390) ([#333](https://github.com/newdave/plane-toolchain/issues/333)) ([05f114e](https://github.com/newdave/plane-toolchain/commit/05f114e03d01e0ef1c24ea20e4816d618c00d803))
+
+
+### Documentation
+
+* **readme:** refresh the tool listing figure from a plane measure run at fbe74d1 (PTC-389) ([#331](https://github.com/newdave/plane-toolchain/issues/331)) ([d974428](https://github.com/newdave/plane-toolchain/commit/d9744284706b9966e1331b30986297de59e68bdd))
+
 ## [0.24.0](https://github.com/newdave/plane-toolchain/compare/v0.23.0...v0.24.0) (2026-12-12)
 
 
