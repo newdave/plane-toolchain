@@ -1,0 +1,25 @@
+tests/fixtures/plane-tasks-skill-releases.json
+  s_438950c894283f::t_a153433db2463c 123-129
+tests/fixtures/plane-tasks-SKILL.md.v17
+  s_438950c894283f::t_a153433db2463c 1-28
+tests/test_project_install.py
+  s_438950c894283f::t_a153433db2463c 737
+scripts/plane_install/constants.py
+  s_438950c894283f::t_a153433db2463c 165-168
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5df8b6d7108a12c12e466c2fd468b61f5bc71876",
+  "prompts": {},
+  "sessions": {
+    "s_438950c894283f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a61639a-5776-445f-88f7-ff4939d8df24",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
