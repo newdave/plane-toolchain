@@ -301,12 +301,32 @@ ARGUMENTS = {
 }
 
 
+def normalise_fields(value):
+    """Return `fields` as the comma-separated string the hosted reads take.
+
+    A list of strings is accepted as well and joined; anything else is returned unchanged so the
+    caller's type check refuses it."""
+    if type(value) is list and value and all(type(item) is str for item in value):
+        return ",".join(value)
+    return value
+
+
 def validate_arguments(group, action, arguments):
+    """Check a verb's arguments and normalise `fields` and `done` in place.
+
+    `fields` may be a list of strings and `done` on `task finish` may be the string true or false."""
     allowed = ARGUMENTS.get((group, action))
     if allowed is None:
         raise UsageError("Unknown verb")
     if set(arguments) - (allowed | {"project"}):
         raise UsageError("Unsupported verb arguments")
+    if "fields" in arguments:
+        arguments["fields"] = normalise_fields(arguments["fields"])
+    if action == "finish" and type(arguments.get("done")) is str:
+        text = arguments["done"].lower()
+        if text not in {"true", "false"}:
+            raise UsageError("done must be true or false")
+        arguments["done"] = text == "true"
     for name, value in arguments.items():
         expected = str
         if name in {
@@ -320,6 +340,8 @@ def validate_arguments(group, action, arguments):
             "start",
             "destructive",
         } or (name == "done" and action == "finish"):
+            if name == "done" and type(value) is not bool:
+                raise UsageError("done must be true or false")
             expected = bool
         elif name in {"per_page", "access"}:
             expected = int
@@ -523,6 +545,8 @@ class VerbSession:
             raise UsageError("This hosted tool uses action read")
         if set(arguments) - properties.keys():
             raise UsageError("Unsupported hosted arguments")
+        if "fields" in arguments:
+            arguments["fields"] = normalise_fields(arguments["fields"])
         supports_fields = action in FIELDS_ACTIONS.get(tool, set()) and "fields" in properties
         if "fields" in arguments and not supports_fields:
             raise UsageError("This hosted action does not accept fields")
