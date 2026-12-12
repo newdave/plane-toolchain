@@ -1072,8 +1072,6 @@ async def comment_add(call: Call, project: str, namespace: argparse.Namespace) -
 
 
 async def comment_delete(call: Call, project: str, namespace: argparse.Namespace) -> Any:
-    from plane_toolchain.connection import ToolError
-
     require_destructive(getattr(namespace, "destructive", None))
     if not is_uuid(namespace.comment_id):
         raise UsageError("Comment must be a UUID")
@@ -1093,16 +1091,6 @@ async def comment_delete(call: Call, project: str, namespace: argparse.Namespace
     present_before = comment_id in await listed()
     if present_before:
         await call("workitem_comment", {"action": "delete", **ids, "comment_id": comment_id})
-    else:
-        try:
-            found = await call(
-                "workitem_comment", {"action": "retrieve", **ids, "comment_id": comment_id}
-            )
-        except ToolError:
-            found = None
-        owner = found.get("issue") or found.get("workitem") if isinstance(found, dict) else None
-        if owner and canonical(str(owner)) != workitem_id:
-            raise UsageError("The comment belongs to another task")
     status = deletion_status(
         present_before, comment_id in await listed() if present_before else False
     )
@@ -1110,7 +1098,7 @@ async def comment_delete(call: Call, project: str, namespace: argparse.Namespace
         "task": workitem_id,
         "comment": comment_id,
         "status": status,
-        "verified": "The follow-up comment read no longer shows this comment",
+        "verified": "The follow-up comment read no longer shows this comment on this task",
     }
 
 

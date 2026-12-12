@@ -1477,19 +1477,19 @@ def test_comment_delete_removes_and_verifies(tmp_path):
 
 
 def test_comment_delete_already_absent_is_unchanged(tmp_path):
-    fake = Fake([comments(), {}])
+    fake = Fake([comments()])
     code, out, _ = run(COMMENT_DELETE, fake, tmp_path)
     assert code == 0
-    assert [c[1]["action"] for c in fake.calls] == ["list", "retrieve"]
+    assert [c[1]["action"] for c in fake.calls] == ["list"]
     assert json.loads(out)["status"] == "already absent"
 
 
-def test_comment_delete_refuses_a_comment_of_another_task(tmp_path):
-    fake = Fake([comments(), {"id": C1, "issue": W1}])
-    code, _, err = run(COMMENT_DELETE, fake, tmp_path)
-    assert code == 2
-    assert "another task" in err
-    assert "delete" not in [c[1]["action"] for c in fake.calls]
+def test_comment_delete_comment_not_in_the_task_list_sends_no_delete(tmp_path):
+    fake = Fake([comments("x")])
+    code, out, _ = run(COMMENT_DELETE, fake, tmp_path)
+    assert code == 0
+    assert [c[1]["action"] for c in fake.calls] == ["list"]
+    assert json.loads(out)["status"] == "already absent"
 
 
 def test_comment_delete_without_destructive_makes_no_request(tmp_path):

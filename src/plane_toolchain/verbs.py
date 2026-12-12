@@ -71,7 +71,6 @@ CONTRACT = {
     },
     "workitem_comment": {
         "list": {"project_id", "workitem_id", "cursor", "per_page"},
-        "retrieve": {"project_id", "workitem_id", "comment_id"},
         "create": {"project_id", "workitem_id", "comment_html", "external_source", "external_id"},
         "delete": {"project_id", "workitem_id", "comment_id"},
     },
