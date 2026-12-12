@@ -32,7 +32,7 @@ flowchart LR
 
 `comment` `delete` takes `ref` and `comment_id`, and also needs `destructive` set to the JSON boolean `true`. Use it only when the owner asks for that exact removal. Without `destructive` the call is refused, with the same message `raw` gives, before any request to Plane. The verb reads the task's comments, deletes the comment only when that read shows it, treats a comment that is already absent as unchanged (absent from this task, which is also how a comment of another task is reported, and nothing is deleted). It then reads the comments again. Its result gives the `task`, the `comment` id and whether it was `deleted` or `already absent` from this task, so no follow-up read is needed. If the follow-up read still shows the comment, the call fails.
 
-Each verb takes `action` and an `arguments` object. The descriptions returned by `tools/list` name each action's arguments. An optional `project` UUID selects an explicit project, otherwise the configured project is used. References accept task UUIDs or identifiers such as `ABC-12`. Lists retain pagination unless `complete` is explicitly `true`.
+Each verb takes `action` and an `arguments` object. The descriptions returned by `tools/list` give each tool's purpose and the names of its actions, but not their arguments. Every tool also has a `help` action that returns the arguments and rules: with `arguments` set to `{"action": "create"}` it describes one action, and with `{}` it describes every action of the tool. `raw` with `action` set to `help` returns the rules for `raw`. The facade answers `help` itself, so it makes no request to Plane and works before any connection is open. An unknown action or an unsupported argument is refused with a message that ends with `see help`. The rules that matter on every call stay in the server instructions that clients load at the start of a session: destructive actions need `destructive` set to `true` and only on the owner's request, and configuration writes and intake triage are refused unless the owner set `PLANE_AGENT_CONFIG_WRITES=true`. [Decision 0011](decisions/0011-progressive-disclosure-of-facade-arguments.md) explains this choice. An optional `project` UUID selects an explicit project, otherwise the configured project is used. References accept task UUIDs or identifiers such as `ABC-12`. Lists retain pagination unless `complete` is explicitly `true`.
 
 ### Read a task
 
@@ -133,10 +133,12 @@ A read-only comparison on 12 December 2026 used revision `fbe74d1` (release 0.24
 | Tool listing | Compact JSON bytes |
 | --- | ---: |
 | Direct Plane Cloud MCP | 73,679 |
-| Local facade | 7,048 |
-| Reduction | 90.4% |
+| Local facade at `fbe74d1` | 7,048 |
+| Local facade with the `help` action (PTC-388) | 2,965 |
+| Reduction at `fbe74d1` | 90.4% |
+| Reduction with the `help` action | 96.0% |
 
-The measurement counts decoded results serialised as compact UTF-8 JSON. It excludes transport envelopes. A client that loads only the schemas it uses will see a different impact on its model context. In the same measurement, a fixed example task-create request was 323 bytes direct and 236 bytes through the facade, a 26.9% reduction. The example sized the requests without creating a task. [Read-only measurement method](cli.md#measurement)
+The row for the facade with the `help` action was measured offline with `measure.facade_listing` and `result_bytes` after PTC-388 moved each action's arguments out of the listing; the hosted figure is still the one from revision `fbe74d1`. That smaller listing has a cost of its own: an agent that does not yet know an action's arguments makes one `help` call first, which is one more turn. The help for one action is between 118 and 564 bytes, and `task` help for every action is 4,707 bytes, so an agent that asks only for the actions it uses still sends and receives far less than the full listing used to cost. The measurement counts decoded results serialised as compact UTF-8 JSON. It excludes transport envelopes. A client that loads only the schemas it uses will see a different impact on its model context. In the same measurement, a fixed example task-create request was 323 bytes direct and 236 bytes through the facade, a 26.9% reduction. The example sized the requests without creating a task. [Read-only measurement method](cli.md#measurement)
 
 ### Workflow token estimates
 
