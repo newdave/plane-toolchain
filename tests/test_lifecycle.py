@@ -590,3 +590,108 @@ def test_unchanged_start_trims_a_stored_timestamp_to_its_date():
     host = Hosted(state="active", start_date="2026-01-01T00:00:00Z")
     result = run(lifecycle.LifecycleSession(host.call).start(PROJECT, TASK))
     assert result["outcome"] == "unchanged" and result["start_date"] == "2026-01-01"
+
+
+RELEASE = "00000000-0000-0000-0000-000000000003"
+
+
+class WithRelease(Hosted):
+    """A task and the next release's task, with blocked_by relations."""
+
+    def __init__(self, release_state="backlog", **changes):
+        super().__init__(**changes)
+        self.release = dict(
+            id=RELEASE, project=PROJECT, state=release_state, start_date=None, target_date=None
+        )
+        self.blocked_by = {}
+        self.fail_finish_once = False
+
+    async def call(self, name, args):
+        if name == "workitem_relation":
+            self.calls.append((name, deepcopy(args)))
+            rows = self.blocked_by.setdefault(args["workitem_id"], [])
+            if args["action"] == "create":
+                rows.extend(i for i in args["workitem_ids"] if i not in rows)
+                return None
+            return {
+                "dependencies": {"blocked_by": [{"id": i, "project_id": PROJECT} for i in rows]}
+            }
+        if name == "workitem" and args.get("workitem_id") == RELEASE:
+            self.calls.append((name, deepcopy(args)))
+            if args["action"] != "retrieve":
+                raise AssertionError("the release task must never be written")
+            return deepcopy(self.release)
+        if self.fail_finish_once and args.get("action") == "update":
+            self.fail_finish_once = False
+            raise RuntimeError("interrupted update")
+        return await super().call(name, args)
+
+
+def test_finish_with_release_links_it_and_never_starts_the_release():
+    host = WithRelease(state="active")
+    result = run(
+        lifecycle.LifecycleSession(host.call).finish(PROJECT, TASK, done=True, release=RELEASE)
+    )
+    assert host.item["state"] == "done"
+    assert host.blocked_by[RELEASE] == [TASK]
+    assert host.release["state"] == "backlog" and host.release["start_date"] is None
+    assert result["outcome"] == "finished"
+    assert result["release"] == {"task": RELEASE, "blocked_by": TASK}
+    creates = [a for n, a in host.calls if n == "workitem_relation" and a["action"] == "create"]
+    again = run(
+        lifecycle.LifecycleSession(host.call).finish(PROJECT, TASK, done=True, release=RELEASE)
+    )
+    assert again["outcome"] == "unchanged" and again["release"]["task"] == RELEASE
+    assert [
+        a for n, a in host.calls if n == "workitem_relation" and a["action"] == "create"
+    ] == creates
+
+
+def test_finish_links_the_release_before_done_so_a_rerun_completes():
+    host = WithRelease(state="active")
+    host.fail_finish_once = True
+    with pytest.raises(RuntimeError):
+        run(lifecycle.LifecycleSession(host.call).finish(PROJECT, TASK, done=True, release=RELEASE))
+    assert host.blocked_by[RELEASE] == [TASK] and host.item["state"] == "active"
+    run(lifecycle.LifecycleSession(host.call).finish(PROJECT, TASK, done=True, release=RELEASE))
+    assert host.item["state"] == "done" and host.blocked_by[RELEASE] == [TASK]
+
+
+def test_finish_refuses_a_release_link_that_would_make_a_cycle():
+    host = WithRelease(state="active")
+    middle = "00000000-0000-0000-0000-000000000004"
+    host.blocked_by[TASK] = [middle]
+    host.blocked_by[middle] = [RELEASE]
+    with pytest.raises(UsageError, match="cycle"):
+        run(lifecycle.LifecycleSession(host.call).finish(PROJECT, TASK, done=True, release=RELEASE))
+    assert host.item["state"] == "active" and host.blocked_by.get(RELEASE, []) == []
+    listed = [a["workitem_id"] for n, a in host.calls if n == "workitem_relation"]
+    assert sorted(listed) == sorted([RELEASE, TASK, middle, RELEASE])
+
+
+def test_finish_refuses_a_release_task_in_another_project():
+    host = WithRelease(state="active")
+    host.release["project"] = "00000000-0000-0000-0000-000000000009"
+    with pytest.raises(UsageError, match="must be in the task's project"):
+        run(lifecycle.LifecycleSession(host.call).finish(PROJECT, TASK, done=True, release=RELEASE))
+    assert host.item["state"] == "active" and host.blocked_by.get(RELEASE, []) == []
+
+
+@pytest.mark.parametrize(
+    "kwargs,state,message",
+    [
+        ({"done": False, "release": RELEASE}, "backlog", "release needs done"),
+        ({"done": True, "release": TASK}, "backlog", "its own release task"),
+        (
+            {"done": True, "release": RELEASE},
+            "done",
+            "is closed; link the task for the next release",
+        ),
+    ],
+)
+def test_finish_refuses_a_bad_release_before_any_write(kwargs, state, message):
+    host = WithRelease(release_state=state, state="active")
+    with pytest.raises(UsageError, match=message):
+        run(lifecycle.LifecycleSession(host.call).finish(PROJECT, TASK, **kwargs))
+    assert host.item["state"] == "active" and host.blocked_by.get(RELEASE, []) == []
+    assert "update" not in workitem_actions(host)

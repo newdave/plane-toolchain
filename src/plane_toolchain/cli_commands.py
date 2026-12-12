@@ -1141,7 +1141,7 @@ async def task_lifecycle(call: Call, project: str, namespace: argparse.Namespace
     fields = {
         "pause": ("done", "remaining", "next_step"),
         "block": ("question", "options", "keep_active"),
-        "finish": ("done",),
+        "finish": ("done", "release"),
     }.get(namespace.action, ())
     arguments.update({field: getattr(namespace, field) for field in fields})
     result = await getattr(namespace.lifecycle, namespace.action)(

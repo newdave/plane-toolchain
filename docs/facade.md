@@ -1,6 +1,18 @@
 # Local Plane facade
 
-This project's client registrations run `templates/project/plane.sh mcp` through mise. The launcher finds `PLANE_API_KEY` in the environment or decrypts it with sops, and then starts `python -m plane_toolchain.facade` with uv. The seven stdio tools share the existing CLI implementations. Task descriptions, Page bodies and comments use the shared Markdown converter. Metadata remains structured JSON.
+The local facade gives coding agents a small, project-aware interface to Plane Cloud. It sends requests to Plane’s hosted API-key MCP server and returns compact JSON, with task descriptions, Page bodies, and comments in Markdown. Its seven tools share the same implementation as the CLI.
+
+Each verb can do the hosted work for one user request. For example, `page patch` reads the current Page, replaces the requested section, checks for an intervening edit before writing, and verifies the stored result. The agent passes the heading and new Markdown. This reduces what the agent has to read and send when the Page is long. For operations without a dedicated verb, `raw` exposes supported hosted actions under the project’s controls.
+
+```mermaid
+flowchart LR
+    A["Coding agent"] -->|"Local stdio MCP"| B["Plane Toolchain facade"]
+    B -->|"HTTPS with Plane API key"| C["Plane Cloud MCP server"]
+```
+
+[Quickstart](https://github.com/newdave/plane-toolchain#quickstart) · [Project installation](https://github.com/newdave/plane-toolchain/blob/main/docs/project-install.md) · [Benchmark results](#benchmark-results)
+
+## Tools and actions
 
 | Tool | Actions |
 | --- | --- |
@@ -16,6 +28,8 @@ This project's client registrations run `templates/project/plane.sh mcp` through
 
 Each verb takes `action` and an `arguments` object. The descriptions returned by `tools/list` name each action's arguments. An optional `project` UUID selects an explicit project, otherwise the configured project is used. References accept task UUIDs or identifiers such as `ABC-12`. Lists retain pagination unless `complete` is explicitly `true`.
 
+### Read a task
+
 This `task` call reads one task's name and priority. It changes nothing, so it is a safe way to check a new client connection.
 
 ```json
@@ -27,6 +41,8 @@ This `task` call reads one task's name and priority. It changes nothing, so it i
   }
 }
 ```
+
+### Edit a task section
 
 This `task` call replaces the Acceptance section.
 
@@ -59,7 +75,7 @@ The `intake` tool is a separate tool and not a set of actions on `task`. The com
 
 `module list` and `module show` (which takes `module_id`) return each module's `id`, `name`, `description`, `status`, `start_date`, `target_date` and `lead`. `module create` needs `name`, and `module update` needs `module_id` and at least one field to change. Both accept `description` as plain text, `status` (one of `backlog`, `planned`, `in-progress`, `paused`, `completed` or `cancelled`), `start_date` and `target_date` as `YYYY-MM-DD`, `lead` as a member UUID and `members` as a list of member UUIDs. An update changes only the fields it names. Both check the module the server returns against the values they sent. `module add` and `module remove` take `module_id` and a non-empty `tasks` list of task references in the module's project. They read the module's work items first, send one write for the tasks whose membership must change, and read the work items again to confirm the change. Archiving or deleting a module has no verb and stays with `raw`, which refuses it unless `destructive` is `true`.
 
-Lifecycle verbs accept `if_unchanged_since` to detect a changed task snapshot. `pause` needs `done`, `remaining` and `next_step` strings. `block` needs a `question` and an `options` list. `keep_active`, `finish`'s `done`, and relation plan `apply` take JSON booleans. The core validates JSON types before a write.
+Lifecycle verbs accept `if_unchanged_since` to detect a changed task snapshot. `pause` needs `done`, `remaining` and `next_step` strings. `block` needs a `question` and an `options` list. `keep_active`, `finish`'s `done`, and relation plan `apply` take JSON booleans. `finish` also accepts `release`, a reference to the task for the next release or deployment, which it links as blocked by the finished task; `release` needs `done`. The core validates JSON types before a write.
 
 Each lifecycle verb returns the fields it has confirmed in Plane, so the result is itself the verification and no read is needed afterwards. Every result has `task` (the reference exactly as given), `id` (the task's UUID) and `outcome`, which is `started`, `paused`, `blocked`, `unblocked` or `finished`, or `unchanged` when the task already matched and nothing was written. The other fields depend on the verb, and an unchanged result reports the same fields with their current values. A state is given as its `name` and `group`, or as its `id` in the rare case that the name is not known to the session.
 
@@ -69,7 +85,7 @@ Each lifecycle verb returns the fields it has confirmed in Plane, so the result 
 | `pause` | `state`, and `comment_posted`, which is false when the same progress comment was already there |
 | `block` | `awaiting_decision` (always true), `comment_posted`, and `state` unless `keep_active` is true |
 | `unblock` | `awaiting_decision` (always false) |
-| `finish` | `target_date`, `previous_target_date` when the task already had a target date, and `state` when `done` is true |
+| `finish` | `target_date`, `previous_target_date` when the task already had a target date, `state` when `done` is true, and `release` (the release task and the task it is now blocked by) when `release` is given |
 
 Building these results makes no extra request to Plane: the values come from the reads and writes the verb already makes, and state names come from the session's cached state list.
 
@@ -93,6 +109,34 @@ For a result, `raw` recursively replaces every `*_html` field with a Markdown fi
 `task show` accepts either one `ref` or a list of up to 10 references. A single `ref` returns the task exactly as before. A list returns `{"tasks": [...]}` with one entry per reference in the order given. Each readable task carries its fields plus a `ref` key, and a reference that is malformed or cannot be found becomes `{"ref": ..., "error": ...}` without failing the others. `fields` and `section` apply to every task in the list, and the tasks are read one after another so each request stays inside the shared rate budget. A list of more than 10 references, an empty list, or a list that holds anything other than strings is refused before any request is sent.
 
 `task show` and `task list` return a task's Markdown body in a `description` field when `fields` names `description`. The older name `description_html` is still accepted as a deprecated alias for the same request and returns the same `description` field. A client that talks to the hosted server without the facade has to convert Markdown to compact HTML itself, because the hosted server accepts only HTML.
+
+## Benchmark results
+
+### Tool listing size
+
+A read-only comparison on 12 December 2026 used revision `713f219`. The measurement compared Plane Cloud’s live `tools/list` result with the same listing from the seven-tool facade, built locally.
+
+| Tool listing | Compact JSON bytes |
+| --- | ---: |
+| Direct Plane Cloud MCP | 73,679 |
+| Local facade | 5,889 |
+| Reduction | 92.0% |
+
+The measurement counts decoded results serialised as compact UTF-8 JSON. It excludes transport envelopes. A client that loads only the schemas it uses will see a different impact on its model context. In the same measurement, a fixed example task-create request was 323 bytes direct and 236 bytes through the facade, a 26.9% reduction. The example sized the requests without creating a task. [Read-only measurement method](cli.md#measurement)
+
+### Workflow token estimates
+
+The repeatable write benchmark ran once against Plane Cloud on 12 December 2026 with the six-tool facade. It covered 22 scenarios, including task reads and edits, lifecycle changes, Page edits, module changes, and an invalid PQL query. The expert direct profile used sparse fields where available, resolved identifiers in setup, and skipped rereads after writes. The typical direct profile fetched full results and performed lookups and verification during the scenario.
+
+| Path | Agent-facing calls | Turns | Estimated request + response tokens |
+| --- | ---: | ---: | ---: |
+| Local facade | 22 | 22 | 1,992 |
+| Direct hosted MCP, expert | 28 | 28 | 37,302 |
+| Direct hosted MCP, typical | 65 | 61 | 75,773 |
+
+The figures use bytes divided by four. The totals exclude setup, tool definitions, skill text, and conversation context re-sent on later turns. Calls count requests from the benchmark driver to its MCP endpoint. A single facade call may send several requests to Plane.
+
+Editing a section of a roughly 6 KB Page used 81 estimated tokens through the facade, 22,741 with the direct expert profile, and 34,218 with the direct typical profile. Adding a task to a module cost the direct expert profile 53 estimated tokens and the facade 69. Individual facade calls in this run took roughly 2–12 seconds, while direct calls generally took 1–2 seconds with occasional rate-budget delays. The harness paced calls and ran each scenario once, so these figures describe this run. [Benchmark command, profiles, and safety requirements](cli.md#write-benchmark)
 
 ## Connection and recovery
 
