@@ -1,0 +1,64 @@
+templates/project/skills/plane-tasks/planning.md
+  s_0553507074b06f::t_39425fb6d4aa39 1-7
+templates/project/skills/plane-tasks/layout.md
+  s_0553507074b06f::t_1f13a256d7bf39 1-11
+templates/project/skills/plane-tasks/verbs.md
+  s_0553507074b06f::t_df8f356c704eda 1-36
+templates/project/skills/plane-tasks/intake.md
+  s_0553507074b06f::t_b2f2a1ed0e1f7e 1-7
+tests/fixtures/plane-tasks-skill-releases.json
+  s_0553507074b06f::t_5e14dcb4cb12fa 106-114
+src/plane_toolchain/markdown.py
+  s_0553507074b06f::t_b7e565f188e497 75,88,90
+scripts/plane_install/kinds.py
+  s_0553507074b06f::t_91ce02b6bd5511 18,27,320-332,346
+scripts/plane_install/receipt.py
+  s_0553507074b06f::t_91ce02b6bd5511 19,111-120,128,173,191
+tests/fixtures/plane-tasks-SKILL.md.v15
+  s_0553507074b06f::t_fb900b3fe84e21 1-75
+tests/test_project_doctor.py
+  s_0553507074b06f::t_885d67a58051e8 15
+scripts/plane_install/constants.py
+  s_0553507074b06f::t_5e14dcb4cb12fa 55-68,70-80,103-106
+templates/project/skills/plane-tasks/without-facade.md
+  s_0553507074b06f::t_ee4cf4dbfbdcaf 1-10
+scripts/plane_install/skills.py
+  s_0553507074b06f::t_e2d7bfa8736155 6,34,43,49,52,56
+templates/project/skills/plane-tasks/lifecycle.md
+  s_0553507074b06f::t_76bc3f497d9b4a 1-5,8
+  s_0553507074b06f::t_b3d696466e8c0c 6-7
+scripts/release-files.txt
+  s_0553507074b06f::t_0915a1872802d0 22
+templates/project/skills/plane-tasks/SKILL.md
+  s_0553507074b06f::t_be169f5b555385 11-15,19-28
+scripts/plane_install/update.py
+  s_0553507074b06f::t_91ce02b6bd5511 17,29,41,50,146-151,247
+tests/test_project_update_resume.py
+  s_0553507074b06f::t_a0cb80b32246dc 96-101,117
+  s_0553507074b06f::t_ff14c8e4380c10 28,36-37,44-45
+tests/test_project_skill.py
+  s_0553507074b06f::t_9b0663ed3c445c 11,16-19,36-47,206,222,224,228-229,238-251,256,259-262,307,309
+  s_0553507074b06f::t_f69a09dcba0cc3 10
+tests/test_project_update.py
+  s_0553507074b06f::t_2b3f222597e2a4 16,96-137
+  s_0553507074b06f::t_cab80195543f13 138-139
+tests/test_project_install.py
+  s_0553507074b06f::t_2b3f222597e2a4 699
+  s_0553507074b06f::t_b2af1b6cf271e3 1120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e2f9577a1aef57fe7e11dfc89da1703cc33db53d",
+  "prompts": {},
+  "sessions": {
+    "s_0553507074b06f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "73d2c08f-e97c-48e8-a698-8e4b8ae62d71",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
