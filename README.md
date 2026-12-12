@@ -33,7 +33,7 @@ A new install writes no `PLANE_TOOLCHAIN` line. When `PLANE_TOOLCHAIN` is not se
 The installer is safe to review and to undo. It writes these changes into your project:
 
 - A `plane` entry that runs `bash .plane/plane.sh mcp` in `.mcp.json`, `.codex/config.toml`, `.grok/config.toml` and `.agents/mcp_config.json`.
-- A short `plane-tasks` skill under `.claude/skills` and `.agents/skills`, including economy rules for agents that can reach only the hosted MCP server.
+- A short `plane-tasks` skill under `.claude/skills` and `.agents/skills`. Its `SKILL.md` holds the rules that always apply and points to one file for each section, such as the verbs, the task lifecycle, Intake and the economy rules for agents that can reach only the hosted MCP server, which the agent reads when its work needs that section.
 - A managed block in `AGENTS.md` that makes Plane the authoritative task system.
 - Hook and permission settings in `.claude/settings.json` and `.codex/hooks.json`.
 

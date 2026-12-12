@@ -143,7 +143,7 @@ With `--page`, two `session total` rows add up one fixed script: start a task, r
 
 The baseline rows also report the hosted `tools/list` result, the installed template skill file, and a fixed example task-create request. Rows without a comparison use `null` for `lean_bytes` and `saved_percent`. The Page update estimate changes one paragraph under the first heading, preserving the remaining body, and measures the complete hosted tool-call payload. The task-create estimate includes a medium priority and Context, Scope and Acceptance sections. Neither estimate sends a write. Tool-call payloads include `name` and `arguments` and exclude transport envelopes.
 
-The skill baseline reads `templates/project/skills/plane-tasks/SKILL.md` from this checkout. Record the Git revision with a published table so later skill edits remain distinguishable. Schema bytes describe the hosted listing, and do not establish how many schema tokens a particular client loads into model context.
+The skill baseline reads `templates/project/skills/plane-tasks/SKILL.md` from this checkout. That is the file a client loads when the skill is invoked; the section files beside it load only when the agent reads one, so the row leaves them out. Record the Git revision with a published table so later skill edits remain distinguishable. Schema bytes describe the hosted listing, and do not establish how many schema tokens a particular client loads into model context.
 
 
 ### Write benchmark
