@@ -82,6 +82,16 @@ CASES = [
     ("page", "delete", {"page_id": PAGE, "destructive": True}),
     ("comment", "list", {"ref": ITEM}),
     ("comment", "add", {"ref": ITEM, "body": "**Checked**"}),
+    ("comment", "show", {"ref": ITEM, "comment_id": "00000000-0000-0000-0000-000000000001"}),
+    (
+        "comment",
+        "update",
+        {
+            "ref": ITEM,
+            "comment_id": "00000000-0000-0000-0000-000000000001",
+            "body": "**Rechecked**",
+        },
+    ),
     ("relation", "list", {"ref": ITEM}),
     ("relation", "add", {"ref": ITEM, "others": [OTHER]}),
     ("relation", "add", {"ref": ITEM, "others": [OTHER], "type": "start_before"}),
@@ -249,9 +259,9 @@ def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
             assert {k: checked[k] for k in ("status", "tools", "actions")} == {
                 "status": "ok",
                 "tools": 10,
-                "actions": 54,
+                "actions": 56,
             }
-            assert len(checked["fallback"]) == 54
+            assert len(checked["fallback"]) == 56
         assert len(opened) == 1
         assert any(c["arguments"].get("description_html") for c in host.calls)
 
@@ -348,6 +358,13 @@ def test_raw_is_action_aware_and_cannot_bypass_verbs(tmp_path):
                 ("workitem", "retrieve", {}, "Use task show"),
                 ("workitem", "update", {"name": "New"}, "Use task update"),
                 ("page", "update", {"description_html": "<p>New</p>"}, "Use page patch"),
+                ("workitem_comment", "retrieve", {}, "Use comment show"),
+                (
+                    "workitem_comment",
+                    "update",
+                    {"comment_html": "<p>New</p>"},
+                    "Use comment update",
+                ),
                 (
                     "workitem",
                     "update",

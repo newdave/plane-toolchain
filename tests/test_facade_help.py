@@ -57,7 +57,7 @@ def test_help_is_local_and_answers_one_action_or_the_whole_tool():
 
 
 def test_help_for_an_unknown_action_lists_the_actions():
-    with pytest.raises(ToolError, match="actions are list, add, delete"):
+    with pytest.raises(ToolError, match="actions are list, show, add, update, delete"):
         call("comment", {"action": "help", "arguments": {"action": "edit"}})
 
 

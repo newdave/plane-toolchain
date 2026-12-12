@@ -38,6 +38,7 @@ WRITES = {
     ("task", "delete"),
     ("task", "create"),
     ("comment", "add"),
+    ("comment", "update"),
     ("comment", "delete"),
     ("page", "create"),
     ("page", "patch"),
@@ -267,6 +268,15 @@ def parser() -> argparse.ArgumentParser:
     added = comment.add_parser("add", parents=[common], help="add a comment")
     added.add_argument("ref", help="task UUID or identifier such as PTC-12")
     body(added, markdown=True)
+    shown = comment.add_parser("show", parents=[common], help="show one comment")
+    shown.add_argument("ref", help="task UUID or identifier such as PTC-12")
+    shown.add_argument("comment_id", help="comment UUID")
+    updated = comment.add_parser("update", parents=[common], help="replace a comment's body")
+    updated.add_argument("ref", help="task UUID or identifier such as PTC-12")
+    updated.add_argument("comment_id", help="comment UUID")
+    markdown_only = updated.add_mutually_exclusive_group()
+    markdown_only.add_argument("--md", default=None, help="Markdown text")
+    markdown_only.add_argument("--md-file", default=None, help="UTF-8 Markdown file, - for stdin")
     comment_delete = comment.add_parser(
         "delete", parents=[common], help="delete a comment (needs --destructive)"
     )

@@ -147,7 +147,15 @@ HELP = {
         "results, total_count, and next_cursor only when another page exists; with complete true it "
         "is a plain list of rows."
     ),
+    ("comment", "show"): (
+        "show(ref, comment_id) returns one comment as id, comment (Markdown), created_at and "
+        "author. A comment that belongs to another task is reported as not found on this task."
+    ),
     ("comment", "add"): "add(ref, body).",
+    ("comment", "update"): (
+        "update(ref, comment_id, body) replaces the comment with the Markdown body, which is "
+        "refused when it is HTML, and returns id and updated_at after checking the stored body."
+    ),
     ("comment", "delete"): "delete(ref, comment_id, destructive true)." + ON_REQUEST,
     ("relation", "list"): "list(ref).",
     ("relation", "add"): "add(ref, others, type?).",
