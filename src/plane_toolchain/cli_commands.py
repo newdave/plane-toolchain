@@ -1997,6 +1997,11 @@ async def task_config_write(call: Call, project: str, namespace: argparse.Namesp
         )
         if hasattr(namespace, option)
     }
+    destructive = getattr(namespace, "destructive", None)
+    if namespace.action == "state_delete":
+        return await session.state_delete(project, namespace.state, destructive)
+    if namespace.action == "label_delete":
+        return await session.label_delete(project, namespace.label, destructive)
     if namespace.action == "state_create":
         return await session.state_create(project, **fields)
     if namespace.action == "label_create":
@@ -2009,7 +2014,14 @@ async def task_config_write(call: Call, project: str, namespace: argparse.Namesp
 HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaitable[Any]]] = {
     **{
         ("task", action): task_config_write
-        for action in ("state_create", "state_update", "label_create", "label_update")
+        for action in (
+            "state_create",
+            "state_update",
+            "state_delete",
+            "label_create",
+            "label_update",
+            "label_delete",
+        )
     },
     ("intake", "list"): intake_list,
     ("intake", "show"): intake_show,

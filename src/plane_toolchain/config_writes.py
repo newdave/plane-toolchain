@@ -6,7 +6,9 @@ and Done inside their groups, and ``block`` uses the label awaiting-decision. Th
 therefore run only while the owner's switch is on (see ``owner_gate``), refuse names that would
 make that resolution ambiguous, warn when a change touches a state or label the lifecycle uses,
 read back every changed field from the hosted project, and refresh the shared name cache.
-Deleting and archiving stay behind ``raw`` with the destructive flag.
+Deleting a state or label is a separate verb that also needs the destructive flag, refuses the
+states and the label that the lifecycle verbs depend on, and reads the catalogue again afterwards.
+Archiving stays behind ``raw`` with the destructive flag.
 """
 
 import re
@@ -14,7 +16,13 @@ from pathlib import Path
 from typing import Any
 
 from plane_toolchain import owner_gate
-from plane_toolchain.cli_commands import Call, ReadbackError, UsageError
+from plane_toolchain.cli_commands import (
+    Call,
+    ReadbackError,
+    UsageError,
+    deletion_status,
+    require_destructive,
+)
 from plane_toolchain.ids import canonical, is_uuid
 from plane_toolchain.names import NameResolver
 
@@ -243,6 +251,91 @@ class ConfigSession:
         )
         stored = await self.read_back("label", "label_id", project, identity, wanted)
         return lean(stored, LABEL_FIELDS, warnings)
+
+    # Deletes
+
+    async def work_item_count(self, project: str, state: str) -> int:
+        """Count the project's work items in a state; refuse to guess when the answer is unclear."""
+        result = await self.call(
+            "workitem", {"action": "count", "project_id": project, "pql": f'state = "{state}"'}
+        )
+        count = result.get("count", result.get("total_count")) if isinstance(result, dict) else None
+        if isinstance(count, bool) or not isinstance(count, int):
+            raise UsageError(
+                "The number of work items in this state could not be read, so it was not deleted. "
+                "Nothing was changed"
+            )
+        return count
+
+    def removal(self, kind: str, identity: str | None, name: str, before: bool, after: bool):
+        shown = {"id": identity, "name": name} if identity else {"name": name}
+        status = deletion_status(before, after)
+        if not before:
+            seen = f"Nothing was sent: the read before the delete did not list the {kind}"
+        else:
+            seen = f"The follow-up read of the project's {kind}s no longer lists it"
+        return {**shown, "status": status, "verified": seen}
+
+    async def state_delete(self, project: str, state: str, destructive: object = False):
+        """Delete one state that no lifecycle verb needs and no work item holds."""
+        require_destructive(destructive)
+        owner_gate.require(self.root, "task state_delete")
+        states = await self.names.rows(project, "state", fresh=True)
+        if is_uuid(state):
+            found = [row for row in states if canonical(row["id"]) == canonical(state)]
+        else:
+            found = [row for row in states if folded(row["name"]) == folded(state)]
+        if len(found) > 1:
+            raise UsageError(f"State name {state} is ambiguous; give the state UUID")
+        if not found:
+            return self.removal("state", None, state, False, False)
+        row = found[0]
+        for lifecycle, group in LIFECYCLE_STATES:
+            if resolves(states, lifecycle, group) == row["id"]:
+                raise UsageError(
+                    f"{row['name']} is the {group} state that task start, pause, block and finish "
+                    "use, so it cannot be deleted. Nothing was changed"
+                )
+        remaining = [other for other in states if other["id"] != row["id"]]
+        if broken(remaining) - broken(states):
+            raise UsageError(
+                f"Deleting {row['name']} would leave the lifecycle verbs unable to resolve a "
+                "state. Nothing was changed"
+            )
+        held = await self.work_item_count(project, row["id"])
+        if held:
+            raise UsageError(
+                f"State {row['name']} still holds {held} work item(s); move them to another "
+                "state first. Nothing was changed"
+            )
+        await self.call("state", {"action": "delete", "project_id": project, "state_id": row["id"]})
+        after = await self.names.rows(project, "state", fresh=True)
+        present = any(canonical(other["id"]) == canonical(row["id"]) for other in after)
+        return self.removal("state", row["id"], row["name"], True, present)
+
+    async def label_delete(self, project: str, label: str, destructive: object = False):
+        """Delete one label other than awaiting-decision, which task block depends on."""
+        require_destructive(destructive)
+        owner_gate.require(self.root, "task label_delete")
+        labels = await self.names.rows(project, "labels", fresh=True)
+        if is_uuid(label):
+            found = [row for row in labels if canonical(row["id"]) == canonical(label)]
+        else:
+            found = [row for row in labels if row["name"] == label]
+        if folded(label) == LABEL or any(folded(row["name"]) == LABEL for row in found):
+            raise UsageError(
+                f"{LABEL} is the label that task block and unblock use, so it cannot be "
+                "deleted. Nothing was changed"
+            )
+        if len(found) > 1:
+            raise UsageError(f"Label {label} is ambiguous; give the label UUID")
+        if not found:
+            return self.removal("label", None, label, False, False)
+        row = found[0]
+        await self.call("label", {"action": "delete", "project_id": project, "label_id": row["id"]})
+        after = await self.names.rows(project, "labels", fresh=True)
+        present = any(canonical(other["id"]) == canonical(row["id"]) for other in after)
+        return self.removal("label", row["id"], row["name"], True, present)
 
 
 def lean(stored: dict, fields: tuple[str, ...], warnings: list[str]) -> dict:

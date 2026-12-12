@@ -221,6 +221,9 @@ class Host:
             if action == "create":
                 rows.append({"id": f"{len(rows):08d}-0000-4000-8000-00000000000f", **fields})
                 return deepcopy(rows[-1])
+            if action == "delete":
+                rows[:] = [row for row in rows if row["id"] != key]
+                return {"deleted": True}
             if action in {"retrieve", "update"}:
                 row = next(row for row in rows if row["id"] == key)
                 row.update(fields if action == "update" else {})

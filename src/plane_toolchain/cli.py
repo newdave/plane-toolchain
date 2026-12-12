@@ -125,6 +125,16 @@ def parser() -> argparse.ArgumentParser:
                 )
             else:
                 command.add_argument("--parent", default=None, help="parent label name or UUID")
+    for action in ("state", "label"):
+        removal = task.add_parser(
+            f"{action}_delete",
+            parents=[common],
+            help=f"delete a project {action} (owner switch and --destructive required)",
+        )
+        removal.add_argument(action, help=f"{action} name or UUID")
+        removal.add_argument(
+            "--destructive", action="store_true", help="confirm the owner asked for this removal"
+        )
     show = task.add_parser("show", parents=[common], help="show one or more tasks")
     show.add_argument(
         "ref", nargs="+", help="task UUID or identifier such as PTC-12; up to 10 may be given"
