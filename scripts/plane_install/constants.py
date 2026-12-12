@@ -78,6 +78,11 @@ SKILL_PATHS = tuple(
 # so update replaces an unchanged earlier copy. TO ADD A VERSION: when a released section file
 # changes, add the outgoing file's two digests under its name.
 KNOWN_SKILL_SECTION_SHA256 = {name: set() for name in SKILL_SECTIONS}
+# lifecycle.md released in v0.22.0, before merged work went to Done (PTC-367), LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["lifecycle.md"] |= {
+    "0f20b017f7a1d7338923b99438253beb5891d0e8b5bf5dc672048b1517e84106",
+    "afd6793580eb89c1c20ea14dcaf3a05006adc160ca80ef24cf22c1d93d71b733",
+}
 
 # Earlier plane-tasks-selfhosted skill versions, recognised like the list below, with the fixtures
 # tests/fixtures/plane-tasks-selfhosted-SKILL.md.v<N> and the manifest
