@@ -1,0 +1,36 @@
+tests/test_task_update_combined.py
+  s_70475e7d4c9d40::t_c855bbc37bc803 77,81,228-230,298,317
+  s_70475e7d4c9d40::t_9e277eeac448a9 1-76,78-80,82-227,231-297,299-316,318-324
+README.md
+  s_70475e7d4c9d40::t_8124d547e931c6 120
+src/plane_toolchain/cli.py
+  s_70475e7d4c9d40::t_c61f1d4e72b8e1 158-159,161,166,171,173
+templates/project/skills/plane-tasks/verbs.md
+  s_70475e7d4c9d40::t_8124d547e931c6 24-25
+src/plane_toolchain/facade.py
+  s_70475e7d4c9d40::t_c61f1d4e72b8e1 80
+docs/cli.md
+  s_70475e7d4c9d40::t_8124d547e931c6 80,84,86-88,323
+docs/facade.md
+  s_70475e7d4c9d40::t_8124d547e931c6 44
+tests/test_facade.py
+  s_70475e7d4c9d40::t_800209ab2e8ae8 146,148
+src/plane_toolchain/cli_commands.py
+  s_70475e7d4c9d40::t_c61f1d4e72b8e1 38-56,188,464-490,493-495,497-498,500-517,677-804,823-825
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "265906debba325d5c0271f52857b97c2b0b5064f",
+  "prompts": {},
+  "sessions": {
+    "s_70475e7d4c9d40": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "289a4018-a797-43a2-b082-74f98bcd9598",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
