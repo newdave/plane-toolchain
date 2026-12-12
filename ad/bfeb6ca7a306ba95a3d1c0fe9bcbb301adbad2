@@ -1,0 +1,24 @@
+docs/facade.md
+  s_438950c894283f::t_964d0103e78513 35,136-139
+  s_438950c894283f::t_e4fadba548e931 141
+README.md
+  s_438950c894283f::t_964d0103e78513 42,47,72
+docs/decisions/0011-progressive-disclosure-of-facade-arguments.md
+  s_438950c894283f::t_e4fadba548e931 1-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "adbfeb6ca7a306ba95a3d1c0fe9bcbb301adbad2",
+  "prompts": {},
+  "sessions": {
+    "s_438950c894283f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a61639a-5776-445f-88f7-ff4939d8df24",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
