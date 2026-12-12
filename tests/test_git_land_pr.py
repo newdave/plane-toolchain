@@ -1,0 +1,136 @@
+"""Run scripts/git-land-pr.sh against a local origin with a fake gh, so nothing reaches GitHub."""
+
+# The subprocesses run git and the script under test with fixed local arguments.
+# ruff: noqa: S603, S607
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts/git-land-pr.sh"
+
+FAKE_GH = """#!/usr/bin/env bash
+# A stand-in for gh that records its arguments and answers from the local bare origin.
+printf '%s\\n' "$*" >> "$GH_LOG"
+case "$1 $2" in
+    "pr list") exit 0 ;;
+    "pr create") echo "https://github.com/example/repo/pull/7" ;;
+    "pr view")
+        case "$*" in
+            *headRefOid*) git --git-dir="$ORIGIN" rev-parse "refs/heads/$BRANCH" ;;
+            *state*) echo MERGED ;;
+        esac ;;
+    "run list") echo 123 ;;
+    "run watch") exit "${CI_EXIT:-0}" ;;
+    "pr merge") exit 0 ;;
+    *) echo "unexpected gh call: $*" >&2; exit 99 ;;
+esac
+"""
+
+
+def git(cwd, *args):
+    return subprocess.run(
+        ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def commit(cwd, name, text):
+    (Path(cwd) / name).write_text(text)
+    git(cwd, "add", name)
+    git(cwd, "commit", "-q", "-m", f"add {name}")
+
+
+@pytest.fixture
+def repo(tmp_path):
+    origin = tmp_path / "origin.git"
+    main = tmp_path / "main"
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    git(tmp_path, "clone", "-q", str(origin), str(main))
+    for key, value in (("user.name", "Test"), ("user.email", "test@example.invalid")):
+        git(main, "config", key, value)
+    commit(main, "README", "base\n")
+    git(main, "push", "-q", "origin", "main")
+    worktree = tmp_path / "wt"
+    git(main, "worktree", "add", "-q", "-b", "worktree-feature", str(worktree))
+    commit(worktree, "feature", "change\n")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "gh").write_text(FAKE_GH)
+    (bin_dir / "gh").chmod(0o755)
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+        "GH_LOG": str(tmp_path / "gh.log"),
+        "ORIGIN": str(origin),
+        "BRANCH": "worktree-feature",
+        "GIT_LAND_PR_POLL": "0",
+        "GIT_LAND_PR_TIMEOUT": "5",
+    }
+    return {"origin": origin, "main": main, "worktree": worktree, "env": env, "tmp": tmp_path}
+
+
+def land(repo, *args, cwd=None, **env):
+    return subprocess.run(
+        ["bash", str(SCRIPT), *args],
+        cwd=cwd or repo["worktree"],
+        env={**repo["env"], **env},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def gh_calls(repo):
+    log = repo["tmp"] / "gh.log"
+    return log.read_text().splitlines() if log.exists() else []
+
+
+def test_lands_the_branch_and_cleans_up(repo):
+    sha = git(repo["worktree"], "rev-parse", "HEAD")
+    result = land(repo)
+    assert result.returncode == 0, result.stderr
+    assert f"pr merge 7 --squash --match-head-commit {sha}" in gh_calls(repo)
+    assert not repo["worktree"].exists()
+    assert git(repo["main"], "branch", "--list", "worktree-feature") == ""
+    assert git(repo["main"], "ls-remote", "--heads", "origin", "worktree-feature") == ""
+
+
+def test_a_failed_ci_run_keeps_the_branch_and_does_not_merge(repo):
+    result = land(repo, CI_EXIT="1")
+    assert result.returncode != 0
+    assert "run 123 failed" in result.stderr
+    assert not any(call.startswith("pr merge") for call in gh_calls(repo))
+    assert repo["worktree"].exists()
+
+
+def test_a_branch_behind_main_is_brought_up_to_date_by_a_merge(repo):
+    commit(repo["main"], "other", "main moved\n")
+    git(repo["main"], "push", "-q", "origin", "main")
+    result = land(repo)
+    assert result.returncode == 0, result.stderr
+    merge_line = next(c for c in gh_calls(repo) if c.startswith("pr merge"))
+    landed = merge_line.rsplit(" ", 1)[1]
+    parents = git(repo["origin"], "log", "-1", "--format=%P", landed).split()
+    assert len(parents) == 2
+
+
+def test_refuses_uncommitted_changes_in_the_branch_worktree(repo):
+    (repo["worktree"] / "feature").write_text("edited\n")
+    result = land(repo)
+    assert result.returncode != 0
+    assert "uncommitted changes" in result.stderr
+    assert gh_calls(repo) == []
+
+
+def test_refuses_to_land_main(repo):
+    result = land(repo, "main", cwd=repo["main"])
+    assert result.returncode == 64
+    assert "not main" in result.stderr
+
+
+def test_rejects_an_unknown_flag(repo):
+    result = land(repo, "--bogus")
+    assert result.returncode == 64
+    assert "unknown flag --bogus" in result.stderr
