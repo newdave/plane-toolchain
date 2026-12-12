@@ -415,3 +415,49 @@ def test_local_mode_keeps_the_ci_rules_for_other_paths():
         ["tests/test_version.py"],
     )
     assert sel.select_local(["README.md"])[1] == "none"
+
+
+def test_local_source_change_follows_test_helpers_and_multiline_imports(tmp_path, monkeypatch):
+    package(
+        tmp_path,
+        {"cli": "", "write": ""},
+        {
+            "test_cli.py": "from plane_toolchain.cli import main\n",
+            "test_commands.py": "from test_cli import run\n",
+            "test_write.py": "from plane_toolchain import (\n    other,\n    write,\n)\n",
+        },
+    )
+    monkeypatch.setattr(sel, "ROOT", tmp_path)
+    assert sel.select_local(["src/plane_toolchain/cli.py"])[2] == [
+        "tests/test_cli.py",
+        "tests/test_commands.py",
+    ]
+    assert sel.select_local(["src/plane_toolchain/write.py"])[2] == ["tests/test_write.py"]
+
+
+def test_local_source_change_selects_the_tests_of_files_that_run_it(tmp_path, monkeypatch):
+    package(
+        tmp_path,
+        {"facade": "", "settings": ""},
+        {"test_facade.py": "import plane_toolchain.facade"},
+    )
+    (tmp_path / "templates/project").mkdir(parents=True)
+    (tmp_path / "templates/project/plane.sh").write_text("run_toolchain facade\n")
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts/unmapped.py").write_text("from plane_toolchain.settings import x\n")
+    for name in ("test_project_a.py", "test_session.py", "test_release_archives.py"):
+        (tmp_path / f"tests/{name}").write_text("")
+    monkeypatch.setattr(sel, "ROOT", tmp_path)
+    # The launcher starts the facade without naming the module in full.
+    tests = sel.select_local(["src/plane_toolchain/facade.py"])[2]
+    assert {"tests/test_facade.py", "tests/test_project_a.py", "tests/test_session.py"} <= set(
+        tests
+    )
+    # A file that no rule covers runs everything when it reaches the changed module.
+    assert sel.select_local(["src/plane_toolchain/settings.py"])[1] == "full"
+
+
+def test_local_mapping_reaches_modules_through_the_real_launcher_and_helpers():
+    reach = sel.outside_reach()
+    assert {"facade", "cli", "session", "config"} <= reach["templates/project/plane.sh"]
+    assert "cli" in sel.test_reach()["tests/test_module_commands.py"]

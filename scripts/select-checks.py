@@ -7,8 +7,9 @@ environment, and exits non-zero unless they are complete.
 With `--local` it selects the tests for `mise run check` on a developer's machine. The changed
 paths are everything that differs from the merge base with `origin/main` (or `--base`): commits,
 staged and unstaged edits, and untracked files. Locally, a changed module under
-`src/plane_toolchain/` selects the test files that name it or any package module that imports
-it, directly or through other modules, instead of the whole suite. CI never uses that mapping.
+`src/plane_toolchain/` selects the tests that reach it or any package module importing it,
+through imports, test helpers, or scripts and templates that run it, instead of the whole suite.
+CI never uses that mapping.
 
 Prints `key=value` lines for `$GITHUB_OUTPUT`:
 
@@ -317,22 +318,64 @@ def affected_modules(changed):
     return affected
 
 
-def tests_naming(module):
-    """Test files that import the module or use its file by path."""
-    pattern = re.compile(
-        rf"{PACKAGE}\.{module}\b|from {PACKAGE} import [^\n]*\b{module}\b|{SRC}{module}\.py"
-    )
-    return {
-        path.relative_to(ROOT).as_posix()
-        for path in (ROOT / "tests").glob("test_*.py")
-        if pattern.search(path.read_text())
+# Files outside the package and the tests that run package modules. Their own rules above
+# say which tests cover them, so a change to a module they reach selects those tests too.
+OUTSIDE = ["scripts/**/*", "examples/**/*", "templates/**/*"]
+# Modules a file starts by a name that the text does not spell out in full.
+LAUNCHES = {"templates/project/plane.sh": {"facade", "cli"}}
+
+
+def named_modules(text):
+    """Package modules that a file imports, runs with `-m` or uses by path."""
+    names = set(re.findall(rf"\b{PACKAGE}[./](\w+)", text))
+    for group in re.findall(rf"from {PACKAGE} import (\([^)]*\)|[^\n]*)", text):
+        names.update(re.findall(r"\w+", group))
+    return names
+
+
+def test_reach():
+    """Map each test file to the package modules it names, directly or through its helpers."""
+    files = {p.stem: p for p in (ROOT / "tests").glob("*.py")}
+    texts = {stem: path.read_text() for stem, path in files.items()}
+    helpers = {
+        stem: set(re.findall(r"^(?:from|import) (test_\w+|support_\w+)", text, re.M)) & set(files)
+        for stem, text in texts.items()
     }
+    reach = {}
+    for stem in files:
+        seen, todo, names = set(), [stem], set()
+        while todo:
+            current = todo.pop()
+            if current not in seen:
+                seen.add(current)
+                names |= named_modules(texts[current])
+                todo.extend(helpers[current])
+        if is_test_file(f"tests/{stem}.py"):
+            reach[f"tests/{stem}.py"] = names
+    return reach
+
+
+def outside_reach():
+    """Map each file outside the package that runs package modules to those modules."""
+    reach = {}
+    for pattern in OUTSIDE:
+        for path in ROOT.glob(pattern):
+            rel = path.relative_to(ROOT).as_posix()
+            if not path.is_file() or rel == "scripts/select-checks.py":
+                continue
+            try:
+                names = named_modules(path.read_text()) | LAUNCHES.get(rel, set())
+            except UnicodeDecodeError:
+                continue
+            if names:
+                reach[rel] = names
+    return reach
 
 
 def select_local(paths):
     """Like `select`, but map changed package modules to the tests that reach them."""
     paths = sorted({p for p in paths if p})
-    modules, reasons, others = set(), [], []
+    modules, others = set(), []
     for path in paths:
         name = path.removeprefix(SRC)
         if path.startswith(SRC) and "/" not in name and name.endswith(".py"):
@@ -342,16 +385,25 @@ def select_local(paths):
         else:
             others.append(path)
     lint_ci, mode, tests, reasons = select(others) if others else (False, "none", [], [])
-    if mode == "full":
+    if mode == "full" or not modules:
         return lint_ci, mode, tests, reasons
     selected = set(tests)
-    for module in sorted(affected_modules(modules)) if modules else []:
-        found = tests_naming(module)
-        if module in modules and not found:
-            return True, "full", [], [*reasons, f"{SRC}{module}.py: no test names it, run all"]
+    tests_reach, files_reach = test_reach(), outside_reach()
+    for module in sorted(modules):
+        affected = affected_modules({module})
+        found = {t for t, names in tests_reach.items() if names & affected}
+        for rel, names in sorted(files_reach.items()):
+            if names & affected:
+                wants_lint_ci, file_mode, file_tests, _ = select([rel])
+                if file_mode == "full":
+                    return True, "full", [], [*reasons, f"{SRC}{module}.py: reached by {rel}"]
+                lint_ci = lint_ci or wants_lint_ci
+                found.update(file_tests)
+        if not found:
+            return True, "full", [], [*reasons, f"{SRC}{module}.py: no test reaches it, run all"]
         selected |= found
-    reasons += [f"{SRC}{m}.py: tests for it and the modules importing it" for m in sorted(modules)]
-    return lint_ci, ("partial" if selected else "none"), sorted(selected), reasons
+        reasons.append(f"{SRC}{module}.py: tests for it and the modules importing it")
+    return lint_ci, "partial", sorted(selected), reasons
 
 
 def git_lines(*args):
