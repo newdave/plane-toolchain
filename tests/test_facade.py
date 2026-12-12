@@ -82,6 +82,7 @@ CASES = [
     ("relation", "add", {"ref": ITEM, "others": [OTHER]}),
     ("relation", "add", {"ref": ITEM, "others": [OTHER], "type": "start_before"}),
     ("relation", "delete", {"ref": ITEM, "others": [OTHER], "destructive": True}),
+    ("comment", "delete", {"ref": ITEM, "comment_id": OTHER, "destructive": True}),
     ("relation", "plan", {"pairs": [{"blocked": "ABC-1", "blocker": "ABC-2"}], "apply": True}),
     ("module", "list", {}),
     ("module", "show", {"module_id": PROJECT}),
@@ -123,6 +124,7 @@ CASES = [
 ]
 BAD = [
     ("relation", "delete", {"ref": ITEM, "others": [OTHER], "destructive": "true"}),
+    ("comment", "delete", {"ref": ITEM, "comment_id": OTHER, "destructive": "true"}),
     ("task", "create", {"name": "X", "priority": "high", "markdown": MARKDOWN, "external_id": "g"}),
     ("task", "update", {"ref": ITEM, "external_source": "github"}),
     ("task", "finish", {"ref": ITEM, "done": "false"}),
@@ -240,9 +242,9 @@ def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
             assert {k: checked[k] for k in ("status", "tools", "actions")} == {
                 "status": "ok",
                 "tools": 10,
-                "actions": 42,
+                "actions": 44,
             }
-            assert len(checked["fallback"]) == 42
+            assert len(checked["fallback"]) == 44
         assert len(opened) == 1
         assert any(c["arguments"].get("description_html") for c in host.calls)
 
@@ -1393,5 +1395,30 @@ def test_relation_delete_without_destructive_is_refused_before_any_hosted_call(t
                     "relation", "delete", {"ref": ITEM, "others": [OTHER], "destructive": False}
                 )
         assert host.calls == []
+
+    asyncio.run(go())
+
+
+def test_comment_delete_without_destructive_is_refused_before_any_hosted_call(tmp_path):
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        async with core:
+            with pytest.raises(Exception, match="Destructive hosted action"):
+                await core.execute("comment", "delete", {"ref": ITEM, "comment_id": OTHER})
+        assert host.calls == []
+
+    asyncio.run(go())
+
+
+def test_comment_delete_removes_one_comment_and_verifies(tmp_path):
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        host.comments = [{"id": OTHER}, {"id": ITEM}]
+        async with core:
+            result = await core.execute(
+                "comment", "delete", {"ref": ITEM, "comment_id": OTHER, "destructive": True}
+            )
+        assert result["status"] == "deleted" and result["comment"] == OTHER
+        assert host.comments == [{"id": ITEM}]
 
     asyncio.run(go())

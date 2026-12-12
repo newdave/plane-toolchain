@@ -1443,3 +1443,72 @@ def test_relation_delete_still_listed_fails_verification(tmp_path):
     code, _, err = run(DELETE, fake, tmp_path)
     assert code == 5
     assert "readback" in err
+
+
+C1 = "00000000-0000-0000-0000-0000000000c1"
+COMMENT_DELETE = ["comment", "delete", OTHER, C1, "--destructive"]
+
+
+def comments(*ids):
+    return {"results": [{"id": i} for i in ids], "next_page_results": False}
+
+
+def comment_delete_call():
+    return (
+        "workitem_comment",
+        {
+            "action": "delete",
+            "project_id": PROJECT,
+            "workitem_id": OTHER,
+            "comment_id": C1,
+        },
+    )
+
+
+def test_comment_delete_removes_and_verifies(tmp_path):
+    fake = Fake([comments(C1, "x"), None, comments()])
+    code, out, _ = run(COMMENT_DELETE, fake, tmp_path)
+    assert code == 0
+    assert [c[1]["action"] for c in fake.calls] == ["list", "delete", "list"]
+    assert fake.calls[1] == comment_delete_call()
+    result = json.loads(out)
+    assert (result["task"], result["comment"], result["status"]) == (OTHER, C1, "deleted")
+    assert "no longer shows" in result["verified"]
+
+
+def test_comment_delete_already_absent_is_unchanged(tmp_path):
+    fake = Fake([comments(), {}])
+    code, out, _ = run(COMMENT_DELETE, fake, tmp_path)
+    assert code == 0
+    assert [c[1]["action"] for c in fake.calls] == ["list", "retrieve"]
+    assert json.loads(out)["status"] == "already absent"
+
+
+def test_comment_delete_refuses_a_comment_of_another_task(tmp_path):
+    fake = Fake([comments(), {"id": C1, "issue": W1}])
+    code, _, err = run(COMMENT_DELETE, fake, tmp_path)
+    assert code == 2
+    assert "another task" in err
+    assert "delete" not in [c[1]["action"] for c in fake.calls]
+
+
+def test_comment_delete_without_destructive_makes_no_request(tmp_path):
+    fake = Fake()
+    code, _, err = run(COMMENT_DELETE[:-1], fake, tmp_path)
+    assert code == 2
+    assert "Destructive hosted action" in err
+    assert fake.entered == 0 and fake.calls == []
+
+
+def test_comment_delete_still_listed_fails_verification(tmp_path):
+    fake = Fake([comments(C1), None, comments(C1)])
+    code, _, err = run(COMMENT_DELETE, fake, tmp_path)
+    assert code == 5
+    assert "readback" in err
+
+
+def test_comment_delete_rejects_a_comment_id_that_is_not_a_uuid(tmp_path):
+    fake = Fake()
+    code, _, _ = run(["comment", "delete", OTHER, "nope", "--destructive"], fake, tmp_path)
+    assert code == 2
+    assert fake.entered == 0

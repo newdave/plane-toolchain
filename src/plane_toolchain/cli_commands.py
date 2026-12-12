@@ -294,6 +294,11 @@ def validate(namespace: argparse.Namespace) -> None:
             task_reference(ref)
         if len({ref.upper() for ref in refs}) != len(refs):
             raise UsageError("Relation tasks must be distinct")
+    if key == ("comment", "delete"):
+        require_destructive(namespace.destructive)
+        task_reference(namespace.ref)
+        if not is_uuid(namespace.comment_id):
+            raise UsageError("Comment must be a UUID")
     if key == ("relation", "delete"):
         require_destructive(namespace.destructive)
         refs = [namespace.ref, *namespace.others]
@@ -1066,6 +1071,49 @@ async def comment_add(call: Call, project: str, namespace: argparse.Namespace) -
     )
 
 
+async def comment_delete(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    from plane_toolchain.connection import ToolError
+
+    require_destructive(getattr(namespace, "destructive", None))
+    if not is_uuid(namespace.comment_id):
+        raise UsageError("Comment must be a UUID")
+    comment_id = canonical(namespace.comment_id)
+    project_id, workitem_id = await resolve_task(
+        call, project, namespace.ref, getattr(namespace, "project", None)
+    )
+    ids = {"project_id": project_id, "workitem_id": workitem_id}
+
+    async def listed() -> set[str]:
+        rows = await reader(call, namespace).comment_list(
+            project_id, workitem_id, per_page=100, cursor=None, complete=True
+        )
+        rows = rows.get("results", []) if isinstance(rows, dict) else rows
+        return {canonical(row["id"]) for row in rows if is_uuid(str(row.get("id")))}
+
+    present_before = comment_id in await listed()
+    if present_before:
+        await call("workitem_comment", {"action": "delete", **ids, "comment_id": comment_id})
+    else:
+        try:
+            found = await call(
+                "workitem_comment", {"action": "retrieve", **ids, "comment_id": comment_id}
+            )
+        except ToolError:
+            found = None
+        owner = found.get("issue") or found.get("workitem") if isinstance(found, dict) else None
+        if owner and canonical(str(owner)) != workitem_id:
+            raise UsageError("The comment belongs to another task")
+    status = deletion_status(
+        present_before, comment_id in await listed() if present_before else False
+    )
+    return {
+        "task": workitem_id,
+        "comment": comment_id,
+        "status": status,
+        "verified": "The follow-up comment read no longer shows this comment",
+    }
+
+
 PAGE_ROW_FIELDS = ("id", "name", "access", "parent_id", "archived_at", "updated_at")
 
 
@@ -1750,6 +1798,7 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("task", "repair"): task_repair,
     ("comment", "list"): comment_list,
     ("comment", "add"): comment_add,
+    ("comment", "delete"): comment_delete,
     ("page", "list"): page_list,
     ("page", "show"): page_show,
     ("page", "create"): page_create,

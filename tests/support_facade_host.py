@@ -137,6 +137,9 @@ class Host:
                 comment = dict(args, id=str(len(self.comments) + 1))
                 self.comments.append(comment)
                 return comment
+            if action == "delete":
+                self.comments = [c for c in self.comments if c["id"] != args["comment_id"]]
+                return None
             return {"results": self.comments, "next_page_results": False}
         if tool == "page":
             if action == "create":
@@ -273,6 +276,7 @@ def create_server(host, *, missing_field=False):
         priority: str | None = None,
         description_html: str | None = None,
         comment_html: str | None = None,
+        comment_id: str | None = None,
         access: int | None = None,
         parent_id: str | None = None,
         parent: str | None = None,
