@@ -1,0 +1,71 @@
+README.md
+  s_64bb360d60bd72::t_644b6462845175 42,47,72
+docs/cli.md
+  s_64bb360d60bd72::t_2b2114f71035eb 108,127
+docs/decisions/0011-progressive-disclosure-of-facade-arguments.md
+  s_64bb360d60bd72::t_351d3b78d53caa 1-22
+docs/facade.md
+  s_64bb360d60bd72::t_9d9f28652b696d 35,66,92,140-143,145
+pyproject.toml
+  s_64bb360d60bd72::t_f0cb4546d47562 19
+scripts/plane_install/constants.py
+  s_64bb360d60bd72::t_4c109976a9b0be 128,165-168
+src/plane_toolchain/facade.py
+  s_64bb360d60bd72::t_83d331c0e57265 17,22-41,80-87,103,106,110-111,114-115,118-119,122-123,126-127,130,133-134,144
+src/plane_toolchain/facade_help.py
+  s_64bb360d60bd72::t_247b0fdd9b8bab 1-219
+src/plane_toolchain/lean_reads.py
+  s_64bb360d60bd72::t_9d842d284f682a 204
+src/plane_toolchain/markdown.py
+  s_64bb360d60bd72::t_5b8a9bfd40300b 27-28,113-118,338-343,346-349,357-359
+src/plane_toolchain/measure.py
+  s_64bb360d60bd72::t_e832faeb585b11 305
+src/plane_toolchain/measure_scenarios.py
+  s_64bb360d60bd72::t_4cebb25027df36 397
+src/plane_toolchain/verbs.py
+  s_64bb360d60bd72::t_a8216161b2518a 271,304-313,315-317,320,322-329,343-344,548-549,751,861,871
+src/plane_toolchain/write_commands.py
+  s_64bb360d60bd72::t_a9460eabff0c52 415,424,426,470
+templates/project/skills/plane-tasks/SKILL.md
+  s_64bb360d60bd72::t_2d9eeee6ead0f6 13
+templates/project/skills/plane-tasks/verbs.md
+  s_64bb360d60bd72::t_c788abfed7b429 2,17-18
+tests/fixtures/plane-tasks-SKILL.md.v17
+  s_64bb360d60bd72::t_b4edaa327e4d70 1-28
+tests/fixtures/plane-tasks-skill-releases.json
+  s_64bb360d60bd72::t_aa7b076e0e9208 123-129
+tests/test_facade.py
+  s_64bb360d60bd72::t_940f8b6712bd03 23,76-77,136,694,1136-1137,1664-1719
+tests/test_facade_help.py
+  s_64bb360d60bd72::t_14c9830fa97d6b 1-75
+tests/test_lean_reads.py
+  s_64bb360d60bd72::t_c5adf0de96b6a2 84
+tests/test_markdown_single_parse.py
+  s_64bb360d60bd72::t_33812ccde90a27 17,20,25
+tests/test_markdown_writes.py
+  s_64bb360d60bd72::t_0d569d1593a63c 21-23,152-211
+tests/test_measure.py
+  s_64bb360d60bd72::t_f8e94ea9b78058 233
+tests/test_project_install.py
+  s_64bb360d60bd72::t_d7c90ae4b1940a 737
+tests/test_write_commands.py
+  s_64bb360d60bd72::t_2633ae1e7f12f1 372,377
+uv.lock
+  s_64bb360d60bd72::t_bedb1ea50f2ae7 434-442,543,562
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "270fa92581647647d76d7a85e942508c25416ce7",
+  "prompts": {},
+  "sessions": {
+    "s_64bb360d60bd72": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03dae942-b477-4221-aca4-f1eb8be801cb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
