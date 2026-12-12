@@ -3,7 +3,8 @@ import asyncio
 import pytest
 
 from plane_toolchain.cli_commands import UsageError
-from plane_toolchain.lean_reads import ReadSession
+from plane_toolchain.connection import ToolError
+from plane_toolchain.lean_reads import MAX_SHOW_REFS, ReadSession
 from plane_toolchain.markdown import to_markdown
 
 PROJECT = "00000000-0000-0000-0000-000000000001"
@@ -313,3 +314,68 @@ def test_items_with_only_a_mention_are_kept():
 
     html = '<ul><li><p><mention-component id="x"></mention-component></p></li></ul>'
     assert "mention-component" in clean(html)
+
+
+class Mixed:
+    """Answers each identifier from a table and refuses the ones it does not know."""
+
+    def __init__(self, rows):
+        self.rows = rows
+        self.calls = []
+
+    async def __call__(self, name, arguments):
+        self.calls.append((name, arguments))
+        row = self.rows.get(arguments["workitem_identifier"])
+        if row is None:
+            raise ToolError("Work item not found")
+        return row
+
+
+def test_show_list_returns_one_entry_per_reference_and_isolates_failures():
+    call = Mixed(
+        {
+            "PTC-1": {"project": PROJECT, "id": "a", "name": "One", "priority": "high"},
+            "PTC-3": {"project": PROJECT, "id": "c", "name": "Three", "priority": "low"},
+        }
+    )
+    refs = ["PTC-1", "PTC-2", "bad ref!", "PTC-3"]
+    result = asyncio.run(ReadSession(call).task_show(PROJECT, refs))
+    assert [entry["ref"] for entry in result["tasks"]] == refs
+    assert result["tasks"][0]["name"] == "One"
+    assert result["tasks"][1] == {"ref": "PTC-2", "error": "Work item not found"}
+    assert "error" in result["tasks"][2] and "name" not in result["tasks"][2]
+    assert result["tasks"][3]["name"] == "Three"
+    assert len(call.calls) == 3
+
+
+def test_show_list_applies_fields_and_section_to_every_task():
+    call = Mixed({f"PTC-{n}": {"project": PROJECT, "name": f"T{n}"} for n in (1, 2)})
+    asyncio.run(ReadSession(call).task_show(PROJECT, ["PTC-1", "PTC-2"], fields="name"))
+    assert [c[1]["fields"] for c in call.calls] == ["name,project"] * 2
+    html = "<h2>Acceptance</h2><ul><li>Works</li></ul><h2>Notes</h2><p>x</p>"
+    call = Mixed({f"PTC-{n}": {"project": PROJECT, "description_html": html} for n in (1, 2)})
+    result = asyncio.run(
+        ReadSession(call).task_show(PROJECT, ["PTC-1", "PTC-2"], section="Acceptance")
+    )
+    assert [c[1]["fields"] for c in call.calls] == ["description_html,project"] * 2
+    assert [t["description"] for t in result["tasks"]] == ["## Acceptance\n\n* Works"] * 2
+
+
+def test_show_list_length_limit_and_empty_list():
+    async def call(tool, arguments):
+        raise AssertionError("no call expected")
+
+    refs = [f"PTC-{n}" for n in range(1, MAX_SHOW_REFS + 2)]
+    with pytest.raises(UsageError, match="at most 10"):
+        asyncio.run(ReadSession(call).task_show(PROJECT, refs))
+    with pytest.raises(UsageError, match="at least one"):
+        asyncio.run(ReadSession(call).task_show(PROJECT, []))
+    with pytest.raises(UsageError, match="cannot be combined"):
+        asyncio.run(ReadSession(call).task_show(PROJECT, ["PTC-1"], fields="id", section="X"))
+
+
+def test_show_list_at_the_limit_is_accepted():
+    call = Mixed({f"PTC-{n}": {"project": PROJECT, "name": "x"} for n in range(1, 11)})
+    refs = [f"PTC-{n}" for n in range(1, MAX_SHOW_REFS + 1)]
+    result = asyncio.run(ReadSession(call).task_show(PROJECT, refs))
+    assert len(result["tasks"]) == 10

@@ -3,7 +3,7 @@
 from typing import Any
 
 from plane_toolchain.cli_commands import Call, UsageError, task_reference, trim_pql_error
-from plane_toolchain.connection import paginated
+from plane_toolchain.connection import ToolError, paginated
 from plane_toolchain.ids import canonical, is_uuid
 from plane_toolchain.markdown import to_markdown
 from plane_toolchain.names import NameResolver
@@ -11,6 +11,7 @@ from plane_toolchain.names import NameResolver
 DEFAULT_FIELDS = "name,state,priority"
 SHOW_FIELDS = "id,name,state,priority"
 MAX_PAGE_SIZE = 100
+MAX_SHOW_REFS = 10
 
 
 def hosted_fields(fields: str) -> str:
@@ -66,11 +67,13 @@ class ReadSession:
         return result
 
     async def task_show(
-        self, project: str, ref: str, *, fields=None, section=None, explicit=None
+        self, project: str, ref: str | list[str], *, fields=None, section=None, explicit=None
     ) -> dict:
-        task_reference(ref)
         if section and fields is not None:
             raise UsageError("--fields cannot be combined with --section")
+        if isinstance(ref, list):
+            return await self._task_show_many(project, ref, fields, section, explicit)
+        task_reference(ref)
         fields = "description_html" if section else hosted_fields(fields or SHOW_FIELDS)
         arguments = {"fields": fields}
         expand = ",".join(f for f in ("state", "labels", "assignees") if f in fields.split(","))
@@ -93,6 +96,26 @@ class ReadSession:
         ):
             raise UsageError("Task is not in the --project given")
         return await self._task(actual, row, fields, section)
+
+    async def _task_show_many(self, project, refs, fields, section, explicit) -> dict:
+        """Read each reference in turn so every request passes through the shared rate budget.
+
+        A reference that is malformed or cannot be read becomes an error entry and never
+        stops the others."""
+        if not refs:
+            raise UsageError("ref must contain at least one task")
+        if len(refs) > MAX_SHOW_REFS:
+            raise UsageError(f"task show reads at most {MAX_SHOW_REFS} tasks in one call")
+        tasks = []
+        for ref in refs:
+            try:
+                task = await self.task_show(
+                    project, ref, fields=fields, section=section, explicit=explicit
+                )
+                tasks.append({"ref": ref, **task})
+            except (UsageError, ToolError) as error:
+                tasks.append({"ref": ref, "error": str(error)})
+        return {"tasks": tasks}
 
     async def _list(self, tool, arguments, complete):
         if arguments["per_page"] < 1:
