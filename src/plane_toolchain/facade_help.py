@@ -57,10 +57,13 @@ HELP = {
         "show(ref, fields?, section?). ref may be a list of up to 10 refs, which returns "
         '{"tasks":[{"ref",...fields or "error"}]}. fields may name description for the Markdown '
         "body; section returns one section of it."
+        " fields is a comma-separated string or a list of strings."
     ),
     ("task", "list"): (
         "list(fields?, pql?, per_page?, cursor?, complete?). Without complete true the result "
-        "is one page with its cursor."
+        "is one page: results, total_count, and next_cursor only when another page exists; with "
+        "complete true it is a plain list of rows."
+        " fields is a comma-separated string or a list of strings."
     ),
     ("task", "count"): "count(pql?, group_by?).",
     ("task", "search"): "search(query) finds task names in the project.",
@@ -101,7 +104,9 @@ HELP = {
     ("task", "unblock"): "unblock(ref, comment?, if_unchanged_since?)." + COMMENT + LIFECYCLE,
     ("task", "finish"): (
         "finish(ref, done?, release?, comment?, if_unchanged_since?) links the next release's "
-        "task, which it never starts." + COMMENT + LIFECYCLE
+        "task, which it never starts. done is true or false, as a boolean or a string."
+        + COMMENT
+        + LIFECYCLE
     ),
     ("task", "state_create"): "state_create(name, color, group, description?)." + CONFIG,
     ("task", "state_update"): (
@@ -128,7 +133,12 @@ HELP = {
     ("page", "archive"): "archive(page_id, destructive true)." + ON_REQUEST,
     ("page", "delete"): "delete(page_id, destructive true)." + ON_REQUEST,
     ("page", "unlink"): "unlink(page_id, task, destructive true)." + ON_REQUEST,
-    ("comment", "list"): "list(ref, per_page?, cursor?, complete?).",
+    ("comment", "list"): (
+        "list(ref, per_page?, cursor?, complete?). Each row has id, comment (Markdown), created_at and "
+        "author, where author is the commenter's display name. Without complete true the result is "
+        "results, total_count, and next_cursor only when another page exists; with complete true it "
+        "is a plain list of rows."
+    ),
     ("comment", "add"): "add(ref, body).",
     ("comment", "delete"): "delete(ref, comment_id, destructive true)." + ON_REQUEST,
     ("relation", "list"): "list(ref).",
@@ -140,7 +150,11 @@ HELP = {
     ),
     ("module", "list"): "list().",
     ("module", "show"): "show(module_id).",
-    ("module", "tasks"): "tasks(module_id, fields?, per_page?, cursor?, complete?).",
+    ("module", "tasks"): (
+        "tasks(module_id, fields?, per_page?, cursor?, complete?). fields is a comma-separated "
+        "string or a list of strings. Without complete true the result is results, total_count, and "
+        "next_cursor only when another page exists; with complete true it is a plain list of rows."
+    ),
     ("module", "create"): (
         "create(name, description?, status?, start_date?, target_date?, lead?, members?)."
     ),
@@ -154,7 +168,9 @@ HELP = {
     ("module", "delete"): "delete(module_id, destructive true)." + ON_REQUEST,
     ("intake", "list"): (
         "list(status?, per_page?, cursor?, complete?) gives lean rows with status words. status "
-        "is pending, declined, snoozed, accepted or duplicate."
+        "is pending, declined, snoozed, accepted or duplicate. Without complete true the result is "
+        "results, total_count, and next_cursor only when another page exists; with complete true it "
+        "is a plain list of rows."
     ),
     ("intake", "show"): "show(ref) gives the Markdown body.",
     ("intake", "add"): (

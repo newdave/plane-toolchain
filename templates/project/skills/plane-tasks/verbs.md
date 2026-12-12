@@ -4,7 +4,7 @@
 ## Tools
 - `task`: show, list, count, search, projects, states, labels, members, me, create, update, repair, archive, delete, start, pause, block, unblock, finish (archive and delete need `destructive` true, only when the owner asks; archive suits a completed or cancelled task and is the less destructive choice; start, unblock and finish take an optional Markdown `comment`), and the owner-gated state_create, state_update, state_delete, label_create, label_update and label_delete.
 - `page`: list, show, create, patch, link, attached, archive, delete, unlink.
-- `comment`: list, add, delete (needs `destructive` true, only when the owner asks).
+- `comment`: list (each row has only `id`, the Markdown `comment`, `created_at` and the author's display name in `author`), add, delete (needs `destructive` true, only when the owner asks).
 - `relation`: list, add, plan, delete (needs `destructive` true, only when the owner asks).
 - `module`: list, show, tasks, create, update, add, remove, archive, delete (the last two need `destructive` true, only when the owner asks).
 - `intake`: list, show, add, and the owner-gated accept, decline, snooze, duplicate and delete (delete also needs `destructive` true, only when the owner asks). Read `intake.md` first.
@@ -13,7 +13,8 @@
 ## Reads
 - Refs take a UUID or an identifier such as `ABC-12`. An optional `project` UUID selects another project; otherwise the configured project is used.
 - `task show` takes one `ref` or a list of up to 10 refs, so read several tasks in one call instead of one call each. A list returns `{"tasks": [...]}` with one entry per ref in order: the task fields plus `ref`, or `{"ref", "error"}` for a ref that is malformed or not found, which does not fail the others. `fields` and `section` apply to every task.
-- Pass sparse `fields`. `task show` and `task list` return the Markdown body in `description` when `fields` names `description`, and `task show` with `section` returns one heading and its contents.
+- `task list`, `module tasks`, `comment list` and `intake list` return `results`, `total_count` and, only when another page exists, `next_cursor`; pass it as `cursor` for the next page, or use `complete` to get every row as a plain list.
+- Pass sparse `fields`, either as a comma-separated string such as `name,priority` or as a list of strings. `task finish` takes `done` as `true` or `false`, a JSON boolean or the string. `task show` and `task list` return the Markdown body in `description` when `fields` names `description`, and `task show` with `section` returns one heading and its contents.
 - A Page's Markdown is `body` in every page verb: `page create` and `page patch` take `body`, and `page show` returns it.
 - Use `task count` with PQL, such as `stateGroup IN openStates()`, instead of listing and filtering locally. Lists keep pagination unless `complete` is true.
 - `task search` finds tasks in the project by name. It returns only the first few matches and has no cursor.
