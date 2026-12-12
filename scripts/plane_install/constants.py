@@ -86,6 +86,12 @@ KNOWN_SKILL_SECTION_SHA256["lifecycle.md"] |= {
     "0f20b017f7a1d7338923b99438253beb5891d0e8b5bf5dc672048b1517e84106",
     "afd6793580eb89c1c20ea14dcaf3a05006adc160ca80ef24cf22c1d93d71b733",
 }
+# verbs.md released in v0.22.0, before task create set state, labels, assignees and start
+# (PTC-360), LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
+    "6caeaba5cfcdd39186d01d9e39fcaaa7ed30df3132bf16beaea76b337b387a2d",
+    "7738b4fb0a32598d4e89816d4e05cee08f3e4b885702f0c159f7efd3d43d6183",
+}
 
 # Earlier plane-tasks-selfhosted skill versions, recognised like the list below, with the fixtures
 # tests/fixtures/plane-tasks-selfhosted-SKILL.md.v<N> and the manifest
