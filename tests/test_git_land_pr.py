@@ -24,7 +24,15 @@ case "$1 $2" in
         esac ;;
     "run list") echo 123 ;;
     "run watch") exit "${CI_EXIT:-0}" ;;
-    "pr merge") exit 0 ;;
+    "pr merge")
+        [ -z "${FAIL_MERGE:-}" ] || exit 1
+        # With MOVE_MAIN set, the first merge finds main moved on, as when another PR lands.
+        if [ -n "${MOVE_MAIN:-}" ] && [ ! -e "$GH_LOG.moved" ]; then
+            touch "$GH_LOG.moved"
+            git --git-dir="$ORIGIN" update-ref refs/heads/main "$MOVE_MAIN"
+            exit 1
+        fi
+        exit 0 ;;
     *) echo "unexpected gh call: $*" >&2; exit 99 ;;
 esac
 """
@@ -134,3 +142,25 @@ def test_rejects_an_unknown_flag(repo):
     result = land(repo, "--bogus")
     assert result.returncode == 64
     assert "unknown flag --bogus" in result.stderr
+
+
+def test_main_moving_during_ci_is_merged_in_and_retried(repo):
+    git(repo["main"], "switch", "-q", "-c", "later")
+    commit(repo["main"], "later", "landed meanwhile\n")
+    git(repo["main"], "push", "-q", "origin", "later")
+    later = git(repo["main"], "rev-parse", "HEAD")
+    git(repo["main"], "switch", "-q", "main")
+    result = land(repo, MOVE_MAIN=later)
+    assert result.returncode == 0, result.stderr
+    merges = [c for c in gh_calls(repo) if c.startswith("pr merge")]
+    assert len(merges) == 2
+    retried = merges[1].rsplit(" ", 1)[1]
+    assert later in git(repo["origin"], "log", "-1", "--format=%P", retried).split()
+    assert "attempt 2 of 3" in result.stderr
+
+
+def test_a_refused_merge_with_main_unchanged_stops(repo):
+    result = land(repo, FAIL_MERGE="1")
+    assert result.returncode != 0
+    assert "refused to merge" in result.stderr
+    assert repo["worktree"].exists()
