@@ -112,6 +112,41 @@ Before any write, the verbs read the project's current states and labels and ref
 
 The four verbs are actions on the `task` tool, not new tools. The compact `tools/list` response, measured with `measure.facade_listing` and `result_bytes`, was 5,427 bytes for seven tools before these verbs. Adding the four actions to the `task` description made it 5,838 bytes, which is 411 bytes more. A single new `config` tool would have made it 6,105 bytes (678 more), and separate `state` and `label` tools about 6,441 bytes (about 1,014 more). We kept the actions on `task`, which is the smallest of the three and keeps the existing `task states` and `task labels` reads beside the writes.
 
+### Write verification
+
+An agent never reads a task, Page, comment, relation, module, state, label or Intake item again after a facade write. The facade performs the check itself, following decision [0007](decisions/0007-local-mcp-facade.md) and decision [0009](decisions/0009-settle-uncertain-writes-by-reading-back.md). When the hosted create or update response returns the stored object and that object carries every value that was sent, the response is the verification and the facade makes no further read. When the hosted call returns nothing, returns an object that omits a sent field or holds null for it, or fails with an uncertain outcome, the facade makes one read limited to the changed fields and compares the stored values with the values it sent. Bodies are compared as parsed elements and text, never as bytes, because Plane rewrites HTML when it saves. A write that the stored state does not confirm is reported as a read-back error and is never reported as a success. Each write returns only the object's identity and the fields it confirmed, so a response is both the proof and a lean result.
+
+The table lists every facade write and how its response is verified. "Response" means the hosted response is the proof when it holds every sent value, and one sparse read decides when it does not. "Read" means the hosted action returns nothing useful, so the facade always makes one read after it. "Absence" means a delete or archive that is confirmed by a follow-up read or listing that no longer shows the object, or shows it archived.
+
+| Verb | Verification | What the result returns |
+| --- | --- | --- |
+| `task create` | Response, then one read each for label, assignee, module, relation and start steps, which return nothing | Identity and the stored fields |
+| `task update` with fields | Response, else one sparse read of the written fields | Identity and the written fields |
+| `task update` with a parent | Response, else one read of the parent | Identity and the parent |
+| `task update` with labels or assignees | Read, because `manage_label` and `manage_assignee` return nothing | Identity and the stored set |
+| `task update` combining changes | Response when only fields and parent changed, otherwise one read of all written fields | Identity and the written fields |
+| `task update` with a section | Response, compared as parsed elements and text | Identity and the section check |
+| `task start`, `pause`, `block`, `unblock`, `finish` | Response, else one sparse read of the written fields; the label write is read | The stored fields it confirmed |
+| `task repair` | Response compared as parsed elements | Identity and what was repaired |
+| `task state_create`, `state_update`, `label_create`, `label_update` | Response, else one retrieve | The stored configuration fields |
+| `task archive`, `task delete`, `state_delete`, `label_delete` | Absence, from the archived listing or a follow-up read | Status and what the read showed |
+| `comment add` | Response | Comment identity and creation time |
+| `comment delete` | Absence, from the comment list | Status and what the read showed |
+| `relation add`, `relation plan` | Read of the relation list, because relation creation returns nothing | The stored relations |
+| `relation delete` | Absence, from the relation list | Status per relation |
+| `page create` | Response, compared as parsed elements and text | Page identity, name and access |
+| `page patch` | Response, compared as parsed elements and text across the whole Page | Page identity and byte sizes |
+| `page link`, `page unlink` | Read of the task's attached Pages | Page identity and whether it changed |
+| `page archive`, `page delete` | Absence or `archived_at`, from a follow-up Page read | Status and what the read showed |
+| `module create`, `module update` | Response, else one retrieve | The stored module fields |
+| `module add`, `module remove` | Read of the module's work items, because `manage_workitems` returns nothing | Module and the changed tasks |
+| `module archive`, `module delete` | Absence or `archived_at`, from the archived and open lists | Status and what the read showed |
+| `intake add` | Response, else one retrieve | The stored item |
+| `intake accept`, `decline`, `snooze`, `duplicate` | Response, else one retrieve | The stored item |
+| `intake delete` | Absence, from a follow-up read | Status and what the read showed |
+
+`raw` applies the same rule to the writes that have a hosted retrieve counterpart: `workitem` `update`, `module` `create` and `update`, and `cycle` `create` and `update`. The facade checks the response against the values in the request, makes one retrieve limited to the sent fields when the response does not prove them (a create is looked up by the id it returned), and returns the object's identity and the confirmed fields. A create whose response has no id, and a stored value that differs from the request, are read-back errors. `full` set to true still verifies the write and returns the hosted answer unchanged. Every other `raw` write stays unverified, because the facade has no retrieve counterpart for it, and its hosted answer is returned as the hosted tool gave it. This includes the `manage_label`, `manage_assignee` and `manage_workitems` actions, `page` `update` (whose result is a length and a digest of the stored body, not a comparison with the request), and every action of a hosted tool that the facade has no retrieve counterpart for, such as the `project`, `workitem_link`, `worklog` and cycle membership tools. Prefer a verb where one exists, because a verb always verifies.
+
 ### Markdown at the boundary
 
 The facade never shows an agent HTML. The hosted Plane server stores and returns every body as HTML, so the facade converts at its edge in both directions, and the rule includes `raw`. Bodies are Markdown both ways.

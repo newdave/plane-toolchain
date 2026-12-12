@@ -33,7 +33,7 @@
 
 ## Fewer turns
 - Send independent calls together in one turn. Reads and writes that do not depend on each other, such as showing several tasks or creating unrelated tasks, belong in the same turn, because every extra turn re-sends the whole conversation. Send a call on its own only when it needs the result of an earlier one.
-- Some results are themselves the verification, so do not read the task again after them. A `task create` or `task update` result shows the stored values, and a lifecycle result (`task start`, `pause`, `block`, `unblock` and `finish`) shows the stored fields it confirmed. Read again only after a write that returned nothing, failed, or reported an unknown outcome.
+- Never read back after a facade write. The facade verifies every write itself and returns the identity and the stored values it confirmed, or fails with a read-back error. A `task create`, `task update`, `comment add`, `page create`, `page patch`, `module` and `intake` result is the verification, and so is a lifecycle result (`task start`, `pause`, `block`, `unblock` and `finish`). Do not call `task show` or any other read to check them. Read again only after a write that failed or reported an unknown outcome.
 - Use one combined call where one is enough: `task create` with `state`, `labels`, `assignees` or `start`; a single `task update` for all field, label, assignee and parent changes; `page create` with `task`; `task show` with a list of up to 10 refs; and `task start`, `unblock` or `finish` with `comment`, and `finish` with `release`.
 
 ## The owner's switch
@@ -44,3 +44,4 @@
 - It refuses an action that a verb covers and names the verb to use, including state, label and Intake writes.
 - It refuses a call that would remove, hide, detach or replace stored data, or clear a field with `null`, unless `destructive` is true. Pass `destructive` only when the owner asked for that exact change. To add one label or assignee, use an additive action such as `manage_label` instead of sending the whole set.
 - Write Markdown in `*_html` arguments; results return those fields as Markdown, such as `description` and `comment`. `full` set to true returns the untrimmed hosted result.
+- `raw` verifies `workitem` `update`, `module` `create` and `update`, and `cycle` `create` and `update` like a verb: the result holds the identity and the confirmed fields, and a value the read does not confirm is an error. Every other `raw` write is unverified and returns the hosted answer, so read the result before relying on it.
