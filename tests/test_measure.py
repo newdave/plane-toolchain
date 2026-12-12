@@ -230,7 +230,7 @@ def test_baseline_scenarios_count_payloads_without_sending_writes():
     assert indexed["hosted tool schemas"]["wide_bytes"] == measure.result_bytes(
         {"tools": [{"name": "workitem", "inputSchema": {"type": "object"}}]}
     )
-    shown = {"name": None, "description": "## Context\n\nbody"}
+    shown = {"name": None, "body": "## Context\n\nbody"}
     assert indexed["Page read"]["lean_bytes"] == measure.result_bytes(shown)
     assert indexed["Page section update request"]["wide_bytes"] > 100
     assert indexed["task create request"]["wide_bytes"] > 100

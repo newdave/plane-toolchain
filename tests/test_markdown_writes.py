@@ -18,6 +18,9 @@ from plane_toolchain.markdown import (
         "`x < y`",
         "```\nx < y\n```",
         "**bold**",
+        "*italic*",
+        "***bold italic***",
+        "Mixed **bold** and *italic* text",
         "[link](https://example.com)",
         "| A |\n| --- |\n| B |",
     ],
@@ -30,7 +33,6 @@ def test_subset_round_trip(sample):
     ("sample", "construct"),
     [
         ("> quote", "blockquote"),
-        ("*emphasis*", "em"),
         ("![alt](https://example.com/a.png)", "img"),
         ("---", "hr"),
     ],
@@ -147,3 +149,63 @@ def test_structure_detects_meaningful_span_changes():
     assert structure(EDITOR_TABLE) != structure(
         EDITOR_TABLE.replace('colspan="1"', 'colspan="2"', 1)
     )
+
+
+@pytest.mark.parametrize(
+    ("sample", "anchor"),
+    [
+        ("See https://example.com/a_b now", '<a href="https://example.com/a_b">'),
+        ("- item https://example.com/y", '<a href="https://example.com/y">'),
+        ("| A |\n| --- |\n| https://example.com |", '<a href="https://example.com">'),
+        ("Mail mailto:a@example.com", '<a href="mailto:a@example.com">'),
+    ],
+)
+def test_bare_url_becomes_link(sample, anchor):
+    assert anchor in to_html(sample)
+
+
+@pytest.mark.parametrize(
+    "sample", ["Use `https://example.com` here", "```\nhttps://example.com\n```"]
+)
+def test_url_in_code_stays_text(sample):
+    assert "<a " not in to_html(sample)
+
+
+EDITOR_LINK = 'target="_blank" rel="noopener noreferrer nofollow" class="underline"'
+
+
+@pytest.mark.parametrize(
+    ("sample", "stored"),
+    [
+        (
+            "**[b](https://x.com)**",
+            f'<p><strong><a {EDITOR_LINK} href="https://x.com">b</a></strong></p>',
+        ),
+        ("*[i](https://x.com)*", f'<p><a {EDITOR_LINK} href="https://x.com"><em>i</em></a></p>'),
+        (
+            "[**b**](https://x.com)",
+            f'<p><a {EDITOR_LINK} href="https://x.com"><strong>b</strong></a></p>',
+        ),
+    ],
+)
+def test_structure_accepts_editor_link_inside_marks(sample, stored):
+    assert structure(to_html(sample)) == structure(stored)
+
+
+def test_structure_sees_changed_link_inside_marks():
+    assert structure(to_html("**[b](https://x.com)**")) != structure(
+        to_html("**[b](https://y.com)**")
+    )
+
+
+def test_italic_reads_back_as_markdown():
+    assert to_markdown("<p><em>a</em> and <i>b</i> and <strong>c</strong></p>") == (
+        "*a* and *b* and **c**"
+    )
+
+
+@pytest.mark.parametrize(
+    "sample", ["Update README.md and plane.sh", "www.example.com", "git@github.com:org/repo"]
+)
+def test_text_without_scheme_stays_text(sample):
+    assert "<a " not in to_html(sample)
