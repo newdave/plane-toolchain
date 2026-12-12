@@ -274,6 +274,7 @@ def toolchain_checkout(where):
     launcher = where / "templates/project/plane.sh"
     launcher.parent.mkdir(parents=True)
     launcher.write_text((ROOT / "templates/project/plane.sh").read_text())
+    shutil.copytree(ROOT / "templates/project/lib", launcher.parent / "lib")
     session = where / "src/plane_toolchain/session.py"
     session.parent.mkdir(parents=True)
     session.write_text("print('enabled')\n")

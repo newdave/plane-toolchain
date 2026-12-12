@@ -31,7 +31,7 @@ env = { VIRTUAL_ENV = false }
 run = [
   "actionlint .github/workflows/*.yml examples/github/*.yml",
   "zizmor --offline .github/workflows .github/actions examples/github/*.yml",
-  "shellcheck templates/project/*.sh scripts/git-land-pr.sh",
+  "shellcheck templates/project/*.sh templates/project/lib/*.sh scripts/git-land-pr.sh",
 ]
 [tasks.test]
 run = "uv run --locked pytest -q --cov --cov-report=term:skip-covered"

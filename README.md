@@ -33,6 +33,8 @@ You’ll need Python 3.12 or later, [uv](https://docs.astral.sh/uv/), a Plane Cl
 
 4. Ask the client to use the project’s `plane` MCP server to show the name and priority of an existing task. In an empty project, ask it to list the first page of tasks. A successful response confirms that the client can reach Plane. [Example MCP call](docs/facade.md)
 
+The installer puts the launcher `.plane/plane.sh` and its four helper files in `.plane/lib/` into your project. Commit them together, because the launcher stops with a clear message if a helper is missing, and run `update` to restore one.
+
 Already connected? See how to [upgrade an existing install](docs/project-install.md#updating-an-existing-installation) or [migrate from hosted OAuth](docs/project-install.md#migrating-from-the-hosted-oauth-install). For [self-hosted Plane](docs/project-install.md#selecting-self-hosted-plane) or standalone stdio, use the corresponding release archive and its `INSTALL.md`.
 
 ## Measured impact
@@ -67,6 +69,7 @@ The facade completed the scenarios in 22 agent-facing calls, compared with 28 fo
 - See how agents select, verify, and complete work. [Agent workflow](docs/agent-workflow.md)
 - Read the design rationale for the facade and its write checks. [Architecture decision](docs/decisions/0007-local-mcp-facade.md)
 - Read which writes are settled automatically after an uncertain outcome. [Decision 0009](docs/decisions/0009-settle-uncertain-writes-by-reading-back.md)
+- Read how the installed `.plane/plane.sh` launcher is split into a short dispatcher and four sourced helpers in `.plane/lib/`, and what may go into each. [Decision 0010](docs/decisions/0010-launcher-is-a-dispatcher-with-sourced-helpers.md)
 
 ## Contributing
 
