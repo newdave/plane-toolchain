@@ -577,3 +577,16 @@ def test_state_without_a_cached_name_falls_back_to_its_id():
 )
 def test_summary_keeps_the_cli_line(result, line):
     assert lifecycle.summary(result) == line
+
+
+def test_lower_case_identifier_is_echoed_as_given_for_the_cli_line():
+    host = Hosted()
+    result = run(lifecycle.LifecycleSession(host.call).start(PROJECT, "ptc-7", explicit=PROJECT))
+    assert result["task"] == "ptc-7"
+    assert lifecycle.summary(result) == "ptc-7 started, start_date 2026-12-05"
+
+
+def test_unchanged_start_trims_a_stored_timestamp_to_its_date():
+    host = Hosted(state="active", start_date="2026-01-01T00:00:00Z")
+    result = run(lifecycle.LifecycleSession(host.call).start(PROJECT, TASK))
+    assert result["outcome"] == "unchanged" and result["start_date"] == "2026-01-01"

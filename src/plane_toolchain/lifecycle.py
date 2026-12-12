@@ -73,8 +73,7 @@ class LifecycleSession:
     @staticmethod
     def result(ref, ids, outcome, **fields):
         """The stored fields a lifecycle verb verified, ready for the facade to return."""
-        task = ref if is_uuid(ref) else ref.upper()
-        return {"task": task, "id": ids["workitem_id"], "outcome": outcome, **fields}
+        return {"task": ref, "id": ids["workitem_id"], "outcome": outcome, **fields}
 
     async def current(self, project, ref, if_unchanged_since=None, explicit=None):
         task_reference(ref)
@@ -193,7 +192,7 @@ class LifecycleSession:
             changes["start_date"] = day
         fields = {
             "state": self.state_view(ids["project_id"], state),
-            "start_date": changes.get("start_date", item.get("start_date")),
+            "start_date": str(changes.get("start_date") or item.get("start_date"))[:10],
         }
         if not changes:
             return self.result(ref, ids, "unchanged", **fields)

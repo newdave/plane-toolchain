@@ -61,7 +61,7 @@ The `intake` tool is a separate tool and not a set of actions on `task`. The com
 
 Lifecycle verbs accept `if_unchanged_since` to detect a changed task snapshot. `pause` needs `done`, `remaining` and `next_step` strings. `block` needs a `question` and an `options` list. `keep_active`, `finish`'s `done`, and relation plan `apply` take JSON booleans. The core validates JSON types before a write.
 
-Each lifecycle verb returns the fields it has confirmed in Plane, so the result is itself the verification and no read is needed afterwards. Every result has `task` (the reference as given, with an identifier in upper case), `id` (the task's UUID) and `outcome`, which is `started`, `paused`, `blocked`, `unblocked` or `finished`, or `unchanged` when the task already matched and nothing was written. The other fields depend on the verb, and an unchanged result reports the same fields with their current values. A state is given as its `name` and `group`, or as its `id` in the rare case that the name is not known to the session.
+Each lifecycle verb returns the fields it has confirmed in Plane, so the result is itself the verification and no read is needed afterwards. Every result has `task` (the reference exactly as given), `id` (the task's UUID) and `outcome`, which is `started`, `paused`, `blocked`, `unblocked` or `finished`, or `unchanged` when the task already matched and nothing was written. The other fields depend on the verb, and an unchanged result reports the same fields with their current values. A state is given as its `name` and `group`, or as its `id` in the rare case that the name is not known to the session.
 
 | Verb | Fields |
 |---|---|
@@ -69,7 +69,7 @@ Each lifecycle verb returns the fields it has confirmed in Plane, so the result 
 | `pause` | `state`, and `comment_posted`, which is false when the same progress comment was already there |
 | `block` | `awaiting_decision` (always true), `comment_posted`, and `state` unless `keep_active` is true |
 | `unblock` | `awaiting_decision` (always false) |
-| `finish` | `target_date`, `previous_target_date` when the task had a different target date before, and `state` when `done` is true |
+| `finish` | `target_date`, `previous_target_date` when the task already had a target date, and `state` when `done` is true |
 
 Building these results makes no extra request to Plane: the values come from the reads and writes the verb already makes, and state names come from the session's cached state list.
 
