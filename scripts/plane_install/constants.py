@@ -97,6 +97,10 @@ KNOWN_SELFHOSTED_SKILL_SHA256 = {
     "fd11c8f3f51639082d7f8abd05f7ab92e3bb7903b8be0f4322567634343641a6",
     # Self-hosted skill released in v0.6.0, CRLF.
     "84fa57a15d523711b1af0234f593d00f0a526650308ec22d8ae1437aef9a23fe",
+    # Self-hosted skill released in v0.7.0 to v0.21.1, before merged work went to Done, LF.
+    "046a9a9c79e51d1ce4110e072cba67d519ceb5047ea93a559226fd0b4992d315",
+    # Self-hosted skill released in v0.7.0 to v0.21.1, CRLF.
+    "999b282c14b9cfbae905507565eaaf23374eb59edbbdad9190de46a40b9800be",
 }
 
 KNOWN_SKILL_SHA256 = {
