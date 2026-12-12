@@ -18,6 +18,7 @@ from .constants import (
     KNOWN_SKILL_SECTION_SHA256,
     KNOWN_SKILL_SHA256,
     LEGACY_BLOCK,
+    MERGE_NOT_DONE_BLOCK,
     LEGACY_CODEX_BLOCK,
     MARKER,
     MCP_ENTRY,
@@ -178,7 +179,7 @@ def strip(text, block, created):
 
 
 def remove_block(text, created):
-    for block in (BLOCK, HOSTED_BLOCK, PRE_CONFIG_BLOCK, LEGACY_BLOCK):
+    for block in (BLOCK, MERGE_NOT_DONE_BLOCK, HOSTED_BLOCK, PRE_CONFIG_BLOCK, LEGACY_BLOCK):
         if any(found in text for found in variants(block)):
             return strip(text, block, created)
     raise Changed("Plane block changed since installation")
