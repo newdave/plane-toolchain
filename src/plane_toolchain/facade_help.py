@@ -192,6 +192,8 @@ def help_text(tool, action=None):
     """The help for one action of a tool, or for all of them when action is None."""
     if tool == "raw":
         return RAW
+    if action is not None and not isinstance(action, str):
+        raise UsageError("help takes action as a string")
     if action is None:
         lines = [HELP[(tool, name)] for name in actions(tool)]
     elif (tool, action) in HELP:

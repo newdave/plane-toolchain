@@ -19,7 +19,7 @@ from plane_toolchain.settings import Settings
 from plane_toolchain.rate_budget import USAGE
 from plane_toolchain.verbs import FacadeCore
 
-INSTRUCTIONS = """Plane owns scope, acceptance and status. Read the task before writing. Start only active work. For a human decision, post the exact question and options, add awaiting-decision, and pause unless other work continues. Remove the label when answered. Finish with done once acceptance is met and the change is merged; hand delivery to the next release's task with release, never by keeping the task open. Preserve unrelated work and planned dates under project policy. Use Markdown task sections Context, Scope and Acceptance, with lists for Scope and Acceptance. New tasks need urgent, high, medium or low priority. Put planning narratives in project Pages. Bodies are Markdown both ways: the facade converts to and from Plane's HTML, so never send or expect HTML. Existing Page edits use patch with a heading or append_section. A stored write response verifies a write. Uncertain outcomes require a read before retry. Credentials remain in the environment. raw serves hosted actions without a verb and requires sparse fields where supported. Each tool lists its actions; call it with action help (arguments {} or {"action":name}) for arguments and rules before first use. Archive, delete, remove and unlink need destructive true, only on the owner's request. Configuration writes and intake triage are refused unless the owner set PLANE_AGENT_CONFIG_WRITES=true. Read local AGENTS.md for the project's decisions and exact lifecycle conventions."""
+INSTRUCTIONS = """Plane owns scope, acceptance and status. Read the task before writing. Start only active work. For a human decision, post the exact question and options, add awaiting-decision, and pause unless other work continues. Remove the label when answered. Finish with done once acceptance is met and the change is merged; hand delivery to the next release's task with release, never by keeping the task open. Preserve unrelated work and planned dates under project policy. Use Markdown task sections Context, Scope and Acceptance, with lists for Scope and Acceptance. New tasks need urgent, high, medium or low priority. Put planning narratives in project Pages. Bodies are Markdown both ways: the facade converts to and from Plane's HTML, so never send or expect HTML. Existing Page edits use patch with a heading or append_section. A stored write response verifies a write. Uncertain outcomes require a read before retry. Credentials remain in the environment. raw serves hosted actions without a verb and requires sparse fields where supported. Each tool lists its actions; call it with action help and arguments {"action":name} for that action's arguments and rules before first use. Archive, delete, remove and unlink need destructive true, only on the owner's request. Configuration writes and intake triage are refused unless the owner set PLANE_AGENT_CONFIG_WRITES=true. Read local AGENTS.md for the project's decisions and exact lifecycle conventions."""
 
 
 SUMMARY = {
@@ -78,8 +78,9 @@ def create_server(core):
 
     async def invoke(group, action, arguments):
         # help is answered here: it needs no connection and makes no hosted call.
+        arguments = {} if arguments is None else arguments
         if action == "help":
-            name = arguments.get("action") if isinstance(arguments, dict) else None
+            name = arguments.get("action")
             try:
                 return help_text(group, name)
             except UsageError as error:
@@ -102,35 +103,35 @@ def create_server(core):
     @server.tool(structured_output=False, description=describe("task"))
     async def task(
         action: str,
-        arguments: dict[str, Any],
+        arguments: dict[str, Any] | None = None,
     ) -> Any:
         return await invoke("task", action, arguments)
 
     @server.tool(structured_output=False, description=describe("page"))
-    async def page(action: str, arguments: dict[str, Any]) -> Any:
+    async def page(action: str, arguments: dict[str, Any] | None = None) -> Any:
         return await invoke("page", action, arguments)
 
     @server.tool(structured_output=False, description=describe("comment"))
-    async def comment(action: str, arguments: dict[str, Any]) -> Any:
+    async def comment(action: str, arguments: dict[str, Any] | None = None) -> Any:
         return await invoke("comment", action, arguments)
 
     @server.tool(structured_output=False, description=describe("relation"))
-    async def relation(action: str, arguments: dict[str, Any]) -> Any:
+    async def relation(action: str, arguments: dict[str, Any] | None = None) -> Any:
         return await invoke("relation", action, arguments)
 
     @server.tool(structured_output=False, description=describe("module"))
-    async def module(action: str, arguments: dict[str, Any]) -> Any:
+    async def module(action: str, arguments: dict[str, Any] | None = None) -> Any:
         return await invoke("module", action, arguments)
 
     @server.tool(structured_output=False, description=describe("intake"))
-    async def intake(action: str, arguments: dict[str, Any]) -> Any:
+    async def intake(action: str, arguments: dict[str, Any] | None = None) -> Any:
         return await invoke("intake", action, arguments)
 
     @server.tool(structured_output=False, description=RAW_DESCRIPTION)
     async def raw(
         action: str,
-        tool: str,
-        arguments: dict[str, Any],
+        tool: str = "",
+        arguments: dict[str, Any] | None = None,
         project: str | None = None,
         destructive: bool = False,
         full: bool = False,
@@ -140,7 +141,7 @@ def create_server(core):
             action,
             {
                 "tool": tool,
-                "arguments": arguments,
+                "arguments": arguments or {},
                 "project": project,
                 "destructive": destructive,
                 "full": full,

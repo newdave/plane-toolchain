@@ -62,6 +62,14 @@ def test_help_for_an_unknown_action_lists_the_actions():
 
 
 def test_raw_help_returns_the_raw_rules_without_a_hosted_call():
-    error, text = call("raw", {"action": "help", "tool": "", "arguments": {}})
+    error, text = call("raw", {"action": "help"})
     assert not error
     assert text == RAW
+
+
+def test_help_needs_no_arguments_and_refuses_a_non_string_action():
+    error, text = call("comment", {"action": "help"})
+    assert not error
+    assert HELP[("comment", "add")] in text
+    with pytest.raises(ToolError, match="action as a string"):
+        call("comment", {"action": "help", "arguments": {"action": ["add"]}})
