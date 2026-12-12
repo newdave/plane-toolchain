@@ -8,7 +8,7 @@ from test_cli import ENV, PROJECT, Fake, run
 
 from plane_toolchain import owner_gate
 from plane_toolchain.cli_commands import UsageError
-from plane_toolchain.connection import ClientRefused
+from plane_toolchain.connection import ACCESS_REFUSED, AccessError, ClientRefused
 from plane_toolchain.verbs import ARGUMENTS, COVERED
 
 NEW = "00000000-0000-4000-8000-0000000000c1"
@@ -81,10 +81,11 @@ def test_archive_needs_destructive_and_no_switch(tmp_path):
     assert fake.calls == [("project", {"action": "archive", "project_id": PROJECT})]
 
 
-def test_archive_whose_readback_is_refused_never_claims_nothing_changed(tmp_path):
+@pytest.mark.parametrize("refusal", [ClientRefused(404), AccessError(ACCESS_REFUSED)])
+def test_archive_whose_readback_is_refused_never_claims_nothing_changed(tmp_path, refusal):
     # Plane may answer an archive without archived_at and then hide the archived project
     # from retrieve, as it does for archived modules; the archive may have happened.
-    fake = Fake([None, ClientRefused(404)])
+    fake = Fake([None, refusal])
     code, _, err = run(["project", "archive", "--destructive"], fake, tmp_path)
     assert code == 5
     assert "nothing was changed" not in err
@@ -148,9 +149,10 @@ def test_validation_refusals():
             validate(Namespace(**{**base, **extra}, action=action))
 
 
-def test_raw_keeps_the_project_fields_that_no_verb_covers(tmp_path):
-    # The verbs cover name, description and five feature switches; raw must still reach the
-    # rest of the hosted fields, such as timezone or the epics switch, as it did before.
+def test_raw_keeps_uncovered_project_fields_behind_the_owner_switch(tmp_path):
+    # The verbs cover name, description and five feature switches; raw still reaches the rest
+    # of the hosted fields, such as timezone or the epics switch, but only while the owner's
+    # configuration switch is on, because they change shared project configuration.
     from plane_toolchain.connection import ToolError
     from test_facade import unit_core
 
@@ -159,13 +161,18 @@ def test_raw_keeps_the_project_fields_that_no_verb_covers(tmp_path):
         async with core:
             for action, arguments, message in [
                 ("update", {"name": "New"}, "Use project update"),
+                ("update", {"description_html": "New text"}, "Use project update"),
+                ("update", {"identifier": "NEW"}, "Use project update"),
                 ("update_features", {"modules": True}, "Use project update_features"),
                 ("update", {"name": "New", "timezone": "UTC"}, "Separate verb-covered"),
                 ("update_features", {"modules": True, "epics": True}, "Separate verb-covered"),
+                ("update", {"timezone": "UTC"}, "PLANE_AGENT_CONFIG_WRITES"),
+                ("update_features", {"epics": True}, "PLANE_AGENT_CONFIG_WRITES"),
             ]:
                 with pytest.raises(ToolError, match=message):
                     await core.execute("raw", action, dict(tool="project", arguments=arguments))
             assert host.calls == []
+            enable(tmp_path)
             await core.execute("raw", "update", dict(tool="project", arguments={"timezone": "UTC"}))
             await core.execute(
                 "raw", "update_features", dict(tool="project", arguments={"epics": True})

@@ -552,11 +552,16 @@ class VerbSession:
                 replacement = None
         if tool == "project" and action in {"update", "update_features"}:
             # The verbs cover only some project fields and feature switches; raw keeps the rest.
+            # The description goes through the verb's Markdown boundary, and the identifier
+            # stays fixed. The rest is shared configuration, so the owner's switch applies.
             verb_fields = ARGUMENTS[("project", action)]
+            if action == "update":
+                verb_fields = verb_fields | {"description_html", "identifier"}
             changed = set(arguments) - {"project_id"}
             if changed & verb_fields and changed - verb_fields:
                 raise UsageError("Separate verb-covered updates from raw-only updates")
             if changed - verb_fields:
+                owner_gate.require(self.intake.root, f"raw project {action}")
                 replacement = None
         if tool == "module" and action == "list" and arguments.get("archived"):
             replacement = None
