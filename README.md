@@ -39,12 +39,12 @@ Already connected? See how to [upgrade an existing install](docs/project-install
 
 ## Measured impact
 
-**90% less tool metadata.** The hosted listing was **73,679 bytes** and the seven-tool facade listing was **7,048 bytes**. These are compact JSON sizes measured with `plane measure` on 12 December 2026 at revision `fbe74d1` (release 0.24.0). Context use depends on which schemas your client loads. [CLI measurement guide](docs/cli.md)
+**96% less tool metadata.** The hosted listing was **73,679 bytes**, measured with `plane measure` on 12 December 2026 at revision `fbe74d1` (release 0.24.0). The seven-tool facade listing is **3,188 bytes**, measured offline with the same compact JSON count after its tool descriptions were shortened to the action names (PTC-388). Each tool's `help` action returns the arguments of an action when an agent first needs them, which costs one extra call. Context use depends on which schemas your client loads. [CLI measurement guide](docs/cli.md)
 
 ```text
 Tool listing size (% of the hosted listing)
 Hosted  ████████████████████  100%
-Facade  █▉                     10%
+Facade  ▊                       4%
 ```
 
 **95–97% fewer estimated request and response tokens in a 22-scenario benchmark.** One Plane Cloud run on 12 December 2026 compared an earlier facade build with two direct-access profiles. The expert profile requested sparse fields and reused identifiers. The typical profile fetched full results and performed lookups and verification during each scenario.
@@ -69,6 +69,7 @@ The facade completed the scenarios in 22 agent-facing calls, compared with 28 fo
 - See how agents select, verify, and complete work. [Agent workflow](docs/agent-workflow.md)
 - Read the design rationale for the facade and its write checks. [Architecture decision](docs/decisions/0007-local-mcp-facade.md)
 - Read which writes are settled automatically after an uncertain outcome. [Decision 0009](docs/decisions/0009-settle-uncertain-writes-by-reading-back.md)
+- Read why the facade's tool listing names only the actions, and each tool's `help` action gives their arguments. [Decision 0011](docs/decisions/0011-progressive-disclosure-of-facade-arguments.md)
 - Read how the installed `.plane/plane.sh` launcher is split into a short dispatcher and four sourced helpers in `.plane/lib/`, and what may go into each. [Decision 0010](docs/decisions/0010-launcher-is-a-dispatcher-with-sourced-helpers.md)
 
 ## Contributing

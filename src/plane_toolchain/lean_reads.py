@@ -201,7 +201,7 @@ class ReadSession:
             description = to_markdown(page.get("description_html") or "", section)
         except ValueError as error:
             raise UsageError(str(error)) from None
-        return {"name": page.get("name"), "description": description}
+        return {"name": page.get("name"), "body": description}
 
     async def comment_list(
         self, project: str, workitem_id: str, *, per_page=MAX_PAGE_SIZE, cursor=None, complete=False
