@@ -1,0 +1,22 @@
+tests/test_names.py
+  s_d31135a04bd41a::t_e92f38e4ffc130 120-139
+src/plane_toolchain/names.py
+  s_d31135a04bd41a::t_b7665501d1ab20 76-81
+  s_d31135a04bd41a::t_04364f72a7fc30 16-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d1901491d1a8e23fc6c556856d268fa861fa4a7c",
+  "prompts": {},
+  "sessions": {
+    "s_d31135a04bd41a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9fef8c79-7247-49bf-9a4b-5ec193a470bc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
