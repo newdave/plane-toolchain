@@ -1,4 +1,6 @@
 import asyncio
+import json
+from pathlib import Path
 
 import pytest
 
@@ -379,3 +381,43 @@ def test_show_list_at_the_limit_is_accepted():
     refs = [f"PTC-{n}" for n in range(1, MAX_SHOW_REFS + 1)]
     result = asyncio.run(ReadSession(call).task_show(PROJECT, refs))
     assert len(result["tasks"]) == 10
+
+
+def hosted_comments():
+    path = Path(__file__).parent / "fixtures" / "hosted_comments.json"
+    return json.loads(path.read_text())
+
+
+def test_comment_list_rows_hold_only_id_comment_created_at_and_author():
+    fixture = hosted_comments()
+    call = Hosted(fixture["comments"], fixture["members"])
+    result = asyncio.run(ReadSession(call).comment_list(PROJECT, PROJECT))
+    assert [set(row) for row in result["results"]] == [
+        {"id", "comment", "created_at", "author"}
+    ] * 3
+    first = result["results"][0]
+    assert first["id"] == "0b9d3f6a-1c24-4e8b-9a70-35f1d2c8e601"
+    assert first["created_at"] == "2026-11-03T09:14:22.512000Z"
+    assert first["comment"] == "Started on the **parser** change; the first draft is on the branch."
+    assert [row["author"] for row in result["results"]] == ["ada", "grace", "ada"]
+
+
+def test_comment_list_resolves_authors_with_one_member_read():
+    fixture = hosted_comments()
+    call = Hosted(fixture["comments"], fixture["members"])
+    asyncio.run(ReadSession(call).comment_list(PROJECT, PROJECT))
+    assert [name for name, _ in call.calls] == ["workitem_comment", "member"]
+
+
+def test_comment_list_result_is_at_least_forty_percent_smaller():
+    fixture = hosted_comments()
+    old_rows = []
+    for row in fixture["comments"]["results"]:
+        item = dict(row)
+        item["comment"] = to_markdown(item.pop("comment_html"))
+        item.pop("comment_stripped")
+        old_rows.append(item)
+    before = len(json.dumps({**fixture["comments"], "results": old_rows}))
+    call = Hosted(fixture["comments"], fixture["members"])
+    result = asyncio.run(ReadSession(call).comment_list(PROJECT, PROJECT))
+    assert len(json.dumps(result)) <= before * 0.6

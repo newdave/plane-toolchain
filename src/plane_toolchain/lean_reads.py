@@ -199,15 +199,20 @@ class ReadSession:
             arguments["cursor"] = cursor
         result = await self._list("workitem_comment", arguments, complete)
         rows = result.get("results", []) if isinstance(result, dict) else result
-        converted = []
-        for row in rows:
-            item = dict(row)
-            html = item.pop("comment_html", None)
-            if html is not None:
-                item.pop("comment_stripped", None)
-                item["comment"] = to_markdown(html)
-            converted.append(item)
+        converted = [await self._comment(project, row) for row in rows]
         return {**result, "results": converted} if isinstance(result, dict) else converted
+
+    async def _comment(self, project: str, row: dict) -> dict:
+        """Keep a comment's id, Markdown body, creation time and the author's display name."""
+        lean = {
+            "id": row.get("id"),
+            "comment": to_markdown(row["comment_html"]) if row.get("comment_html") else None,
+            "created_at": row.get("created_at"),
+        }
+        author = row.get("actor") or row.get("created_by")
+        if author:
+            lean["author"] = await self._name(project, "assignees", author)
+        return {key: value for key, value in lean.items() if value is not None}
 
     async def task_search(self, project: str, query: str) -> dict:
         """Search task names and keep only results whose own project is the configured one.

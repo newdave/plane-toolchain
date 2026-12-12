@@ -125,6 +125,12 @@ KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
     "b8251faeffebccbe48ae055891ff7f0ae81814a47af59c7bb51f6d04fa184fc6",
 }
 
+# verbs.md released in v0.24.0, before the comment list row shape (PTC-384), LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
+    "2b3dbc8c77fcb3945e8cbd89bf9d90f1f0300e93e211982b6fa50d05f5ea54c5",
+    "1ade02c82388279ecbbc82deca53f7bc5a1957476cb594f5210a7ddc25efba86",
+}
+
 # intake.md released in v0.23.0, before intake delete (PTC-374), LF and CRLF.
 KNOWN_SKILL_SECTION_SHA256["intake.md"] |= {
     "080ebe58b318ba684fc2c8bc18a14217d8c100b64b7e9bbdc172849d51ff0aeb",

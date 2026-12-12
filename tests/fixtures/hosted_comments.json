@@ -1,0 +1,133 @@
+{
+  "comments": {
+    "grouped_by": null,
+    "sub_grouped_by": null,
+    "total_count": 3,
+    "next_cursor": "100:1:0",
+    "prev_cursor": "100:-1:1",
+    "next_page_results": false,
+    "prev_page_results": false,
+    "count": 3,
+    "total_pages": 1,
+    "total_results": 3,
+    "extra_stats": null,
+    "results": [
+      {
+        "id": "0b9d3f6a-1c24-4e8b-9a70-35f1d2c8e601",
+        "created_at": "2026-11-03T09:14:22.512000Z",
+        "updated_at": "2026-11-03T09:14:22.512000Z",
+        "deleted_at": null,
+        "comment_stripped": "Started on the parser change; the first draft is on the branch.",
+        "comment_json": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Started on the parser change; the first draft is on the branch."
+                }
+              ]
+            }
+          ]
+        },
+        "comment_html": "<p>Started on the <strong>parser</strong> change; the first draft is on the branch.</p>",
+        "attachments": [],
+        "access": "INTERNAL",
+        "external_source": null,
+        "external_id": null,
+        "edited_at": null,
+        "created_by": "5d2c9e41-7b8a-4c63-a1f2-90e4d7b3c8a5",
+        "updated_by": "5d2c9e41-7b8a-4c63-a1f2-90e4d7b3c8a5",
+        "project": "00000000-0000-0000-0000-000000000001",
+        "workspace": "7c1f0a52-3b1e-4a55-9d0c-2f5b8f0e9a11",
+        "issue": "a3e7b6d2-91c4-4f0a-8a57-6c2d3e1f4b90",
+        "actor": "5d2c9e41-7b8a-4c63-a1f2-90e4d7b3c8a5",
+        "parent": null
+      },
+      {
+        "id": "4c7e2a90-85d1-4b3f-8e16-a09b7d5c3f22",
+        "created_at": "2026-11-03T15:41:07.118000Z",
+        "updated_at": "2026-11-03T15:41:07.118000Z",
+        "deleted_at": null,
+        "comment_stripped": "Reviewed the draft. Two points: The error path drops the cursor. The docs still describe the old shape.",
+        "comment_json": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Reviewed the draft. Two points: The error path drops the cursor. The docs still describe the old shape."
+                }
+              ]
+            }
+          ]
+        },
+        "comment_html": "<p>Reviewed the draft. Two points:</p><ul><li><p>The error path drops the cursor.</p></li><li><p>The docs still describe the old shape.</p></li></ul>",
+        "attachments": [],
+        "access": "INTERNAL",
+        "external_source": null,
+        "external_id": null,
+        "edited_at": null,
+        "created_by": "e8b04a19-2c6d-4f7e-b351-1d9a6c0f2e47",
+        "updated_by": "e8b04a19-2c6d-4f7e-b351-1d9a6c0f2e47",
+        "project": "00000000-0000-0000-0000-000000000001",
+        "workspace": "7c1f0a52-3b1e-4a55-9d0c-2f5b8f0e9a11",
+        "issue": "a3e7b6d2-91c4-4f0a-8a57-6c2d3e1f4b90",
+        "actor": "e8b04a19-2c6d-4f7e-b351-1d9a6c0f2e47",
+        "parent": null
+      },
+      {
+        "id": "9e1a5c37-d640-4a28-b7f3-62c8e0b4a915",
+        "created_at": "2026-11-04T08:02:55.903000Z",
+        "updated_at": "2026-11-04T08:02:55.903000Z",
+        "deleted_at": null,
+        "comment_stripped": "Both fixed in the latest commit; mise run check passes.",
+        "comment_json": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Both fixed in the latest commit; mise run check passes."
+                }
+              ]
+            }
+          ]
+        },
+        "comment_html": "<p>Both fixed in the latest commit; <code>mise run check</code> passes.</p>",
+        "attachments": [],
+        "access": "INTERNAL",
+        "external_source": null,
+        "external_id": null,
+        "edited_at": null,
+        "created_by": "5d2c9e41-7b8a-4c63-a1f2-90e4d7b3c8a5",
+        "updated_by": "5d2c9e41-7b8a-4c63-a1f2-90e4d7b3c8a5",
+        "project": "00000000-0000-0000-0000-000000000001",
+        "workspace": "7c1f0a52-3b1e-4a55-9d0c-2f5b8f0e9a11",
+        "issue": "a3e7b6d2-91c4-4f0a-8a57-6c2d3e1f4b90",
+        "actor": "5d2c9e41-7b8a-4c63-a1f2-90e4d7b3c8a5",
+        "parent": null
+      }
+    ]
+  },
+  "members": [
+    {
+      "id": "5d2c9e41-7b8a-4c63-a1f2-90e4d7b3c8a5",
+      "display_name": "ada",
+      "first_name": "Ada",
+      "role": 15
+    },
+    {
+      "id": "e8b04a19-2c6d-4f7e-b351-1d9a6c0f2e47",
+      "display_name": "grace",
+      "first_name": "Grace",
+      "role": 15
+    }
+  ]
+}
