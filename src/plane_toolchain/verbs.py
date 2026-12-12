@@ -193,6 +193,10 @@ ARGUMENTS = {
         "module",
         "dependencies",
         "parent",
+        "state",
+        "labels",
+        "assignees",
+        "start",
     },
     ("task", "update"): {
         "ref",
@@ -263,11 +267,21 @@ def validate_arguments(group, action, arguments):
             "every_project",
             "clear_parent",
             "force",
+            "start",
         } or (name == "done" and action == "finish"):
             expected = bool
         elif name in {"per_page", "access"}:
             expected = int
-        elif name in {"dependencies", "options", "others", "pairs", "tasks", "members"}:
+        elif name in {
+            "dependencies",
+            "labels",
+            "assignees",
+            "options",
+            "others",
+            "pairs",
+            "tasks",
+            "members",
+        }:
             expected = list
         if type(value) is not expected:
             raise UsageError(f"Invalid JSON type for {name}")
