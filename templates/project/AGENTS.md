@@ -4,6 +4,7 @@
 Plane is the authoritative system for this project's scope, acceptance criteria, dependencies and status.
 
 - Use the `plane` MCP server for every task read and write. A write response that returns the stored object verifies the write; confirm a write that returns nothing or fails with a read before any retry.
+- Send independent `plane` calls together in one turn, because each extra turn re-sends the whole conversation. Do not read a task back after a create, update or lifecycle call: its result shows the stored values and is the verification. Use one combined call where one is enough: `task create` with `state`, `labels`, `assignees` or `start`; one `task update` for every field, label, assignee and parent change; `page create` with `task`; `task show` with a list of up to 10 refs; and `task finish` with `release` and `comment`.
 - Do not keep a parallel backlog in repository files, TODO comments or agent todo lists.
 - Treat "tasks" or "the queue" as this project's Plane work items.
 - Set a priority (`urgent`, `high`, `medium` or `low`) on every work item you create, never `none`.

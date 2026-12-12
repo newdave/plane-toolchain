@@ -23,6 +23,9 @@ HOSTED_BLOCK = (TEMPLATES / "AGENTS.md.v7").read_text()
 # Block as installed up to v0.22.0, which kept merged work open until a release (PTC-367).
 MERGE_NOT_DONE_BLOCK = (TEMPLATES / "AGENTS.md.v8").read_text()
 
+# Block as installed in v0.23.0, before it told agents to batch independent calls (PTC-364).
+BATCHING_BLOCK = (TEMPLATES / "AGENTS.md.v9").read_text()
+
 # Plane block as installed by PTC-48, before the awaiting-decision rule. Installs made then
 # still carry it: revert accepts it, and apply reports it as outdated without rewriting it.
 LEGACY_BLOCK = (
@@ -92,6 +95,11 @@ KNOWN_SKILL_SECTION_SHA256["planning.md"] |= {
     "5de57fdaaf3c096c182ae40a4264cce67d939a492a451b0492b7d52279db5312",
 }
 # verbs.md released in v0.22.0, before page create could attach to a task (PTC-361), LF and CRLF.
+# verbs.md released in v0.23.0, before the fewer-turns guidance (PTC-364), LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
+    "93f8cf8c3670d2f0eaf35d9f09f3719d8a011b7ea3047caa860cf158e7b8f100",
+    "b8251faeffebccbe48ae055891ff7f0ae81814a47af59c7bb51f6d04fa184fc6",
+}
 KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
     "6caeaba5cfcdd39186d01d9e39fcaaa7ed30df3132bf16beaea76b337b387a2d",
     "7738b4fb0a32598d4e89816d4e05cee08f3e4b885702f0c159f7efd3d43d6183",

@@ -54,7 +54,7 @@ Direct, expert   █████████            37,302
 Facade           ▌                     1,992
 ```
 
-The facade completed the scenarios in 22 agent-facing calls, compared with 28 for the expert profile and 65 for the typical profile. The estimates use bytes divided by four and exclude setup, tool definitions, and conversation context. Some facade calls took longer individually because they combined several hosted requests. [Write benchmark and reproduction steps](docs/cli.md#write-benchmark)
+The facade completed the scenarios in 22 agent-facing calls, compared with 28 for the expert profile and 65 for the typical profile. The estimates use bytes divided by four and exclude setup, tool definitions, and conversation context. Some facade calls took longer individually because they combined several hosted requests. [Write benchmark and reproduction steps](docs/cli.md#write-benchmark), and the [benchmark method](docs/benchmark-method.md)
 
 ## Documentation
 
@@ -62,6 +62,7 @@ The facade completed the scenarios in 22 agent-facing calls, compared with 28 fo
 - Configure credentials, clients, and project controls. [Configuration](docs/configuration.md)
 - Look up MCP tools, actions, and examples. [Facade reference](docs/facade.md)
 - Use the same commands from a terminal. [Plane CLI](docs/cli.md)
+- Reproduce and check the benchmark figures. [Benchmark method](docs/benchmark-method.md)
 - Gate pull requests and record delivery evidence. [GitHub Actions](docs/github-actions.md)
 - See how agents select, verify, and complete work. [Agent workflow](docs/agent-workflow.md)
 - Read the design rationale for the facade and its write checks. [Architecture decision](docs/decisions/0007-local-mcp-facade.md)
