@@ -117,3 +117,23 @@ def test_awaiting_decision_label_match_is_exact():
     host.rows[(PROJECT, "label")] = [{"id": "l2", "name": "Awaiting-Decision"}]
     with pytest.raises(UsageError, match="label awaiting-decision not found"):
         run(lifecycle.LifecycleSession(host).label_id(PROJECT))
+
+
+def test_cached_returns_row_without_a_request():
+    host = Hosted()
+    names = NameResolver(host)
+    run(names.rows(PROJECT, "state"))
+    before = len(host.calls)
+    assert names.cached(PROJECT, "state", S2.upper()) == {
+        "id": S2,
+        "name": "Done",
+        "group": "completed",
+    }
+    assert names.cached(PROJECT, "state", "missing") is None
+    assert len(host.calls) == before
+
+
+def test_cached_returns_none_when_not_loaded():
+    host = Hosted()
+    assert NameResolver(host).cached(PROJECT, "state", S1) is None
+    assert host.calls == []

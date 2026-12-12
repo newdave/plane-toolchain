@@ -13,6 +13,11 @@ def row_name(row: dict) -> str:
     return row.get("name") or row.get("display_name") or row.get("first_name") or row["id"]
 
 
+def same_id(value: str) -> str:
+    """A UUID in canonical form, or any other id unchanged, for comparing ids."""
+    return canonical(value) if is_uuid(value) else value
+
+
 class NameResolver:
     """Resolve names and ids against the real project, caching each list for the session.
 
@@ -67,6 +72,12 @@ class NameResolver:
             self.missed.add(miss)
             return value
         return row_name(found[0])
+
+    def cached(self, project: str, kind: str, identity: str) -> dict | None:
+        """Return the row already loaded for an id, without a request; None when absent."""
+        wanted = same_id(identity)
+        rows = self.cache.get((canonical(project), kind), [])
+        return next((row for row in rows if same_id(str(row.get("id"))) == wanted), None)
 
     def remember(self, project: str, kind: str, identity: str, name: str) -> None:
         rows = self.cache.setdefault((canonical(project), kind), [])
