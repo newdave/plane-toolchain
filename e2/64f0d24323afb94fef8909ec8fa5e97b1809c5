@@ -1,0 +1,71 @@
+.release-please-manifest.json
+  s_d31135a04bd41a::t_a9f8a083f2d860 2
+AGENTS.md
+  s_d31135a04bd41a::t_bb80b04b197a56 15
+CHANGELOG.md
+  s_d31135a04bd41a::t_76e95369af46e7 88-96
+README.md
+  s_ede18c46952b00::t_ce06736efc033e 3,5,7,9-11,13,15,17,19,21-24,26-27,29-32,34,36,38,40,42-45,48,50-54,57,59,61-67,69,71
+docs/agent-workflow.md
+  s_d31135a04bd41a::t_0b6ec2b0e4a211 62
+docs/cli.md
+  s_d31135a04bd41a::t_2cb713646379b4 133-135,183,186
+docs/facade.md
+  s_d31135a04bd41a::t_93de79b2668a46 3-15,31-32,45-46,78,88,113-140
+docs/project-install.md
+  s_d31135a04bd41a::t_dbf32394b79bcd 3-7
+pyproject.toml
+  s_d31135a04bd41a::t_d88fef094a986a 7
+scripts/plane_install/constants.py
+  s_d31135a04bd41a::t_8a23518a0d2e88 81-85,105-108
+src/plane_toolchain/cli.py
+  s_d31135a04bd41a::t_7495b223ba1162 208-213
+src/plane_toolchain/cli_commands.py
+  s_d31135a04bd41a::t_e49656e9956038 1139
+src/plane_toolchain/facade.py
+  s_d31135a04bd41a::t_6a2c91ce5da28e 21,80
+src/plane_toolchain/lifecycle.py
+  s_d31135a04bd41a::t_d6fdaf04e06413 7,334-368,370-378,380-381,384-387,393-394
+src/plane_toolchain/relation_plan.py
+  s_d31135a04bd41a::t_67f15f08189d46 114-151,180
+src/plane_toolchain/verbs.py
+  s_d31135a04bd41a::t_e99191e5d33aaf 221
+templates/project/skills/plane-tasks-selfhosted/SKILL.md
+  s_d31135a04bd41a::t_9a4176b66a1146 42
+templates/project/skills/plane-tasks/lifecycle.md
+  s_d31135a04bd41a::t_694ff2545812d5 5-6
+tests/fixtures/plane-tasks-selfhosted-skill-releases.json
+  s_d31135a04bd41a::t_a9cd3062a5365d 26-35
+tests/test_lifecycle.py
+  s_ede18c46952b00::t_7ec1295655fc12 667-771
+tests/test_project_skill.py
+  s_d31135a04bd41a::t_143215ba49fd92 318-319
+tests/test_skill_release_manifest.py
+  s_d31135a04bd41a::t_331dc8db03b8dd 75-94
+uv.lock
+  s_d31135a04bd41a::t_19884485fa4286 528
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e264f0d24323afb94fef8909ec8fa5e97b1809c5",
+  "prompts": {},
+  "sessions": {
+    "s_d31135a04bd41a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9fef8c79-7247-49bf-9a4b-5ec193a470bc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    },
+    "s_ede18c46952b00": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15a89411-ccec-4715-816d-4905d447cf45",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
