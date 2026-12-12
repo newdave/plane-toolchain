@@ -85,6 +85,38 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.24.0](https://github.com/newdave/plane-toolchain/compare/v0.23.0...v0.24.0) (2026-12-12)
+
+
+### Added
+
+* **comment:** add a comment delete verb behind an explicit destructive flag (PTC-371) ([#320](https://github.com/newdave/plane-toolchain/issues/320)) ([e38253f](https://github.com/newdave/plane-toolchain/commit/e38253fe17304ebc4659b1242e9bc93ecad6afb0))
+* **intake:** add an intake delete verb behind the owner switch and an explicit destructive flag (PTC-374) ([#321](https://github.com/newdave/plane-toolchain/issues/321)) ([51dc0fa](https://github.com/newdave/plane-toolchain/commit/51dc0fa666e727127e675fc84f3eb0759bdb9acd))
+* **measure:** record the release version, command line and options in benchmark run files and reports (PTC-380) ([#330](https://github.com/newdave/plane-toolchain/issues/330)) ([68bc40b](https://github.com/newdave/plane-toolchain/commit/68bc40bc20c1b1de57de5b6106cc65239370d5f7))
+* **module:** add module archive and delete verbs behind an explicit destructive flag (PTC-373) ([#323](https://github.com/newdave/plane-toolchain/issues/323)) ([d3e4539](https://github.com/newdave/plane-toolchain/commit/d3e45399ec4e439b4d09c5ee826e3c975dceb825))
+* **page:** add Page archive, delete and unlink verbs behind an explicit destructive flag (PTC-372) ([#322](https://github.com/newdave/plane-toolchain/issues/322)) ([c05ed7d](https://github.com/newdave/plane-toolchain/commit/c05ed7d29d7a7ff3fc7cf25e354b592d1abecb5f))
+* **relation:** add a relation delete verb behind an explicit destructive flag (PTC-370) ([#319](https://github.com/newdave/plane-toolchain/issues/319)) ([05c4ac9](https://github.com/newdave/plane-toolchain/commit/05c4ac9a492773e474e784da0af9585beed488e5))
+* **task:** add state and label delete verbs behind the owner switch and an explicit destructive flag (PTC-376) ([#325](https://github.com/newdave/plane-toolchain/issues/325)) ([2f01a61](https://github.com/newdave/plane-toolchain/commit/2f01a61b1259ac6439ff76c223fe8a2a068caf29))
+* **task:** add task archive and delete verbs behind an explicit destructive flag (PTC-375) ([#324](https://github.com/newdave/plane-toolchain/issues/324)) ([49d1c0a](https://github.com/newdave/plane-toolchain/commit/49d1c0a338ebd2e18cb50a22afa21ad5c3dbbcaf))
+
+
+### Fixed
+
+* **markdown:** convert a body wrapped in a single outer div instead of preserving HTML (PTC-378) ([#327](https://github.com/newdave/plane-toolchain/issues/327)) ([a06ffa6](https://github.com/newdave/plane-toolchain/commit/a06ffa6bfa878ecc0c9e8d1aed847455fcc10e34))
+
+
+### Changed
+
+* **launcher:** split plane.sh into a dispatcher and sourced helpers (PTC-377) ([#329](https://github.com/newdave/plane-toolchain/issues/329)) ([e469a0d](https://github.com/newdave/plane-toolchain/commit/e469a0de1578e6887e280a87a17fd06fe4767d5a))
+
+
+### Documentation
+
+* **measure:** document the benchmark method for independent verification (PTC-368) ([#316](https://github.com/newdave/plane-toolchain/issues/316)) ([d44846e](https://github.com/newdave/plane-toolchain/commit/d44846e18d23327c1523a954c634ee5ab1f0de1b))
+* **page:** record that an archived Page stays retrievable and a deleted one answers 404, as confirmed live (PTC-381) ([#328](https://github.com/newdave/plane-toolchain/issues/328)) ([fe58889](https://github.com/newdave/plane-toolchain/commit/fe588891833edb05f62c4a388fd4bf9dee02fa85))
+* **skill:** guide agents to batch independent facade calls and skip redundant reads (PTC-364) ([#317](https://github.com/newdave/plane-toolchain/issues/317)) ([f6f8b97](https://github.com/newdave/plane-toolchain/commit/f6f8b97e0178803b3e11639f041a663be239f715))
+* **task:** state that an archived task's identifier answers 404, as confirmed live ([#326](https://github.com/newdave/plane-toolchain/issues/326)) ([0798fe8](https://github.com/newdave/plane-toolchain/commit/0798fe86c56e213f3c9a7a3c288297bd0cd88d4c))
+
 ## [0.23.0](https://github.com/newdave/plane-toolchain/compare/v0.22.0...v0.23.0) (2026-12-12)
 
 

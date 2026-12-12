@@ -128,13 +128,13 @@ For a result, `raw` recursively replaces every `*_html` field with a Markdown fi
 
 ### Tool listing size
 
-A read-only comparison on 12 December 2026 used revision `713f219`. The measurement compared Plane Cloud’s live `tools/list` result with the same listing from the seven-tool facade, built locally.
+A read-only comparison on 12 December 2026 used revision `fbe74d1` (release 0.24.0). The measurement compared Plane Cloud’s live `tools/list` result with the same listing from the seven-tool facade, built locally.
 
 | Tool listing | Compact JSON bytes |
 | --- | ---: |
 | Direct Plane Cloud MCP | 73,679 |
-| Local facade | 5,889 |
-| Reduction | 92.0% |
+| Local facade | 7,048 |
+| Reduction | 90.4% |
 
 The measurement counts decoded results serialised as compact UTF-8 JSON. It excludes transport envelopes. A client that loads only the schemas it uses will see a different impact on its model context. In the same measurement, a fixed example task-create request was 323 bytes direct and 236 bytes through the facade, a 26.9% reduction. The example sized the requests without creating a task. [Read-only measurement method](cli.md#measurement)
 
