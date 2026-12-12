@@ -1,0 +1,24 @@
+scripts/select-checks.py
+  s_842d404e13b7ac::t_068ae39755bb08 10-12
+  s_842d404e13b7ac::t_4e326e7377219c 321-342,344-372,378,388,391-403,405-406
+tests/test_select_checks.py
+  s_842d404e13b7ac::t_877515540869d7 418-463
+CONTRIBUTING.md
+  s_842d404e13b7ac::t_877515540869d7 117,119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "68cadc04b8cbdab7924a638e6a4fee48722accaa",
+  "prompts": {},
+  "sessions": {
+    "s_842d404e13b7ac": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b80e279c-b084-49a0-8501-6254962a70cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
