@@ -1,0 +1,19 @@
+tests/test_page_writes.py
+  s_64bb360d60bd72::t_bab13d5da3fce3 108,112,202,206,228,230,272,274,342,347
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6ac251d6266cffe7575beb7c1bcb33673bf92b1b",
+  "prompts": {},
+  "sessions": {
+    "s_64bb360d60bd72": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03dae942-b477-4221-aca4-f1eb8be801cb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}

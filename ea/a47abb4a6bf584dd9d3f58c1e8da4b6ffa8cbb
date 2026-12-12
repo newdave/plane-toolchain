@@ -1,0 +1,24 @@
+docs/facade.md
+  s_64bb360d60bd72::t_f177a8e886ab42 148
+  s_64bb360d60bd72::t_90399be190e43a 115-147,149
+templates/project/skills/plane-tasks/verbs.md
+  s_64bb360d60bd72::t_90399be190e43a 36,47
+README.md
+  s_64bb360d60bd72::t_f177a8e886ab42 10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "eaa47abb4a6bf584dd9d3f58c1e8da4b6ffa8cbb",
+  "prompts": {},
+  "sessions": {
+    "s_64bb360d60bd72": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03dae942-b477-4221-aca4-f1eb8be801cb",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
