@@ -151,7 +151,7 @@ def test_raw_cannot_create_or_update_states_or_labels(tmp_path):
     assert hosted.calls == []
 
 
-def test_state_create_is_read_back_and_refreshes_the_name_cache(tmp_path):
+def test_state_create_is_verified_by_its_response_and_drops_the_name_cache(tmp_path):
     hosted = Hosted()
     config = session(hosted, tmp_path)
     go(config.names.rows(PROJECT, "state"))
@@ -167,9 +167,8 @@ def test_state_create_is_read_back_and_refreshes_the_name_cache(tmp_path):
         "group": "started",
         "description": "Look at it",
     }
-    assert [c[1]["action"] for c in hosted.calls[-2:]] == ["retrieve", "list"]
-    cached = config.names.cache[(PROJECT, "state")]
-    assert "Review" in [row["name"] for row in cached]
+    assert [c[1]["action"] for c in hosted.calls].count("retrieve") == 0
+    assert (PROJECT, "state") not in config.names.cache
     assert go(config.names.state_id(PROJECT, "review", fresh=False)) == result["id"]
 
 

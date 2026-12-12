@@ -346,7 +346,15 @@ def test_task_update_sends_only_given_fields_and_rereads(tmp_path):
                 "priority": "high",
             },
         ),
-        ("workitem", {"action": "retrieve", "project_id": PROJECT, "workitem_id": OTHER}),
+        (
+            "workitem",
+            {
+                "action": "retrieve",
+                "project_id": PROJECT,
+                "workitem_id": OTHER,
+                "fields": "id,name,priority",
+            },
+        ),
     ]
     assert json.loads(out) == item
 

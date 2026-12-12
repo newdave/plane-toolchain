@@ -190,7 +190,7 @@ def test_accept_and_decline_use_words_and_are_read_back(tmp_path):
         "workitem_id": ISSUE,
         "status": 1,
     }
-    assert hosted.calls[-1][1]["action"] == "retrieve"
+    assert hosted.calls[-1][1]["action"] == "update"
     assert go(intake.decline(PROJECT, ISSUE))["status"] == "declined"
     # One feature lookup serves every write of the session.
     assert [c for c in hosted.calls if c[0] == "project"] == [

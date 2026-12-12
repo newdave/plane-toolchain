@@ -690,15 +690,18 @@ async def task_update_parent(
         return canonical(value) if value else None
 
     before = await call("workitem", {"action": "retrieve", **ids, "fields": "id,parent"})
+    item = before
     if stored(before) != target:
-        await settled_write(
+        written = await settled_write(
             call,
             {"action": "update", **ids, "parent": target},
             ids,
             {"parent": stored(before)},
             {"parent": target},
         )
-    item = await call("workitem", {"action": "retrieve", **ids, "fields": "id,parent"})
+        if target is not None and response_holds(written, {"parent": target}):
+            return {"id": written.get("id") or ids["workitem_id"], "parent": target}
+        item = await call("workitem", {"action": "retrieve", **ids, "fields": "id,parent"})
     if stored(item) != target:
         raise ReadbackError
     return {"id": item.get("id"), "parent": target}
@@ -802,6 +805,20 @@ def stored_matches(field: str, item: dict, wanted: Any) -> bool:
             return value == wanted
         return canonical(str(value)) == canonical(str(wanted))
     return value == wanted
+
+
+def response_holds(item: Any, wanted: dict) -> bool:
+    """Say whether a write response proves every wanted task field by itself.
+
+    Decision 0007 makes a response that returns the stored object the verification of the
+    write. A hosted response can omit a written field or hold null for it, which proves nothing,
+    so such a response is not accepted and one read limited to the written fields decides.
+    """
+    return (
+        isinstance(item, dict)
+        and all(item.get(field) is not None for field in wanted)
+        and all(stored_matches(field, item, value) for field, value in wanted.items())
+    )
 
 
 SETTLE_WAIT_LIMIT = 60
@@ -972,32 +989,38 @@ async def task_update_combined(call: Call, namespace: argparse.Namespace, ids: d
             )
 
     applied: list[str] = []
+    written: Any = None
     for index, (changes, payload, settle) in enumerate(steps):
         if payload is not None:
             pending = [name for later, _, _ in steps[index + 1 :] for name in later]
             try:
                 if settle:
-                    await settled_write(call, payload, ids, *settle)
+                    written = await settled_write(call, payload, ids, *settle)
                 else:
-                    await call("workitem", payload)
+                    written = await call("workitem", payload)
             except (ClientRefused, RateLimited, AccessError):
                 raise PartialUpdateError(applied, changes, "refused", pending) from None
             except Exception:
                 raise PartialUpdateError(applied, changes, "unknown", pending) from None
         applied.extend(changes)
 
-    try:
-        item = await call(
-            "workitem", {"action": "retrieve", **ids, "fields": ",".join(["id", *read])}
-        )
-    except Exception:
-        raise PartialUpdateError(applied, outcome="unreadable") from None
+    # Decision 0007: when the only write was the field update and its response holds every
+    # written field, that response is the verification and no read follows it. The label and
+    # assignee writes return nothing, so any task that used them is read once.
+    item = written if not label and not member and fields else None
+    if not (item and response_holds(item, wanted)):
+        try:
+            item = await call(
+                "workitem", {"action": "retrieve", **ids, "fields": ",".join(["id", *read])}
+            )
+        except Exception:
+            raise PartialUpdateError(applied, outcome="unreadable") from None
     if not isinstance(item, dict) or any(field not in item for field in read):
         raise PartialUpdateError(applied, outcome="unreadable")
     unconfirmed = [f for f in read if not stored_matches(f, item, wanted[f])]
     if unconfirmed:
         raise PartialUpdateError(applied, unconfirmed=unconfirmed)
-    result = {"id": item.get("id"), **{field: item[field] for field in read}}
+    result = {"id": item.get("id") or ids["workitem_id"], **{field: item[field] for field in read}}
     if "parent" in result:
         result["parent"] = fields["parent"]
     if "assignees" in result:
@@ -1056,7 +1079,7 @@ async def task_update(call: Call, project: str, namespace: argparse.Namespace) -
         before = await call("workitem", {"action": "retrieve", **ids, "fields": "id,state"})
         if not isinstance(before, dict) or "state" not in before:
             raise ReadbackError
-        await settled_write(
+        written = await settled_write(
             call,
             {"action": "update", **ids, **sent},
             ids,
@@ -1064,23 +1087,35 @@ async def task_update(call: Call, project: str, namespace: argparse.Namespace) -
             {"state": sent["state"]},
         )
     else:
-        await call("workitem", {"action": "update", **ids, **sent})
-    item = await call("workitem", {"action": "retrieve", **ids})
-    for field, value in sent.items():
-        if field == "description_html":
-            # Plane may normalise HTML (e.g. wrap in <p>), so compare the text.
-            if body_text(item.get(field)) != body_text(value):
-                raise ReadbackError
-        elif field == "priority" and value == "none":
-            # Plane stores "no priority" as null.
-            if item.get(field) not in (None, "none"):
-                raise ReadbackError
-        elif field == "name":
-            if str(item.get(field) or "").strip() != value.strip():
-                raise ReadbackError
-        elif item.get(field) != value:
+        written = await call("workitem", {"action": "update", **ids, **sent})
+
+    def confirmed(item: Any) -> bool:
+        if not isinstance(item, dict):
+            return False
+        for field, value in sent.items():
+            found = item.get(field)
+            if field == "description_html":
+                # Plane may normalise HTML (e.g. wrap in <p>), so compare the text.
+                if found is None or body_text(found) != body_text(value):
+                    return False
+            elif field == "priority" and value == "none":
+                # Plane stores "no priority" as null.
+                if found not in (None, "none"):
+                    return False
+            elif found is None or not stored_matches(field, item, value):
+                return False
+        return True
+
+    # Decision 0007: a response that holds every written field is the verification, so no read
+    # follows it. Otherwise one read limited to the written fields decides.
+    item = written
+    if not confirmed(item):
+        item = await call(
+            "workitem", {"action": "retrieve", **ids, "fields": ",".join(["id", *sent])}
+        )
+        if not confirmed(item):
             raise ReadbackError
-    return item
+    return {"id": item.get("id") or workitem_id, **{field: item.get(field) for field in sent}}
 
 
 async def comment_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:
@@ -1774,6 +1809,16 @@ async def module_show(call: Call, project: str, namespace: argparse.Namespace) -
 async def module_create(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     sent = module_sent(namespace)
     stored = await call("module", {"action": "create", "project_id": project, **sent})
+    if (
+        isinstance(stored, dict)
+        and is_uuid(str(stored.get("id") or ""))
+        and not module_holds(stored, sent)
+    ):
+        # The response names the module but omits a sent value, so one retrieve decides.
+        stored = await call(
+            "module",
+            {"action": "retrieve", "project_id": project, "module_id": canonical(stored["id"])},
+        )
     return module_stored(stored, sent)
 
 
