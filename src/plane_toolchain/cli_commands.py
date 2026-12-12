@@ -1260,9 +1260,10 @@ async def page_link(call: Call, project: str, namespace: argparse.Namespace) -> 
 async def look_page(call: Call, project_id: str, page_id: str, *, after: bool = False) -> Any:
     """The stored Page, or None when it is not there.
 
-    Plane answers 404 for a Page it does not have in the project. It answers 403 for a deleted
-    one, and also for one this key may not read, so a 403 counts as absence only for the read
-    that follows a delete."""
+    Plane answers 404 for a Page it does not have in the project, and a live check on Plane
+    Cloud on 12 December 2026 found 404 for a deleted Page too. An archived Page stays
+    retrievable with archived_at set. Plane may also answer 403 for a deleted Page, and for one
+    this key may not read, so a 403 counts as absence only for the read that follows a delete."""
     from plane_toolchain.connection import AccessError, ClientRefused
 
     try:
