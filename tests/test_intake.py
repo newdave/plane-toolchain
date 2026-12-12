@@ -10,6 +10,7 @@ from test_cli import ENV, OTHER, PROJECT, W1, Fake, run
 from plane_toolchain import owner_gate
 from plane_toolchain.cli import ReadbackError, UsageError
 from plane_toolchain.cli_commands import PartialWriteError
+from plane_toolchain.connection import AccessError, ClientRefused
 from plane_toolchain.intake import IntakeSession, same_topic
 from plane_toolchain.verbs import ARGUMENTS, COVERED, VerbSession, check_contract
 
@@ -46,12 +47,14 @@ def record(issue=ISSUE, name="Fix the thing", status=-2, **extra):
 class Hosted:
     """A stateful stand-in for the hosted tools Intake touches."""
 
-    def __init__(self, intakes=True, pending=(), tasks=(), drop_write=False):
+    def __init__(self, intakes=True, pending=(), tasks=(), drop_write=False, gone=404, keep=False):
         self.calls = []
         self.intakes = intakes
         self.items = {item["issue"]: item for item in pending}
         self.tasks = list(tasks)
         self.drop_write = drop_write
+        self.gone = gone
+        self.keep = keep
 
     async def __call__(self, name, arguments):
         self.calls.append((name, dict(arguments)))
@@ -70,7 +73,15 @@ class Hosted:
         if action == "list":
             return {"results": list(self.items.values()), "next_page_results": False}
         if action == "retrieve":
+            if arguments["workitem_id"] not in self.items:
+                if self.gone == 403:
+                    raise AccessError("Plane refused access")
+                raise ClientRefused(self.gone)
             return self.items[arguments["workitem_id"]]
+        if action == "delete":
+            if not self.keep:
+                del self.items[arguments["workitem_id"]]
+            return {"deleted": True}
         if action == "create":
             created = record(OTHER_ISSUE, arguments["name"])
             created["issue_detail"]["priority"] = arguments["priority"]
@@ -243,6 +254,88 @@ def test_intake_off_for_the_project_fails_before_any_write(tmp_path):
     assert hosted.writes() == [] and len(hosted.calls) == 1
 
 
+def test_delete_removes_the_item_and_reads_it_again(tmp_path):
+    hosted = Hosted(pending=[record()])
+    result = go(session(hosted, tmp_path).delete(PROJECT, "PTC-328", True))
+    assert result["outcome"] == "deleted"
+    assert result["issue"] == ISSUE and result["name"] == "Fix the thing"
+    assert result["id"] == "00000000-0000-0000-0000-0000000000c1"
+    assert "no longer finds" in result["verified"]
+    sent = {"action": "delete", "project_id": PROJECT, "workitem_id": ISSUE}
+    assert [c[1]["action"] for c in hosted.calls if c[0] == "intake"] == [
+        "retrieve",
+        "delete",
+        "retrieve",
+    ]
+    assert ("intake", sent) in hosted.calls
+
+
+def test_delete_counts_a_403_on_the_confirming_read_as_confirmation(tmp_path):
+    hosted = Hosted(pending=[record()], gone=403)
+    result = go(session(hosted, tmp_path).delete(PROJECT, "PTC-328", True))
+    assert result["outcome"] == "deleted" and "HTTP 403" in result["verified"]
+
+
+def test_delete_of_an_absent_item_is_unchanged_and_sends_no_delete(tmp_path):
+    for gone in (404, 403):
+        hosted = Hosted(gone=gone)
+        result = go(session(hosted, tmp_path).delete(PROJECT, ISSUE, True))
+        assert result["outcome"] == "already absent" and result["issue"] == ISSUE
+        assert result["verified"].startswith("Nothing was sent")
+        assert [c for c in hosted.calls if c[1].get("action") == "delete"] == []
+
+
+def test_delete_with_the_switch_off_sends_nothing(tmp_path):
+    hosted = Hosted(pending=[record()])
+    with pytest.raises(UsageError, match="PLANE_AGENT_CONFIG_WRITES"):
+        go(session(hosted, tmp_path, on=False).delete(PROJECT, "PTC-328", True))
+    assert hosted.calls == []
+
+
+@pytest.mark.parametrize("flag", [False, None, "true", 1])
+def test_delete_without_destructive_true_sends_nothing(tmp_path, flag):
+    hosted = Hosted(pending=[record()])
+    with pytest.raises(UsageError, match="Destructive hosted action"):
+        go(session(hosted, tmp_path).delete(PROJECT, "PTC-328", flag))
+    assert hosted.calls == []
+
+
+def test_delete_still_found_by_the_follow_up_read_fails_verification(tmp_path):
+    hosted = Hosted(pending=[record()], keep=True)
+    with pytest.raises(ReadbackError):
+        go(session(hosted, tmp_path).delete(PROJECT, "PTC-328", True))
+
+
+def test_cli_delete_needs_destructive_and_the_switch_before_any_call(tmp_path):
+    fake = Fake([])
+    code, _, err = run(["intake", "delete", "PTC-328"], fake, tmp_path)
+    assert code == 2 and "Destructive hosted action" in err
+    code, _, err = run(["intake", "delete", "PTC-328", "--destructive"], fake, tmp_path)
+    assert code == 2 and "PLANE_AGENT_CONFIG_WRITES" in err
+    assert fake.entered == 0 and fake.calls == []
+
+
+def test_facade_delete_is_refused_before_any_hosted_call(tmp_path):
+    from test_facade import unit_core
+
+    async def attempt():
+        core, host, opened = unit_core(tmp_path)
+        async with core:
+            for arguments in ({"ref": "PTC-328"}, {"ref": "PTC-328", "destructive": True}):
+                with pytest.raises(Exception, match="PLANE_AGENT_CONFIG_WRITES|Destructive"):
+                    await core.execute("intake", "delete", arguments)
+        assert opened == [] and host.calls == []
+        (tmp_path / "config").mkdir(exist_ok=True)
+        (tmp_path / "config/local.env").write_text("PLANE_AGENT_CONFIG_WRITES=true\n")
+        async with core:
+            for arguments in ({"ref": "PTC-328"}, {"ref": "PTC-328", "destructive": False}):
+                with pytest.raises(Exception, match="Destructive hosted action"):
+                    await core.execute("intake", "delete", arguments)
+        assert host.calls == []
+
+    go(attempt())
+
+
 def test_list_is_lean_with_status_words_and_scans_every_page():
     pages = [
         {
@@ -387,10 +480,11 @@ def test_raw_cannot_create_or_triage_intake_items():
     for action, arguments in (
         ("create", {"project_id": PROJECT, "name": "N"}),
         ("update", {"project_id": PROJECT, "workitem_id": ISSUE, "status": 1}),
+        ("delete", {"project_id": PROJECT, "workitem_id": ISSUE}),
     ):
         with pytest.raises(UsageError, match="intake"):
-            go(verbs.raw("intake", action, arguments, configured=PROJECT))
-    assert set(COVERED["intake"]) == {"list", "retrieve", "create", "update"}
+            go(verbs.raw("intake", action, arguments, configured=PROJECT, destructive=True))
+    assert set(COVERED["intake"]) == {"list", "retrieve", "create", "update", "delete"}
 
 
 def test_verb_arguments_are_closed_and_the_contract_names_the_hosted_actions():

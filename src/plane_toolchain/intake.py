@@ -1,8 +1,8 @@
 """Intake verbs shared by the shell CLI and the MCP facade.
 
-Reads are open. Adding an item checks for duplicates first. Triage decisions change the shared
-queue, so they run only while the owner's switch is on (see ``owner_gate``). Every write is
-checked by reading the record back. References resolve inside the configured project, and the
+Reads are open. Adding an item checks for duplicates first. Triage decisions and deletion change
+the shared queue, so they run only while the owner's switch is on (see ``owner_gate``), and a
+deletion also needs destructive true. Every write is checked by reading the record back. References resolve inside the configured project, and the
 hosted ``source`` and ``source_email`` fields are never sent.
 """
 
@@ -17,9 +17,11 @@ from plane_toolchain.cli_commands import (
     PartialWriteError,
     ReadbackError,
     UsageError,
+    deletion_status,
+    require_destructive,
     resolve_task,
 )
-from plane_toolchain.connection import paginated
+from plane_toolchain.connection import AccessError, ClientRefused, paginated
 from plane_toolchain.ids import canonical, is_uuid
 from plane_toolchain.lean_reads import MAX_PAGE_SIZE, ReadSession
 from plane_toolchain.markdown import structure, to_markdown
@@ -268,3 +270,45 @@ class IntakeSession:
 
     async def duplicate(self, project: str, ref: str, of: str):
         return await self.triage(project, ref, "duplicate", 2, of=of)
+
+    async def look(self, project: str, issue: str) -> tuple[dict | None, int | None]:
+        """The stored record, or None and the status when Plane answers 403 or 404 for it.
+
+        Plane answers 403 for a deleted object, and also for one this key may not read, so the
+        caller treats a 403 as proof of absence only after a read that succeeded."""
+        try:
+            return await self.retrieve(project, issue), None
+        except AccessError:
+            return None, 403
+        except ClientRefused as refused:
+            if refused.status in {403, 404}:
+                return None, refused.status
+            raise
+
+    async def delete(self, project: str, ref: str, destructive: Any = False):
+        """Delete one Intake item, then read it again; an item already gone is left unchanged."""
+        require_destructive(destructive)
+        owner_gate.require(self.root, "intake delete")
+        await self.require_enabled(project)
+        issue = await self.issue(project, ref)
+        before, answer = await self.look(project, issue)
+        if before is not None:
+            await self.call(
+                "intake", {"action": "delete", "project_id": project, "workitem_id": issue}
+            )
+            after, answer = await self.look(project, issue)
+        else:
+            after = None
+        outcome = deletion_status(before is not None, after is not None)
+        shown = lean(before) if before is not None else {"issue": issue}
+        shown.pop("status", None)
+        if before is None:
+            seen = "Nothing was sent: the read before the delete did not find the item"
+        elif answer == 403:
+            seen = (
+                "Plane answered the follow-up read with HTTP 403, "
+                "which the transport treats as confirmation"
+            )
+        else:
+            seen = "The follow-up read no longer finds the item"
+        return {**shown, "outcome": outcome, "verified": seen}

@@ -4,7 +4,7 @@ The switch is a project configuration value, ``PLANE_AGENT_CONFIG_WRITES=true`` 
 ``config/local.env``. Only the owner sets it. It is read from that file alone: no tool argument,
 no exported environment variable and no tracked file can turn it on, because any of those can be
 set by the agent that the switch is meant to hold back. A missing, unreadable or different
-value means the switch is off. Intake triage and the state and label writes use it; a new verb joins by being added to
+value means the switch is off. Intake triage and deletion and the state and label writes use it; a new verb joins by being added to
 ``GATED`` and calling ``guard`` before any connection and ``require`` inside its session.
 """
 
@@ -16,7 +16,7 @@ from plane_toolchain.settings import AGENT_CONFIG_WRITES as SWITCH
 
 # The (group, action) pairs that need the switch. Add a verb here to gate it.
 GATED = frozenset(
-    {("intake", action) for action in ("accept", "decline", "snooze", "duplicate")}
+    {("intake", action) for action in ("accept", "decline", "snooze", "duplicate", "delete")}
     | {
         ("task", action)
         for action in ("state_create", "state_update", "label_create", "label_update")

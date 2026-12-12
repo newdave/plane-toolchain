@@ -60,6 +60,7 @@ CONTRACT = {
         "retrieve": {"project_id", "workitem_id"},
         "create": {"project_id", "name", "description_html", "priority"},
         "update": {"project_id", "workitem_id", "status", "snoozed_till", "duplicate_to"},
+        "delete": {"project_id", "workitem_id"},
     },
     "page": {
         "list": {"project_id", "cursor", "per_page"},
@@ -160,6 +161,7 @@ COVERED = {
         "retrieve": "intake show",
         "create": "intake add",
         "update": "intake accept, decline, snooze or duplicate",
+        "delete": "intake delete",
     },
     "module": {
         "list": "module list",
@@ -247,6 +249,7 @@ ARGUMENTS = {
     ("intake", "decline"): {"ref"},
     ("intake", "snooze"): {"ref", "until"},
     ("intake", "duplicate"): {"ref", "of"},
+    ("intake", "delete"): {"ref", "destructive"},
     ("module", "list"): set(),
     ("module", "show"): {"module_id"},
     ("module", "tasks"): {"module_id", "fields", "per_page", "cursor", "complete"},
@@ -688,7 +691,16 @@ class VerbSession:
         routes.update(
             {
                 ("intake", action): getattr(self.intake, action)
-                for action in ("list", "show", "add", "accept", "decline", "snooze", "duplicate")
+                for action in (
+                    "list",
+                    "show",
+                    "add",
+                    "accept",
+                    "decline",
+                    "snooze",
+                    "duplicate",
+                    "delete",
+                )
             }
         )
         routes.update(
