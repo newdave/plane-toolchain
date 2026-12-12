@@ -4,6 +4,7 @@ import hashlib
 from datetime import date
 from html import escape
 
+from plane_toolchain import relation_plan
 from plane_toolchain.cli_commands import ReadbackError, UsageError, body_text, task_reference
 from plane_toolchain.connection import paginated
 from plane_toolchain.ids import canonical, is_uuid
@@ -256,8 +257,46 @@ class LifecycleSession:
             raise ReadbackError
         return f"{ref} unblocked"
 
-    async def finish(self, project, ref, *, done=False, if_unchanged_since=None, explicit=None):
+    async def link_release(self, ids, release, explicit):
+        """Record that the release task is blocked by the finished task, and nothing else.
+
+        The release task keeps its state and dates: linking a change to a release never
+        starts the release. A release task that is already closed is refused, because the
+        change must then go to the task for the next release."""
+        release_ids, item = await self.current(ids["project_id"], release, None, explicit)
+        if release_ids["workitem_id"] == ids["workitem_id"]:
+            raise UsageError("A task cannot be its own release task")
+        if canonical(release_ids["project_id"]) != canonical(ids["project_id"]):
+            raise UsageError("The release task must be in the task's project")
+        states = await self.names.rows(ids["project_id"], "state")
+        group = next(
+            (s.get("group") for s in states if s.get("id") == identifier(item.get("state"))),
+            None,
+        )
+        if group in ("completed", "cancelled"):
+            raise UsageError(
+                f"Release task {release} is closed; link the task for the next release instead"
+            )
+        blocked = {"project_id": ids["project_id"], "workitem_id": release_ids["workitem_id"]}
+        listing = await self.call("workitem_relation", {"action": "list", **blocked})
+        if ids["workitem_id"] in {i for i, _ in relation_plan.rows(listing, "blocked_by")}:
+            return
+        await relation_plan.apply(
+            self.call, ids["project_id"], {release_ids["workitem_id"]: [ids["workitem_id"]]}
+        )
+
+    async def finish(
+        self, project, ref, *, done=False, release=None, if_unchanged_since=None, explicit=None
+    ):
+        if release is not None and not done:
+            raise UsageError("release needs done: link a release task when the task is Done")
         ids, item = await self.current(project, ref, if_unchanged_since, explicit)
+        # The link goes first, so a task never reaches Done without its release handoff and a
+        # rerun after a failed state write still finds the link in place.
+        linked = ""
+        if release is not None:
+            await self.link_release(ids, release, explicit)
+            linked = f"; release {release} is blocked by it"
         changes = {}
         day = today()
         if item.get("target_date") != day:
@@ -267,9 +306,9 @@ class LifecycleSession:
             if identifier(item.get("state")) != state:
                 changes["state"] = state
         if not changes:
-            return f"{ref} unchanged"
+            return f"{ref} unchanged{linked}"
         await self.update(ids, changes)
         previous = (
             f", previous target_date {item['target_date']}" if item.get("target_date") else ""
         )
-        return f"{ref} finished, target_date {day}{previous}"
+        return f"{ref} finished, target_date {day}{previous}{linked}"
