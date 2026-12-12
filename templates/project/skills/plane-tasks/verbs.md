@@ -4,7 +4,7 @@
 ## Tools
 - `task`: show, list, count, search, projects, states, labels, members, me, create, update, repair, archive, delete, start, pause, block, unblock, finish (archive and delete need `destructive` true, only when the owner asks; archive suits a completed or cancelled task and is the less destructive choice; start, unblock and finish take an optional Markdown `comment`), and the owner-gated state_create, state_update, state_delete, label_create, label_update and label_delete.
 - `page`: list, show, create, patch, link, attached, archive, delete, unlink.
-- `comment`: list, add, delete (needs `destructive` true, only when the owner asks).
+- `comment`: list (each row has only `id`, the Markdown `comment`, `created_at` and the author's display name in `author`), add, delete (needs `destructive` true, only when the owner asks).
 - `relation`: list, add, plan, delete (needs `destructive` true, only when the owner asks).
 - `module`: list, show, tasks, create, update, add, remove, archive, delete (the last two need `destructive` true, only when the owner asks).
 - `intake`: list, show, add, and the owner-gated accept, decline, snooze, duplicate and delete (delete also needs `destructive` true, only when the owner asks). Read `intake.md` first.

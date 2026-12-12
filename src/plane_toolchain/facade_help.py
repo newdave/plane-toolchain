@@ -132,7 +132,10 @@ HELP = {
     ("page", "archive"): "archive(page_id, destructive true)." + ON_REQUEST,
     ("page", "delete"): "delete(page_id, destructive true)." + ON_REQUEST,
     ("page", "unlink"): "unlink(page_id, task, destructive true)." + ON_REQUEST,
-    ("comment", "list"): "list(ref, per_page?, cursor?, complete?).",
+    ("comment", "list"): (
+        "list(ref, per_page?, cursor?, complete?). Each row has id, comment (Markdown), created_at and "
+        "author, where author is the commenter's display name."
+    ),
     ("comment", "add"): "add(ref, body).",
     ("comment", "delete"): "delete(ref, comment_id, destructive true)." + ON_REQUEST,
     ("relation", "list"): "list(ref).",
