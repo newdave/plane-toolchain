@@ -29,6 +29,11 @@
 - `page create` also takes `task` to attach the new Page to a task in the same call; a failed attachment is reported in the result with the Page id, and `page link` retries it.
 - `module create` and `module update` check the stored module; `module add` and `module remove` change the module's task list. Archiving or deleting a module stays with `raw`.
 
+## Fewer turns
+- Send independent calls together in one turn. Reads and writes that do not depend on each other, such as showing several tasks or creating unrelated tasks, belong in the same turn, because every extra turn re-sends the whole conversation. Send a call on its own only when it needs the result of an earlier one.
+- Some results are themselves the verification, so do not read the task again after them. A `task create` or `task update` result shows the stored values, and a lifecycle result (`task start`, `pause`, `block`, `unblock` and `finish`) shows the stored fields it confirmed. Read again only after a write that returned nothing, failed, or reported an unknown outcome.
+- Use one combined call where one is enough: `task create` with `state`, `labels`, `assignees` or `start`; a single `task update` for all field, label, assignee and parent changes; `page create` with `task`; `task show` with a list of up to 10 refs; and `task start`, `unblock` or `finish` with `comment`, and `finish` with `release`.
+
 ## The owner's switch
 `task state_create`, `task state_update`, `task label_create`, `task label_update` and the Intake triage verbs change configuration that the whole project shares, and the lifecycle verbs depend on the states and labels. They work only while the owner has set `PLANE_AGENT_CONFIG_WRITES=true` in the ignored `config/local.env`. Only the owner sets the switch. Use these verbs only when the owner asked for that change. When one is refused, report the refusal to the owner. When a result carries `warnings`, pass them on, because they name a lifecycle verb that the change affects.
 

@@ -624,6 +624,21 @@ def test_repeat_apply_on_legacy_install_reports_outdated_without_rewriting(tmp_p
     assert "already installed" in out and "predates the awaiting-decision rule" in out
 
 
+def test_repeat_apply_reports_a_block_without_the_batching_rule(tmp_path, capsys):
+    apply(tmp_path)
+    agents = tmp_path / "AGENTS.md"
+    old = installer["BATCHING_BLOCK"]
+    assert "batch" not in old and "in one turn" in installer["BLOCK"]
+    agents.write_text(agents.read_text().replace(installer["BLOCK"], old, 1))
+    before = snapshot(tmp_path)
+    capsys.readouterr()
+    apply(tmp_path)
+    assert snapshot(tmp_path) == before
+    assert "batch independent calls" in capsys.readouterr().out
+    drop_local(tmp_path)
+    revert(tmp_path)
+
+
 def test_repeat_apply_reports_a_block_that_keeps_merged_work_open(tmp_path, capsys):
     apply(tmp_path)
     agents = tmp_path / "AGENTS.md"

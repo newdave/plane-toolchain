@@ -14,7 +14,13 @@ BLOCK = installer["BLOCK"]
 RECEIPT = ".plane/install.json"
 SKILL_PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-tasks/SKILL.md")
 SKILL_FIXTURES = [ROOT / f"tests/fixtures/plane-tasks-SKILL.md.v{n}" for n in range(16)]
-EARLIER_BLOCKS = ("LEGACY_BLOCK", "PRE_CONFIG_BLOCK", "HOSTED_BLOCK", "MERGE_NOT_DONE_BLOCK")
+EARLIER_BLOCKS = (
+    "LEGACY_BLOCK",
+    "PRE_CONFIG_BLOCK",
+    "HOSTED_BLOCK",
+    "MERGE_NOT_DONE_BLOCK",
+    "BATCHING_BLOCK",
+)
 SERVER = {"command": "bash", "args": [".plane/plane.sh", "mcp"]}
 USER = {
     "AGENTS.md": "# Rules\n\nKeep tests green.\n",
