@@ -85,6 +85,15 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.22.0](https://github.com/newdave/plane-toolchain/compare/v0.21.1...v0.22.0) (2026-12-12)
+
+
+### Added
+
+* **lifecycle:** return the stored fields each lifecycle verb verified (PTC-357) ([#301](https://github.com/newdave/plane-toolchain/issues/301)) ([7841149](https://github.com/newdave/plane-toolchain/commit/7841149aacf9f5d8b77a2abb07131f85be1ba697))
+* **skill:** split plane-tasks into section files and cover the current facade (PTC-356) ([#298](https://github.com/newdave/plane-toolchain/issues/298)) ([8a9a4de](https://github.com/newdave/plane-toolchain/commit/8a9a4deb0ad2643a363babfc07ce146d2099bea2))
+* **task:** combine field, label, assignee and parent changes in one task update (PTC-359) ([#300](https://github.com/newdave/plane-toolchain/issues/300)) ([713f219](https://github.com/newdave/plane-toolchain/commit/713f219b9ce1a489de4468f1f316b4c0b16a91e7))
+
 ## [0.21.1](https://github.com/newdave/plane-toolchain/compare/v0.21.0...v0.21.1) (2026-12-11)
 
 
