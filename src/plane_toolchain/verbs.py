@@ -269,6 +269,8 @@ def validate_arguments(group, action, arguments):
             expected = int
         elif name in {"dependencies", "options", "others", "pairs", "tasks", "members"}:
             expected = list
+        if name == "ref" and (group, action) == ("task", "show") and type(value) is list:
+            expected = list
         if type(value) is not expected:
             raise UsageError(f"Invalid JSON type for {name}")
         if expected is list and name != "pairs" and any(type(item) is not str for item in value):

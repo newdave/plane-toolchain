@@ -152,7 +152,12 @@ def validate(namespace: argparse.Namespace) -> None:
         validate_module(namespace)
     if key[0] == "intake":
         validate_intake(namespace)
-    if key in {("task", "show"), ("task", "update"), ("comment", "list"), ("comment", "add")}:
+    if key == ("task", "show") and isinstance(namespace.ref, list):
+        # A list is checked per reference when it is read; one reference keeps the strict check.
+        if len(namespace.ref) == 1:
+            namespace.ref = namespace.ref[0]
+            task_reference(namespace.ref)
+    elif key in {("task", "show"), ("task", "update"), ("comment", "list"), ("comment", "add")}:
         task_reference(namespace.ref)
     if key == ("task", "repair"):
         validate_repair(namespace)
