@@ -590,3 +590,77 @@ def test_unchanged_start_trims_a_stored_timestamp_to_its_date():
     host = Hosted(state="active", start_date="2026-01-01T00:00:00Z")
     result = run(lifecycle.LifecycleSession(host.call).start(PROJECT, TASK))
     assert result["outcome"] == "unchanged" and result["start_date"] == "2026-01-01"
+
+
+@pytest.mark.parametrize(
+    "case,item,kwargs",
+    [
+        ("start", {}, {}),
+        ("finish", {}, {"done": True}),
+        ("unblock", {"labels": ["waiting"]}, {}),
+    ],
+)
+class TestEvidenceComment:
+    def verb(self, host, case):
+        return getattr(lifecycle.LifecycleSession(host.call), case)
+
+    def test_posts_once_after_the_verified_change_and_reports_its_id(self, case, item, kwargs):
+        host = Hosted(**item)
+        result = run(self.verb(host, case)(PROJECT, TASK, comment="**Evidence:** PR #1", **kwargs))
+        names = [(n, a["action"]) for n, a in host.calls]
+        assert names.count(("workitem_comment", "create")) == 1
+        assert max(i for i, c in enumerate(names) if c[0] == "workitem") < names.index(
+            ("workitem_comment", "create")
+        )
+        assert result["comment_posted"] is True and result["comment_id"] == "comment"
+        assert "<strong>Evidence:</strong>" in host.comments[0]["comment_html"]
+
+    def test_omitted_comment_adds_no_comment_request_or_field(self, case, item, kwargs):
+        host = Hosted(**item)
+        result = run(self.verb(host, case)(PROJECT, TASK, **kwargs))
+        assert not [n for n, _ in host.calls if n == "workitem_comment"]
+        assert "comment_id" not in result and "comment_posted" not in result
+
+    def test_failed_comment_after_the_change_is_reported_not_raised(self, case, item, kwargs):
+        host = Hosted(**item)
+        real = host.call
+
+        async def failing(name, args):
+            if name == "workitem_comment" and args["action"] == "create":
+                raise RuntimeError("comment down")
+            return await real(name, args)
+
+        result = run(
+            getattr(lifecycle.LifecycleSession(failing), case)(
+                PROJECT, TASK, comment="proof", **kwargs
+            )
+        )
+        assert result["outcome"] != "unchanged"
+        assert result["comment_posted"] is False and result["comment_error"] == "comment down"
+        assert "do not repeat the change" in lifecycle.summary(result)
+
+    def test_retry_after_failed_comment_posts_it_without_repeating_the_change(
+        self, case, item, kwargs
+    ):
+        host = Hosted(**item)
+        real = host.call
+        down = [True]
+
+        async def flaky(name, args):
+            if name == "workitem_comment" and args["action"] == "create" and down[0]:
+                raise RuntimeError("comment down")
+            return await real(name, args)
+
+        session = lifecycle.LifecycleSession(flaky)
+        verb = getattr(session, case)
+        run(verb(PROJECT, TASK, comment="proof", **kwargs))
+        down[0] = False
+        again = run(verb(PROJECT, TASK, comment="proof", **kwargs))
+        assert again["outcome"] == "unchanged" and again["comment_posted"] is True
+        assert len(host.comments) == 1
+
+    def test_empty_comment_is_refused_before_any_request(self, case, item, kwargs):
+        host = Hosted(**item)
+        with pytest.raises(UsageError):
+            run(self.verb(host, case)(PROJECT, TASK, comment="  ", **kwargs))
+        assert host.calls == []

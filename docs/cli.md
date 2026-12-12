@@ -178,10 +178,12 @@ mise run plane:cli -- task start PTC-12
 mise run plane:cli -- task pause PTC-12 --done "Changes tested" --remaining "Review" --next "Open PR"
 mise run plane:cli -- task block PTC-12 --question "Which option?" --option "A" --option "B"
 mise run plane:cli -- task unblock PTC-12
-mise run plane:cli -- task finish PTC-12 --done
+mise run plane:cli -- task finish PTC-12 --done --comment "Merged in PR 42; check passed."
 ```
 
 `start` sets In Progress and today's start date, preserving a start date that is today or earlier. `pause` records Done, Remaining and Next in a comment and moves to Backlog. `block` records the question and options, adds `awaiting-decision` and moves to Backlog. `--keep-active` preserves its state. `unblock` removes that label and preserves the state. `finish` sets `target_date` to today and reports the previous date. Its `--done` flag also moves to Done. The caller confirms applicable acceptance and delivery gates before supplying that flag.
+
+`start`, `unblock` and `finish` also accept an optional `--comment` holding Markdown, such as the evidence for a finished task. The comment is posted once, only after the state change has been confirmed, and the line printed ends with the new comment's id. If the change succeeds but the comment cannot be stored, the line says that the comment was not posted and that the change must not be repeated; repeating the command with the same `--comment` then posts only the missing comment. A blank comment is refused before any write.
 
 States resolve by case-insensitive name first, then the sole state in the matching group. Ambiguous candidates are reported. The project must already have the `awaiting-decision` label. An already completed transition prints `unchanged` and makes no write. A snapshot identifies each pause or block occurrence. Retries reuse its comment after a partial label or state failure. The same text in a later lifecycle cycle receives a new comment. Comments escape user text, and label operations preserve other labels.
 

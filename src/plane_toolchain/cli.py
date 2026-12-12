@@ -205,6 +205,10 @@ def parser() -> argparse.ArgumentParser:
             lifecycle.add_argument("--keep-active", action="store_true")
         if action == "finish":
             lifecycle.add_argument("--done", action="store_true")
+        if action in ("start", "unblock", "finish"):
+            lifecycle.add_argument(
+                "--comment", default=None, help="Markdown evidence comment posted after the change"
+            )
 
     comment = groups.add_parser("comment", help="comments").add_subparsers(
         dest="action", required=True
