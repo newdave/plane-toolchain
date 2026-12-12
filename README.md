@@ -71,6 +71,8 @@ mise run setup
 mise run check
 mise run plane:status
 ```
+To land a finished branch through its pull request, run `mise run git:land-pr` from the branch's worktree; [landing a branch](CONTRIBUTING.md#landing-a-branch) explains what it checks and cleans up.
+
 
 Follow [configuration](docs/configuration.md) before enabling remote access. Status reports the checkout switch; it does not claim the server is reachable. Claude Code, Codex and Antigravity sessions opened in the clone start the Plane MCP server through `templates/project/plane.sh mcp` (configured in `.mcp.json`, `.codex/config.toml` and `.agents/plugins/plane/mcp_config.json`), which finds `PLANE_API_KEY` in the same way as an installed project: from the environment, or from `config/plane.enc.env` decrypted with sops. The prompt hook requires an activated mise zsh shell. Session hooks take effect in new client sessions.
 
