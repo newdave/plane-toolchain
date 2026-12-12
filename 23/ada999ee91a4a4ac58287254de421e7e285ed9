@@ -1,0 +1,45 @@
+.release-please-manifest.json
+  s_87e205fc21e896::t_e184ced5bc6f0f 2
+CHANGELOG.md
+  s_87e205fc21e896::t_0cd98efdbc2f53 88-96
+docs/cli.md
+  s_87e205fc21e896::t_97332e0fdf9fbe 178
+docs/facade.md
+  s_87e205fc21e896::t_a3c77abd902f69 64-75
+pyproject.toml
+  s_87e205fc21e896::t_255e526d56f151 7
+src/plane_toolchain/cli_commands.py
+  s_87e205fc21e896::t_f298bde8e65ac0 1160,1174-1177
+src/plane_toolchain/lifecycle.py
+  s_87e205fc21e896::t_2ea397b1a24af1 41-52,66-77,193-196,198,200,223,225-226,259-261,263,278,284,289,297,303-305,307-311
+src/plane_toolchain/names.py
+  s_87e205fc21e896::t_e83b031a302d61 16-20,76-81
+templates/project/skills/plane-tasks/lifecycle.md
+  s_87e205fc21e896::t_5576eaec221843 8
+tests/test_cli.py
+  s_87e205fc21e896::t_24ec50d50b1c36 1341-1351
+tests/test_facade.py
+  s_87e205fc21e896::t_76fb868f53f299 1311-1338
+tests/test_lifecycle.py
+  s_87e205fc21e896::t_dc5921f2f0660a 102,108-114,170,190,198,200-201,296-298,301-302,312,419-592
+tests/test_names.py
+  s_87e205fc21e896::t_f514e118bbc634 120-139
+uv.lock
+  s_87e205fc21e896::t_0506c7d9194666 528
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "23ada999ee91a4a4ac58287254de421e7e285ed9",
+  "prompts": {},
+  "sessions": {
+    "s_87e205fc21e896": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26864-2dba-71d2-80b1-ce9b37d53a42",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
