@@ -1664,6 +1664,8 @@ def validate_intake(namespace: argparse.Namespace) -> None:
     for option in ("ref", "of"):
         if getattr(namespace, option, None) is not None:
             task_reference(getattr(namespace, option))
+    if namespace.action == "delete":
+        require_destructive(namespace.destructive)
     if namespace.action == "add":
         from plane_toolchain.write_commands import task_body
 
@@ -1702,6 +1704,12 @@ async def intake_show(call: Call, project: str, namespace: argparse.Namespace) -
 async def intake_add(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     return await intake_session(call, namespace).add(
         project, namespace.name, namespace.priority, namespace.markdown, force=namespace.force
+    )
+
+
+async def intake_delete(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await intake_session(call, namespace).delete(
+        project, namespace.ref, getattr(namespace, "destructive", None)
     )
 
 
@@ -1759,6 +1767,7 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("intake", "decline"): intake_triage,
     ("intake", "snooze"): intake_triage,
     ("intake", "duplicate"): intake_triage,
+    ("intake", "delete"): intake_delete,
     ("module", "list"): module_list,
     ("module", "show"): module_show,
     ("module", "create"): module_create,

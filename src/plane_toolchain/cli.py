@@ -407,6 +407,15 @@ def parser() -> argparse.ArgumentParser:
         help="mark an Intake item a duplicate (owner switch required)",
     )
     duplicate.add_argument("ref", help="task identifier or work item UUID")
+    intake_delete = intake.add_parser(
+        "delete",
+        parents=[common],
+        help="delete an Intake item (owner switch and --destructive required)",
+    )
+    intake_delete.add_argument("ref", help="task identifier or work item UUID")
+    intake_delete.add_argument(
+        "--destructive", action="store_true", help="confirm the owner asked for this removal"
+    )
     duplicate.add_argument("--of", required=True, help="the task it duplicates, in this project")
 
     module = groups.add_parser("module", help="project modules").add_subparsers(

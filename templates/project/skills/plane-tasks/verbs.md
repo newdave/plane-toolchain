@@ -7,7 +7,7 @@
 - `comment`: list, add, delete (needs `destructive` true, only when the owner asks).
 - `relation`: list, add, plan, delete (needs `destructive` true, only when the owner asks).
 - `module`: list, show, tasks, create, update, add, remove.
-- `intake`: list, show, add, and the owner-gated accept, decline, snooze and duplicate. Read `intake.md` first.
+- `intake`: list, show, add, and the owner-gated accept, decline, snooze, duplicate and delete (delete also needs `destructive` true, only when the owner asks). Read `intake.md` first.
 - `raw`: one hosted action that has no verb.
 
 ## Reads
@@ -35,7 +35,7 @@
 - Use one combined call where one is enough: `task create` with `state`, `labels`, `assignees` or `start`; a single `task update` for all field, label, assignee and parent changes; `page create` with `task`; `task show` with a list of up to 10 refs; and `task start`, `unblock` or `finish` with `comment`, and `finish` with `release`.
 
 ## The owner's switch
-`task state_create`, `task state_update`, `task label_create`, `task label_update` and the Intake triage verbs change configuration that the whole project shares, and the lifecycle verbs depend on the states and labels. They work only while the owner has set `PLANE_AGENT_CONFIG_WRITES=true` in the ignored `config/local.env`. Only the owner sets the switch. Use these verbs only when the owner asked for that change. When one is refused, report the refusal to the owner. When a result carries `warnings`, pass them on, because they name a lifecycle verb that the change affects.
+`task state_create`, `task state_update`, `task label_create`, `task label_update` and the Intake triage verbs, including `intake delete`, change configuration that the whole project shares, and the lifecycle verbs depend on the states and labels. They work only while the owner has set `PLANE_AGENT_CONFIG_WRITES=true` in the ignored `config/local.env`. Only the owner sets the switch. Use these verbs only when the owner asked for that change. When one is refused, report the refusal to the owner. When a result carries `warnings`, pass them on, because they name a lifecycle verb that the change affects.
 
 ## raw
 - `raw` takes `tool`, `action` and `arguments`. For a hosted tool without actions, `action` is `read`. Pass sparse fields where the action supports them.

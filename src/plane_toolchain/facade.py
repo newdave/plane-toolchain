@@ -102,7 +102,7 @@ def create_server(core):
 
     @server.tool(structured_output=False)
     async def intake(action: str, arguments: dict[str, Any]) -> Any:
-        """Intake verbs. Optional project UUID. list(status?,per_page?,cursor?,complete?) gives lean rows with status words. show(ref) gives the Markdown body. add(name,priority,markdown,force?) checks tasks and pending items for duplicates first. accept/decline(ref), snooze(ref,until YYYY-MM-DD) and duplicate(ref,of) triage, and are refused unless the owner set PLANE_AGENT_CONFIG_WRITES=true in config/local.env. ref and of are task identifiers or UUIDs of this project."""
+        """Intake verbs. Optional project UUID. list(status?,per_page?,cursor?,complete?) gives lean rows with status words. show(ref) gives the Markdown body. add(name,priority,markdown,force?) checks tasks and pending items for duplicates first. accept/decline(ref), snooze(ref,until YYYY-MM-DD) and duplicate(ref,of) triage, and are refused unless the owner set PLANE_AGENT_CONFIG_WRITES=true in config/local.env. delete(ref,destructive:true) also needs that switch and the owner's request. ref and of are task identifiers or UUIDs of this project."""
         return await invoke("intake", action, arguments)
 
     @server.tool(structured_output=False)

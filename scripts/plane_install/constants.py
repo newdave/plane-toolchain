@@ -111,6 +111,12 @@ KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
     "b8251faeffebccbe48ae055891ff7f0ae81814a47af59c7bb51f6d04fa184fc6",
 }
 
+# intake.md released in v0.23.0, before intake delete (PTC-374), LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["intake.md"] |= {
+    "080ebe58b318ba684fc2c8bc18a14217d8c100b64b7e9bbdc172849d51ff0aeb",
+    "ef62c30fac6f72f35bb00c06fdc3c8009075e7971963910baf62e751ed468867",
+}
+
 # Earlier plane-tasks-selfhosted skill versions, recognised like the list below, with the fixtures
 # tests/fixtures/plane-tasks-selfhosted-SKILL.md.v<N> and the manifest
 # tests/fixtures/plane-tasks-selfhosted-skill-releases.json. The current template is excluded.
