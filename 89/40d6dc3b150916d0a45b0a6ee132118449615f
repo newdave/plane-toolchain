@@ -1,0 +1,33 @@
+tests/test_lean_reads.py
+  s_64bb360d60bd72::t_e4eaf3a81b64e5 2-3,384-423
+docs/facade.md
+  s_64bb360d60bd72::t_98de7acc588f9e 88-89
+templates/project/skills/plane-tasks/verbs.md
+  s_64bb360d60bd72::t_98de7acc588f9e 7
+src/plane_toolchain/lean_reads.py
+  s_64bb360d60bd72::t_dbae56f17b967d 202,205-208,210-215
+  s_64bb360d60bd72::t_d9194dd8222eec 209
+  s_64bb360d60bd72::t_aa8b7fc555b1be 216
+docs/cli.md
+  s_64bb360d60bd72::t_98de7acc588f9e 108
+tests/fixtures/hosted_comments.json
+  s_64bb360d60bd72::t_e4eaf3a81b64e5 1-133
+scripts/plane_install/constants.py
+  s_64bb360d60bd72::t_d9194dd8222eec 128-133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8940d6dc3b150916d0a45b0a6ee132118449615f",
+  "prompts": {},
+  "sessions": {
+    "s_64bb360d60bd72": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03dae942-b477-4221-aca4-f1eb8be801cb",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
