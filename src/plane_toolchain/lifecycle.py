@@ -38,6 +38,18 @@ def normal(field, value):
     return identifier(value)
 
 
+def summary(result: dict) -> str:
+    """Render a lifecycle result as the one plain line the CLI prints."""
+    task, outcome = result["task"], result["outcome"]
+    if outcome == "started":
+        return f"{task} started, start_date {result['start_date']}"
+    if outcome == "finished":
+        previous = result.get("previous_target_date")
+        suffix = f", previous target_date {previous}" if previous else ""
+        return f"{task} finished, target_date {result['target_date']}{suffix}"
+    return f"{task} {outcome}"
+
+
 class LifecycleSession:
     """One hosted session, with project state and label catalogues remembered."""
 
@@ -50,6 +62,19 @@ class LifecycleSession:
 
     async def label_id(self, project):
         return await self.names.label_id(project, "awaiting-decision")
+
+    def state_view(self, project, state):
+        """Name and group of a state from the session cache, or its id when not cached."""
+        row = self.names.cached(project, "state", str(state))
+        if row and row.get("name"):
+            return {"name": row["name"], "group": row.get("group")}
+        return {"id": state}
+
+    @staticmethod
+    def result(ref, ids, outcome, **fields):
+        """The stored fields a lifecycle verb verified, ready for the facade to return."""
+        task = ref if is_uuid(ref) else ref.upper()
+        return {"task": task, "id": ids["workitem_id"], "outcome": outcome, **fields}
 
     async def current(self, project, ref, if_unchanged_since=None, explicit=None):
         task_reference(ref)
@@ -166,10 +191,14 @@ class LifecycleSession:
         day = today()
         if not item.get("start_date") or item["start_date"] > day:
             changes["start_date"] = day
+        fields = {
+            "state": self.state_view(ids["project_id"], state),
+            "start_date": changes.get("start_date", item.get("start_date")),
+        }
         if not changes:
-            return f"{ref} unchanged"
+            return self.result(ref, ids, "unchanged", **fields)
         await self.update(ids, changes)
-        return f"{ref} started, start_date {changes.get('start_date', item.get('start_date'))}"
+        return self.result(ref, ids, "started", **fields)
 
     async def pause(
         self, project, ref, *, done, remaining, next_step, if_unchanged_since=None, explicit=None
@@ -192,9 +221,10 @@ class LifecycleSession:
         )
         if needs_state:
             await self.update(ids, {"state": state})
+        fields = {"state": self.state_view(ids["project_id"], state), "comment_posted": created}
         if not created and not needs_state:
-            return f"{ref} unchanged"
-        return f"{ref} paused"
+            return self.result(ref, ids, "unchanged", **fields)
+        return self.result(ref, ids, "paused", **fields)
 
     async def block(
         self,
@@ -227,8 +257,11 @@ class LifecycleSession:
         created = await self.comment(
             ids, "block", html, item.get("updated_at"), reuse_existing=label in labels(item)
         )
+        fields = {"awaiting_decision": True, "comment_posted": created}
+        if state is not None:
+            fields["state"] = self.state_view(ids["project_id"], state)
         if label in labels(item) and not needs_state and not created:
-            return f"{ref} unchanged"
+            return self.result(ref, ids, "unchanged", **fields)
         if label not in labels(item):
             await self.call("workitem", {"action": "manage_label", **ids, "add_label_id": label})
         if needs_state:
@@ -243,18 +276,18 @@ class LifecycleSession:
             or (state is not None and identifier(result.get("state")) != state)
         ):
             raise ReadbackError
-        return f"{ref} blocked"
+        return self.result(ref, ids, "blocked", **fields)
 
     async def unblock(self, project, ref, *, if_unchanged_since=None, explicit=None):
         ids, item = await self.current(project, ref, if_unchanged_since, explicit)
         label = await self.label_id(ids["project_id"])
         if label not in labels(item):
-            return f"{ref} unchanged"
+            return self.result(ref, ids, "unchanged", awaiting_decision=False)
         await self.call("workitem", {"action": "manage_label", **ids, "remove_label_id": label})
         result = await self.call("workitem", {"action": "retrieve", **ids, "fields": "labels"})
         if not isinstance(result, dict) or "labels" not in result or label in labels(result):
             raise ReadbackError
-        return f"{ref} unblocked"
+        return self.result(ref, ids, "unblocked", awaiting_decision=False)
 
     async def finish(self, project, ref, *, done=False, if_unchanged_since=None, explicit=None):
         ids, item = await self.current(project, ref, if_unchanged_since, explicit)
@@ -262,14 +295,18 @@ class LifecycleSession:
         day = today()
         if item.get("target_date") != day:
             changes["target_date"] = day
+        fields = {"target_date": day}
         if done:
             state = await self.state_for(ids["project_id"], "Done", "completed")
             if identifier(item.get("state")) != state:
                 changes["state"] = state
         if not changes:
-            return f"{ref} unchanged"
+            if done:
+                fields["state"] = self.state_view(ids["project_id"], state)
+            return self.result(ref, ids, "unchanged", **fields)
         await self.update(ids, changes)
-        previous = (
-            f", previous target_date {item['target_date']}" if item.get("target_date") else ""
-        )
-        return f"{ref} finished, target_date {day}{previous}"
+        if item.get("target_date"):
+            fields["previous_target_date"] = str(item["target_date"])[:10]
+        if done:
+            fields["state"] = self.state_view(ids["project_id"], state)
+        return self.result(ref, ids, "finished", **fields)
