@@ -1,0 +1,26 @@
+docs/facade.md
+  s_87e205fc21e896::t_581974ece650a6 3-15,31-32,45-46,111-137
+  s_87e205fc21e896::t_021726202e7484 138
+docs/cli.md
+  s_87e205fc21e896::t_581974ece650a6 133-135
+docs/project-install.md
+  s_87e205fc21e896::t_581974ece650a6 3-7
+README.md
+  s_87e205fc21e896::t_581974ece650a6 3,5,7,9-11,13,15,17,19,21-24,26-27,29-32,34,36,38,40,42-45,48,50-54,57,59,61-67,69,71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4d7e7b5e9977d0af5c864ce1a3d970888211f2f5",
+  "prompts": {},
+  "sessions": {
+    "s_87e205fc21e896": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26864-2dba-71d2-80b1-ce9b37d53a42",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
