@@ -162,6 +162,10 @@ KNOWN_SELFHOSTED_SKILL_SHA256 = {
 }
 
 KNOWN_SKILL_SHA256 = {
+    # Skill released in v0.24.0, before the help action (PTC-388), LF.
+    "821659343fbdf67ffc502aeb85cd524e77b819024e05faed18cb4a185dc227fc",
+    # Same skill, CRLF.
+    "08919a67a26cd8d79e08edde760e52181208f6b830950d93c06b1bc3745c2986",
     # Skill released in v0.22.0 and v0.23.0 (before delete verbs, PTC-370), LF.
     "6152397055a04d05a77925e323bee33d7f23290600eda58955afca01046d6bd1",
     # Same skill, CRLF.
