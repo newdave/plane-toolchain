@@ -1,0 +1,19 @@
+tests/test_project_skill.py
+  s_0553507074b06f::t_e37c079b1a6d9b 10,251-255
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "af5e70e8534a6befcb7688fe45edd08aff23e425",
+  "prompts": {},
+  "sessions": {
+    "s_0553507074b06f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "73d2c08f-e97c-48e8-a698-8e4b8ae62d71",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
