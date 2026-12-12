@@ -40,7 +40,26 @@ env = { VIRTUAL_ENV = false }
 [tasks."test:partial"]
 run = "uv run --locked pytest -q --no-cov"
 env = { VIRTUAL_ENV = false }
+# Local check: both linters, then only the tests for what differs from origin/main (commits,
+# edits and untracked files), without the coverage floor. See "Checking a change locally" in
+# CONTRIBUTING.md. CI and `check:full` run the whole suite and enforce the floor.
 [tasks.check]
+depends = ["lint", "lint:ci"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+selection=$(python3 scripts/select-checks.py --local)
+mode=$(sed -n 's/^pytest=//p' <<< "$selection")
+read -ra files <<< "$(sed -n 's/^tests=//p' <<< "$selection")"
+case "$mode" in
+  none) echo "check: no changed path needs a test" ;;
+  partial) mise run test:partial -- "${files[@]}" ;;
+  full) mise run test:partial ;;
+  *) echo "check: invalid selection '$mode'" >&2; exit 1 ;;
+esac
+"""
+
+[tasks."check:full"]
 depends = ["lint", "lint:ci", "test"]
 # Land a branch through its pull request: see "Landing a branch" in CONTRIBUTING.md.
 [tasks."git:land-pr"]

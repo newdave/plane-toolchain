@@ -83,7 +83,7 @@ jobs:
       # coverage floor enforced. This job always runs, so the required `check` always reports.
       - name: Check everything
         if: steps.select.outputs.pytest == 'full'
-        run: mise run check
+        run: mise run check:full
       - name: Lint
         if: steps.select.outputs.pytest != 'full'
         run: mise run lint

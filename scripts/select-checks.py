@@ -4,6 +4,13 @@
 With `--validate` it instead checks the outputs that an earlier run wrote, taken from the
 environment, and exits non-zero unless they are complete.
 
+With `--local` it selects the tests for `mise run check` on a developer's machine. The changed
+paths are everything that differs from the merge base with `origin/main` (or `--base`): commits,
+staged and unstaged edits, and untracked files. Locally, a changed module under
+`src/plane_toolchain/` selects the tests that reach it or any package module importing it,
+through imports, test helpers, or scripts and templates that run it, instead of the whole suite.
+CI never uses that mapping.
+
 Prints `key=value` lines for `$GITHUB_OUTPUT`:
 
     lint=true            ruff lint and format check (always selected)
@@ -17,8 +24,10 @@ the coverage floor, so a partial run never replaces it for changes to the code u
 """
 
 import argparse
+import ast
 import fnmatch
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -271,6 +280,154 @@ def changed_paths(event, base, head):
     return result.stdout.splitlines()
 
 
+PACKAGE = "plane_toolchain"
+SRC = f"src/{PACKAGE}/"
+
+
+def package_imports():
+    """Map each package module to the package modules it imports."""
+    graph = {}
+    for file in sorted((ROOT / SRC).glob("*.py")):
+        imported = set()
+        for node in ast.walk(ast.parse(file.read_text(), filename=str(file))):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                names = [node.module] + [f"{node.module}.{a.name}" for a in node.names]
+            else:
+                continue
+            for name in names:
+                parts = name.split(".")
+                if parts[0] == PACKAGE and len(parts) > 1:
+                    imported.add(parts[1])
+        graph[file.stem] = imported
+    return graph
+
+
+def affected_modules(changed):
+    """The changed modules and every package module that imports one of them, transitively."""
+    graph = package_imports()
+    affected = set(changed)
+    grew = True
+    while grew:
+        grew = False
+        for module, imported in graph.items():
+            if module not in affected and imported & affected:
+                affected.add(module)
+                grew = True
+    return affected
+
+
+# Files outside the package and the tests that run package modules. Their own rules above
+# say which tests cover them, so a change to a module they reach selects those tests too.
+OUTSIDE = ["scripts/**/*", "examples/**/*", "templates/**/*"]
+# Modules a file starts by a name that the text does not spell out in full.
+LAUNCHES = {"templates/project/plane.sh": {"facade", "cli"}}
+
+
+def named_modules(text):
+    """Package modules that a file imports, runs with `-m` or uses by path."""
+    names = set(re.findall(rf"\b{PACKAGE}[./](\w+)", text))
+    for group in re.findall(rf"from {PACKAGE} import (\([^)]*\)|[^\n]*)", text):
+        names.update(re.findall(r"\w+", group))
+    return names
+
+
+def test_reach():
+    """Map each test file to the package modules it names, directly or through its helpers."""
+    files = {p.stem: p for p in (ROOT / "tests").glob("*.py")}
+    texts = {stem: path.read_text() for stem, path in files.items()}
+    helpers = {
+        stem: set(re.findall(r"^(?:from|import) (test_\w+|support_\w+)", text, re.M)) & set(files)
+        for stem, text in texts.items()
+    }
+    reach = {}
+    for stem in files:
+        seen, todo, names = set(), [stem], set()
+        while todo:
+            current = todo.pop()
+            if current not in seen:
+                seen.add(current)
+                names |= named_modules(texts[current])
+                todo.extend(helpers[current])
+        if is_test_file(f"tests/{stem}.py"):
+            reach[f"tests/{stem}.py"] = names
+    return reach
+
+
+def outside_reach():
+    """Map each file outside the package that runs package modules to those modules."""
+    reach = {}
+    for pattern in OUTSIDE:
+        for path in ROOT.glob(pattern):
+            rel = path.relative_to(ROOT).as_posix()
+            if not path.is_file() or rel == "scripts/select-checks.py":
+                continue
+            try:
+                names = named_modules(path.read_text()) | LAUNCHES.get(rel, set())
+            except UnicodeDecodeError:
+                continue
+            if names:
+                reach[rel] = names
+    return reach
+
+
+def select_local(paths):
+    """Like `select`, but map changed package modules to the tests that reach them."""
+    paths = sorted({p for p in paths if p})
+    modules, others = set(), []
+    for path in paths:
+        name = path.removeprefix(SRC)
+        if path.startswith(SRC) and "/" not in name and name.endswith(".py"):
+            if name == "__init__.py" or not (ROOT / path).is_file():
+                return True, "full", [], [f"{path}: package entry or removed module, run all"]
+            modules.add(name.removesuffix(".py"))
+        else:
+            others.append(path)
+    lint_ci, mode, tests, reasons = select(others) if others else (False, "none", [], [])
+    if mode == "full" or not modules:
+        return lint_ci, mode, tests, reasons
+    selected = set(tests)
+    tests_reach, files_reach = test_reach(), outside_reach()
+    for module in sorted(modules):
+        affected = affected_modules({module})
+        found = {t for t, names in tests_reach.items() if names & affected}
+        for rel, names in sorted(files_reach.items()):
+            if names & affected:
+                wants_lint_ci, file_mode, file_tests, _ = select([rel])
+                if file_mode == "full":
+                    return True, "full", [], [*reasons, f"{SRC}{module}.py: reached by {rel}"]
+                lint_ci = lint_ci or wants_lint_ci
+                found.update(file_tests)
+        if not found:
+            return True, "full", [], [*reasons, f"{SRC}{module}.py: no test reaches it, run all"]
+        selected |= found
+        reasons.append(f"{SRC}{module}.py: tests for it and the modules importing it")
+    return lint_ci, "partial", sorted(selected), reasons
+
+
+def git_lines(*args):
+    result = subprocess.run(  # noqa: S603 - fixed argv
+        ["git", *args],  # noqa: S607
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return result.stdout.splitlines()
+
+
+def local_changed_paths(base):
+    """Paths that differ from the merge base with `base`, committed or not, or None."""
+    try:
+        merge_base = git_lines("merge-base", base, "HEAD")[0]
+        changed = git_lines("diff", "--name-only", "--no-renames", merge_base, "--")
+        untracked = git_lines("ls-files", "--others", "--exclude-standard")
+    except (subprocess.CalledProcessError, OSError, IndexError):
+        return None
+    return sorted(set(changed) | set(untracked))
+
+
 def validate(values):
     """Exit with an error unless the outputs are a complete, consistent selection.
 
@@ -302,6 +459,11 @@ def main(argv=None):
         action="store_true",
         help="check SELECT_PYTEST, SELECT_LINT_CI and SELECT_TESTS from the environment",
     )
+    parser.add_argument(
+        "--local",
+        action="store_true",
+        help="select tests for local work against --base (default origin/main)",
+    )
     args = parser.parse_args(argv)
     if args.validate:
         validate(
@@ -312,24 +474,29 @@ def main(argv=None):
             }
         )
         return
-    if not args.event:
-        parser.error("--event is required")
-
-    paths = changed_paths(args.event, args.base, args.head)
-    if args.event == "push":
+    if args.local:
+        base = args.base or "origin/main"
+        paths = local_changed_paths(base)
+        event = f"local work against {base}"
+    elif not args.event:
+        parser.error("--event or --local is required")
+    else:
+        paths = changed_paths(args.event, args.base, args.head)
+        event = f"event {args.event}"
+    if args.event == "push" and not args.local:
         # A pull request may have passed with a partial run, so the merge to main is the
         # backstop that runs everything and enforces the coverage floor.
         lint_ci, mode, tests = True, "full", []
         print("push: run everything", file=sys.stderr)
     elif paths is None:
         lint_ci, mode, tests = True, "full", []
-        print(f"event {args.event}: changes unknown, run everything", file=sys.stderr)
+        print(f"{event}: changes unknown, run everything", file=sys.stderr)
     elif not paths:
         # An empty diff (for example a merge that changes nothing) has nothing to test.
         lint_ci, mode, tests = False, "none", []
         print("no changed paths, lint only", file=sys.stderr)
     else:
-        lint_ci, mode, tests, reasons = select(paths)
+        lint_ci, mode, tests, reasons = (select_local if args.local else select)(paths)
         for reason in reasons:
             print(reason, file=sys.stderr)
     print("lint=true")
