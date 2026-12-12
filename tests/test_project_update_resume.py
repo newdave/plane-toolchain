@@ -93,9 +93,9 @@ def expected_after_update(tmp_path):
     return snapshot(path)
 
 
-# An update of the old install writes 32 times: the files, plus the receipt after each added
-# file (the six skill section files per client among them). Each crash point is tested.
-WRITES = 32
+# An update of the old install writes 44 times: the files, plus the receipt after each added
+# file (the nine skill section files per client among them). Each crash point is tested.
+WRITES = 44
 
 
 @pytest.fixture(params=range(1, WRITES))
