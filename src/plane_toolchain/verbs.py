@@ -304,9 +304,9 @@ ARGUMENTS = {
 def validate_arguments(group, action, arguments):
     allowed = ARGUMENTS.get((group, action))
     if allowed is None:
-        raise UsageError("Unknown verb")
+        raise UsageError("Unknown verb; see help")
     if set(arguments) - (allowed | {"project"}):
-        raise UsageError("Unsupported verb arguments")
+        raise UsageError("Unsupported verb arguments; see help")
     for name, value in arguments.items():
         expected = str
         if name in {
@@ -724,7 +724,7 @@ class VerbSession:
             "delete": {"module_id"},
         }.get(action, set())
         if required - arguments.keys():
-            raise UsageError("Invalid verb arguments")
+            raise UsageError("Invalid verb arguments; see help")
         defaults = dict.fromkeys(cli_commands.MODULE_FIELDS)
         if action == "tasks":
             defaults |= {
@@ -834,7 +834,7 @@ class VerbSession:
         validate_arguments(group, action, arguments)
         handler = self.routes().get((group, action))
         if handler is None:
-            raise UsageError("Unknown verb")
+            raise UsageError("Unknown verb; see help")
         owner_gate.guard(group, action, self.intake.root)
         parameters = dict(arguments)
         explicit = parameters.pop("project", None)
@@ -844,7 +844,7 @@ class VerbSession:
         try:
             inspect.signature(handler).bind(project, **parameters)
         except TypeError:
-            raise UsageError("Invalid verb arguments") from None
+            raise UsageError("Invalid verb arguments; see help") from None
         return await handler(project, **parameters)
 
 

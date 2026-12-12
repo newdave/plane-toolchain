@@ -1,5 +1,5 @@
 # Verbs
-`tools/list` names each action's arguments. In the shell, `bash .plane/plane.sh cli <group> <action> --help` lists the options. This file says what each tool covers and the rules that the argument lists leave out.
+`tools/list` names each tool's actions, and each tool's `help` action gives their arguments: call it with `arguments` set to `{"action": "<name>"}` for one action. In the shell, `bash .plane/plane.sh cli <group> <action> --help` lists the options. This file says what each tool covers and the rules that the argument lists leave out.
 
 ## Tools
 - `task`: show, list, count, search, projects, states, labels, members, me, create, update, repair, archive, delete, start, pause, block, unblock, finish (archive and delete need `destructive` true, only when the owner asks; archive suits a completed or cancelled task and is the less destructive choice; start, unblock and finish take an optional Markdown `comment`), and the owner-gated state_create, state_update, state_delete, label_create, label_update and label_delete.
