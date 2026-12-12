@@ -6,7 +6,7 @@ Give your coding agent a smaller, simpler way to work in Plane Cloud. Plane Tool
 
 ## Why use the facade?
 
-- **Keep more of the conversation for the work.** Ask for selected task fields, read a single section, or count matching tasks without fetching their bodies. Task descriptions, Pages, and comments come back as Markdown.
+- **Keep more of the conversation for the work.** Ask for selected task fields, read a single section, read up to 10 tasks in one call, or count matching tasks without fetching their bodies. Task descriptions, Pages, and comments come back as Markdown.
 - **Make one call for a complete change.** An agent can block a task or patch a Page heading in one call. The facade handles the Plane requests and verifies the stored result. Before replacing a section, it checks whether the body changed since it read it.
 - **Apply the same project rules in MCP and the CLI.** Both use the same commands and share a local rate budget. The MCP facade defaults to the configured project. Intake triage and changes to project states or labels require an owner to opt in.
 
