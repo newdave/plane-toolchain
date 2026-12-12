@@ -1,0 +1,19 @@
+scripts/plane_install/constants.py
+  s_8a0a14b81b64a6::t_8c154491d8568e 89-93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "65f967be942c77d51544175af04233a4032e7d93",
+  "prompts": {},
+  "sessions": {
+    "s_8a0a14b81b64a6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bcc91505-0796-4be1-ad4c-6226a89d9e8e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
