@@ -234,11 +234,12 @@ def listing():
         "cycle_id": {"type": "string"},
         "name": {"type": "string"},
         "start_date": {"type": "string"},
+        "notify": {"type": "boolean"},
         "fields": {"type": "string"},
     }
     described = {
         "workitem": "Actions:\n  retrieve (project_id, workitem_id; optional fields);\n"
-        "  update (project_id, workitem_id; optional name, start_date).",
+        "  update (project_id, workitem_id; optional name, start_date, notify).",
         "cycle": "Actions:\n  retrieve (project_id, cycle_id; optional fields);\n"
         "  create (project_id, name; optional start_date).",
         "worklog": "Actions:\n  update (project_id, name).",
@@ -374,3 +375,210 @@ def test_a_module_create_whose_response_omits_a_sent_value_is_confirmed_by_one_r
     )
     assert go(module_create(call, PROJECT, namespace))["status"] == "planned"
     assert calls == ["create", "retrieve"]
+
+
+# Writes whose hosted response can be empty, partial or contradicted (PTC-383 review).
+
+
+class Script:
+    """Answer each hosted call from a list and record the calls."""
+
+    def __init__(self, *answers):
+        self.answers, self.calls = list(answers), []
+
+    async def __call__(self, tool, arguments):
+        self.calls.append((tool, deepcopy(arguments)))
+        return self.answers.pop(0)
+
+
+PAGE_ID = "00000000-0000-0000-0000-0000000000a1"
+COMMENT = "00000000-0000-0000-0000-0000000000c9"
+MODULE = "00000000-0000-0000-0000-0000000000e1"
+
+
+def writes(call):
+    from plane_toolchain.write_commands import WriteSession
+
+    return WriteSession(call)
+
+
+def page_body(html="<p>x</p>", **extra):
+    return {"id": PAGE_ID, "name": "Plan", "access": 1, "description_html": html, **extra}
+
+
+def test_page_create_confirmed_by_the_response_makes_one_call():
+    call = Script(page_body())
+    assert (
+        go(writes(call).page_create(PROJECT, "Plan", "<p>x</p>", markdown=False))["id"] == PAGE_ID
+    )
+    assert len(call.calls) == 1
+
+
+def test_page_create_with_a_partial_response_is_settled_by_one_retrieve():
+    call = Script({"id": PAGE_ID}, page_body())
+    assert (
+        go(writes(call).page_create(PROJECT, "Plan", "<p>x</p>", markdown=False))["id"] == PAGE_ID
+    )
+    assert call.calls[1][1]["action"] == "retrieve"
+
+
+def test_page_create_contradicted_or_empty_is_a_read_back_error():
+    with pytest.raises(ReadbackError):
+        go(
+            writes(Script({"id": PAGE_ID}, page_body("<p>other</p>"))).page_create(
+                PROJECT, "Plan", "<p>x</p>", markdown=False
+            )
+        )
+    empty = Script(None)
+    with pytest.raises(ReadbackError):
+        go(writes(empty).page_create(PROJECT, "Plan", "<p>x</p>", markdown=False))
+    assert len(empty.calls) == 1
+
+
+def comment_add(call):
+    return go(writes(call).comment_add(PROJECT, OTHER, "<p>hi</p>", markdown=False))
+
+
+def test_comment_add_response_confirms_partial_is_retrieved_contradiction_and_empty_fail():
+    full = {"id": COMMENT, "comment_html": "<p>hi</p>", "created_at": "t"}
+    assert comment_add(
+        Script(
+            {"id": OTHER},
+        )
+        if False
+        else Script(full)
+    ) == {"id": COMMENT, "created_at": "t"}
+    call = Script({"id": COMMENT}, full)
+    assert comment_add(call)["id"] == COMMENT and call.calls[1][1]["action"] == "retrieve"
+    with pytest.raises(ReadbackError):
+        comment_add(Script({"id": COMMENT}, {**full, "comment_html": "<p>no</p>"}))
+    with pytest.raises(ReadbackError):
+        comment_add(Script(None))
+
+
+def patch(call):
+    return go(writes(call).page_patch(PROJECT, PAGE_ID, "Added", append_section="Notes"))
+
+
+def test_page_patch_confirmed_partial_contradicted_and_empty():
+    old = page_body("<h2>A</h2><p>a</p>", updated_at="t1")
+    new = page_body("<h2>A</h2><p>a</p><h2>Notes</h2><p>Added</p>")
+    ok = Script(old, old, new)
+    assert "patched" in patch(ok) and len(ok.calls) == 3
+    settled = Script(old, old, {"id": PAGE_ID}, new)
+    assert "patched" in patch(settled) and settled.calls[-1][1]["action"] == "retrieve"
+    with pytest.raises(ReadbackError):
+        patch(Script(old, old, None, old))
+    with pytest.raises(ReadbackError):
+        patch(Script(old, old, {"id": PAGE_ID}, {"id": PAGE_ID}))
+
+
+def module_run(tmp_path, *answers, argv):
+    from test_cli import Fake, run
+
+    fake = Fake(list(answers))
+    return fake, *run(argv, fake, tmp_path)
+
+
+STORED_MODULE = {"id": MODULE, "name": "Facade", "status": "planned"}
+
+
+def test_module_update_confirmed_empty_and_contradicted(tmp_path):
+    argv = ["module", "update", MODULE, "--status", "paused"]
+    fake, code, _, _ = module_run(tmp_path, {**STORED_MODULE, "status": "paused"}, argv=argv)
+    assert code == 0 and len(fake.calls) == 1
+    fake, code, _, _ = module_run(tmp_path, None, {**STORED_MODULE, "status": "paused"}, argv=argv)
+    assert code == 0 and [c[1]["action"] for c in fake.calls] == ["update", "retrieve"]
+    assert fake.calls[1][1]["fields"].startswith("id,name")
+    fake, code, _, err = module_run(tmp_path, None, STORED_MODULE, argv=argv)
+    assert code == 5 and "readback" in err
+    other = {**STORED_MODULE, "id": "00000000-0000-0000-0000-0000000000e2", "status": "paused"}
+    fake, code, _, err = module_run(tmp_path, None, other, argv=argv)
+    assert code == 5
+
+
+def test_module_holds_tolerates_null_values_and_nested_ids():
+    from plane_toolchain.cli_commands import module_holds
+
+    assert module_holds(
+        {"lead": {"id": OTHER}, "description": None}, {"lead": OTHER, "description": ""}
+    )
+    assert module_holds({"lead": None}, {"lead": ""})
+    assert not module_holds({"members": None}, {"members": OTHER})
+
+
+# Review fixes: nullable proofs, raw stored forms, and CLI output.
+
+
+def test_a_null_echo_proves_priority_none_without_a_read(tmp_path):
+    args = ("--priority", "none")
+
+    class Null(Host):
+        async def call(self, tool, arguments):
+            result = await super().call(tool, arguments)
+            if tool == "workitem" and arguments.get("action") == "update":
+                return {"id": OTHER, "priority": None}
+            return result
+
+    hosted = Null()
+    code, out, _ = run(hosted, tmp_path, *args)
+    assert code == 0 and len(retrieves(hosted.calls)) == 0
+
+
+def test_a_null_echo_proves_a_cleared_parent_without_a_second_read(tmp_path):
+    from plane_toolchain.cli_commands import response_holds
+
+    assert response_holds({"id": OTHER, "parent": None}, {"parent": None})
+    assert response_holds({"id": OTHER, "priority": None}, {"priority": "none"})
+    assert not response_holds({"id": OTHER}, {"parent": None})
+
+
+def test_task_update_prints_description_as_markdown_not_html(tmp_path):
+    hosted = Echo()
+    hosted.task["description_html"] = "<p>Hello</p>"
+    code, out, _ = run(hosted, tmp_path, "--html", "<p>Hello</p>")
+    assert code == 0 and "<p>" not in out and "Hello" in out
+
+
+@pytest.mark.parametrize(
+    ("sent", "stored"),
+    [
+        ({"priority": "none"}, {"priority": None}),
+        ({"label_ids": []}, {"label_ids": None}),
+        (
+            {"owned_by": {"id": OTHER, "name": "x"}},
+            {"owned_by": {"id": OTHER, "name": "x", "e": 1}},
+        ),
+    ],
+)
+def test_raw_same_accepts_null_forms_and_object_subsets(sent, stored):
+    from plane_toolchain.raw_readback import same
+
+    ((field, value),) = sent.items()
+    assert same(field, stored[field], value)
+
+
+def test_raw_write_skips_project_id_and_write_only_arguments_after_a_read():
+    host = RawHost("nothing")
+    arguments = {**UPDATE, "notify": True}
+    result = raw(host, "workitem", "update", arguments)
+    assert result == {"id": OTHER, "start_date": "2026-12-20"}
+    assert [c[1]["action"] for c in host.calls] == ["update", "retrieve"]
+    assert "project_id" not in host.calls[1][1]["fields"]
+
+
+def test_intake_triage_accepts_a_nested_or_uppercase_issue_id(tmp_path):
+    class Nested(IntakeHosted):
+        async def __call__(self, name, arguments):
+            result = await super().__call__(name, arguments)
+            if (
+                name == "intake"
+                and arguments.get("action") == "update"
+                and isinstance(result, dict)
+            ):
+                result = {**result, "issue": {"id": ISSUE.upper()}}
+            return result
+
+    hosted = Nested(pending=[record()])
+    go(intake_session(hosted, tmp_path).accept(PROJECT, ISSUE))
+    assert hosted.calls[-1][1]["action"] == "update"

@@ -542,7 +542,7 @@ class VerbSession:
             return result_markdown(result, drop_copies=False)
         if tool == "page" and action in {"create", "update"}:
             # A Page write keeps its identity and short body check, once the write is verified.
-            result = cli_commands.lean_page_write(result)
+            result = cli_commands.lean_page_write(verified)
         else:
             result = verified
         return result_markdown(cli_commands.trim_pql_error(result))

@@ -250,13 +250,19 @@ class IntakeSession:
         )
 
         def holds(record: Any) -> bool:
-            if not isinstance(record, dict) or record.get("issue") != issue:
+            if not isinstance(record, dict):
+                return False
+            named = record.get("issue")
+            named = named.get("id") if isinstance(named, dict) else named
+            if not is_uuid(str(named or "")) or canonical(str(named)) != canonical(issue):
                 return False
             ok = record.get("status") == status
             if verb == "snooze":
                 ok = ok and str(record.get("snoozed_till") or "")[:10] == until
             if verb == "duplicate":
-                ok = ok and canonical(str(record.get("duplicate_to") or "")) == target
+                dup = record.get("duplicate_to")
+                dup = dup.get("id") if isinstance(dup, dict) else dup
+                ok = ok and is_uuid(str(dup or "")) and canonical(str(dup)) == target
             return ok
 
         # Decision 0007: a response that holds the stored record is the verification.

@@ -699,7 +699,7 @@ async def task_update_parent(
             {"parent": stored(before)},
             {"parent": target},
         )
-        if target is not None and response_holds(written, {"parent": target}):
+        if response_holds(written, {"parent": target}):
             return {"id": written.get("id") or ids["workitem_id"], "parent": target}
         item = await call("workitem", {"action": "retrieve", **ids, "fields": "id,parent"})
     if stored(item) != target:
@@ -811,12 +811,13 @@ def response_holds(item: Any, wanted: dict) -> bool:
     """Say whether a write response proves every wanted task field by itself.
 
     Decision 0007 makes a response that returns the stored object the verification of the
-    write. A hosted response can omit a written field or hold null for it, which proves nothing,
-    so such a response is not accepted and one read limited to the written fields decides.
+    write. A hosted response that omits a written field proves nothing, so one read limited to
+    the written fields decides. A null counts as proof only for a wanted value that is itself
+    null, such as a cleared parent or priority none, because stored_matches compares the two.
     """
     return (
         isinstance(item, dict)
-        and all(item.get(field) is not None for field in wanted)
+        and all(field in item for field in wanted)
         and all(stored_matches(field, item, value) for field, value in wanted.items())
     )
 
@@ -1115,7 +1116,10 @@ async def task_update(call: Call, project: str, namespace: argparse.Namespace) -
         )
         if not confirmed(item):
             raise ReadbackError
-    return {"id": item.get("id") or workitem_id, **{field: item.get(field) for field in sent}}
+    from plane_toolchain.markdown import result_markdown
+
+    result = {"id": item.get("id") or workitem_id, **{f: item.get(f) for f in sent}}
+    return result_markdown(result)
 
 
 async def comment_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:
@@ -1763,18 +1767,22 @@ def module_sent(namespace: argparse.Namespace) -> dict:
 
 def module_holds(stored: Any, sent: dict) -> bool:
     """Say whether a module object carries every value sent."""
+    from plane_toolchain.lifecycle import identifier
+
     if not isinstance(stored, dict):
         return False
     for field, value in sent.items():
         found = stored.get(field)
         if field == "members":
-            if {canonical(str(item)) for item in found or []} != set(value.split(",")):
+            wanted = {canonical(item) for item in (value or "").split(",") if item}
+            if {canonical(str(identifier(item))) for item in found or []} != wanted:
                 return False
         elif field == "lead":
-            if canonical(str(found or "")) != value:
+            lead = identifier(found)
+            if (canonical(str(lead)) if lead else "") != (canonical(value) if value else ""):
                 return False
         elif field in {"name", "description"}:
-            if str(found or "").strip() != value.strip():
+            if str(found or "").strip() != str(value or "").strip():
                 return False
         elif found != value:
             return False
@@ -1815,10 +1823,18 @@ async def module_create(call: Call, project: str, namespace: argparse.Namespace)
         and not module_holds(stored, sent)
     ):
         # The response names the module but omits a sent value, so one retrieve decides.
+        module_id = canonical(stored["id"])
         stored = await call(
             "module",
-            {"action": "retrieve", "project_id": project, "module_id": canonical(stored["id"])},
+            {
+                "action": "retrieve",
+                "project_id": project,
+                "module_id": module_id,
+                "fields": ",".join(MODULE_READ),
+            },
         )
+        if not isinstance(stored, dict) or canonical(str(stored.get("id") or "")) != module_id:
+            raise ReadbackError
     return module_stored(stored, sent)
 
 
@@ -1834,8 +1850,12 @@ async def module_update(call: Call, project: str, namespace: argparse.Namespace)
         return lean_module(stored)
     # The hosted update can return a module with a null id or missing fields, which
     # proves nothing, so one retrieve decides whether the write stuck.
-    stored = await call("module", {"action": "retrieve", **ids})
-    if not module_holds(stored, sent):
+    stored = await call("module", {"action": "retrieve", **ids, "fields": ",".join(MODULE_READ)})
+    if (
+        not isinstance(stored, dict)
+        or canonical(str(stored.get("id") or "")) != canonical(ids["module_id"])
+        or not module_holds(stored, sent)
+    ):
         raise ReadbackError
     return lean_module(stored)
 

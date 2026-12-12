@@ -2,6 +2,7 @@
 
 import asyncio
 import sys
+from typing import Any
 from html import escape
 from bs4 import BeautifulSoup
 from plane_toolchain.cli_commands import (
@@ -403,12 +404,31 @@ class WriteSession:
             "workitem_comment",
             {"action": "create", "project_id": project, "workitem_id": uuid, "comment_html": html},
         )
-        if (
-            not isinstance(result, dict)
-            or not result.get("id")
-            or body_text(result.get("comment_html")) != body_text(html)
-        ):
-            raise ReadbackError
+
+        def added(comment: Any) -> bool:
+            return (
+                isinstance(comment, dict)
+                and bool(comment.get("id"))
+                and body_text(comment.get("comment_html")) == body_text(html)
+            )
+
+        if not added(result):
+            # A response that names the comment but not its body is settled by one retrieve. A
+            # response with no id cannot be looked up, so it is a read-back error.
+            found = result.get("id") if isinstance(result, dict) else None
+            if not found or not is_uuid(str(found)):
+                raise ReadbackError
+            result = await self.call(
+                "workitem_comment",
+                {
+                    "action": "retrieve",
+                    "project_id": project,
+                    "workitem_id": uuid,
+                    "comment_id": canonical(found),
+                },
+            )
+            if not added(result):
+                raise ReadbackError
         return {key: result[key] for key in ("id", "created_at") if result.get(key) is not None}
 
     async def page_patch(
@@ -468,13 +488,21 @@ class WriteSession:
                 else "Page update failed, remote outcome must be checked"
             )
             raise PendingWriteError(reason, body) from None
-        stored = result.get("description_html") if isinstance(result, dict) else None
-        if (
-            not isinstance(stored, str)
-            or result.get("id") != ids["page_id"]
-            or structure(stored) != structure(updated)
-        ):
-            raise ReadbackError
+
+        def patched(page: Any) -> bool:
+            return (
+                isinstance(page, dict)
+                and isinstance(page.get("description_html"), str)
+                and canonical(str(page.get("id") or "")) == ids["page_id"]
+                and structure(page["description_html"]) == structure(updated)
+            )
+
+        if not patched(result):
+            # An empty or partial response proves nothing, so one retrieve decides (decision 0009).
+            result = await self.call("page", {"action": "retrieve", **ids})
+            if not patched(result):
+                raise ReadbackError
+        stored = result["description_html"]
         return (
             f"Page {ids['page_id']} patched: {len(html.encode())} -> {len(stored.encode())} bytes"
         )
@@ -500,18 +528,32 @@ class WriteSession:
         }
         if parent_id is not None:
             arguments["parent_id"] = canonical(parent_id)
+
+        def created(page: Any) -> bool:
+            page_id = page.get("id") if isinstance(page, dict) else None
+            return not (
+                not page_id
+                or not is_uuid(page_id)
+                or str(page.get("name") or "").strip() != name.strip()
+                or page.get("access") != access
+                or not isinstance(page.get("description_html"), str)
+                or structure(page["description_html"]) != structure(html)
+                or (parent_id is not None and page.get("parent_id") != canonical(parent_id))
+            )
+
         result = await self.call("page", arguments)
-        page_id = result.get("id") if isinstance(result, dict) else None
-        if (
-            not page_id
-            or not is_uuid(page_id)
-            or str(result.get("name") or "").strip() != name.strip()
-            or result.get("access") != access
-            or not isinstance(result.get("description_html"), str)
-            or structure(result["description_html"]) != structure(html)
-            or (parent_id is not None and result.get("parent_id") != canonical(parent_id))
-        ):
-            raise ReadbackError
+        if not created(result):
+            # A response that names the Page but omits a value is settled by one retrieve. A
+            # response with no id cannot be looked up, so it is a read-back error.
+            found = result.get("id") if isinstance(result, dict) else None
+            if not found or not is_uuid(str(found)):
+                raise ReadbackError
+            result = await self.call(
+                "page", {"action": "retrieve", "project_id": project, "page_id": canonical(found)}
+            )
+            if not created(result):
+                raise ReadbackError
+        page_id = result["id"]
         return {
             "id": canonical(page_id),
             "name": result["name"],

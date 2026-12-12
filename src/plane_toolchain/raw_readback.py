@@ -28,12 +28,32 @@ def identity(value: Any) -> Any:
     return value.get("id") if isinstance(value, dict) else value
 
 
+def subset(stored: Any, sent: Any) -> bool:
+    """Say whether a stored object holds every key of a sent object, ids compared as ids."""
+    if isinstance(sent, dict):
+        if not isinstance(stored, dict):
+            return False
+        return all(key in stored and subset(stored[key], value) for key, value in sent.items())
+    if isinstance(sent, list):
+        return (
+            isinstance(stored, list)
+            and len(stored) == len(sent)
+            and all(subset(a, b) for a, b in zip(stored, sent, strict=True))
+        )
+    if isinstance(sent, str) and is_uuid(sent):
+        return isinstance(stored, str) and is_uuid(stored) and canonical(stored) == canonical(sent)
+    return stored == sent
+
+
 def same(field: str, stored: Any, sent: Any) -> bool:
     """Compare one stored field with the value that was sent."""
     if field.endswith("_html"):
         return isinstance(stored, str) and structure(stored) == structure(sent)
-    if sent is None:
-        return stored is None
+    if sent is None or sent == [] or (field == "priority" and sent == "none"):
+        # Plane stores "nothing" as null, an empty list or the word none.
+        return stored in (None, [], "none", "")
+    if isinstance(sent, dict):
+        return subset(stored, sent)
     if isinstance(stored, list):
         wanted = sent.split(",") if isinstance(sent, str) else sent
         return {str(identity(item)).lower() for item in stored} == {
@@ -86,25 +106,34 @@ async def confirm(
             raise ReadbackError
         identities = {**identities, own: created}
     target = canonical(str(identities[own]))
-    sent = {k: v for k, v in arguments.items() if k not in REQUEST_ONLY and k not in identities}
+    # Identity arguments and request controls are not stored fields.
+    sent = {
+        k: v
+        for k, v in arguments.items()
+        if k not in REQUEST_ONLY and k not in identities and k != "project_id"
+    }
 
-    def decided(stored: Any) -> bool:
-        return (
+    def decided(stored: Any, *, final: bool) -> bool:
+        if not (
             isinstance(stored, dict)
             and is_uuid(str(stored.get("id")))
             and canonical(str(stored["id"])) == target
-            and all(
-                field in stored and same(field, stored[field], value)
-                for field, value in sent.items()
-            )
+        ):
+            return False
+        # A sent argument that the full stored object does not carry at all is write-only (it
+        # shapes the request, such as a notify flag), so only the retrieve may skip it.
+        return all(
+            (final and field not in stored)
+            or (field in stored and same(field, stored[field], value))
+            for field, value in sent.items()
         )
 
     stored = result
-    if not decided(stored):
+    if not decided(stored, final=False):
         retrieve = {"action": "retrieve", **identities}
         if "fields" in documented["retrieve"] and sent:
             retrieve["fields"] = ",".join(["id", *sent])
         stored = await call(tool, retrieve)
-        if not decided(stored):
+        if not decided(stored, final=True):
             raise ReadbackError
-    return {"id": stored["id"], **{field: stored[field] for field in sent}}
+    return {"id": stored["id"], **{field: stored[field] for field in sent if field in stored}}
