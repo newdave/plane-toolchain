@@ -1,0 +1,33 @@
+templates/project/lib/localenv.sh
+  s_ede18c46952b00::t_ba9a716fa84981 2-97
+  s_ede18c46952b00::t_7a76e04abc9879 1
+templates/project/lib/release.sh
+  s_ede18c46952b00::t_ba9a716fa84981 2-38
+  s_ede18c46952b00::t_1d3ffe26c34381 1
+mise.toml
+  s_ede18c46952b00::t_42c3cb4dc27245 34
+templates/project/plane.sh
+  s_ede18c46952b00::t_42c3cb4dc27245 4-7,12-23,34-36,59
+templates/project/lib/key.sh
+  s_ede18c46952b00::t_ba9a716fa84981 2-48
+  s_ede18c46952b00::t_10ea01e008306d 1
+templates/project/lib/toolchain.sh
+  s_ede18c46952b00::t_ba9a716fa84981 2-36
+  s_ede18c46952b00::t_3b4eaf21926934 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "95b310b434601de620abf4656461c0d16b609fbd",
+  "prompts": {},
+  "sessions": {
+    "s_ede18c46952b00": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15a89411-ccec-4715-816d-4905d447cf45",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
