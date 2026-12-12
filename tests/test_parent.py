@@ -154,13 +154,8 @@ def test_update_refuses_parent_and_clear_parent_together(tmp_path):
 @pytest.mark.parametrize(
     "extra",
     [
-        ["--name", "New"],
-        ["--state", "Todo"],
-        ["--priority", "high"],
         ["--html", "x"],
         ["--section", "Scope", "--md", "- a"],
-        ["--add-label", "alpha"],
-        ["--assign", "Ada"],
     ],
 )
 @pytest.mark.parametrize("parent", [["--parent", W1], ["--clear-parent"]])

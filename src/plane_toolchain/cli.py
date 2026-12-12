@@ -155,24 +155,22 @@ def parser() -> argparse.ArgumentParser:
         help="new priority; 'none' only clears an existing priority and must never be set on a new task",
     )
     update.add_argument("--section", default=None)
-    update.add_argument("--add-label", default=None, help="add one label by name, on its own")
-    update.add_argument("--remove-label", default=None, help="remove one label by name, on its own")
+    update.add_argument("--add-label", default=None, help="add one label by name")
+    update.add_argument("--remove-label", default=None, help="remove one label by name")
     update.add_argument(
-        "--assign", default=None, help="assign a member by display name, email or me, on its own"
+        "--assign", default=None, help="assign a member by display name, email or me"
     )
     update.add_argument(
         "--unassign",
         default=None,
-        help="unassign a member by display name, email or me, on its own",
+        help="unassign a member by display name, email or me",
     )
     update.add_argument(
         "--parent",
         default=None,
-        help="set the parent to a task in the same project, an identifier or a UUID, on its own",
+        help="set the parent to a task in the same project, an identifier or a UUID",
     )
-    update.add_argument(
-        "--clear-parent", action="store_true", help="remove the task's parent, on its own"
-    )
+    update.add_argument("--clear-parent", action="store_true", help="remove the task's parent")
     body(update, markdown=True)
 
     repair = task.add_parser(
