@@ -1,0 +1,47 @@
+tests/test_intake.py
+  s_64bb360d60bd72::t_55a83eb711c5b5 193
+tests/test_config_writes.py
+  s_64bb360d60bd72::t_d2763703e3c8ac 154,170-171
+src/plane_toolchain/raw_readback.py
+  s_64bb360d60bd72::t_73a324c301f2d1 1-71,73-77,79-86,90-95
+  s_64bb360d60bd72::t_6e6b230f2354f9 72,78,87-89
+tests/test_cli.py
+  s_64bb360d60bd72::t_6e6b230f2354f9 349-357
+src/plane_toolchain/verbs.py
+  s_64bb360d60bd72::t_5f4f77683ec691 538,541
+  s_64bb360d60bd72::t_6e6b230f2354f9 22
+tests/test_write_readback.py
+  s_64bb360d60bd72::t_f9b5b53538f003 11,84,211-215,320-326
+  s_64bb360d60bd72::t_43ab79fffeda77 1-10,12-83,85-210,217-303,305
+  s_64bb360d60bd72::t_6e3b09e53e1cbd 216,304
+  s_64bb360d60bd72::t_f177a8e886ab42 306-319,327-329
+src/plane_toolchain/names.py
+  s_64bb360d60bd72::t_bed719e02a06da 50-53
+src/plane_toolchain/config_writes.py
+  s_64bb360d60bd72::t_bed719e02a06da 76-82,92-110,112,162,179,182,247,269,272
+src/plane_toolchain/intake.py
+  s_64bb360d60bd72::t_8dce9818da4a54 241,251-267
+src/plane_toolchain/cli_commands.py
+  s_64bb360d60bd72::t_ccd382b797acdb 1082,1090-1116,1118
+  s_64bb360d60bd72::t_ef41526e132e1f 992,998,1000,1007-1017
+  s_64bb360d60bd72::t_e6c015e9fa21ae 693,695,702-704,810-821
+  s_64bb360d60bd72::t_bc832c41279d87 1023
+  s_64bb360d60bd72::t_f177a8e886ab42 1812-1821
+  s_64bb360d60bd72::t_c88a6bbbb46de6 822-823
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f7ba0f9b995e639c59b1c94ea39d7fbe43a130e3",
+  "prompts": {},
+  "sessions": {
+    "s_64bb360d60bd72": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03dae942-b477-4221-aca4-f1eb8be801cb",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
