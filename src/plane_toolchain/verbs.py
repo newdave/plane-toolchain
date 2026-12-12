@@ -535,12 +535,16 @@ class VerbSession:
         except ValueError as error:
             raise UsageError(str(error)) from None
         result = await self.call(tool, arguments)
-        verified = await raw_readback.confirm(self.call, tool, action, arguments, result)
+        verified = await raw_readback.confirm(
+            self.call, tool, action, arguments, result, action_arguments(schema.get("description"))
+        )
         if full is True:
             return result_markdown(result, drop_copies=False)
-        result = verified
         if tool == "page" and action in {"create", "update"}:
+            # A Page write keeps its identity and short body check, once the write is verified.
             result = cli_commands.lean_page_write(result)
+        else:
+            result = verified
         return result_markdown(cli_commands.trim_pql_error(result))
 
     async def task_update(

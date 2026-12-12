@@ -2,7 +2,7 @@
 
 Reads are open. Adding an item checks for duplicates first. Triage decisions and deletion change
 the shared queue, so they run only while the owner's switch is on (see ``owner_gate``), and a
-deletion also needs destructive true. Every write is checked by reading the record back. References resolve inside the configured project, and the
+deletion also needs destructive true. Every write is verified: by the hosted response when it returns the stored record, and otherwise by reading the record back once. References resolve inside the configured project, and the
 hosted ``source`` and ``source_email`` fields are never sent.
 """
 

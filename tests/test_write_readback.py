@@ -61,7 +61,8 @@ def test_a_plain_field_update_reads_only_when_the_response_does_not_prove_it(tmp
 
 def test_a_plain_field_update_the_read_contradicts_is_a_read_back_error(tmp_path):
     code, _, err = run(Stale(), tmp_path, "--name", "New")
-    assert code != 0 and "New" not in err
+    assert code == 5 and "write not confirmed by readback" in err
+    assert len(retrieves(Stale().calls)) == 0
 
 
 @pytest.mark.parametrize(("host", "extra"), [(Echo, 0), (Host, 1)])
@@ -76,8 +77,8 @@ def test_a_parent_change_reads_the_parent_once_after_the_write_only_when_needed(
 
 
 def test_a_parent_the_read_contradicts_is_a_read_back_error(tmp_path):
-    code, _, _ = run(Stale(), tmp_path, "--parent", W1)
-    assert code != 0
+    code, _, err = run(Stale(), tmp_path, "--parent", W1)
+    assert code == 5 and "write not confirmed by readback" in err
 
 
 @pytest.mark.parametrize(("host", "extra"), [(Echo, 0), (Host, 1)])
@@ -100,7 +101,21 @@ def test_a_combined_update_with_labels_always_reads_because_manage_label_returns
 
 def test_a_combined_field_update_the_read_contradicts_is_reported(tmp_path):
     code, _, err = run(Stale(), tmp_path, "--state", "Doing", "--parent", W1)
-    assert code != 0 and "parent" in err or "state" in err
+    assert code == 5 and "not confirmed by readback state, parent" in err
+
+
+def test_an_absent_priority_in_the_response_does_not_prove_priority_none(tmp_path):
+    class Silent(Host):
+        async def call(self, tool, args):
+            result = await super().call(tool, args)
+            if tool == "workitem" and args.get("action") == "update":
+                return {"id": OTHER}
+            return result
+
+    hosted = Silent()
+    code, out, _ = run(hosted, tmp_path, "--priority", "none")
+    assert code == 0 and len(retrieves(hosted.calls)) >= 1
+    assert any(c[1].get("fields") == "id,priority" for c in retrieves(hosted.calls))
 
 
 # State and label writes.
@@ -156,6 +171,21 @@ def test_a_label_write_with_a_thin_response_is_confirmed_by_one_retrieve(tmp_pat
     assert len(retrieves(hosted.calls, "label")) == 2
 
 
+def test_a_response_that_omits_a_sent_field_does_not_prove_it_even_when_it_is_empty(tmp_path):
+    hosted = Terse("id")
+    config = config_session(hosted, tmp_path)
+    go(config.label_create(PROJECT, "bug", "#AABBCC", description=""))
+    assert len(retrieves(hosted.calls, "label")) == 1
+
+
+def test_a_label_write_the_retrieve_contradicts_is_a_read_back_error(tmp_path):
+    hosted = ConfigHosted(drop_write=True)
+    config = config_session(hosted, tmp_path)
+    go(config.label_create(PROJECT, "bug", "#AABBCC"))
+    with pytest.raises(ReadbackError):
+        go(config.label_update(PROJECT, "bug", color="#112233"))
+
+
 def test_a_state_write_the_retrieve_contradicts_is_a_read_back_error(tmp_path):
     hosted = ConfigHosted(drop_write=True)
     with pytest.raises(ReadbackError):
@@ -206,14 +236,21 @@ def listing():
         "start_date": {"type": "string"},
         "fields": {"type": "string"},
     }
+    described = {
+        "workitem": "Actions:\n  retrieve (project_id, workitem_id; optional fields);\n"
+        "  update (project_id, workitem_id; optional name, start_date).",
+        "cycle": "Actions:\n  retrieve (project_id, cycle_id; optional fields);\n"
+        "  create (project_id, name; optional start_date).",
+        "worklog": "Actions:\n  update (project_id, name).",
+    }
     return {
         "tools": [
             {
                 "name": tool,
-                "description": "",
+                "description": text,
                 "inputSchema": {"type": "object", "properties": properties},
             }
-            for tool in ("workitem", "cycle", "worklog")
+            for tool, text in described.items()
         ]
     }
 
@@ -273,8 +310,18 @@ def test_a_raw_update_with_an_empty_response_is_confirmed_by_one_sparse_read(res
 
 
 def test_a_raw_update_the_read_contradicts_is_a_read_back_error():
+    host = RawHost("nothing", store=False)
     with pytest.raises(ReadbackError):
-        raw(RawHost("nothing", store=False), "workitem", "update", UPDATE)
+        raw(host, "workitem", "update", UPDATE)
+    assert [c[1]["action"] for c in host.calls] == ["update", "retrieve"]
+
+
+def test_a_stored_date_time_confirms_a_sent_date_without_a_read():
+    host = RawHost()
+    host.item["start_date"] = "2026-12-20T00:00:00Z"
+    host.store = False
+    assert raw(host, "workitem", "update", UPDATE)["id"] == OTHER
+    assert len(host.calls) == 1
 
 
 def test_a_raw_create_is_confirmed_through_the_returned_id():

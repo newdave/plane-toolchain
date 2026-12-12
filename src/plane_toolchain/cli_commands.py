@@ -1099,8 +1099,8 @@ async def task_update(call: Call, project: str, namespace: argparse.Namespace) -
                 if found is None or body_text(found) != body_text(value):
                     return False
             elif field == "priority" and value == "none":
-                # Plane stores "no priority" as null.
-                if found not in (None, "none"):
+                # Plane stores "no priority" as null, but an absent key proves nothing.
+                if field not in item or found not in (None, "none"):
                     return False
             elif found is None or not stored_matches(field, item, value):
                 return False

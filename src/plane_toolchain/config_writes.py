@@ -5,7 +5,7 @@ verbs depend on them: ``start``, ``pause`` and ``finish`` resolve the states In 
 and Done inside their groups, and ``block`` uses the label awaiting-decision. These verbs
 therefore run only while the owner's switch is on (see ``owner_gate``), refuse names that would
 make that resolution ambiguous, warn when a change touches a state or label the lifecycle uses,
-read back every changed field from the hosted project, and refresh the shared name cache.
+verify every changed field, from the write response when it returns the stored object and otherwise by one retrieve, and drop the shared name cache so the next lookup loads a fresh copy.
 Deleting a state or label is a separate verb that also needs the destructive flag, refuses the
 states and the label that the lifecycle verbs depend on, and reads the catalogue again afterwards.
 Archiving stays behind ``raw`` with the destructive flag.
@@ -74,13 +74,18 @@ class ConfigSession:
         self.root = root
 
     @staticmethod
-    def holds(stored: Any, identity: str, wanted: dict) -> bool:
-        """Say whether an object carries the identity and every wanted value."""
+    def holds(stored: Any, identity: str, wanted: dict, *, present: bool = False) -> bool:
+        """Say whether an object carries the identity and every wanted value.
+
+        A write response must also name every wanted field, since an omitted field proves nothing.
+        """
         if not isinstance(stored, dict) or not is_uuid(str(stored.get("id"))):
             return False
         if canonical(str(stored["id"])) != canonical(identity):
             return False
         for field, value in wanted.items():
+            if present and field not in stored:
+                return False
             found = stored.get(field)
             if field == "color":
                 same = folded(found) == folded(value)
@@ -103,7 +108,7 @@ class ConfigSession:
         next lookup loads a fresh copy.
         """
         stored = written
-        if not self.holds(stored, identity, wanted):
+        if not self.holds(stored, identity, wanted, present=True):
             stored = await self.call(
                 tool, {"action": "retrieve", "project_id": project, key: identity}
             )
