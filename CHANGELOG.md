@@ -85,6 +85,15 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.26.0](https://github.com/newdave/plane-toolchain/compare/v0.25.0...v0.26.0) (2026-12-12)
+
+
+### Added
+
+* **comment:** add comment show and comment update verbs (PTC-393) ([#342](https://github.com/newdave/plane-toolchain/issues/342)) ([68e0170](https://github.com/newdave/plane-toolchain/commit/68e017009e2faed19b7cfd265464cf4c154c94bf))
+* **project:** add a project tool with create, update, archive, unarchive, worklog_summary and update_features (PTC-392) ([#343](https://github.com/newdave/plane-toolchain/issues/343)) ([98996b6](https://github.com/newdave/plane-toolchain/commit/98996b6b79d0827b8a5b6425bad6d59a8d7d114b))
+* **task:** add state_show and label_show verbs to the facade and CLI (PTC-394) ([#340](https://github.com/newdave/plane-toolchain/issues/340)) ([3585ab2](https://github.com/newdave/plane-toolchain/commit/3585ab2888c11eea44ac8eb812bb1df3b77119e2))
+
 ## [0.25.0](https://github.com/newdave/plane-toolchain/compare/v0.24.0...v0.25.0) (2026-12-12)
 
 
