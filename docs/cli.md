@@ -252,9 +252,12 @@ Relations:
 mise run plane:cli -- relation list PTC-12
 mise run plane:cli -- relation add PTC-12 PTC-3 PTC-4
 mise run plane:cli -- relation add PTC-12 PTC-3 --type blocking
+mise run plane:cli -- relation delete PTC-12 PTC-3 --destructive
 ```
 
 `--type` is one of `blocking`, `blocked_by` (default), `start_before`, `start_after`, `finish_before` or `finish_after`. The direction is from the first task's point of view. The tasks must be distinct, and a task cannot relate to itself. `relation list` prints the related tasks grouped by relation type, each with its `id`, `identifier` and `name`, and leaves out relation types that have no tasks. `relation add` prints the same grouped listing when it confirms a relation of a type other than `blocked_by`.
+
+`relation delete` removes the named relations of one `--type` (default `blocked_by`) and takes the same task references as `relation add`. It deletes only when the owner has asked for that exact removal, and it refuses with exit code 2, before any request to Plane, unless you pass `--destructive`. The command first reads the task's relations. It deletes each named relation that is present, and it treats a relation that is already absent as unchanged, so repeating the command is safe. It then reads the relations again and prints, for each relation, the task, the related task, the type and whether it was `deleted` or `already absent`, together with a statement that the follow-up read no longer shows it. If the follow-up read still shows a relation, the command exits 5.
 
 Lookups. These read verbs return lean rows and write nothing:
 
@@ -351,7 +354,7 @@ Body comparisons ignore tags and whitespace, because Plane rewrites HTML when it
 ## Limits
 
 - Page editing uses the hosted whole-body update with a locally prepared section replacement or appended section.
-- No relation deletion, no module archiving or deletion, and no Intake deletion; use `raw` through the facade for an Intake delete the owner asks for.
+- No module archiving or deletion, and no Intake deletion; use `raw` through the facade for an Intake delete the owner asks for.
 - Relation tasks must all be in one project.
 - No retries. After a failed or uncertain write, check the remote state first.
 - Task comments and Pages accept HTML or the documented Markdown input options.

@@ -76,6 +76,7 @@ CONTRACT = {
     "workitem_relation": {
         "list": {"project_id", "workitem_id"},
         "create": {"project_id", "workitem_id", "workitem_ids", "relation_type"},
+        "delete": {"project_id", "workitem_id", "related_workitem_id", "is_dependency"},
     },
     "state": {
         "list": {"project_id", "cursor", "per_page"},
@@ -147,7 +148,11 @@ COVERED = {
         "attach_to_workitem": "page link",
     },
     "workitem_comment": {"list": "comment list", "create": "comment add"},
-    "workitem_relation": {"list": "relation list", "create": "relation add"},
+    "workitem_relation": {
+        "list": "relation list",
+        "create": "relation add",
+        "delete": "relation delete",
+    },
     "state": {"create": "task state_create", "update": "task state_update"},
     "label": {"create": "task label_create", "update": "task label_update"},
     "intake": {
@@ -233,6 +238,7 @@ ARGUMENTS = {
     ("comment", "add"): {"ref", "body"},
     ("relation", "list"): {"ref"},
     ("relation", "add"): {"ref", "others", "type"},
+    ("relation", "delete"): {"ref", "others", "type", "destructive"},
     ("relation", "plan"): {"pairs", "apply"},
     ("intake", "list"): {"status", "per_page", "cursor", "complete"},
     ("intake", "show"): {"ref"},
@@ -268,6 +274,7 @@ def validate_arguments(group, action, arguments):
             "clear_parent",
             "force",
             "start",
+            "destructive",
         } or (name == "done" and action == "finish"):
             expected = bool
         elif name in {"per_page", "access"}:
@@ -594,6 +601,20 @@ class VerbSession:
             argparse.Namespace(ref=ref, others=others, type=type, project=explicit),
         )
 
+    async def relation_delete(
+        self, project, ref, others, *, type="blocked_by", destructive=False, explicit=None
+    ):
+        cli_commands.require_destructive(destructive)
+        if type not in RELATION_TYPES:
+            raise UsageError("Invalid relation type")
+        return await cli_commands.relation_delete(
+            self.call,
+            project,
+            argparse.Namespace(
+                ref=ref, others=others, type=type, destructive=destructive, project=explicit
+            ),
+        )
+
     async def relation_plan(self, project, pairs, *, apply=False):
         plan = relation_plan.validate(pairs)
         return await cli_commands.relation_plan_run(
@@ -655,6 +676,7 @@ class VerbSession:
             ("comment", "add"): self.writer.comment_add,
             ("relation", "list"): self.relation_list,
             ("relation", "add"): self.relation_add,
+            ("relation", "delete"): self.relation_delete,
             ("relation", "plan"): self.relation_plan,
         }
         routes.update(
