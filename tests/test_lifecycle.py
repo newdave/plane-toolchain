@@ -473,6 +473,18 @@ def test_finish_links_the_release_before_done_so_a_rerun_completes():
     assert host.item["state"] == "done" and host.blocked_by[RELEASE] == [TASK]
 
 
+def test_finish_refuses_a_release_link_that_would_make_a_cycle():
+    host = WithRelease(state="active")
+    middle = "00000000-0000-0000-0000-000000000004"
+    host.blocked_by[TASK] = [middle]
+    host.blocked_by[middle] = [RELEASE]
+    with pytest.raises(UsageError, match="cycle"):
+        run(lifecycle.LifecycleSession(host.call).finish(PROJECT, TASK, done=True, release=RELEASE))
+    assert host.item["state"] == "active" and host.blocked_by.get(RELEASE, []) == []
+    listed = [a["workitem_id"] for n, a in host.calls if n == "workitem_relation"]
+    assert sorted(listed) == sorted([RELEASE, TASK, middle, RELEASE])
+
+
 def test_finish_refuses_a_release_task_in_another_project():
     host = WithRelease(state="active")
     host.release["project"] = "00000000-0000-0000-0000-000000000009"

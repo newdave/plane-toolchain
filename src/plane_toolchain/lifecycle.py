@@ -277,10 +277,17 @@ class LifecycleSession:
             raise UsageError(
                 f"Release task {release} is closed; link the task for the next release instead"
             )
-        blocked = {"project_id": ids["project_id"], "workitem_id": release_ids["workitem_id"]}
-        listing = await self.call("workitem_relation", {"action": "list", **blocked})
-        if ids["workitem_id"] in {i for i, _ in relation_plan.rows(listing, "blocked_by")}:
+        release_id, task_id = release_ids["workitem_id"], ids["workitem_id"]
+        listing = await self.call(
+            "workitem_relation",
+            {"action": "list", "project_id": ids["project_id"], "workitem_id": release_id},
+        )
+        if task_id in {i for i, _ in relation_plan.rows(listing, "blocked_by")}:
             return
+        # The new link makes a cycle only if the task already depends on the release task,
+        # so only the task's blocked_by chain is read, not everything the release ships.
+        _, edges = await relation_plan.walk(self.call, ids["project_id"], [task_id], blocking=False)
+        relation_plan.refuse_cycle(edges | {(release_id, task_id)})
         await relation_plan.apply(
             self.call, ids["project_id"], {release_ids["workitem_id"]: [ids["workitem_id"]]}
         )
