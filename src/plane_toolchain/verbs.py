@@ -221,7 +221,7 @@ ARGUMENTS = {
     ("task", "finish"): {"ref", "done", "release", "if_unchanged_since"},
     ("page", "list"): set(),
     ("page", "show"): {"page_id", "section"},
-    ("page", "create"): {"name", "body", "parent_id", "access"},
+    ("page", "create"): {"name", "body", "parent_id", "access", "task"},
     ("page", "patch"): {"page_id", "markdown", "section", "append_section"},
     ("page", "link"): {"page_id", "task"},
     ("page", "attached"): {"task"},
@@ -529,6 +529,11 @@ class VerbSession:
         rows = await paginated(self.call, "page", {"action": "list", "project_id": project})
         return cli_commands.page_rows(rows)
 
+    async def page_create(self, project, name, body, *, explicit=None, **options):
+        return await cli_commands.create_page(
+            self.call, project, name, body, explicit=explicit, **options
+        )
+
     async def page_link(self, project, page_id, task, *, explicit=None):
         return await cli_commands.page_link(
             self.call,
@@ -628,7 +633,7 @@ class VerbSession:
             ("task", "me"): self.task_me,
             ("page", "list"): self.page_list,
             ("page", "show"): self.reader.page_show,
-            ("page", "create"): self.writer.page_create,
+            ("page", "create"): self.page_create,
             ("page", "patch"): self.writer.page_patch,
             ("page", "link"): self.page_link,
             ("page", "attached"): self.page_attached,

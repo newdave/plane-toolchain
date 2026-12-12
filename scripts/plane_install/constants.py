@@ -86,7 +86,12 @@ KNOWN_SKILL_SECTION_SHA256["lifecycle.md"] |= {
     "0f20b017f7a1d7338923b99438253beb5891d0e8b5bf5dc672048b1517e84106",
     "afd6793580eb89c1c20ea14dcaf3a05006adc160ca80ef24cf22c1d93d71b733",
 }
-# verbs.md released in v0.22.0, before task show read several tasks (PTC-363), LF and CRLF.
+# planning.md released in v0.22.0, before page create could attach to a task (PTC-361), LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["planning.md"] |= {
+    "75a37ffbc9cf89de9b874196f16e4e4aef74f01ca3acdd36696e63ec9c4d30cb",
+    "5de57fdaaf3c096c182ae40a4264cce67d939a492a451b0492b7d52279db5312",
+}
+# verbs.md released in v0.22.0, before page create could attach to a task (PTC-361), LF and CRLF.
 KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
     "6caeaba5cfcdd39186d01d9e39fcaaa7ed30df3132bf16beaea76b337b387a2d",
     "7738b4fb0a32598d4e89816d4e05cee08f3e4b885702f0c159f7efd3d43d6183",
