@@ -1,0 +1,79 @@
+AGENTS.md
+  s_ede18c46952b00::t_7b1133d199daaa 15
+CONTRIBUTING.md
+  s_ede18c46952b00::t_632073e036eaf0 59-66
+README.md
+  s_ede18c46952b00::t_190f05d74b752c 56-57
+docs/agent-workflow.md
+  s_ede18c46952b00::t_f6276756ba8cad 62
+docs/cli.md
+  s_ede18c46952b00::t_f1fb8e09cb969d 186,189
+docs/facade.md
+  s_ede18c46952b00::t_6b1e2400c19e55 78,88
+docs/github-actions.md
+  s_ede18c46952b00::t_514a59b133942d 9,12,190
+mise.toml
+  s_ede18c46952b00::t_04610fc97c2efc 34,45-48
+scripts/git-land-pr.sh
+  s_ede18c46952b00::t_8a7d1d969e0001 1-161
+scripts/plane_install/constants.py
+  s_ede18c46952b00::t_a2833f0bc373ed 23-25,84-88,108-111
+scripts/plane_install/kinds.py
+  s_ede18c46952b00::t_331b50384da0bd 21,182
+scripts/plane_install/update.py
+  s_ede18c46952b00::t_15f6410c350791 20,83-87,166
+scripts/release-files.txt
+  s_ede18c46952b00::t_5e6c8db632c9bb 22
+src/plane_toolchain/cli.py
+  s_ede18c46952b00::t_f374098e9cf9a7 210-215
+src/plane_toolchain/cli_commands.py
+  s_ede18c46952b00::t_dcf8afaf9f69a3 1144
+src/plane_toolchain/facade.py
+  s_ede18c46952b00::t_e1cb0a8a1fa49c 21,80
+src/plane_toolchain/lifecycle.py
+  s_ede18c46952b00::t_9a4197bc1662c2 7,292-331,333-336,342-343
+src/plane_toolchain/relation_plan.py
+  s_ede18c46952b00::t_d096a0fc7186b2 114-151,180
+src/plane_toolchain/verbs.py
+  s_ede18c46952b00::t_61bc8d2c0e4978 221
+templates/project/AGENTS.md
+  s_ede18c46952b00::t_22dfb1dc77b2c0 11
+templates/project/AGENTS.md.v8
+  s_ede18c46952b00::t_c3feaf9b91274f 1-16
+templates/project/skills/plane-tasks-selfhosted/SKILL.md
+  s_ede18c46952b00::t_02047d3559ccbf 42
+templates/project/skills/plane-tasks/lifecycle.md
+  s_ede18c46952b00::t_bcd05066170449 5-6
+tests/fixtures/plane-tasks-lifecycle.md.v0
+  s_ede18c46952b00::t_6ad5bcd760eba8 1-9
+tests/fixtures/plane-tasks-selfhosted-skill-releases.json
+  s_ede18c46952b00::t_e95fa93da19138 26-35
+tests/test_git_land_pr.py
+  s_ede18c46952b00::t_8492d304515ee5 1-166
+tests/test_lifecycle.py
+  s_ede18c46952b00::t_7126ce2d92bf84 593-697
+tests/test_project_install.py
+  s_ede18c46952b00::t_7ce1e3901364fc 627-646
+tests/test_project_skill.py
+  s_ede18c46952b00::t_f228cfb302d66f 318-319
+tests/test_project_update.py
+  s_ede18c46952b00::t_4406597ae23bc1 17,159-189
+tests/test_skill_release_manifest.py
+  s_ede18c46952b00::t_addbadc48c4bfc 75-94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "007fa8a2997b44d984a55b145f539401b6687a08",
+  "prompts": {},
+  "sessions": {
+    "s_ede18c46952b00": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15a89411-ccec-4715-816d-4905d447cf45",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
