@@ -294,6 +294,12 @@ def validate(namespace: argparse.Namespace) -> None:
             task_reference(ref)
         if len({ref.upper() for ref in refs}) != len(refs):
             raise UsageError("Relation tasks must be distinct")
+    if key in {("page", "archive"), ("page", "delete"), ("page", "unlink")}:
+        require_destructive(namespace.destructive)
+        if not is_uuid(namespace.page_id):
+            raise UsageError("Page must be a UUID")
+        if key[1] == "unlink":
+            task_reference(namespace.task)
     if key == ("comment", "delete"):
         require_destructive(namespace.destructive)
         task_reference(namespace.ref)
@@ -1242,6 +1248,135 @@ async def page_link(call: Call, project: str, namespace: argparse.Namespace) -> 
     return {"created": created, "page_id": page_id, "title": str(page.get("name") or "").strip()}
 
 
+async def look_page(call: Call, project_id: str, page_id: str, *, after: bool = False) -> Any:
+    """The stored Page, or None when it is not there.
+
+    Plane answers 404 for a Page it does not have in the project. It answers 403 for a deleted
+    one, and also for one this key may not read, so a 403 counts as absence only for the read
+    that follows a delete."""
+    from plane_toolchain.connection import AccessError, ClientRefused
+
+    try:
+        page = await call(
+            "page", {"action": "retrieve", "project_id": project_id, "page_id": page_id}
+        )
+    except AccessError:
+        if after:
+            return None
+        raise
+    except ClientRefused as refused:
+        if refused.status == 404 or (after and refused.status == 403):
+            return None
+        raise
+    if not isinstance(page, dict) or not page.get("id"):
+        return None
+    owner = page.get("project") or page.get("project_id")
+    if owner and canonical(str(owner)) != canonical(project_id):
+        raise UsageError("Page is not in this project")
+    return page
+
+
+def page_shown(page: Any, page_id: str) -> dict:
+    return {"page_id": page_id, "title": str((page or {}).get("name") or "").strip()}
+
+
+async def page_archive(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    require_destructive(getattr(namespace, "destructive", None))
+    if not is_uuid(namespace.page_id):
+        raise UsageError("Page must be a UUID")
+    page_id = canonical(namespace.page_id)
+    page = await look_page(call, project, page_id)
+    if page is None:
+        raise UsageError("Page not found in this project")
+    status = "already archived"
+    if not page.get("archived_at"):
+        await call("page", {"action": "archive", "project_id": project, "page_id": page_id})
+        page = await look_page(call, project, page_id)
+        if page is None or not page.get("archived_at"):
+            raise ReadbackError
+        status = "archived"
+    return {
+        **page_shown(page, page_id),
+        "status": status,
+        "archived_at": page["archived_at"],
+        "verified": "The follow-up Page read shows archived_at set",
+    }
+
+
+async def page_delete(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    from plane_toolchain.connection import ToolError
+
+    require_destructive(getattr(namespace, "destructive", None))
+    if not is_uuid(namespace.page_id):
+        raise UsageError("Page must be a UUID")
+    page_id = canonical(namespace.page_id)
+    before = await look_page(call, project, page_id)
+    if before is not None and not before.get("archived_at"):
+        raise UsageError(
+            "Archive the Page first with page archive; Plane deletes only archived Pages"
+        )
+    if before is None:
+        after = None
+    else:
+        try:
+            await call("page", {"action": "delete", "project_id": project, "page_id": page_id})
+        except ToolError:
+            if await look_page(call, project, page_id, after=True) is not None:
+                raise ToolError(
+                    "Plane refused to delete the Page, which is still stored; nothing changed"
+                ) from None
+        after = await look_page(call, project, page_id, after=True)
+    status = deletion_status(before is not None, after is not None)
+    return {
+        **page_shown(before, page_id),
+        "status": status,
+        "verified": "The follow-up Page read no longer finds the Page"
+        if before is not None
+        else "Nothing was sent: the read before the delete did not find the Page",
+    }
+
+
+async def page_unlink(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    require_destructive(getattr(namespace, "destructive", None))
+    if not is_uuid(namespace.page_id):
+        raise UsageError("Page must be a UUID")
+    page_id = canonical(namespace.page_id)
+    project_id, workitem_id = await resolve_task(
+        call, project, namespace.task, getattr(namespace, "project", None)
+    )
+    ids = {"project_id": project_id, "workitem_id": workitem_id}
+    rows = await call("page", {"action": "list_workitem_pages", **ids})
+    link = next(
+        (
+            row
+            for row in rows
+            if isinstance(rows, list)
+            if isinstance(row, dict)
+            and isinstance(row.get("page"), dict)
+            and canonical(str(row["page"].get("id"))) == page_id
+        ),
+        None,
+    )
+    if link is None:
+        return {
+            "task": workitem_id,
+            "page_id": page_id,
+            "status": "already unlinked",
+            "verified": "Nothing was sent: the task's attached Pages did not list the Page",
+        }
+    if not link.get("id"):
+        raise ReadbackError
+    await call("page", {"action": "detach_from_workitem", **ids, "workitem_page_id": link["id"]})
+    if await attached(call, ids, page_id):
+        raise ReadbackError
+    return {
+        "task": workitem_id,
+        **page_shown(link["page"], page_id),
+        "status": "unlinked",
+        "verified": "The follow-up read of the task's attached Pages no longer lists the Page",
+    }
+
+
 def lean_relations(listing: Any) -> Any:
     """Group related tasks by relation type, keeping id, identifier and name, without empty groups."""
     if not isinstance(listing, dict):
@@ -1870,6 +2005,9 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("page", "patch"): page_patch,
     ("page", "link"): page_link,
     ("page", "attached"): page_attached,
+    ("page", "archive"): page_archive,
+    ("page", "delete"): page_delete,
+    ("page", "unlink"): page_unlink,
     ("relation", "list"): relation_list,
     ("relation", "add"): relation_add,
     ("relation", "delete"): relation_delete,

@@ -3,7 +3,7 @@
 
 ## Tools
 - `task`: show, list, count, search, projects, states, labels, members, me, create, update, repair, start, pause, block, unblock, finish (start, unblock and finish take an optional Markdown `comment`), and the owner-gated state_create, state_update, label_create and label_update.
-- `page`: list, show, create, patch, link, attached.
+- `page`: list, show, create, patch, link, attached, archive, delete, unlink.
 - `comment`: list, add, delete (needs `destructive` true, only when the owner asks).
 - `relation`: list, add, plan, delete (needs `destructive` true, only when the owner asks).
 - `module`: list, show, tasks, create, update, add, remove, archive, delete (the last two need `destructive` true, only when the owner asks).

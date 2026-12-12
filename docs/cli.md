@@ -233,6 +233,9 @@ mise run plane:cli -- page create --name "Notes" --html "<p>Hi</p>" --public
 mise run plane:cli -- page create --name "Plan" --md-file plan.md --task PTC-12
 mise run plane:cli -- page link 00000000-0000-0000-0000-000000000001 --task PTC-12
 mise run plane:cli -- page attached PTC-12
+mise run plane:cli -- page unlink 00000000-0000-0000-0000-000000000001 --task PTC-12 --destructive
+mise run plane:cli -- page archive 00000000-0000-0000-0000-000000000001 --destructive
+mise run plane:cli -- page delete 00000000-0000-0000-0000-000000000001 --destructive
 ```
 
 Pages are private by default. `--public` makes a Page visible to the whole project. `page create` accepts Markdown through `--md` or `--md-file` and retains its HTML options. `--parent PAGE_ID` creates a child Page. The stored create response confirms the ID, name, access, requested parent and the complete body, using the same structural comparison as `page patch`. Output contains compact identity metadata.
@@ -248,6 +251,14 @@ A failed update exits non-zero and prints the pending Markdown for recovery. The
 `page link PAGE_ID --task REF` attaches a Page to a work item with the official `page` `attach_to_workitem` action. The Page must exist (a missing Page fails before any write). It reads the work item's attached Pages first (`list_workitem_pages`) and attaches nothing when the Page is already there, so rerunning is safe. It then rereads them and exits 5 if the Page is missing. It prints `created`, `page_id` and `title`. It never edits the Page and never detaches one.
 
 `page attached TASK` is read-only and lists the Pages attached to a work item, given as a UUID or an identifier such as PTC-12. It uses the official `page` `list_workitem_pages` action, the same read that `page link` performs, and prints a list of lean rows that each carry the Page `id` and `name`. A task with no attached Pages prints an empty list. Use the `id` with `page show` to read a Page.
+
+`page archive`, `page delete` and `page unlink` remove a Page from view, from storage or from one task. Each changes exactly one thing, runs only when the owner has asked for that exact removal, and refuses with exit code 2, before any request to Plane, unless you pass `--destructive`. Each also reads the result again and prints the Page `page_id` and `title`, a `status` and a `verified` sentence stating what the follow-up read showed. If the follow-up read contradicts the change, the command exits 5.
+
+`page archive PAGE_ID` reads the Page first. It archives the Page with the official `page` `archive` action unless the read already shows `archived_at`, in which case it reports `already archived` and sends nothing. After archiving it reads the Page again and requires `archived_at` to be set. A Page that cannot be read in this project, including one that belongs to another project, fails with exit code 2 and nothing is archived.
+
+`page delete PAGE_ID` deletes a Page with the official `page` `delete` action. The hosted service deletes only a Page that is archived first, so the command refuses with exit code 2, before any delete request, when the Page read does not show `archived_at`. Run `page archive` first, then `page delete`; the two are separate commands because each makes one change. A Page that cannot be found in this project is reported as `already absent` and nothing is sent. After the delete the command reads the Page again, and the delete counts only when that read no longer finds the Page; HTTP 403 and 404 both count as not found for that read. If Plane refuses the delete and the Page is still stored, the command fails with a message saying that nothing changed, and it never reports success. Plane Cloud has refused Page deletion for at least one workspace ("the service refuses Page deletion"), so a delete may fail until the owner removes the Page in the Plane interface.
+
+`page unlink PAGE_ID --task REF` detaches a Page from a task, given as a UUID or an identifier such as PTC-12. It reads the task's attached Pages with `list_workitem_pages`, finds the link for that Page, and sends `detach_from_workitem` with the link id (the `id` of the attached-Page row, which differs from the Page id). A Page that the task does not list is reported as `already unlinked` and nothing is sent. After the detach it reads the task's attached Pages again, as `page attached` does, and requires the Page to be absent. The Page itself is not archived or deleted.
 
 Relations:
 
