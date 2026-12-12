@@ -1,0 +1,55 @@
+README.md
+  s_ede18c46952b00::t_31105ac7abe163 9,11
+docs/cli.md
+  s_ede18c46952b00::t_a4bfc30a17bdcc 220-221,225-226,289-290,328-329,388
+docs/facade.md
+  s_ede18c46952b00::t_68cae234c21f19 19,95-96,113,116-117,145
+scripts/plane_install/constants.py
+  s_ede18c46952b00::t_7dc7159703d387 149-154,407,413-416
+src/plane_toolchain/cli.py
+  s_ede18c46952b00::t_561b9767641529 41,117-121,272-280
+src/plane_toolchain/cli_commands.py
+  s_ede18c46952b00::t_f4537e6086c0d9 175-176,179-184,469-475,1167-1207,2521-2522,2529,2531
+src/plane_toolchain/facade_help.py
+  s_ede18c46952b00::t_dc4437e30b246c 77-84,154-157,159-162
+src/plane_toolchain/lean_reads.py
+  s_ede18c46952b00::t_52f5a2968f5643 56-62,226,229,310-335
+src/plane_toolchain/verbs.py
+  s_ede18c46952b00::t_23aca1ae9d141b 91,93,182,184,193,199,277-278,304,306,722-726,829-830,848,850
+src/plane_toolchain/write_commands.py
+  s_ede18c46952b00::t_6412fc216613f0 18-24,26,31,442-487
+templates/project/skills/plane-tasks/config.md
+  s_ede18c46952b00::t_7dd3663a5cb62e 4,8
+templates/project/skills/plane-tasks/lifecycle.md
+  s_ede18c46952b00::t_b98dfc0e821175 12
+templates/project/skills/plane-tasks/verbs.md
+  s_ede18c46952b00::t_134455852c3da9 7,14,28
+tests/support_facade_host.py
+  s_ede18c46952b00::t_195c73687364c1 170,173-179
+tests/test_comment_show_update.py
+  s_ede18c46952b00::t_0c032ab7aa6470 1-93
+tests/test_config_writes.py
+  s_ede18c46952b00::t_d0555d7324fc22 89,95,562-575
+tests/test_facade.py
+  s_ede18c46952b00::t_f4371967d0f3fd 85-94,263,265,362-368
+tests/test_facade_help.py
+  s_ede18c46952b00::t_92f11ffb240d3e 60
+tests/test_read_verbs.py
+  s_ede18c46952b00::t_3cac1fae924220 130-171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "11171f3070185ef91b98e29c27c76017873ffcd1",
+  "prompts": {},
+  "sessions": {
+    "s_ede18c46952b00": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15a89411-ccec-4715-816d-4905d447cf45",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
