@@ -1,0 +1,24 @@
+tests/test_project_update.py
+  s_0553507074b06f::t_83e347af45df11 126-158
+scripts/plane_install/skills.py
+  s_0553507074b06f::t_e2acfbbae86348 103-117,119,122
+  s_0553507074b06f::t_3ede189fe6a30c 118
+docs/project-install.md
+  s_0553507074b06f::t_83e347af45df11 103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2d2f6ee7b4981aa5514e40158dae4a1b50db7b4f",
+  "prompts": {},
+  "sessions": {
+    "s_0553507074b06f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "73d2c08f-e97c-48e8-a698-8e4b8ae62d71",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
