@@ -292,6 +292,10 @@ def validate_measure_write(namespace: argparse.Namespace) -> None:
         raise UsageError("--repetitions must be at least 1")
     if namespace.context_tokens < 0:
         raise UsageError("--context-tokens must not be negative")
+    if not 0 <= namespace.cache_share <= 1:
+        raise UsageError("--cache-share must be between 0 and 1")
+    if namespace.cache_price < 0:
+        raise UsageError("--cache-price must not be negative")
     if namespace.pause < 10:
         raise UsageError("--pause must be at least 10 seconds")
 
@@ -312,6 +316,8 @@ async def measure_run(call: Call, project: str, namespace: argparse.Namespace) -
                 repetitions=len({run.rep for run in runs}),
                 pause=namespace.pause,
                 context_tokens=namespace.context_tokens,
+                cache_share=namespace.cache_share,
+                cache_price=namespace.cache_price,
                 count_model=namespace.count_model or measure_live.DEFAULT_COUNT_MODEL,
             )
         if namespace.cleanup_ledger:
@@ -327,6 +333,8 @@ async def measure_run(call: Call, project: str, namespace: argparse.Namespace) -
             repetitions=namespace.repetitions,
             pause=namespace.pause,
             context_tokens=namespace.context_tokens,
+            cache_share=namespace.cache_share,
+            cache_price=namespace.cache_price,
             launcher=namespace.launcher,
             ledger_path=namespace.ledger,
             count_model=namespace.count_model
