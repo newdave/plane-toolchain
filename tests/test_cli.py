@@ -1127,9 +1127,6 @@ def test_task_update_label_already_in_place_writes_nothing(tmp_path):
 @pytest.mark.parametrize(
     "extra",
     [
-        ["--name", "New"],
-        ["--state", "Todo"],
-        ["--priority", "high"],
         ["--html", "x"],
         ["--section", "Scope", "--md", "- a"],
     ],
@@ -1257,13 +1254,8 @@ def test_task_update_me_outside_the_project_is_refused_before_any_write(tmp_path
 @pytest.mark.parametrize(
     "extra",
     [
-        ["--name", "New"],
-        ["--state", "Todo"],
-        ["--priority", "high"],
         ["--html", "x"],
         ["--section", "Scope", "--md", "- a"],
-        ["--add-label", "alpha"],
-        ["--unassign", "Grace"],
     ],
 )
 def test_task_update_assignee_change_refuses_other_changes_before_connecting(tmp_path, extra):
@@ -1346,3 +1338,14 @@ def test_measure_write_from_runs_rebuilds_a_report(tmp_path, monkeypatch):
     monkeypatch.setattr(measure_live, "build_report", build)
     argv = ["measure", "--project", PROJECT, "--write", "--from-runs", "r.json"]
     assert run(argv, Fake(), tmp_path)[:2] == (0, "rebuilt\n\n")
+
+
+def test_lifecycle_finish_cli_line_keeps_the_previous_target_date(tmp_path, monkeypatch):
+    from plane_toolchain import lifecycle
+
+    monkeypatch.setattr(lifecycle, "today", lambda: "2026-12-05")
+    item = {"id": PROJECT, "project": PROJECT, "state": "active", "target_date": "2027-01-01"}
+    fake = Fake([item, {"target_date": "2026-12-05"}])
+    code, out, err = run(["task", "finish", PROJECT], fake, tmp_path)
+    assert (code, err) == (0, "")
+    assert out == f"{PROJECT} finished, target_date 2026-12-05, previous target_date 2027-01-01\n"

@@ -143,9 +143,9 @@ BAD = [
     ("task", "unknown", {}),
     ("task", "update", {"ref": ITEM, "priority": "invalid"}),
     ("task", "update", {"ref": ITEM, "name": "X", "section": "Scope", "markdown": "- X"}),
-    ("task", "update", {"ref": ITEM, "add_label": "alpha", "priority": "low"}),
+    ("task", "update", {"ref": ITEM, "add_label": "alpha", "section": "Scope", "markdown": "- X"}),
     ("task", "update", {"ref": ITEM, "remove_label": "awaiting-decision"}),
-    ("task", "update", {"ref": ITEM, "assign": "Ada", "priority": "low"}),
+    ("task", "update", {"ref": ITEM, "assign": "Ada", "unassign": "ada"}),
     ("task", "update", {"ref": ITEM, "assign": 3}),
     ("task", "me", {"ref": ITEM}),
     ("module", "show", {}),
@@ -1306,5 +1306,33 @@ def test_raw_allows_scalar_updates_that_send_values(tmp_path):
                 await core.execute("raw", "update", dict(tool="workitem", arguments=arguments))
             except ToolError as error:
                 assert "Destructive" not in str(error)
+
+    asyncio.run(go())
+
+
+def test_lifecycle_verbs_return_the_stored_fields_they_verified(tmp_path, monkeypatch):
+    from plane_toolchain import lifecycle
+
+    monkeypatch.setattr(lifecycle, "today", lambda: "2026-12-05")
+
+    async def go():
+        core, _, _ = unit_core(tmp_path)
+        server = create_server(core)
+        async with core:
+            results = []
+            for action, arguments in (
+                ("start", {"ref": ITEM}),
+                ("finish", {"ref": ITEM, "done": True}),
+            ):
+                result = await server.call_tool("task", dict(action=action, arguments=arguments))
+                assert not result.is_error, result.content
+                results.append(json.loads(result.content[0].text))
+        started, finished = results
+        assert started["outcome"] == "started" and started["id"] == ITEM
+        assert started["state"] == {"name": "In Progress", "group": "started"}
+        assert started["start_date"] == "2026-12-05"
+        assert finished["outcome"] == "finished" and finished["target_date"] == "2026-12-05"
+        assert finished["state"] == {"name": "Done", "group": "completed"}
+        assert "previous_target_date" not in finished
 
     asyncio.run(go())

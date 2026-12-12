@@ -35,6 +35,25 @@ class PartialWriteError(ReadbackError):
         )
 
 
+class PartialUpdateError(ReadbackError):
+    """A combined task update stopped part way; the message names each change by option only."""
+
+    def __init__(self, applied, failed=None, outcome=None, pending=(), unconfirmed=()):
+        parts = ["applied " + (", ".join(applied) or "nothing")]
+        if failed:
+            how = "refused, not applied" if outcome == "refused" else "outcome unknown"
+            parts.append(f"{', '.join(failed)} {how}")
+        if pending:
+            parts.append("not attempted " + ", ".join(pending))
+        if outcome == "unreadable":
+            parts.append("the readback failed, so nothing is confirmed")
+        if unconfirmed:
+            parts.append("not confirmed by readback " + ", ".join(unconfirmed))
+        super().__init__(
+            "Task update incomplete: " + "; ".join(parts) + ". Inspect the task before retrying"
+        )
+
+
 def task_reference(ref: str) -> None:
     """Raise UsageError unless ref is a UUID or an identifier such as PTC-12."""
     if not (is_uuid(ref) or IDENTIFIER.fullmatch(ref)):
@@ -166,9 +185,7 @@ def validate(namespace: argparse.Namespace) -> None:
             task_reference(namespace.parent)
     if key == ("task", "update"):
         namespace.markdown = markdown_body(namespace)
-        validate_labels(namespace)
-        validate_assignees(namespace)
-        validate_parent(namespace)
+        validate_update(namespace)
         if bool(namespace.section) != (namespace.markdown is not None):
             raise UsageError(
                 "--section requires --md or --md-file, and Markdown updates require --section"
@@ -437,53 +454,6 @@ TASK_FIELDS = ("name", "state", "priority")
 LIFECYCLE_LABEL = "awaiting-decision"
 
 
-def validate_labels(namespace: argparse.Namespace) -> None:
-    """Refuse a label change that is mixed with another change or owned by a lifecycle verb."""
-    add = getattr(namespace, "add_label", None)
-    remove = getattr(namespace, "remove_label", None)
-    if add is None and remove is None:
-        return
-    if (
-        any(getattr(namespace, field) is not None for field in TASK_FIELDS)
-        or namespace.section
-        or namespace.markdown is not None
-        or namespace.html is not None
-        or namespace.file is not None
-        or any(getattr(namespace, o, None) is not None for o in ("assign", "unassign"))
-        or parent_change(namespace)
-    ):
-        raise UsageError("A label change cannot be combined with other task changes")
-    for value in (add, remove):
-        if value is not None and not value.strip():
-            raise UsageError("A label name must not be empty")
-        if value is not None and value.strip().casefold() == LIFECYCLE_LABEL:
-            raise UsageError(f"{LIFECYCLE_LABEL} belongs to task block and task unblock")
-    if add is not None and add == remove:
-        raise UsageError("Add and remove name the same label")
-
-
-def validate_assignees(namespace: argparse.Namespace) -> None:
-    """Refuse an assignee change that is mixed with another change."""
-    assign = getattr(namespace, "assign", None)
-    unassign = getattr(namespace, "unassign", None)
-    if assign is None and unassign is None:
-        return
-    if (
-        assign is not None
-        and unassign is not None
-        or any(getattr(namespace, field) is not None for field in TASK_FIELDS)
-        or namespace.section
-        or namespace.markdown is not None
-        or namespace.html is not None
-        or namespace.file is not None
-        or any(getattr(namespace, o, None) is not None for o in ("add_label", "remove_label"))
-        or parent_change(namespace)
-    ):
-        raise UsageError("An assignee change cannot be combined with other task changes")
-    if not (assign if assign is not None else unassign).strip():
-        raise UsageError("A member name must not be empty")
-
-
 def parent_change(namespace: argparse.Namespace) -> bool:
     """Report whether the namespace asks to set or clear the parent task."""
     return getattr(namespace, "parent", None) is not None or bool(
@@ -491,26 +461,60 @@ def parent_change(namespace: argparse.Namespace) -> bool:
     )
 
 
-def validate_parent(namespace: argparse.Namespace) -> None:
-    """Refuse a parent change that is ambiguous or mixed with another change."""
+CHANGE_OPTIONS = ("name", "state", "priority", "add_label", "remove_label", "assign", "unassign")
+
+
+def requested_changes(namespace: argparse.Namespace) -> list[str]:
+    """Name each field, label, assignee and parent change the namespace asks for."""
+    found = [option for option in CHANGE_OPTIONS if getattr(namespace, option, None) is not None]
+    if parent_change(namespace):
+        found.append("clear_parent" if getattr(namespace, "clear_parent", False) else "parent")
+    return found
+
+
+def combined_update(namespace: argparse.Namespace) -> bool:
+    """Report whether the changes need the combined path rather than a single-change path.
+
+    The single-change paths keep the calls they handled before changes could be combined:
+    plain fields alone, a label add and/or remove alone, or one assignee or parent change.
+    """
+    changes = set(requested_changes(namespace))
+    return not (
+        changes <= set(TASK_FIELDS) or changes <= {"add_label", "remove_label"} or len(changes) == 1
+    )
+
+
+def validate_update(namespace: argparse.Namespace) -> None:
+    """Check label, assignee and parent changes, which combine with fields but not with a body."""
+    add, remove = getattr(namespace, "add_label", None), getattr(namespace, "remove_label", None)
+    assign, unassign = getattr(namespace, "assign", None), getattr(namespace, "unassign", None)
     parent = getattr(namespace, "parent", None)
     clear = bool(getattr(namespace, "clear_parent", False))
-    if parent is None and not clear:
-        return
+    others = [value for value in (add, remove, assign, unassign, parent) if value is not None]
+    if (others or clear) and (
+        namespace.section
+        or namespace.markdown is not None
+        or getattr(namespace, "html", None) is not None
+        or getattr(namespace, "file", None) is not None
+    ):
+        raise UsageError(
+            "A label, assignee or parent change cannot be combined with a body or section change"
+        )
+    for value in (add, remove):
+        if value is not None and not value.strip():
+            raise UsageError("A label name must not be empty")
+        if value is not None and value.strip().casefold() == LIFECYCLE_LABEL:
+            raise UsageError(f"{LIFECYCLE_LABEL} belongs to task block and task unblock")
+    if add is not None and add == remove:
+        raise UsageError("Add and remove name the same label")
+    for value in (assign, unassign):
+        if value is not None and not value.strip():
+            raise UsageError("A member name must not be empty")
+    if assign is not None and unassign is not None:
+        if assign.strip().casefold() == unassign.strip().casefold():
+            raise UsageError("Assign and unassign name the same member")
     if parent is not None and clear:
         raise UsageError("Set the parent or clear it, not both")
-    if (
-        any(getattr(namespace, field) is not None for field in TASK_FIELDS)
-        or namespace.section
-        or namespace.markdown is not None
-        or namespace.html is not None
-        or namespace.file is not None
-        or any(
-            getattr(namespace, o, None) is not None
-            for o in ("add_label", "remove_label", "assign", "unassign")
-        )
-    ):
-        raise UsageError("A parent change cannot be combined with other task changes")
     if parent is not None:
         task_reference(parent)
 
@@ -670,6 +674,134 @@ async def task_update_labels(
     return item
 
 
+def stored_matches(field: str, item: dict, wanted: Any) -> bool:
+    """Compare one stored task field with the value a combined update asked for."""
+    from plane_toolchain.lifecycle import identifier
+
+    if field in ("labels", "assignees"):
+        return {identifier(value) for value in item[field] or []} == wanted
+    value = item[field]
+    if field == "name":
+        return str(value or "").strip() == wanted.strip()
+    if field == "priority" and wanted == "none":
+        return value in (None, "none")
+    if field in ("state", "parent"):
+        value = identifier(value)
+        if value is None or wanted is None:
+            return value == wanted
+        return canonical(str(value)) == canonical(str(wanted))
+    return value == wanted
+
+
+async def task_update_combined(call: Call, namespace: argparse.Namespace, ids: dict) -> Any:
+    """Apply field, label, assignee and parent changes together, then prove them in one read.
+
+    Every name resolves before the first write, so an unknown name changes nothing. The
+    writes go in a fixed order: one update for the fields and parent, one manage_label,
+    then manage_assignee to assign and to unassign. A write is never retried; when one
+    fails, PartialUpdateError names what was applied, what failed and what was not tried.
+    """
+    from plane_toolchain.connection import AccessError, ClientRefused, RateLimited
+    from plane_toolchain.lifecycle import identifier, labels
+    from plane_toolchain.names import NameResolver
+
+    names = getattr(namespace, "names", None) or NameResolver(call)
+    project = ids["project_id"]
+    fields = {f: getattr(namespace, f) for f in TASK_FIELDS if getattr(namespace, f) is not None}
+    if "state" in fields:
+        fields["state"] = await names.state_id(project, fields["state"])
+    label = {
+        option: await names.label_id(project, getattr(namespace, option))
+        for option in ("add_label", "remove_label")
+        if getattr(namespace, option, None) is not None
+    }
+    member = {
+        option: await names.member_id(project, getattr(namespace, option))
+        for option in ("assign", "unassign")
+        if getattr(namespace, option, None) is not None
+    }
+    if len(member) == 2 and canonical(member["assign"]) == canonical(member["unassign"]):
+        raise UsageError("Assign and unassign name the same member")
+    option = {field: field for field in fields}
+    if parent_change(namespace):
+        clear = bool(getattr(namespace, "clear_parent", False))
+        option["parent"] = "clear_parent" if clear else "parent"
+        fields["parent"] = (
+            None
+            if clear
+            else await resolve_parent(call, project, namespace.parent, ids["workitem_id"])
+        )
+
+    read = [*fields, *(["labels"] if label else []), *(["assignees"] if member else [])]
+    before = await call("workitem", {"action": "retrieve", **ids, "fields": ",".join(read)})
+    if not isinstance(before, dict) or any(field not in before for field in read):
+        raise ReadbackError
+    wanted: dict[str, Any] = dict(fields)
+    steps: list[tuple[list[str], dict | None]] = []
+    sent = {f: v for f, v in fields.items() if not stored_matches(f, before, v)}
+    if fields:
+        steps.append(
+            ([option[f] for f in fields], {"action": "update", **ids, **sent} if sent else None)
+        )
+    if label:
+        current = labels(before)
+        wanted["labels"] = (current - {label.get("remove_label")}) | (
+            {label["add_label"]} if "add_label" in label else set()
+        )
+        keys = {"add_label": "add_label_id", "remove_label": "remove_label_id"}
+        steps.append(
+            (
+                list(label),
+                {"action": "manage_label", **ids, **{keys[o]: v for o, v in label.items()}}
+                if wanted["labels"] != current
+                else None,
+            )
+        )
+    if member:
+        current = {identifier(value) for value in before["assignees"] or []}
+        wanted["assignees"] = (current | ({member["assign"]} if "assign" in member else set())) - (
+            {member["unassign"]} if "unassign" in member else set()
+        )
+        if "assign" in member:
+            needed = member["assign"] not in current
+            payload = {"action": "manage_assignee", **ids, "add_user_id": member["assign"]}
+            steps.append((["assign"], payload if needed else None))
+        if "unassign" in member:
+            needed = member["unassign"] in current
+            payload = {"action": "manage_assignee", **ids, "remove_user_id": member["unassign"]}
+            steps.append((["unassign"], payload if needed else None))
+
+    applied: list[str] = []
+    for index, (changes, payload) in enumerate(steps):
+        if payload is not None:
+            pending = [name for later, _ in steps[index + 1 :] for name in later]
+            try:
+                await call("workitem", payload)
+            except (ClientRefused, RateLimited, AccessError):
+                raise PartialUpdateError(applied, changes, "refused", pending) from None
+            except Exception:
+                raise PartialUpdateError(applied, changes, "unknown", pending) from None
+        applied.extend(changes)
+
+    try:
+        item = await call(
+            "workitem", {"action": "retrieve", **ids, "fields": ",".join(["id", *read])}
+        )
+    except Exception:
+        raise PartialUpdateError(applied, outcome="unreadable") from None
+    if not isinstance(item, dict) or any(field not in item for field in read):
+        raise PartialUpdateError(applied, outcome="unreadable")
+    unconfirmed = [f for f in read if not stored_matches(f, item, wanted[f])]
+    if unconfirmed:
+        raise PartialUpdateError(applied, unconfirmed=unconfirmed)
+    result = {"id": item.get("id"), **{field: item[field] for field in read}}
+    if "parent" in result:
+        result["parent"] = fields["parent"]
+    if "assignees" in result:
+        result["assignees"] = [member_view(value) for value in item["assignees"] or []]
+    return result
+
+
 async def task_update(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     if namespace.section:
         from plane_toolchain.write_commands import WriteSession
@@ -688,6 +820,9 @@ async def task_update(call: Call, project: str, namespace: argparse.Namespace) -
     )
     from plane_toolchain.names import NameResolver
 
+    if combined_update(namespace):
+        ids = {"project_id": project_id, "workitem_id": workitem_id}
+        return await task_update_combined(call, namespace, ids)
     if getattr(namespace, "add_label", None) is not None or (
         getattr(namespace, "remove_label", None) is not None
     ):
@@ -990,7 +1125,7 @@ async def relation_plan_run(call: Call, project: str, namespace: argparse.Namesp
 
 
 async def task_lifecycle(call: Call, project: str, namespace: argparse.Namespace) -> str:
-    from plane_toolchain.lifecycle import LifecycleSession
+    from plane_toolchain.lifecycle import LifecycleSession, summary
 
     if not hasattr(namespace, "lifecycle"):
         namespace.lifecycle = LifecycleSession(call)
@@ -1004,7 +1139,10 @@ async def task_lifecycle(call: Call, project: str, namespace: argparse.Namespace
         "finish": ("done", "release"),
     }.get(namespace.action, ())
     arguments.update({field: getattr(namespace, field) for field in fields})
-    return await getattr(namespace.lifecycle, namespace.action)(project, namespace.ref, **arguments)
+    result = await getattr(namespace.lifecycle, namespace.action)(
+        project, namespace.ref, **arguments
+    )
+    return summary(result)
 
 
 # Hosted module statuses, as the hosted module tool documents them.
