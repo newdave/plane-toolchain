@@ -81,6 +81,15 @@ def test_archive_needs_destructive_and_no_switch(tmp_path):
     assert fake.calls == [("project", {"action": "archive", "project_id": PROJECT})]
 
 
+def test_archive_proven_by_reading_the_archived_project_back(tmp_path):
+    # Plane Cloud still serves an archived project from retrieve with archived_at set,
+    # while project list leaves it out, so retrieve is the proof (checked live, PTC-396).
+    fake = Fake([{"id": PROJECT}, {"id": PROJECT, "archived_at": "2026-12-12T17:46:16Z"}])
+    code, out, _ = run(["project", "archive", "--destructive"], fake, tmp_path)
+    assert code == 0 and json.loads(out)["status"] == "archived"
+    assert [call[1]["action"] for call in fake.calls] == ["archive", "retrieve"]
+
+
 @pytest.mark.parametrize("refusal", [ClientRefused(404), AccessError(ACCESS_REFUSED)])
 def test_archive_whose_readback_is_refused_never_claims_nothing_changed(tmp_path, refusal):
     # Plane may answer an archive without archived_at and then hide the archived project
