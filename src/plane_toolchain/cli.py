@@ -277,6 +277,18 @@ def parser() -> argparse.ArgumentParser:
         help="write mode: conversation tokens re-sent for each extra turn (default 20000)",
     )
     measuring.add_argument(
+        "--cache-share",
+        type=float,
+        default=0.9,
+        help="write mode: share of re-sent context billed as a prompt-cache read (default 0.9)",
+    )
+    measuring.add_argument(
+        "--cache-price",
+        type=float,
+        default=0.1,
+        help="write mode: price of a cache read as a fraction of the input price (default 0.1)",
+    )
+    measuring.add_argument(
         "--pause", type=float, default=12.0, help="write mode: seconds between calls (min 10)"
     )
     measuring.add_argument(

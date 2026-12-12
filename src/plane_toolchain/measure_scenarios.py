@@ -45,6 +45,7 @@ Benchmark Page for the facade versus direct MCP token comparison.
 Not measured yet.
 """
 FINDINGS_MD = "- The facade accepts Markdown and patches one section.\n- The direct path sends the whole body as HTML.\n"
+EVIDENCE_MD = "Evidence: the benchmark checks passed and the change is merged.\n\n- Tests: passed.\n- Review: done."
 MODULE_DESCRIPTION = "Benchmark module for the facade versus direct MCP token comparison."
 MODULE_DESCRIPTION_EDITED = "Benchmark module, description edited during the comparison run."
 INVALID_PQL = "this is ((not valid"
@@ -697,6 +698,208 @@ async def sc_page_attached(d):
         await d.call("page", d.hosted_args("page", "list_workitem_pages", workitem_id=task))
 
 
+# The combined facade arguments the workflow scenarios try first. A facade that refuses them gets
+# the same work as separate calls, and the report says which form each run used.
+COMBINED = {
+    "create_setup": "task create with a label, an assignee and start",
+    "finish_comment": "task finish with an evidence comment",
+    "page_task": "page create linked to a task",
+}
+
+
+async def fresh_task(d):
+    """An unmeasured task of its own for a workflow that must not reuse the shared one."""
+    name = d.name("workflow task")
+    with d.prepare():
+        if d.facade:
+            created = await d.call(
+                "task", d.verb("create", name=name, priority="low", markdown=TASK_MD), write=True
+            )
+        else:
+            created = await d.call(
+                "workitem",
+                d.hosted_args(
+                    "workitem",
+                    "create",
+                    name=name,
+                    priority="low",
+                    description_html=markdown_html(TASK_MD),
+                ),
+                write=True,
+            )
+    d.created("task", created["id"])
+    return created["id"]
+
+
+async def sc_workflow_task_setup(d):
+    """Create a task and set it up: a label, the assignee and a start."""
+    name = d.name("workflow setup task")
+    if d.facade:
+        label = d.ctx["label_name"]
+        created = await d.attempt(
+            "create_setup",
+            "task",
+            d.verb(
+                "create",
+                name=name,
+                priority="low",
+                markdown=TASK_MD,
+                add_label=label,
+                assign="me",
+                start=True,
+            ),
+            write=True,
+            need=lambda r: (r["id"],),
+        )
+        if created is not None:
+            d.created("task", created["id"])
+            return
+        created = await d.call(
+            "task",
+            d.verb("create", name=name, priority="low", markdown=TASK_MD),
+            write=True,
+            need=lambda r: (r["id"],),
+        )
+        task = created["id"]
+        d.created("task", task)
+        await d.call("task", d.verb("update", ref=task, add_label=label, assign="me"), write=True)
+        await d.call("task", d.verb("start", ref=task), write=True)
+        return
+    created = await d.call(
+        "workitem",
+        d.hosted_args(
+            "workitem",
+            "create",
+            name=name,
+            priority="low",
+            description_html=markdown_html(TASK_MD),
+        ),
+        write=True,
+        need=lambda r: (r["id"],),
+    )
+    task = created["id"]
+    d.created("task", task)
+    await reread(d, "workitem", "workitem_id", task)
+    with d.batch():
+        await lookup_task_of(d, task)
+        label = await plain_label_id(d)
+    await d.call(
+        "workitem",
+        d.hosted_args("workitem", "manage_label", workitem_id=task, add_label_id=label),
+        write=True,
+    )
+    await reread(d, "workitem", "workitem_id", task)
+    member = d.ctx["me"]
+    if d.profile == TYPICAL:
+        member = (await d.call("member", {"action": "me"}, need=lambda r: (r["id"],)))["id"]
+    await d.call(
+        "workitem",
+        d.hosted_args("workitem", "manage_assignee", workitem_id=task, add_user_id=member),
+        write=True,
+    )
+    await reread(d, "workitem", "workitem_id", task)
+    with d.batch():
+        await lookup_task_of(d, task)
+        state = await state_id(d, "started")
+    await d.call(
+        "workitem",
+        d.hosted_args(
+            "workitem",
+            "update",
+            workitem_id=task,
+            state=state,
+            start_date=date.today().isoformat(),
+        ),
+        write=True,
+    )
+    await reread(d, "workitem", "workitem_id", task)
+
+
+async def lookup_task_of(d, task):
+    if d.profile == TYPICAL:
+        await d.call("workitem", d.hosted_args("workitem", "retrieve", workitem_id=task))
+
+
+async def sc_workflow_task_finish(d):
+    """Finish a task with an evidence comment and check that it finished."""
+    task = await fresh_task(d)
+    if d.facade:
+        result = await d.attempt(
+            "finish_comment",
+            "task",
+            d.verb("finish", ref=task, done=True, comment=EVIDENCE_MD),
+            write=True,
+        )
+        if result is None:
+            await d.call("comment", d.verb("add", ref=task, body=EVIDENCE_MD), write=True)
+            result = await d.call("task", d.verb("finish", ref=task, done=True), write=True)
+        if not isinstance(result, dict):
+            await d.call("task", d.verb("show", ref=task))
+        return
+    with d.batch():
+        await lookup_task_of(d, task)
+        state = await state_id(d, "completed")
+    await d.call(
+        "workitem_comment",
+        d.hosted_args(
+            "workitem_comment",
+            "create",
+            workitem_id=task,
+            comment_html=markdown_html(EVIDENCE_MD),
+        ),
+        write=True,
+    )
+    await d.call(
+        "workitem",
+        d.hosted_args(
+            "workitem",
+            "update",
+            workitem_id=task,
+            target_date=date.today().isoformat(),
+            state=state,
+        ),
+        write=True,
+    )
+    if d.profile == TYPICAL:
+        await reread(d, "workitem", "workitem_id", task)
+        await d.call(
+            "workitem_comment", d.hosted_args("workitem_comment", "list", workitem_id=task)
+        )
+    else:
+        await d.call(
+            "workitem",
+            d.hosted_args("workitem", "retrieve", workitem_id=task, fields="id,state,target_date"),
+        )
+
+
+async def sc_workflow_page_for_task(d):
+    """Create a Page for a task: one combined call, or a create followed by a link."""
+    task, name = d.ctx["task"], d.name("workflow page")
+    if d.facade:
+        created = await d.attempt(
+            "page_task",
+            "page",
+            d.verb("create", name=name, body=PAGE_MD, task=task),
+            write=True,
+            need=lambda r: (r["id"],),
+        )
+        if created is not None:
+            d.created("page", created["id"])
+            return
+        page = await create_page(d, name, PAGE_MD)
+        await d.call("page", d.verb("link", page_id=page, task=task), write=True)
+        return
+    page = await create_page(d, name, PAGE_MD)
+    await reread(d, "page", "page_id", page)
+    await d.call(
+        "page",
+        d.hosted_args("page", "attach_to_workitem", workitem_id=task, page_id=page),
+        write=True,
+    )
+    if d.profile == TYPICAL:
+        await d.call("page", d.hosted_args("page", "list_workitem_pages", workitem_id=task))
+
+
 # (verb, script, what it needs from an earlier scenario); each is run cold and then warm.
 VERB_SCENARIOS = (
     ("search", sc_search, "task"),
@@ -737,6 +940,9 @@ SCENARIOS = (
     ("module_status", sc_module_status),
     ("module_add_task", sc_module_add_task),
     ("invalid_pql", sc_invalid_pql),
+    ("workflow_task_setup", sc_workflow_task_setup),
+    ("workflow_task_finish", sc_workflow_task_finish),
+    ("workflow_page_for_task", sc_workflow_page_for_task),
 )
 
 
@@ -783,6 +989,8 @@ NEEDS = {
     "task_finish": "task",
     "relation_add": "task",
     "module_add_task": "task",
+    "workflow_task_setup": ("label_name", "me"),
+    "workflow_page_for_task": "task",
     "page_edit": "page",
     "module_edit": "module",
     "module_status": "module",
