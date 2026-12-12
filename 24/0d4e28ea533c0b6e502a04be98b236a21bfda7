@@ -1,0 +1,53 @@
+tests/test_task_removal_commands.py
+  s_ede18c46952b00::t_ee700ca47f01be 1-41,43-44,47-99,101-112,114-118,120-121,124-129,131-167,169-173,175-176
+  s_ede18c46952b00::t_3f06f0588e6c30 42,45-46,100,113,119,122-123,130,168,174,177-191
+templates/project/skills/plane-tasks/SKILL.md
+  s_ede18c46952b00::t_e7893a2b83b117 18
+tests/support_facade_host.py
+  s_ede18c46952b00::t_ff5655723a2c83 74,94-115,117,166-167
+  s_ede18c46952b00::t_2b256c82c52cf8 116
+docs/cli.md
+  s_ede18c46952b00::t_e7893a2b83b117 331-335
+  s_ede18c46952b00::t_f57ac11c5a2d90 330,379
+src/plane_toolchain/verbs.py
+  s_ede18c46952b00::t_b057fc6f022697 152-154,249
+  s_ede18c46952b00::t_f7d8a3ff744465 486-489
+  s_ede18c46952b00::t_1be9daa5a13c72 250
+  s_ede18c46952b00::t_cd9592ed3f473e 54-56,693-700,744-745
+src/plane_toolchain/cli.py
+  s_ede18c46952b00::t_b057fc6f022697 37-38,106-114
+tests/test_facade.py
+  s_ede18c46952b00::t_efd9334648009b 252,254
+  s_ede18c46952b00::t_1826f0473b8b29 293-316
+  s_ede18c46952b00::t_588781d480a0bc 317-320
+docs/facade.md
+  s_ede18c46952b00::t_e7893a2b83b117 19
+  s_ede18c46952b00::t_7029bb553b6217 31-32
+templates/project/skills/plane-tasks/verbs.md
+  s_ede18c46952b00::t_9c14b2a6f9a486 5,28
+src/plane_toolchain/cli_commands.py
+  s_ede18c46952b00::t_390caa2994b172 1894-1924,1926-1947,1949-1955,1960-1970,1972-2001,2006-2022,2024-2032,2034-2043,2045-2055,2064-2079,2081-2085,2087-2092,2230-2231
+  s_ede18c46952b00::t_b057fc6f022697 166-173
+  s_ede18c46952b00::t_f7d8a3ff744465 1948,1956,1971,2002-2005,2056-2063
+  s_ede18c46952b00::t_3f06f0588e6c30 1957-1959,2033,2044,2080,2086
+  s_ede18c46952b00::t_d16af5551c3d54 175-176,2023
+  s_ede18c46952b00::t_4eb9ca79497868 1925
+src/plane_toolchain/facade.py
+  s_ede18c46952b00::t_81dde65c2a9c17 80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "240d4e28ea533c0b6e502a04be98b236a21bfda7",
+  "prompts": {},
+  "sessions": {
+    "s_ede18c46952b00": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15a89411-ccec-4715-816d-4905d447cf45",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
