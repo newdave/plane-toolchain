@@ -120,7 +120,7 @@ HELP = {
         "task in the same call."
     ),
     ("page", "patch"): (
-        "patch(page_id, markdown, section? or append_section?) replaces one section, or appends "
+        "patch(page_id, body, section? or append_section?) replaces one section, or appends "
         "a new one, and keeps the rest of the body."
     ),
     ("page", "link"): "link(page_id, task) attaches a Page to a task.",
