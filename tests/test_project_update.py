@@ -14,7 +14,7 @@ BLOCK = installer["BLOCK"]
 RECEIPT = ".plane/install.json"
 SKILL_PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-tasks/SKILL.md")
 SKILL_FIXTURES = [ROOT / f"tests/fixtures/plane-tasks-SKILL.md.v{n}" for n in range(16)]
-EARLIER_BLOCKS = ("LEGACY_BLOCK", "PRE_CONFIG_BLOCK", "HOSTED_BLOCK")
+EARLIER_BLOCKS = ("LEGACY_BLOCK", "PRE_CONFIG_BLOCK", "HOSTED_BLOCK", "MERGE_NOT_DONE_BLOCK")
 SERVER = {"command": "bash", "args": [".plane/plane.sh", "mcp"]}
 USER = {
     "AGENTS.md": "# Rules\n\nKeep tests green.\n",
@@ -151,6 +151,37 @@ def test_skills_update_adds_the_section_files_to_a_single_file_skill_install(tmp
     for rel in SKILL_PATHS:
         assert (project / rel).read_text() == installer["SKILL"]
     mine.unlink()
+    revert(project)
+    drop_kept(project)
+    assert snapshot(project) == original
+
+
+@pytest.mark.parametrize("command", ["update", "skills update"])
+@pytest.mark.parametrize("crlf", [False, True])
+def test_update_replaces_a_released_section_file_and_keeps_an_edited_one(
+    tmp_path, capsys, command, crlf
+):
+    """lifecycle.md shipped in v0.22.0 with the rule that kept merged work open."""
+    project, original = project_with(tmp_path)
+    apply(project)
+    released = (ROOT / "tests/fixtures/plane-tasks-lifecycle.md.v0").read_text()
+    released = released.replace("\n", "\r\n") if crlf else released
+    copies = [rel for rel in installer["SKILL_PATHS"] if rel.endswith("/lifecycle.md")]
+    unedited, edited = copies
+    (project / unedited).write_bytes(released.encode())
+    (project / edited).write_bytes((released + "My note.\n").encode())
+    capsys.readouterr()
+    if command == "update":
+        update(project)
+    else:
+        installer["skills"](project, "update")
+    current = installer["SKILL_SECTIONS"]["lifecycle.md"]
+    assert (project / unedited).read_bytes() == current.replace(
+        "\n", "\r\n" if crlf else "\n"
+    ).encode()
+    assert (project / edited).read_bytes() == (released + "My note.\n").encode()
+    assert edited in capsys.readouterr().out
+    (project / edited).write_text(current)
     revert(project)
     drop_kept(project)
     assert snapshot(project) == original

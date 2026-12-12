@@ -624,6 +624,26 @@ def test_repeat_apply_on_legacy_install_reports_outdated_without_rewriting(tmp_p
     assert "already installed" in out and "predates the awaiting-decision rule" in out
 
 
+def test_repeat_apply_reports_a_block_that_keeps_merged_work_open(tmp_path, capsys):
+    apply(tmp_path)
+    agents = tmp_path / "AGENTS.md"
+    old = installer["MERGE_NOT_DONE_BLOCK"]
+    assert "A merged PR alone is not Done." in old
+    assert "--release" in installer["BLOCK"]
+    agents.write_text(agents.read_text().replace(installer["BLOCK"], old, 1))
+    before = snapshot(tmp_path)
+    capsys.readouterr()
+    apply(tmp_path)
+    assert snapshot(tmp_path) == before
+    assert "keeps merged work open until a release" in capsys.readouterr().out
+    drop_local(tmp_path)
+    revert(tmp_path)
+    assert (
+        not (tmp_path / "AGENTS.md").exists()
+        or "plane-toolchain:begin" not in (tmp_path / "AGENTS.md").read_text()
+    )
+
+
 def test_label_reports_outdated_block(tmp_path, capsys):
     labelled(tmp_path)
     agents = tmp_path / "AGENTS.md"
