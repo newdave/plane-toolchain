@@ -64,6 +64,7 @@ class Host:
             view_props={},
         )
         self.module_items = [ITEM]
+        self.module_gone = False
 
     def record(self, value):
         self.calls.append(value)
@@ -219,7 +220,18 @@ class Host:
             if action in {"create", "update"}:
                 self.module.update(fields)
                 return deepcopy(self.module)
+            if action in {"archive", "delete"}:
+                if action == "archive":
+                    self.module["archived_at"] = "2026-12-12T00:00:00Z"
+                else:
+                    self.module_gone = True
+                return None
             if action == "retrieve":
+                if self.module_gone:
+                    return CallToolResult(
+                        is_error=True,
+                        content=[TextContent(type="text", text="HTTP 404: Not Found")],
+                    )
                 return dict(deepcopy(self.module), id=args["module_id"])
             if action == "manage_workitems":
                 for item in (args.get("add_ids") or "").split(","):

@@ -156,3 +156,112 @@ def test_already_member_add_writes_nothing(tmp_path):
     code, out, _ = run(["module", "add", MODULE, OTHER], fake, tmp_path)
     assert code == 0 and json.loads(out)["changed"] == 0
     assert all(a["action"] != "manage_workitems" for _, a in fake.calls)
+
+
+# ----- archive and delete -----
+
+ARCHIVED = dict(STORED, archived_at="2026-12-12T00:00:00Z")
+RETRIEVE = ("module", {"action": "retrieve", "project_id": PROJECT, "module_id": MODULE})
+
+
+def removal(action, *flags):
+    return ["module", action, MODULE, *flags]
+
+
+def sent(fake):
+    return [call[1]["action"] for call in fake.calls]
+
+
+def absent(status=404):
+    from plane_toolchain.connection import ClientRefused
+
+    return ClientRefused(status)
+
+
+def test_archive_sets_archived_at_and_reads_the_module_again(tmp_path):
+    fake = Fake([STORED, None, ARCHIVED])
+    code, out, err = run(removal("archive", "--destructive"), fake, tmp_path)
+    assert code == 0, err
+    assert sent(fake) == ["retrieve", "archive", "retrieve"]
+    assert fake.calls[1] == (
+        "module",
+        {"action": "archive", "project_id": PROJECT, "module_id": MODULE},
+    )
+    result = json.loads(out)
+    assert (result["module"], result["name"], result["status"]) == (MODULE, "Facade", "archived")
+    assert "archived_at set to 2026-12-12" in result["verified"]
+
+
+def test_archive_of_an_archived_module_is_unchanged_and_sends_no_archive(tmp_path):
+    fake = Fake([ARCHIVED])
+    code, out, _ = run(removal("archive", "--destructive"), fake, tmp_path)
+    assert code == 0 and sent(fake) == ["retrieve"]
+    assert json.loads(out)["status"] == "already archived"
+
+
+def test_archive_of_a_module_in_another_project_sends_nothing(tmp_path):
+    fake = Fake([absent()])
+    code, _, err = run(removal("archive", "--destructive"), fake, tmp_path)
+    assert code == 2 and "Module not found in project" in err
+    assert sent(fake) == ["retrieve"]
+
+
+def test_archive_without_destructive_makes_no_request(tmp_path):
+    fake = Fake()
+    code, _, err = run(removal("archive"), fake, tmp_path)
+    assert code == 2 and "Destructive hosted action" in err
+    assert fake.entered == 0 and fake.calls == []
+
+
+def test_archive_that_the_follow_up_read_does_not_show_fails_verification(tmp_path):
+    fake = Fake([STORED, None, STORED])
+    code, _, err = run(removal("archive", "--destructive"), fake, tmp_path)
+    assert code == 5 and "readback" in err
+
+
+def test_delete_removes_the_module_and_reads_it_again(tmp_path):
+    fake = Fake([STORED, {"deleted": True}, absent()])
+    code, out, err = run(removal("delete", "--destructive"), fake, tmp_path)
+    assert code == 0, err
+    assert sent(fake) == ["retrieve", "delete", "retrieve"]
+    assert fake.calls[1][1] == {"action": "delete", "project_id": PROJECT, "module_id": MODULE}
+    result = json.loads(out)
+    assert (result["module"], result["name"], result["status"]) == (MODULE, "Facade", "deleted")
+    assert "no longer finds" in result["verified"]
+
+
+def test_delete_of_an_absent_module_is_unchanged_and_sends_no_delete(tmp_path):
+    fake = Fake([absent()])
+    code, out, _ = run(removal("delete", "--destructive"), fake, tmp_path)
+    assert code == 0 and sent(fake) == ["retrieve"]
+    assert json.loads(out)["status"] == "already absent"
+
+
+def test_delete_of_a_module_in_another_project_sends_no_delete(tmp_path):
+    from plane_toolchain.connection import AccessError
+
+    fake = Fake([AccessError("Plane refused access")])
+    code, out, _ = run(removal("delete", "--destructive"), fake, tmp_path)
+    assert code == 0 and sent(fake) == ["retrieve"]
+    assert json.loads(out)["status"] == "already absent"
+
+
+def test_delete_without_destructive_makes_no_request(tmp_path):
+    fake = Fake()
+    code, _, err = run(removal("delete"), fake, tmp_path)
+    assert code == 2 and "Destructive hosted action" in err
+    assert fake.entered == 0 and fake.calls == []
+
+
+def test_delete_still_readable_afterwards_fails_verification(tmp_path):
+    fake = Fake([STORED, {"deleted": True}, STORED])
+    code, _, err = run(removal("delete", "--destructive"), fake, tmp_path)
+    assert code == 5 and "readback" in err
+
+
+def test_a_server_error_on_the_read_is_not_taken_for_absence(tmp_path):
+    from plane_toolchain.connection import ServerError
+
+    fake = Fake([ServerError(500)])
+    code, _, _ = run(removal("delete", "--destructive"), fake, tmp_path)
+    assert code != 0 and sent(fake) == ["retrieve"]

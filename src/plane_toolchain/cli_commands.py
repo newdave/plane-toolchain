@@ -10,7 +10,7 @@ from html.parser import HTMLParser
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from plane_toolchain.connection import paginated
+from plane_toolchain.connection import AccessError, ClientRefused, paginated
 from plane_toolchain.ids import IDENTIFIER, canonical, is_uuid
 
 Call = Callable[[str, dict], Awaitable[Any]]
@@ -1497,8 +1497,10 @@ def module_id(value: str) -> str:
 
 def validate_module(namespace: argparse.Namespace) -> None:
     """Check module arguments before any connection, so the hosted tool sees valid input."""
-    if namespace.action in {"show", "update", "add", "remove", "tasks"}:
+    if namespace.action in {"show", "update", "add", "remove", "tasks", "archive", "delete"}:
         namespace.module_id = module_id(namespace.module_id)
+    if namespace.action in {"archive", "delete"}:
+        require_destructive(getattr(namespace, "destructive", None))
     if namespace.action in {"add", "remove"}:
         if not namespace.tasks:
             raise UsageError("Name at least one task")
@@ -1629,6 +1631,70 @@ async def module_update(call: Call, project: str, namespace: argparse.Namespace)
 async def module_members(call: Call, ids: dict) -> set[str]:
     rows = await paginated(call, "module", {"action": "list_workitems", **ids, "fields": "id"})
     return {canonical(row["id"]) for row in rows if isinstance(row, dict) and row.get("id")}
+
+
+async def module_look(call: Call, ids: dict) -> dict | None:
+    """The stored module, or None when Plane answers 403 or 404 for it in this project.
+
+    Plane answers 403 for a deleted object and also for one this key may not read, so a caller
+    treats None as proof of absence only for a module it read successfully a moment before."""
+    try:
+        stored = await call("module", {"action": "retrieve", **ids})
+    except AccessError:
+        return None
+    except ClientRefused as refused:
+        if refused.status in {403, 404}:
+            return None
+        raise
+    if not isinstance(stored, dict) or canonical(str(stored.get("id") or "")) != ids["module_id"]:
+        raise ReadbackError
+    return stored
+
+
+async def module_archive(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    """Archive one module, then read it again and check that archived_at is set."""
+    require_destructive(getattr(namespace, "destructive", None))
+    ids = {"project_id": project, "module_id": namespace.module_id}
+    before = await module_look(call, ids)
+    if before is None:
+        raise UsageError("Module not found in project")
+    already = before.get("archived_at")
+    if already:
+        seen = f"Nothing was sent: the read before the archive showed archived_at set to {already}"
+    else:
+        await call("module", {"action": "archive", **ids})
+        after = await module_look(call, ids)
+        if not after or not after.get("archived_at"):
+            raise ReadbackError
+        seen = f"The follow-up read shows archived_at set to {after['archived_at']}"
+    return {
+        "module": ids["module_id"],
+        "name": before.get("name"),
+        "status": "already archived" if already else "archived",
+        "verified": seen,
+    }
+
+
+async def module_delete(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    """Delete one module, then read it again; a module that is already gone is left unchanged.
+
+    Plane keeps the module's work items; only their membership of the module ends."""
+    require_destructive(getattr(namespace, "destructive", None))
+    ids = {"project_id": project, "module_id": namespace.module_id}
+    before = await module_look(call, ids)
+    if before is not None:
+        await call("module", {"action": "delete", **ids})
+    after = await module_look(call, ids) if before is not None else None
+    status = deletion_status(before is not None, after is not None)
+    shown = {"module": ids["module_id"], "status": status}
+    if before is None:
+        shown["verified"] = (
+            "Nothing was sent: the read before the delete did not find the module in this project"
+        )
+    else:
+        shown["name"] = before.get("name")
+        shown["verified"] = "The follow-up read no longer finds the module"
+    return shown
 
 
 async def module_tasks(call: Call, project: str, namespace: argparse.Namespace) -> Any:
@@ -1768,6 +1834,8 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("intake", "snooze"): intake_triage,
     ("intake", "duplicate"): intake_triage,
     ("intake", "delete"): intake_delete,
+    ("module", "archive"): module_archive,
+    ("module", "delete"): module_delete,
     ("module", "list"): module_list,
     ("module", "show"): module_show,
     ("module", "create"): module_create,

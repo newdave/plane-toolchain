@@ -6,7 +6,7 @@
 - `page`: list, show, create, patch, link, attached.
 - `comment`: list, add, delete (needs `destructive` true, only when the owner asks).
 - `relation`: list, add, plan, delete (needs `destructive` true, only when the owner asks).
-- `module`: list, show, tasks, create, update, add, remove.
+- `module`: list, show, tasks, create, update, add, remove, archive, delete (the last two need `destructive` true, only when the owner asks).
 - `intake`: list, show, add, and the owner-gated accept, decline, snooze, duplicate and delete (delete also needs `destructive` true, only when the owner asks). Read `intake.md` first.
 - `raw`: one hosted action that has no verb.
 
@@ -27,7 +27,7 @@
 - A `task update` section replacement and `page patch` read the body just before writing and refuse with a conflict when someone else changed it. Read the new body and redo your edit on top of it.
 - `task repair` removes the empty bullets and paragraphs that Plane's editor can add to a task description, and the whitespace between blocks that causes them. Run it when a read reports hidden empty list items. With `all` (project) or `every_project` (workspace) it lists every damaged task, and repairs them only when `apply` is true.
 - `page create` also takes `task` to attach the new Page to a task in the same call; a failed attachment is reported in the result with the Page id, and `page link` retries it.
-- `module create` and `module update` check the stored module; `module add` and `module remove` change the module's task list. Archiving or deleting a module stays with `raw`.
+- `module create` and `module update` check the stored module; `module add` and `module remove` change the module's task list. `module archive` and `module delete` (with `destructive` true, only on the owner's request) read the module again and report what the read showed; deleting a module keeps its work items.
 
 ## Fewer turns
 - Send independent calls together in one turn. Reads and writes that do not depend on each other, such as showing several tasks or creating unrelated tasks, belong in the same turn, because every extra turn re-sends the whole conversation. Send a call on its own only when it needs the result of an earlier one.

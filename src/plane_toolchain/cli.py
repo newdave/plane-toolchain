@@ -43,6 +43,8 @@ WRITES = {
     ("relation", "add"),
     ("relation", "delete"),
     ("relation", "plan"),
+    ("module", "archive"),
+    ("module", "delete"),
     ("intake", "add"),
     *owner_gate.GATED,
 }
@@ -453,6 +455,14 @@ def parser() -> argparse.ArgumentParser:
         membership.add_argument("module_id", help="module UUID")
         membership.add_argument(
             "tasks", nargs="+", metavar="task_ref", help="task UUIDs or identifiers"
+        )
+    for action, verb in (("archive", "archive"), ("delete", "delete")):
+        removal = module.add_parser(
+            action, parents=[common], help=f"{verb} a module (needs --destructive)"
+        )
+        removal.add_argument("module_id", help="module UUID")
+        removal.add_argument(
+            "--destructive", action="store_true", help="confirm the owner asked for this removal"
         )
     return root
 

@@ -15,7 +15,8 @@ import pytest
 from mcp import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
 
-from plane_toolchain.connection import ToolError
+from mcp.types import CallToolResult
+from plane_toolchain.connection import ToolError, decode
 from plane_toolchain.facade import INSTRUCTIONS, create_server, main
 from plane_toolchain.cli_commands import UsageError
 from plane_toolchain.persistent import DISABLED, PersistentSession
@@ -95,6 +96,8 @@ CASES = [
     ("module", "update", {"module_id": PROJECT, "status": "in-progress", "lead": OTHER}),
     ("module", "add", {"module_id": PROJECT, "tasks": [OTHER]}),
     ("module", "remove", {"module_id": PROJECT, "tasks": [OTHER]}),
+    ("module", "archive", {"module_id": PROJECT, "destructive": True}),
+    ("module", "delete", {"module_id": PROJECT, "destructive": True}),
     (
         "raw",
         "update",
@@ -188,7 +191,8 @@ def unit_core(tmp_path, *, host=None, env=None):
         async def call(name, arguments):
             if name == "tools/list":
                 return listing
-            return await host.call(name, arguments)
+            result = await host.call(name, arguments)
+            return decode(result) if isinstance(result, CallToolResult) else result
 
         try:
             yield call
@@ -242,9 +246,9 @@ def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
             assert {k: checked[k] for k in ("status", "tools", "actions")} == {
                 "status": "ok",
                 "tools": 10,
-                "actions": 44,
+                "actions": 46,
             }
-            assert len(checked["fallback"]) == 44
+            assert len(checked["fallback"]) == 46
         assert len(opened) == 1
         assert any(c["arguments"].get("description_html") for c in host.calls)
 

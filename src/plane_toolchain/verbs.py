@@ -119,6 +119,8 @@ CONTRACT = {
         },
         "manage_workitems": {"project_id", "module_id", "add_ids", "remove_ids"},
         "list_workitems": {"project_id", "module_id", "fields", "cursor", "per_page"},
+        "archive": {"project_id", "module_id"},
+        "delete": {"project_id", "module_id"},
     },
 }
 # Words in a hosted action name that mark it as destroying or hiding data.
@@ -174,6 +176,8 @@ COVERED = {
         "create": "module create",
         "update": "module update",
         "manage_workitems": "module add or module remove",
+        "archive": "module archive",
+        "delete": "module delete",
     },
 }
 # Module fields the module verbs send; raw keeps the rest.
@@ -263,6 +267,8 @@ ARGUMENTS = {
     ("module", "update"): {"module_id"} | MODULE_VERB_FIELDS,
     ("module", "add"): {"module_id", "tasks"},
     ("module", "remove"): {"module_id", "tasks"},
+    ("module", "archive"): {"module_id", "destructive"},
+    ("module", "delete"): {"module_id", "destructive"},
 }
 
 
@@ -654,6 +660,8 @@ class VerbSession:
             "update": {"module_id"},
             "add": {"module_id", "tasks"},
             "remove": {"module_id", "tasks"},
+            "archive": {"module_id"},
+            "delete": {"module_id"},
         }.get(action, set())
         if required - arguments.keys():
             raise UsageError("Invalid verb arguments")
@@ -723,7 +731,17 @@ class VerbSession:
         routes.update(
             {
                 ("module", action): partial(self.module, action=action)
-                for action in ("list", "show", "tasks", "create", "update", "add", "remove")
+                for action in (
+                    "list",
+                    "show",
+                    "tasks",
+                    "create",
+                    "update",
+                    "add",
+                    "remove",
+                    "archive",
+                    "delete",
+                )
             }
         )
         routes.update(

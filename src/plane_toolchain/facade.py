@@ -97,7 +97,7 @@ def create_server(core):
 
     @server.tool(structured_output=False)
     async def module(action: str, arguments: dict[str, Any]) -> Any:
-        """Module verbs. Optional project UUID. list(). show(module_id). tasks(module_id,fields?,per_page?,cursor?,complete?). create(name,description?,status?,start_date?,target_date?,lead?,members?). update(module_id, any create field). add/remove(module_id,tasks). Status: backlog, planned, in-progress, paused, completed or cancelled. Dates YYYY-MM-DD; lead and members are member UUIDs."""
+        """Module verbs. Optional project UUID. list(). show(module_id). tasks(module_id,fields?,per_page?,cursor?,complete?). create(name,description?,status?,start_date?,target_date?,lead?,members?). update(module_id, any create field). add/remove(module_id,tasks). archive/delete(module_id,destructive:true) on the owner's request. Status: backlog, planned, in-progress, paused, completed or cancelled. Dates YYYY-MM-DD; lead and members are member UUIDs."""
         return await invoke("module", action, arguments)
 
     @server.tool(structured_output=False)
