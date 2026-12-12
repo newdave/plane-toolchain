@@ -85,6 +85,33 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.23.0](https://github.com/newdave/plane-toolchain/compare/v0.22.0...v0.23.0) (2026-12-12)
+
+
+### Added
+
+* **dev:** add git:land-pr to land a branch through its pull request ([#311](https://github.com/newdave/plane-toolchain/issues/311)) ([27dd8e3](https://github.com/newdave/plane-toolchain/commit/27dd8e3a35bf3ee555c9412b3749bff6020e837e))
+* **dev:** run only the tests a local change needs in mise run check ([#314](https://github.com/newdave/plane-toolchain/issues/314)) ([0a0e9c9](https://github.com/newdave/plane-toolchain/commit/0a0e9c9605a5f587815c7536e06eb21a5ee54c48))
+* **facade:** settle uncertain state, label, assignee and parent writes by reading them back (PTC-362) ([#307](https://github.com/newdave/plane-toolchain/issues/307)) ([cefc340](https://github.com/newdave/plane-toolchain/commit/cefc340c044edd2e90c0a4e02163aafe5038bf46))
+* **install:** carry the merged-work-is-Done rule into installed projects (PTC-367) ([#312](https://github.com/newdave/plane-toolchain/issues/312)) ([64e0ff7](https://github.com/newdave/plane-toolchain/commit/64e0ff79ce4af1d102aeef9e0f5c831dc866f6f8))
+* **lifecycle:** mark merged work Done and hand delivery to a release task (PTC-367) ([#304](https://github.com/newdave/plane-toolchain/issues/304)) ([9885d2b](https://github.com/newdave/plane-toolchain/commit/9885d2bed3284c9f7a0b503abc062949c83c2183))
+* **lifecycle:** post an optional evidence comment with finish, start and unblock (PTC-358) ([#309](https://github.com/newdave/plane-toolchain/issues/309)) ([db7e2ec](https://github.com/newdave/plane-toolchain/commit/db7e2eced608e3d81bafb2adc6fd4dddb52d84b6))
+* **measure:** add workflow scenarios and prompt-cache turn pricing (PTC-365) ([#306](https://github.com/newdave/plane-toolchain/issues/306)) ([b65e93b](https://github.com/newdave/plane-toolchain/commit/b65e93b4d48119905c1fca0dbd3757204b6162da))
+* **page:** attach a new Page to a task in page create (PTC-361) ([#305](https://github.com/newdave/plane-toolchain/issues/305)) ([1013b7a](https://github.com/newdave/plane-toolchain/commit/1013b7ac4ec8399b90de07b58c5e5831db1c8431))
+* **task:** read several tasks in one task show call (PTC-363) ([#303](https://github.com/newdave/plane-toolchain/issues/303)) ([827af7c](https://github.com/newdave/plane-toolchain/commit/827af7c227a4c69dd596e2dc637e885dfead5076))
+* **task:** set state, labels, assignees and start in task create (PTC-360) ([#302](https://github.com/newdave/plane-toolchain/issues/302)) ([bf39ab2](https://github.com/newdave/plane-toolchain/commit/bf39ab262e6575aa9e4c581e9e0528e3dca1785f))
+
+
+### Fixed
+
+* **dev:** retry git:land-pr when main moves while CI runs ([#313](https://github.com/newdave/plane-toolchain/issues/313)) ([7ddbb9c](https://github.com/newdave/plane-toolchain/commit/7ddbb9c216fcc73d6460cc44eb1207bae407cf72))
+
+
+### Documentation
+
+* explain the Plane Cloud facade and its measured benefits ([#308](https://github.com/newdave/plane-toolchain/issues/308)) ([a25a9ac](https://github.com/newdave/plane-toolchain/commit/a25a9ac1a917a6ed769aaef100db77371aa9f34d))
+* **readme:** restore write settling, Decision 0009 and the evidence comment; move the land-pr note ([#315](https://github.com/newdave/plane-toolchain/issues/315)) ([14eb012](https://github.com/newdave/plane-toolchain/commit/14eb012bbd16a8d977ac5b091b5b07454b224b23))
+
 ## [0.22.0](https://github.com/newdave/plane-toolchain/compare/v0.21.1...v0.22.0) (2026-12-12)
 
 
