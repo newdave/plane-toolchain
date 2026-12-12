@@ -57,10 +57,12 @@ HELP = {
         "show(ref, fields?, section?). ref may be a list of up to 10 refs, which returns "
         '{"tasks":[{"ref",...fields or "error"}]}. fields may name description for the Markdown '
         "body; section returns one section of it."
+        " fields is a comma-separated string or a list of strings."
     ),
     ("task", "list"): (
         "list(fields?, pql?, per_page?, cursor?, complete?). Without complete true the result "
         "is one page with its cursor."
+        " fields is a comma-separated string or a list of strings."
     ),
     ("task", "count"): "count(pql?, group_by?).",
     ("task", "search"): "search(query) finds task names in the project.",
@@ -101,7 +103,9 @@ HELP = {
     ("task", "unblock"): "unblock(ref, comment?, if_unchanged_since?)." + COMMENT + LIFECYCLE,
     ("task", "finish"): (
         "finish(ref, done?, release?, comment?, if_unchanged_since?) links the next release's "
-        "task, which it never starts." + COMMENT + LIFECYCLE
+        "task, which it never starts. done is true or false, as a boolean or a string."
+        + COMMENT
+        + LIFECYCLE
     ),
     ("task", "state_create"): "state_create(name, color, group, description?)." + CONFIG,
     ("task", "state_update"): (
@@ -140,7 +144,8 @@ HELP = {
     ),
     ("module", "list"): "list().",
     ("module", "show"): "show(module_id).",
-    ("module", "tasks"): "tasks(module_id, fields?, per_page?, cursor?, complete?).",
+    ("module", "tasks"): "tasks(module_id, fields?, per_page?, cursor?, complete?)."
+    + " fields is a comma-separated string or a list of strings.",
     ("module", "create"): (
         "create(name, description?, status?, start_date?, target_date?, lead?, members?)."
     ),
