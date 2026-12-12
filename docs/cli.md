@@ -194,10 +194,13 @@ mise run plane:cli -- task start PTC-12
 mise run plane:cli -- task pause PTC-12 --done "Changes tested" --remaining "Review" --next "Open PR"
 mise run plane:cli -- task block PTC-12 --question "Which option?" --option "A" --option "B"
 mise run plane:cli -- task unblock PTC-12
-mise run plane:cli -- task finish PTC-12 --done --release PTC-20
+mise run plane:cli -- task finish PTC-12 --done --comment "Merged in PR 42; check passed."
+mise run plane:cli -- task finish PTC-12 --done --release PTC-20 --comment "Merged in PR 42; check passed."
 ```
 
 `start` sets In Progress and today's start date, preserving a start date that is today or earlier. `pause` records Done, Remaining and Next in a comment and moves to Backlog. `block` records the question and options, adds `awaiting-decision` and moves to Backlog. `--keep-active` preserves its state. `unblock` removes that label and preserves the state. `finish` sets `target_date` to today and reports the previous date. Its `--done` flag also moves to Done; pass it once the acceptance criteria are met and the change is merged. Shipping the change is separate work that belongs to the task for the next release or deployment. `--release REF`, which needs `--done`, adds a blocked_by relation from that task to the finished one. It checks that the release task is open and in the same project, and it never changes the release task's state or dates. The relation is written before the state, so a rerun after a failed state write completes the finish. Without `--done`, `finish` changes only the date and leaves the task in its current state.
+
+`start`, `unblock` and `finish` also accept an optional `--comment` holding Markdown, such as the evidence for a finished task. The comment is posted once, only after the state change has been confirmed, and the line printed ends with the new comment's id. If the change succeeds but the comment cannot be stored, the line says that the comment was not posted and that the change must not be repeated; repeating the command with the same `--comment` then posts only the missing comment. A blank comment is refused before any write. When `finish` is given `--done`, `--release` and `--comment` together, it links the release task first, then changes the state, and posts the comment last, so a failure in an earlier step never leaves a comment describing a change that did not happen.
 
 States resolve by case-insensitive name first, then the sole state in the matching group. Ambiguous candidates are reported. The project must already have the `awaiting-decision` label. An already completed transition prints `unchanged` and makes no write. A snapshot identifies each pause or block occurrence. Retries reuse its comment after a partial label or state failure. The same text in a later lifecycle cycle receives a new comment. Comments escape user text, and label operations preserve other labels.
 

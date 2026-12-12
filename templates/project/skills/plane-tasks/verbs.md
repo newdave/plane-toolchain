@@ -2,7 +2,7 @@
 `tools/list` names each action's arguments. In the shell, `bash .plane/plane.sh cli <group> <action> --help` lists the options. This file says what each tool covers and the rules that the argument lists leave out.
 
 ## Tools
-- `task`: show, list, count, search, projects, states, labels, members, me, create, update, repair, start, pause, block, unblock, finish, and the owner-gated state_create, state_update, label_create and label_update.
+- `task`: show, list, count, search, projects, states, labels, members, me, create, update, repair, start, pause, block, unblock, finish (start, unblock and finish take an optional Markdown `comment`), and the owner-gated state_create, state_update, label_create and label_update.
 - `page`: list, show, create, patch, link, attached.
 - `comment`: list, add.
 - `relation`: list, add, plan.

@@ -221,6 +221,10 @@ def parser() -> argparse.ArgumentParser:
                 metavar="REF",
                 help="with --done, the next release's task; it becomes blocked by this task",
             )
+        if action in ("start", "unblock", "finish"):
+            lifecycle.add_argument(
+                "--comment", default=None, help="Markdown evidence comment posted after the change"
+            )
 
     comment = groups.add_parser("comment", help="comments").add_subparsers(
         dest="action", required=True
