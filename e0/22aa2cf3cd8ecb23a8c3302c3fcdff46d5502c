@@ -1,0 +1,27 @@
+docs/cli.md
+  s_d31135a04bd41a::t_b7c452e206545a 171
+README.md
+  s_d31135a04bd41a::t_b7c452e206545a 121
+docs/facade.md
+  s_d31135a04bd41a::t_b7c452e206545a 64-75
+templates/project/skills/plane-tasks/lifecycle.md
+  s_d31135a04bd41a::t_b7c452e206545a 8
+src/plane_toolchain/facade.py
+  s_d31135a04bd41a::t_6edd401e70e479 80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e022aa2cf3cd8ecb23a8c3302c3fcdff46d5502c",
+  "prompts": {},
+  "sessions": {
+    "s_d31135a04bd41a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9fef8c79-7247-49bf-9a4b-5ec193a470bc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
