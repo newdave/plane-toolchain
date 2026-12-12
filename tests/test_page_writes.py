@@ -105,10 +105,11 @@ def test_patch_detects_changed_sibling_elements_text_or_identity(tmp_path, retur
             {"description_html": OLD},
             {"description_html": OLD},
             {"id": PAGE, "description_html": returned},
+            {"id": PAGE, "description_html": returned},
         ]
     )
     code, _, _ = run(patch_args(), fake, tmp_path)
-    assert code == 5 and len(fake.calls) == 3
+    assert code == 5 and len(fake.calls) == 4
 
 
 class Refused(Fake):
@@ -198,10 +199,11 @@ def test_create_parent_mismatch_fails_without_retry(tmp_path):
             }
         ]
     )
+    fake.results.append(dict(fake.results[0]))
     code, _, _ = run(
         ["page", "create", "--name", "Plan", "--md", "Body", "--parent", OTHER], fake, tmp_path
     )
-    assert code == 5 and len(fake.calls) == 1
+    assert code == 5 and len(fake.calls) == 2
 
 
 def test_create_accepts_editor_transformed_body(tmp_path):
@@ -223,8 +225,9 @@ def test_create_different_nonempty_body_fails_without_retry(tmp_path):
     fake = Fake(
         [{"id": PAGE, "name": "Plan", "access": 1, "description_html": "<p>Something else</p>"}]
     )
+    fake.results.append(dict(fake.results[0]))
     code, _, _ = run(["page", "create", "--name", "Plan", "--md", "Body"], fake, tmp_path)
-    assert code == 5 and len(fake.calls) == 1
+    assert code == 5 and len(fake.calls) == 2
 
 
 def test_shared_write_session_has_page_methods_without_namespace():
@@ -266,9 +269,9 @@ def test_known_document_refusal_keeps_safe_reason_and_pending_markdown(tmp_path)
     "response", [None, {"id": PAGE, "description_html": []}, {"id": OTHER, "description_html": NEW}]
 )
 def test_patch_refuses_unverifiable_response_without_retry(tmp_path, response):
-    fake = Fake([{"description_html": OLD}, {"description_html": OLD}, response])
+    fake = Fake([{"description_html": OLD}, {"description_html": OLD}, response, response])
     code, _, _ = run(patch_args(), fake, tmp_path)
-    assert code == 5 and len(fake.calls) == 3
+    assert code == 5 and len(fake.calls) == 4
 
 
 def test_empty_patch_body_rejected_by_shared_core_without_calls():
@@ -336,11 +339,12 @@ def test_patch_readback_requires_meaningful_table_spans(tmp_path, attrs, expecte
             {"description_html": TABLE_OLD},
             {"description_html": TABLE_OLD},
             {"id": PAGE, "description_html": stored_table(attrs)},
+            {"id": PAGE, "description_html": stored_table(attrs)},
         ]
     )
     args = ["page", "patch", PAGE, "--section", "Risks", "--md", "| A |\n| --- |\n| b |\n"]
     code, _, _ = run(args, fake, tmp_path)
-    assert code == expected and len(fake.calls) == 3
+    assert code == expected and len(fake.calls) == (3 if expected == 0 else 4)
 
 
 CREATE_ARGV = ["page", "create", "--name", "Plan", "--html", "<p>x</p>"]

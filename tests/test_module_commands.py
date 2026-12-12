@@ -80,7 +80,12 @@ def test_update_with_a_null_id_response_is_confirmed_by_one_retrieve(tmp_path):
     assert json.loads(out)["id"] == MODULE
     assert fake.calls[1] == (
         "module",
-        {"action": "retrieve", "project_id": PROJECT, "module_id": MODULE},
+        {
+            "action": "retrieve",
+            "project_id": PROJECT,
+            "module_id": MODULE,
+            "fields": "id,name,description,status,start_date,target_date,lead",
+        },
     )
 
 

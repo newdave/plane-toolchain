@@ -5,7 +5,7 @@ verbs depend on them: ``start``, ``pause`` and ``finish`` resolve the states In 
 and Done inside their groups, and ``block`` uses the label awaiting-decision. These verbs
 therefore run only while the owner's switch is on (see ``owner_gate``), refuse names that would
 make that resolution ambiguous, warn when a change touches a state or label the lifecycle uses,
-read back every changed field from the hosted project, and refresh the shared name cache.
+verify every changed field, from the write response when it returns the stored object and otherwise by one retrieve, and drop the shared name cache so the next lookup loads a fresh copy.
 Deleting a state or label is a separate verb that also needs the destructive flag, refuses the
 states and the label that the lifecycle verbs depend on, and reads the catalogue again afterwards.
 Archiving stays behind ``raw`` with the destructive flag.
@@ -73,12 +73,19 @@ class ConfigSession:
         self.names = names
         self.root = root
 
-    async def read_back(self, tool: str, key: str, project: str, identity: str, wanted: dict):
-        """Retrieve the stored object, require each wanted field to match, and refresh the cache."""
-        stored = await self.call(tool, {"action": "retrieve", "project_id": project, key: identity})
-        if not isinstance(stored, dict) or canonical(str(stored.get("id"))) != canonical(identity):
-            raise ReadbackError
+    @staticmethod
+    def holds(stored: Any, identity: str, wanted: dict, *, present: bool = False) -> bool:
+        """Say whether an object carries the identity and every wanted value.
+
+        A write response must also name every wanted field, since an omitted field proves nothing.
+        """
+        if not isinstance(stored, dict) or not is_uuid(str(stored.get("id"))):
+            return False
+        if canonical(str(stored["id"])) != canonical(identity):
+            return False
         for field, value in wanted.items():
+            if present and field not in stored:
+                return False
             found = stored.get(field)
             if field == "color":
                 same = folded(found) == folded(value)
@@ -87,9 +94,27 @@ class ConfigSession:
             else:
                 same = str(found or "").strip() == str(value).strip()
             if not same:
+                return False
+        return True
+
+    async def read_back(
+        self, tool: str, key: str, project: str, identity: str, wanted: dict, written: Any = None
+    ):
+        """Return the stored object, from the write response when it proves every wanted field.
+
+        Decision 0007 makes a write response that returns the stored object the verification, so
+        no read follows it. A response that omits a field, or holds another value, is decided by
+        one retrieve. The cached lists are stale after any write, so they are dropped and the
+        next lookup loads a fresh copy.
+        """
+        stored = written
+        if not self.holds(stored, identity, wanted, present=True):
+            stored = await self.call(
+                tool, {"action": "retrieve", "project_id": project, key: identity}
+            )
+            if not self.holds(stored, identity, wanted):
                 raise ReadbackError
-        # The cached lists are stale after any write; load a fresh copy for every later lookup.
-        await self.names.rows(project, "state" if tool == "state" else "labels", fresh=True)
+        self.names.forget(project, "state" if tool == "state" else "labels")
         return stored
 
     # States
@@ -139,7 +164,7 @@ class ConfigSession:
         created = await self.call("state", {"action": "create", "project_id": project, **wanted})
         if not isinstance(created, dict) or not is_uuid(str(created.get("id"))):
             raise ReadbackError
-        stored = await self.read_back("state", "state_id", project, created["id"], wanted)
+        stored = await self.read_back("state", "state_id", project, created["id"], wanted, created)
         return lean(stored, STATE_FIELDS, warnings)
 
     async def state_update(self, project: str, state: str, **changes: str | None):
@@ -156,10 +181,10 @@ class ConfigSession:
         name = wanted.get("name", current["name"])
         group = wanted.get("group", current.get("group"))
         warnings = self.state_checks(states, identity, name, group)
-        await self.call(
+        written = await self.call(
             "state", {"action": "update", "project_id": project, "state_id": identity, **wanted}
         )
-        stored = await self.read_back("state", "state_id", project, identity, wanted)
+        stored = await self.read_back("state", "state_id", project, identity, wanted, written)
         return lean(stored, STATE_FIELDS, warnings)
 
     # Labels
@@ -224,7 +249,7 @@ class ConfigSession:
         created = await self.call("label", {"action": "create", "project_id": project, **wanted})
         if not isinstance(created, dict) or not is_uuid(str(created.get("id"))):
             raise ReadbackError
-        stored = await self.read_back("label", "label_id", project, created["id"], wanted)
+        stored = await self.read_back("label", "label_id", project, created["id"], wanted, created)
         return lean(stored, LABEL_FIELDS, warnings)
 
     async def label_update(self, project: str, label: str, **changes: str | None):
@@ -246,10 +271,10 @@ class ConfigSession:
         warnings = self.label_checks(labels, identity, wanted.get("name", found[0]["name"]))
         if "parent" in wanted:
             wanted["parent"] = await self.label_parent(labels, wanted["parent"], identity)
-        await self.call(
+        written = await self.call(
             "label", {"action": "update", "project_id": project, "label_id": identity, **wanted}
         )
-        stored = await self.read_back("label", "label_id", project, identity, wanted)
+        stored = await self.read_back("label", "label_id", project, identity, wanted, written)
         return lean(stored, LABEL_FIELDS, warnings)
 
     # Deletes
