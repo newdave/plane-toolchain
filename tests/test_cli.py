@@ -346,7 +346,15 @@ def test_task_update_sends_only_given_fields_and_rereads(tmp_path):
                 "priority": "high",
             },
         ),
-        ("workitem", {"action": "retrieve", "project_id": PROJECT, "workitem_id": OTHER}),
+        (
+            "workitem",
+            {
+                "action": "retrieve",
+                "project_id": PROJECT,
+                "workitem_id": OTHER,
+                "fields": "id,name,priority",
+            },
+        ),
     ]
     assert json.loads(out) == item
 
@@ -572,20 +580,20 @@ def test_page_create_public_flag(tmp_path):
 
 
 def test_page_create_name_mismatch_exits_5(tmp_path):
-    fake = Fake([{**PLAN_PAGE, "name": "Other"}])
+    fake = Fake([{**PLAN_PAGE, "name": "Other"}] * 2)
     code, _, err = run(["page", "create", "--name", "Plan", "--html", "<p>x</p>"], fake, tmp_path)
     assert code == 5
     assert err.startswith("plane: write not confirmed")
 
 
 def test_page_create_access_mismatch_exits_5(tmp_path):
-    fake = Fake([{**PLAN_PAGE, "access": 0}])
+    fake = Fake([{**PLAN_PAGE, "access": 0}] * 2)
     code, _, _ = run(["page", "create", "--name", "Plan", "--html", "<p>x</p>"], fake, tmp_path)
     assert code == 5
 
 
 def test_page_create_empty_body_readback_exits_5(tmp_path):
-    fake = Fake([{**PLAN_PAGE, "description_html": "<p></p>"}])
+    fake = Fake([{**PLAN_PAGE, "description_html": "<p></p>"}] * 2)
     code, _, _ = run(["page", "create", "--name", "Plan", "--html", "<p>x</p>"], fake, tmp_path)
     assert code == 5
 

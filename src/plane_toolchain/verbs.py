@@ -19,7 +19,7 @@ from plane_toolchain.lean_reads import ReadSession
 from plane_toolchain.lifecycle import LifecycleSession
 from plane_toolchain.names import NameResolver
 from plane_toolchain.markdown import request_html, result_markdown
-from plane_toolchain import owner_gate
+from plane_toolchain import owner_gate, raw_readback
 from plane_toolchain.persistent import FAILED, PersistentSession
 from plane_toolchain.session import ROOT, connection as file_connection
 from plane_toolchain.settings import CLOUD_MCP_URL
@@ -559,10 +559,16 @@ class VerbSession:
         except ValueError as error:
             raise UsageError(str(error)) from None
         result = await self.call(tool, arguments)
+        verified = await raw_readback.confirm(
+            self.call, tool, action, arguments, result, action_arguments(schema.get("description"))
+        )
         if full is True:
             return result_markdown(result, drop_copies=False)
         if tool == "page" and action in {"create", "update"}:
-            result = cli_commands.lean_page_write(result)
+            # A Page write keeps its identity and short body check, once the write is verified.
+            result = cli_commands.lean_page_write(verified)
+        else:
+            result = verified
         return result_markdown(cli_commands.trim_pql_error(result))
 
     async def task_update(

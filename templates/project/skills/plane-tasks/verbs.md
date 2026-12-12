@@ -1,5 +1,5 @@
 # Verbs
-Call `help` for each action's arguments; in the shell, `bash .plane/plane.sh cli <group> <action> --help` lists them. This file lists the actions for ordinary work and the rules that the argument lists leave out. Other actions are in `removal.md`, `config.md` and `maintenance.md`.
+Call `help` for each action's arguments; in the shell, `bash .plane/plane.sh cli <group> <action> --help` lists them. This file lists ordinary actions and the rules that argument lists leave out. Other actions are in `removal.md`, `config.md` and `maintenance.md`.
 
 ## Tools
 - `task`: show, list, count, search, projects, states, labels, members, me, create, update, start, pause, block, unblock, finish.
@@ -26,4 +26,4 @@ Call `help` for each action's arguments; in the shell, `bash .plane/plane.sh cli
 
 ## Fewer turns
 - Send independent calls together in one turn, because every extra turn re-sends the whole conversation.
-- A `task create`, `task update` or lifecycle result already shows the stored values, so do not read the task again after it. Agents never read back after a facade write unless it returned nothing, failed or reported an unknown outcome.
+- Never read back after a facade write. The facade verifies every write itself and returns the identity and the stored values it confirmed, or fails with a read-back error. A `task create`, `task update`, `comment add`, `page create`, `page patch`, `module` and `intake` result is the verification, and so is a lifecycle result. Read again only after a write that failed or had an unknown outcome.

@@ -2,7 +2,7 @@
 
 Reads are open. Adding an item checks for duplicates first. Triage decisions and deletion change
 the shared queue, so they run only while the owner's switch is on (see ``owner_gate``), and a
-deletion also needs destructive true. Every write is checked by reading the record back. References resolve inside the configured project, and the
+deletion also needs destructive true. Every write is verified: by the hosted response when it returns the stored record, and otherwise by reading the record back once. References resolve inside the configured project, and the
 hosted ``source`` and ``source_email`` fields are never sent.
 """
 
@@ -237,7 +237,7 @@ class IntakeSession:
                 raise UsageError("The duplicate target is not a task of this project")
             sent["duplicate_to"] = target
         await self.retrieve(project, issue)
-        await self.call(
+        written = await self.call(
             "intake",
             {
                 "action": "update",
@@ -247,15 +247,29 @@ class IntakeSession:
                 **sent,
             },
         )
-        record = await self.retrieve(project, issue)
-        stored = record.get("status")
-        ok = stored == status
-        if verb == "snooze":
-            ok = ok and str(record.get("snoozed_till") or "")[:10] == until
-        if verb == "duplicate":
-            ok = ok and canonical(str(record.get("duplicate_to") or "")) == target
-        if not ok:
-            raise ReadbackError
+
+        def holds(record: Any) -> bool:
+            if not isinstance(record, dict):
+                return False
+            named = record.get("issue")
+            named = named.get("id") if isinstance(named, dict) else named
+            if not is_uuid(str(named or "")) or canonical(str(named)) != canonical(issue):
+                return False
+            ok = record.get("status") == status
+            if verb == "snooze":
+                ok = ok and str(record.get("snoozed_till") or "")[:10] == until
+            if verb == "duplicate":
+                dup = record.get("duplicate_to")
+                dup = dup.get("id") if isinstance(dup, dict) else dup
+                ok = ok and is_uuid(str(dup or "")) and canonical(str(dup)) == target
+            return ok
+
+        # Decision 0007: a response that holds the stored record is the verification.
+        record = written
+        if not holds(record):
+            record = await self.retrieve(project, issue)
+            if not holds(record):
+                raise ReadbackError
         return lean(record)
 
     async def accept(self, project: str, ref: str):

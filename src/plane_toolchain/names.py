@@ -47,6 +47,10 @@ class NameResolver:
             self.missed = {miss for miss in self.missed if miss[:2] != key}
         return self.cache[key]
 
+    def forget(self, project: str, kind: str) -> None:
+        """Drop one cached list so the next lookup loads it again, without a request now."""
+        self.cache.pop((canonical(project), kind), None)
+
     async def find(self, project: str, kind: str, match, *, fresh: bool = False) -> list[dict]:
         """Return the rows `match` accepts, fetching once more when the cache holds none."""
         reloaded = fresh or (canonical(project), kind) not in self.cache
