@@ -1,0 +1,19 @@
+README.md
+  s_8a0a14b81b64a6::t_9b57e5786635b2 10,68,72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9d1e87fbf01b5588fa18c1a8c9acdc47f2139b41",
+  "prompts": {},
+  "sessions": {
+    "s_8a0a14b81b64a6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bcc91505-0796-4be1-ad4c-6226a89d9e8e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
