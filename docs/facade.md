@@ -134,9 +134,9 @@ A read-only comparison on 12 December 2026 used revision `fbe74d1` (release 0.24
 | --- | ---: |
 | Direct Plane Cloud MCP | 73,679 |
 | Local facade at `fbe74d1` | 7,048 |
-| Local facade with the `help` action (PTC-388) | 2,965 |
+| Local facade with the `help` action (PTC-388) | 3,188 |
 | Reduction at `fbe74d1` | 90.4% |
-| Reduction with the `help` action | 96.0% |
+| Reduction with the `help` action | 95.7% |
 
 The row for the facade with the `help` action was measured offline with `measure.facade_listing` and `result_bytes` after PTC-388 moved each action's arguments out of the listing; the hosted figure is still the one from revision `fbe74d1`. That smaller listing has a cost of its own: an agent that does not yet know an action's arguments makes one `help` call first, which is one more turn. The help for one action is between 118 and 564 bytes, and `task` help for every action is 4,707 bytes, so an agent that asks only for the actions it uses still sends and receives far less than the full listing used to cost. The measurement counts decoded results serialised as compact UTF-8 JSON. It excludes transport envelopes. A client that loads only the schemas it uses will see a different impact on its model context. In the same measurement, a fixed example task-create request was 323 bytes direct and 236 bytes through the facade, a 26.9% reduction. The example sized the requests without creating a task. [Read-only measurement method](cli.md#measurement)
 

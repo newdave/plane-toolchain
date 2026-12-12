@@ -39,7 +39,7 @@ Already connected? See how to [upgrade an existing install](docs/project-install
 
 ## Measured impact
 
-**96% less tool metadata.** The hosted listing was **73,679 bytes**, measured with `plane measure` on 12 December 2026 at revision `fbe74d1` (release 0.24.0). The seven-tool facade listing is **2,965 bytes**, measured offline with the same compact JSON count after its tool descriptions were shortened to the action names (PTC-388). Each tool's `help` action returns the arguments of an action when an agent first needs them, which costs one extra call. Context use depends on which schemas your client loads. [CLI measurement guide](docs/cli.md)
+**96% less tool metadata.** The hosted listing was **73,679 bytes**, measured with `plane measure` on 12 December 2026 at revision `fbe74d1` (release 0.24.0). The seven-tool facade listing is **3,188 bytes**, measured offline with the same compact JSON count after its tool descriptions were shortened to the action names (PTC-388). Each tool's `help` action returns the arguments of an action when an agent first needs them, which costs one extra call. Context use depends on which schemas your client loads. [CLI measurement guide](docs/cli.md)
 
 ```text
 Tool listing size (% of the hosted listing)
