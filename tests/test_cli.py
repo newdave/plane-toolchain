@@ -1338,3 +1338,14 @@ def test_measure_write_from_runs_rebuilds_a_report(tmp_path, monkeypatch):
     monkeypatch.setattr(measure_live, "build_report", build)
     argv = ["measure", "--project", PROJECT, "--write", "--from-runs", "r.json"]
     assert run(argv, Fake(), tmp_path)[:2] == (0, "rebuilt\n\n")
+
+
+def test_lifecycle_finish_cli_line_keeps_the_previous_target_date(tmp_path, monkeypatch):
+    from plane_toolchain import lifecycle
+
+    monkeypatch.setattr(lifecycle, "today", lambda: "2026-12-05")
+    item = {"id": PROJECT, "project": PROJECT, "state": "active", "target_date": "2027-01-01"}
+    fake = Fake([item, {"target_date": "2026-12-05"}])
+    code, out, err = run(["task", "finish", PROJECT], fake, tmp_path)
+    assert (code, err) == (0, "")
+    assert out == f"{PROJECT} finished, target_date 2026-12-05, previous target_date 2027-01-01\n"
