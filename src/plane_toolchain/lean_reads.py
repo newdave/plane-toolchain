@@ -36,6 +36,23 @@ def member_row(row: dict) -> dict:
     return {key: value for key, value in lean.items() if value is not None}
 
 
+def list_result(hosted: Any, rows: list) -> Any:
+    """Shape one page of a list as `results`, `total_count` and, when more exist, `next_cursor`.
+
+    The hosted paging envelope carries many more fields. `next_page_results` alone says whether
+    another page exists, because the hosted `next_cursor` stays set on the last page. A complete
+    read has no envelope and stays the plain list of rows."""
+    if not isinstance(hosted, dict):
+        return rows
+    total = next(
+        (hosted[k] for k in ("total_count", "total_results", "count") if k in hosted), None
+    )
+    result = {"results": rows, "total_count": len(rows) if total is None else total}
+    if hosted.get("next_page_results") and hosted.get("next_cursor"):
+        result["next_cursor"] = hosted["next_cursor"]
+    return result
+
+
 class ReadSession:
     """One hosted session and its project-scoped name cache."""
 
@@ -155,7 +172,7 @@ class ReadSession:
             return result
         rows = result.get("results", []) if isinstance(result, dict) else result
         converted = [await self._task(project, row, fields) for row in rows]
-        return {**result, "results": converted} if isinstance(result, dict) else converted
+        return list_result(result, converted)
 
     async def task_count(self, project: str, *, pql=None, group_by=None):
         arguments = {"action": "count", "project_id": project}
@@ -200,7 +217,7 @@ class ReadSession:
         result = await self._list("workitem_comment", arguments, complete)
         rows = result.get("results", []) if isinstance(result, dict) else result
         converted = [await self._comment(project, row) for row in rows]
-        return {**result, "results": converted} if isinstance(result, dict) else converted
+        return list_result(result, converted)
 
     async def _comment(self, project: str, row: dict) -> dict:
         """Keep a comment's id, Markdown body, creation time and the author's display name."""
@@ -267,7 +284,7 @@ class ReadSession:
         result = await self._list("module", arguments, complete)
         rows = result.get("results", []) if isinstance(result, dict) else result
         converted = [await self._task(project, row, fields) for row in rows]
-        return {**result, "results": converted} if isinstance(result, dict) else converted
+        return list_result(result, converted)
 
     async def projects(self, project: str | None = None) -> list[dict]:
         """List the workspace's projects as id, identifier and name."""

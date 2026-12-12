@@ -23,7 +23,7 @@ from plane_toolchain.cli_commands import (
 )
 from plane_toolchain.connection import AccessError, ClientRefused, paginated
 from plane_toolchain.ids import canonical, is_uuid
-from plane_toolchain.lean_reads import MAX_PAGE_SIZE, ReadSession
+from plane_toolchain.lean_reads import MAX_PAGE_SIZE, ReadSession, list_result
 from plane_toolchain.markdown import structure, to_markdown
 from plane_toolchain.write_commands import task_body, warn_size
 
@@ -140,8 +140,7 @@ class IntakeSession:
             rows = [row for row in rows if row.get("status") == status]
         if complete or status:
             return rows
-        extra = {k: page[k] for k in ("next_cursor", "next_page_results") if k in page}
-        return {"results": rows, **extra}
+        return list_result(page, rows)
 
     async def show(self, project: str, ref: str):
         issue = await self.issue(project, ref)

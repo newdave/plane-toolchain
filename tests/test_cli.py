@@ -69,7 +69,7 @@ def test_task_list_calls_workitem_list_and_prints_json(tmp_path):
             },
         )
     ]
-    assert json.loads(out) == result
+    assert json.loads(out) == {**result, "total_count": 1}
 
 
 def test_task_list_passes_pql_and_fields(tmp_path):

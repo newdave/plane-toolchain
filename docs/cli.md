@@ -210,6 +210,8 @@ Every lifecycle verb accepts `--if-unchanged-since TIMESTAMP`. Read a snapshot w
 
 Lifecycle create/update responses verify every field written, whether state, start date or target date. A hosted response can omit a written field or hold null for it, so a returned object is not proof by itself. When the response lacks any written field or holds null for it, the toolchain makes exactly one readback limited to the written fields and compares each value, accepting state as an id or nested object and dates as date strings. A value that differs from what was written is refused as a failed readback. A response without an object also receives one readback. Label management receives a readback because it returns no object.
 
+Every paged list command (`task list`, `module tasks`, `comment list` and `intake list`) prints a JSON document with `results`, `total_count` and, only when another page exists, `next_cursor`; pass that value as `--cursor` to read the next page. With `--all` the result is the plain list of every row.
+
 Comments (`comment list` takes `--per-page` and `--cursor`):
 
 ```sh

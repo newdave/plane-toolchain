@@ -421,3 +421,94 @@ def test_comment_list_result_is_at_least_forty_percent_smaller():
     call = Hosted(fixture["comments"], fixture["members"])
     result = asyncio.run(ReadSession(call).comment_list(PROJECT, PROJECT))
     assert len(json.dumps(result)) <= before * 0.6
+
+
+ENVELOPE = {
+    "grouped_by": None,
+    "sub_grouped_by": None,
+    "total_count": 5,
+    "next_cursor": "100:1:0",
+    "prev_cursor": "100:-1:1",
+    "next_page_results": False,
+    "prev_page_results": False,
+    "count": 5,
+    "total_pages": 1,
+    "total_results": 5,
+    "extra_stats": None,
+}
+
+
+def page(rows, more=False, cursor="100:1:0"):
+    return {**ENVELOPE, "results": rows, "next_page_results": more, "next_cursor": cursor}
+
+
+def list_calls(verb):
+    """Each facade list verb that passes the hosted envelope, with the hosted rows it reads."""
+    session = ReadSession
+
+    async def tasks(call, **options):
+        return await session(call).task_list(PROJECT, **options)
+
+    async def comments(call, **options):
+        return await session(call).comment_list(PROJECT, PROJECT, **options)
+
+    async def module(call, **options):
+        return await session(call).module_tasks(PROJECT, PROJECT, **options)
+
+    return {"task": tasks, "comment": comments, "module": module}[verb]
+
+
+@pytest.mark.parametrize("verb", ["task", "comment", "module"])
+def test_list_result_holds_only_results_and_total_count_on_the_last_page(verb):
+    rows = [{"id": "1", "name": "One", "comment_html": "<p>One</p>"}]
+    result = asyncio.run(list_calls(verb)(Hosted(page(rows))))
+    assert set(result) == {"results", "total_count"}
+    assert result["total_count"] == 5
+
+
+@pytest.mark.parametrize("verb", ["task", "comment", "module"])
+def test_list_result_adds_next_cursor_only_when_another_page_exists(verb):
+    rows = [{"id": "1", "name": "One", "comment_html": "<p>One</p>"}]
+    more = asyncio.run(list_calls(verb)(Hosted(page(rows, more=True, cursor="n1"))))
+    assert set(more) == {"results", "total_count", "next_cursor"}
+    assert more["next_cursor"] == "n1"
+    last = asyncio.run(list_calls(verb)(Hosted(page(rows, more=False, cursor="stale"))))
+    assert "next_cursor" not in last
+
+
+def test_following_next_cursor_reads_every_page():
+    pages = {
+        None: page([{"id": "1"}], more=True, cursor="a"),
+        "a": page([{"id": "2"}], more=True, cursor="b"),
+        "b": page([{"id": "3"}], more=False, cursor="stale"),
+    }
+
+    async def call(name, arguments):
+        return pages[arguments.get("cursor")]
+
+    async def go():
+        seen, cursor = [], None
+        while True:
+            result = await ReadSession(call).task_list(PROJECT, fields="id", cursor=cursor)
+            seen += [row["id"] for row in result["results"]]
+            cursor = result.get("next_cursor")
+            if not cursor:
+                return seen
+
+    assert asyncio.run(go()) == ["1", "2", "3"]
+
+
+def test_total_count_falls_back_to_the_other_hosted_totals_then_the_row_count():
+    for hosted, expected in (
+        ({"results": [{"id": "1"}], "total_results": 9}, 9),
+        ({"results": [{"id": "1"}], "count": 7}, 7),
+        ({"results": [{"id": "1"}, {"id": "2"}]}, 2),
+    ):
+        result = asyncio.run(ReadSession(Hosted(hosted)).task_list(PROJECT, fields="id"))
+        assert result == {"results": result["results"], "total_count": expected}
+
+
+def test_complete_list_is_still_a_plain_list_of_rows():
+    call = Hosted(page([{"id": "1"}], more=True, cursor="a"), page([{"id": "2"}]))
+    result = asyncio.run(ReadSession(call).task_list(PROJECT, fields="id", complete=True))
+    assert result == [{"id": "1"}, {"id": "2"}]
