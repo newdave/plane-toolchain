@@ -20,7 +20,7 @@ Without mise, run `python3 /path/to/plane-toolchain/scripts/install_project.py a
 
 ## What a consumer machine needs
 
-The installed `plane` MCP entry runs `bash .plane/plane.sh mcp`, which starts the toolchain's local stdio facade with `uv run --locked python -m plane_toolchain.facade` from the toolchain directory. The machine needs:
+The installed `plane` MCP entry runs `bash .plane/plane.sh mcp`. That launcher is a short dispatcher: it sources the helpers installed beside it in `.plane/lib/` (`localenv.sh`, `release.sh`, `toolchain.sh` and `key.sh`), then starts the toolchain's local stdio facade with `uv run --locked python -m plane_toolchain.facade` from the toolchain directory. The machine needs:
 
 - Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
 - The plane-toolchain directory. Apply and update deploy a copy into `${XDG_DATA_HOME:-$HOME/.local/share}`, and the shim finds it there unless `PLANE_TOOLCHAIN` names another one. See [Toolchain location](#toolchain-location).
@@ -140,7 +140,8 @@ A server counts as a Plane server when its name contains `plane`, or when it poi
 
 | Path | Change |
 | --- | --- |
-| `.plane/plane.sh` | Shim with `mcp`, `cli`, `session`, `status`, `prompt`, `enable`, `disable`, `doctor` and `skills` commands. `mcp` starts the local MCP server and `cli` runs the Plane CLI, both with the API key resolved as described above. `doctor` (optionally `--fix`) reports conflicting Plane configuration, and `skills install`, `skills uninstall` and `skills update` manage the installed skill, as described below |
+| `.plane/plane.sh` | Launcher with `mcp`, `cli`, `session`, `status`, `prompt`, `enable`, `disable`, `doctor` and `skills` commands. `mcp` starts the local MCP server and `cli` runs the Plane CLI, both with the API key resolved as described above. `doctor` (optionally `--fix`) reports conflicting Plane configuration, and `skills install`, `skills uninstall` and `skills update` manage the installed skill, as described below |
+| `.plane/lib/localenv.sh`, `.plane/lib/release.sh`, `.plane/lib/toolchain.sh`, `.plane/lib/key.sh` | The helpers the launcher sources, described in [The launcher and its helpers](#the-launcher-and-its-helpers). They are recorded in the receipt, refreshed by update and removed by revert with the `.plane/lib` directory |
 | `config/.gitignore` | Appends a marked block that ignores local values, encrypted keys and switch state; created if absent |
 | `config/local.env` | Created if absent: toolchain path, `PLANE_ENABLED=false` and seeded values; mode 0600; ignored. An existing file is left as it is |
 | `.plane/install.json` | Receipt used by revert; commit it with the rest |
@@ -193,6 +194,19 @@ Revert never deletes the label, because work items may still use it. It drops th
 ## Connection values
 
 The shim sets `PLANE_CONFIG_ROOT` to the target project. The session reader then reads `PLANE_ENABLED`, `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` only from the target's `config/local.env`; exported values still take precedence. It does not read the target's `.env` or its other `config/` files. Before it starts the facade, `.plane/plane.sh mcp` exports `PLANE_PROJECT` from that same file when it is not already exported, because the enabled facade accepts the project only from its own environment. An exported value, including one set in the MCP client's configuration, takes precedence over the file, and an exported empty value is replaced by the file value. The agent's MCP client needs no key of its own, because `.plane/plane.sh mcp` resolves `PLANE_API_KEY` as described above. Owner tasks that call Plane (`owner:project:label`) take `PLANE_API_KEY` from the environment, as described in [configuration](configuration.md).
+
+## The launcher and its helpers
+
+`.plane/plane.sh` is a short dispatcher. It prepares Python and the environment, then starts the session reader, the facade, the CLI, the configuration switch or the installer, and it hands `doctor` and `skills` to the installer. The shell code that has to run before Python can start lives in four helpers that the installer places in `.plane/lib/`, beside the launcher. [Decision 0010](decisions/0010-launcher-is-a-dispatcher-with-sourced-helpers.md) states the rule for what may go into the launcher and what must be written in Python.
+
+| Helper | Purpose |
+| --- | --- |
+| `localenv.sh` | Finds the project's ignored `local.env` files, refuses one that git tracks or that is a symlink, and reads the `PLANE_TOOLCHAIN` line as plain text. The file is never sourced. |
+| `release.sh` | Compares dotted versions and picks the newest extracted `plane-mcp-<platform>-v<version>` release. |
+| `toolchain.sh` | Searches the usual deployment locations and refuses a toolchain that resolves inside the project or its main checkout. |
+| `key.sh` | Finds `PLANE_API_KEY` in the environment, or else through sops. The key stays in a shell variable and is never printed, written or passed as an argument. |
+
+The launcher finds its helpers from its own location, not from the current directory. When one is missing it prints one line naming the file, exits with status 1 and starts nothing. To restore it, run `update` for the project. Apply, update, revert and `doctor` treat each helper like the launcher: the receipt records it, update replaces an unmodified older copy and adds the helpers to an install that predates them (the launcher of v0.23.0 is replaced the same way), revert removes them and the empty `.plane/lib` directory, and `doctor` reports a helper that is missing, modified or not yet installed. A helper that you edited is left in place and named, as an edited launcher is.
 
 ## Toolchain location
 
