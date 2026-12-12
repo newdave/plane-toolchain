@@ -2,7 +2,7 @@
 
 By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Report a vulnerability as [SECURITY.md](SECURITY.md) describes, never in a public issue. For questions, see [SUPPORT.md](SUPPORT.md).
 
-Run `mise run setup` and `mise run check` before committing. Work on a branch and submit a pull request. CI must pass before merging.
+Run `mise run setup` and `mise run check` before committing. Work on a branch and submit a pull request. CI must pass before merging. [Checking a change locally](#checking-a-change-locally) explains what `check` runs and how to run everything.
 
 `mise.toml` sets `UV_PYTHON` from the pinned mise Python, so uv builds `.venv` on the same interpreter as CI. Run `mise run setup` after pulling a change to the pin: uv recreates a `.venv` on another version. Run uv through `mise run` or `mise exec`, or with mise activated; a bare shell without mise falls back to any Python that satisfies `requires-python`.
 
@@ -86,7 +86,7 @@ Dry run on a scratch fork (never on the real repository):
 4. Negative test: remove the `check` job's success (for example fail a test on the release branch) and merge anyway. Expect `publish` to fail with "no successful 'check' run" and the release to stay an unpublished draft.
 5. Negative test: move or delete the draft's tag before the publish job runs. Expect `publish` to fail with a message naming the tag, before any archive is built, and the release to stay an unpublished draft.
 
-Run a subset of tests with `uv run pytest -q tests/test_x.py`. `mise run test` (and so `mise run check`) enforces the 96% coverage floor over the whole suite, so a subset run through it fails the floor.
+Run a subset of tests with `mise run test:partial -- tests/test_x.py`. `mise run test` (and so `mise run check:full`) enforces the 96% coverage floor over the whole suite, so a subset run through it fails the floor.
 
 ## What CI runs for a change
 
@@ -104,6 +104,18 @@ Changes with a known, narrow effect run only the tests that cover them, without 
 - The remaining scripts under `scripts/` and the files under `examples/github/` run the test files named for them in the `RULES` table of the selection script.
 - A changed test file under `tests/` runs that file. A removed test file runs everything.
 
-Everything else runs the whole `mise run check`, which is the only run that enforces the 96% coverage floor. That includes `src/`, `pyproject.toml`, `uv.lock`, `mise.toml`, `.pre-commit-config.yaml`, the release-please files, `tests/conftest.py`, test fixtures, the selection script itself and any path that the rules do not mention. Release pull requests from release-please change `pyproject.toml` and `uv.lock`, so they run the whole suite. The job also runs everything for every push to `main`, because a pull request may have passed with a partial run and the merge is the backstop that enforces the coverage floor. It runs everything for a manual `workflow_dispatch`, for a push whose previous commit is missing or all zeros, and whenever the diff cannot be computed. When a change touches several areas, the job runs the union of their checks, and one unmapped path is enough to select the whole suite.
+Everything else runs the whole `mise run check:full`, which is the only run that enforces the 96% coverage floor. That includes `src/`, `pyproject.toml`, `uv.lock`, `mise.toml`, `.pre-commit-config.yaml`, the release-please files, `tests/conftest.py`, test fixtures, the selection script itself and any path that the rules do not mention. Release pull requests from release-please change `pyproject.toml` and `uv.lock`, so they run the whole suite. The job also runs everything for every push to `main`, because a pull request may have passed with a partial run and the merge is the backstop that enforces the coverage floor. It runs everything for a manual `workflow_dispatch`, for a push whose previous commit is missing or all zeros, and whenever the diff cannot be computed. When a change touches several areas, the job runs the union of their checks, and one unmapped path is enough to select the whole suite.
 
-`mise run check` on your machine is unchanged and always runs everything. To run a subset locally without tripping the coverage floor, use `mise run test:partial -- tests/test_x.py`. To add a path to the mapping, edit `RULES` in `scripts/select-checks.py` and add a case to `tests/test_select_checks.py`.
+To add a path to the mapping, edit `RULES` in `scripts/select-checks.py` and add a case to `tests/test_select_checks.py`.
+
+## Checking a change locally
+
+`mise run check` runs `mise run lint` and `mise run lint:ci` in full, and then only the tests that your change needs, through `mise run test:partial`. It does not enforce the coverage floor, because only the whole suite can meet it. The pull request's CI run, or `mise run check:full`, enforces it.
+
+The change is everything that differs from the merge base of your branch with `origin/main`: commits on the branch, staged and unstaged edits, and untracked files that git does not ignore. Run `git fetch` first if `origin/main` is out of date. To compare with another revision, run `python3 scripts/select-checks.py --local --base <revision>` and pass the test files it prints to `mise run test:partial`.
+
+The tests are chosen by the same rules that CI uses, described above, with one addition. A changed module under `src/plane_toolchain/` selects every test file that imports it or names its file path, and every test file that does so for a package module that imports the changed module, directly or through other modules. CI does not use this mapping and still runs the whole suite for source changes.
+
+The local check runs the whole suite, still without the coverage floor, when the change includes a path that no rule covers, `src/plane_toolchain/__init__.py`, a removed module, or a module that no test names, and when `origin/main` cannot be found. When nothing has changed, or only documentation has changed, it runs the linters and no tests.
+
+Run `mise run check:full` to lint everything and run the whole suite with the 96% coverage floor, exactly as CI does for a push to `main`.
