@@ -394,7 +394,7 @@ async def edit_page(d, page, markdown):
     if d.facade:
         await d.call(
             "page",
-            d.verb("patch", page_id=page, section="Findings", markdown=FINDINGS_MD),
+            d.verb("patch", page_id=page, section="Findings", body=FINDINGS_MD),
             write=True,
         )
         return

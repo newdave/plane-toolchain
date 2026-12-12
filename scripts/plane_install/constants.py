@@ -125,7 +125,7 @@ KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
     "b8251faeffebccbe48ae055891ff7f0ae81814a47af59c7bb51f6d04fa184fc6",
 }
 
-# verbs.md released in v0.24.0, before the comment list row shape (PTC-384), LF and CRLF.
+# verbs.md released in v0.24.0, before the Page body was named body in every page verb, LF and CRLF.
 KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
     "2b3dbc8c77fcb3945e8cbd89bf9d90f1f0300e93e211982b6fa50d05f5ea54c5",
     "1ade02c82388279ecbbc82deca53f7bc5a1957476cb594f5210a7ddc25efba86",
@@ -162,6 +162,10 @@ KNOWN_SELFHOSTED_SKILL_SHA256 = {
 }
 
 KNOWN_SKILL_SHA256 = {
+    # Skill released in v0.24.0, before the help action (PTC-388), LF.
+    "821659343fbdf67ffc502aeb85cd524e77b819024e05faed18cb4a185dc227fc",
+    # Same skill, CRLF.
+    "08919a67a26cd8d79e08edde760e52181208f6b830950d93c06b1bc3745c2986",
     # Skill released in v0.22.0 and v0.23.0 (before delete verbs, PTC-370), LF.
     "6152397055a04d05a77925e323bee33d7f23290600eda58955afca01046d6bd1",
     # Same skill, CRLF.

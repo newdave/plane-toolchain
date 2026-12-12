@@ -20,7 +20,7 @@ from plane_toolchain.connection import ToolError, decode
 from plane_toolchain.facade import INSTRUCTIONS, create_server, main
 from plane_toolchain.cli_commands import UsageError
 from plane_toolchain.persistent import DISABLED, PersistentSession
-from plane_toolchain.verbs import FacadeCore, VerbSession, check_contract
+from plane_toolchain.verbs import FacadeCore, VerbSession, check_contract, validate_arguments
 from support_facade_host import BODY, ITEM, LINK, MARKDOWN, OTHER, PAGE, PROJECT, STARTED, Host
 from support_facade_host import create_server as hosted_server
 
@@ -73,8 +73,8 @@ CASES = [
     ("page", "list", {}),
     ("page", "show", {"page_id": PAGE}),
     ("page", "create", {"name": "Example", "body": MARKDOWN}),
-    ("page", "patch", {"page_id": PAGE, "section": "Scope", "markdown": "- Updated"}),
-    ("page", "patch", {"page_id": PAGE, "append_section": "Notes", "markdown": "Added"}),
+    ("page", "patch", {"page_id": PAGE, "section": "Scope", "body": "- Updated"}),
+    ("page", "patch", {"page_id": PAGE, "append_section": "Notes", "body": "Added"}),
     ("page", "link", {"page_id": PAGE, "task": ITEM}),
     ("page", "attached", {"task": ITEM}),
     ("page", "unlink", {"page_id": PAGE, "task": ITEM, "destructive": True}),
@@ -133,7 +133,7 @@ BAD = [
     ("page", "archive", {"page_id": PAGE, "destructive": "true"}),
     ("task", "create", {"name": "X", "priority": "high", "markdown": MARKDOWN, "external_id": "g"}),
     ("task", "update", {"ref": ITEM, "external_source": "github"}),
-    ("task", "finish", {"ref": ITEM, "done": "false"}),
+    ("task", "finish", {"ref": ITEM, "done": "maybe"}),
     ("task", "block", {"ref": ITEM, "question": "?", "options": ["A", "B"], "keep_active": 1}),
     ("task", "pause", {"ref": ITEM, "done": False, "remaining": "x", "next_step": "y"}),
     ("task", "list", {"complete": "false"}),
@@ -691,7 +691,7 @@ def test_failed_page_patch_returns_the_pending_markdown_through_the_core(tmp_pat
         async with core:
             with pytest.raises(PendingWriteError) as caught:
                 await core.execute(
-                    "page", "patch", dict(page_id=PAGE, section="Scope", markdown="- Keep me")
+                    "page", "patch", dict(page_id=PAGE, section="Scope", body="- Keep me")
                 )
         assert not isinstance(caught.value, ToolError)
         assert "- Keep me" in str(caught.value) and "untrusted" not in str(caught.value)
@@ -1133,8 +1133,8 @@ def test_one_configuration_reading_decides_validation_and_connection(tmp_path):
         core.environment = environment
         core.sessions.environment = environment
         async with core:
-            with pytest.raises(ToolError, match="Invalid JSON type for done"):
-                await core.execute("task", "finish", {"ref": ITEM, "done": "false"})
+            with pytest.raises(ToolError, match="done must be true or false"):
+                await core.execute("task", "finish", {"ref": ITEM, "done": "maybe"})
         assert len(readings) == 1 and not host.calls
 
     asyncio.run(go())
@@ -1661,3 +1661,59 @@ def test_page_unlink_still_attached_after_the_detach_fails_verification(tmp_path
         tmp_path, "unlink", {"page_id": PAGE, "task": ITEM, "destructive": True}, setup=setup
     )
     assert "not confirmed by readback" in str(error)
+
+
+def test_fields_as_a_list_and_as_a_string_make_the_same_hosted_request(tmp_path):
+    async def go():
+        sent = []
+        for fields in ("name,priority", ["name", "priority"], ["name,priority"]):
+            core, host, _ = unit_core(tmp_path)
+            async with core:
+                await core.execute("task", "list", {"fields": fields})
+                await core.execute("module", "tasks", {"module_id": PROJECT, "fields": fields})
+            sent.append(host.calls)
+        assert sent[0] and sent[0] == sent[1] == sent[2]
+
+    asyncio.run(go())
+
+
+@pytest.mark.parametrize("fields", [[1], ["name", None], [["name"]], {"name": 1}, 3, True])
+def test_fields_with_a_non_string_is_still_refused(tmp_path, fields):
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        async with core:
+            with pytest.raises(ToolError):
+                await core.execute("task", "list", {"fields": fields})
+        assert not host.calls
+
+    asyncio.run(go())
+
+
+@pytest.mark.parametrize("done", ["true", "TRUE", "False", True, False])
+def test_finish_accepts_done_as_a_boolean_or_a_boolean_string(done):
+    arguments = {"ref": ITEM, "done": done}
+    validate_arguments("task", "finish", arguments)
+    assert arguments["done"] is (str(done).lower() == "true")
+
+
+@pytest.mark.parametrize("done", ["yes", "", " true", "1", 1, None, []])
+def test_finish_refuses_any_other_done(done):
+    with pytest.raises(UsageError, match="done must be true or false"):
+        validate_arguments("task", "finish", {"ref": ITEM, "done": done})
+
+
+def test_raw_accepts_fields_as_a_list(tmp_path):
+    async def go():
+        sent = []
+        for fields in ("name,priority", ["name", "priority"]):
+            core, host, _ = unit_core(tmp_path)
+            async with core:
+                await core.execute(
+                    "raw",
+                    "list_workitems",
+                    {"tool": "cycle", "arguments": {"fields": fields}},
+                )
+            sent.append(host.calls)
+        assert sent[0] and sent[0] == sent[1]
+
+    asyncio.run(go())

@@ -24,6 +24,8 @@ SUPPORTED_TAGS = frozenset(
         "pre",
         "strong",
         "b",
+        "em",
+        "i",
         "a",
         "table",
         "thead",
@@ -108,7 +110,12 @@ def to_html(markdown: str) -> str:
     """Render the shared subset, escaping raw HTML and refusing unsupported constructs."""
     from markdown_it import MarkdownIt
 
-    html = MarkdownIt("commonmark", {"html": False}).enable("table").render(markdown)
+    # Linkify turns an address with a scheme, such as https://, into a link. Fuzzy matching
+    # stays off: it would link file names such as README.md and plane.sh as hosts, and an
+    # SSH remote such as git@github.com as an email address.
+    parser = MarkdownIt("commonmark", {"html": False, "linkify": True})
+    parser.linkify.set({"fuzzy_link": False, "fuzzy_email": False})
+    html = parser.enable(["table", "linkify"]).render(markdown)
     soup = BeautifulSoup(html, "html.parser")
     unsupported = sorted({tag.name for tag in soup.find_all(True)} - SUPPORTED_TAGS)
     if unsupported:
@@ -328,16 +335,17 @@ def structure(html: str) -> tuple:
                 raw = bool(node.find_parent(["pre", "code"]))
                 result.append([marks, raw, str(node)])
             elif isinstance(node, Tag):
-                if node.name in MARKS or node.name == "a":
-                    inner = mark_set(marks, node)
-                    if node.name == "a":
-                        link = nodes(node, inner)
-                        result.append(("a", (("href", str(node.get("href") or "")),), link))
-                    else:
-                        result.extend(nodes_raw(node, inner))
-                    continue
-                result.append(element(node))
+                if node.name == "a":
+                    result.append(link(node, marks))
+                elif node.name in MARKS:
+                    result.extend(nodes_raw(node, mark_set(marks, node)))
+                else:
+                    result.append(element(node))
         return merge(result)
+
+    def link(node, marks):
+        # Only the target counts: the editor adds target, rel and class to every link.
+        return ("a", (("href", str(node.get("href") or "")),), nodes(node, mark_set(marks, node)))
 
     def nodes_raw(parent, marks):
         # Inline children are kept unmerged so runs merge across the removed wrapper.
@@ -346,7 +354,9 @@ def structure(html: str) -> tuple:
             if isinstance(node, NavigableString):
                 result.append([marks, bool(node.find_parent(["pre", "code"])), str(node)])
             elif isinstance(node, Tag):
-                if node.name in MARKS:
+                if node.name == "a":
+                    result.append(link(node, marks))
+                elif node.name in MARKS:
                     result.extend(nodes_raw(node, mark_set(marks, node)))
                 else:
                     result.append(element(node))

@@ -412,7 +412,7 @@ class WriteSession:
         return {key: result[key] for key in ("id", "created_at") if result.get(key) is not None}
 
     async def page_patch(
-        self, project: str, page_id: str, markdown: str, *, section=None, append_section=None
+        self, project: str, page_id: str, body: str, *, section=None, append_section=None
     ) -> str:
         if not is_uuid(page_id):
             raise UsageError("Page must be a UUID")
@@ -421,9 +421,9 @@ class WriteSession:
         title = section if section is not None else append_section
         if not isinstance(title, str) or not title.strip():
             raise UsageError("Section heading must not be empty")
-        if not markdown.strip():
+        if not body.strip():
             raise UsageError("Markdown section body must not be empty")
-        replacement = markdown_html(markdown)
+        replacement = markdown_html(body)
         ids = {"project_id": project, "page_id": canonical(page_id)}
         old = await self.call("page", {"action": "retrieve", **ids})
         if not isinstance(old, dict):
@@ -467,7 +467,7 @@ class WriteSession:
                 if isinstance(error, PageWriteError)
                 else "Page update failed, remote outcome must be checked"
             )
-            raise PendingWriteError(reason, markdown) from None
+            raise PendingWriteError(reason, body) from None
         stored = result.get("description_html") if isinstance(result, dict) else None
         if (
             not isinstance(stored, str)

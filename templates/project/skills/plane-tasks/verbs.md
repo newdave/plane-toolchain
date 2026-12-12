@@ -1,5 +1,5 @@
 # Verbs
-`tools/list` names each action's arguments. In the shell, `bash .plane/plane.sh cli <group> <action> --help` lists the options. This file says what each tool covers and the rules that the argument lists leave out.
+`tools/list` names each tool's actions, and each tool's `help` action gives their arguments: call it with `arguments` set to `{"action": "<name>"}` for one action. In the shell, `bash .plane/plane.sh cli <group> <action> --help` lists the options. This file says what each tool covers and the rules that the argument lists leave out.
 
 ## Tools
 - `task`: show, list, count, search, projects, states, labels, members, me, create, update, repair, archive, delete, start, pause, block, unblock, finish (archive and delete need `destructive` true, only when the owner asks; archive suits a completed or cancelled task and is the less destructive choice; start, unblock and finish take an optional Markdown `comment`), and the owner-gated state_create, state_update, state_delete, label_create, label_update and label_delete.
@@ -13,7 +13,8 @@
 ## Reads
 - Refs take a UUID or an identifier such as `ABC-12`. An optional `project` UUID selects another project; otherwise the configured project is used.
 - `task show` takes one `ref` or a list of up to 10 refs, so read several tasks in one call instead of one call each. A list returns `{"tasks": [...]}` with one entry per ref in order: the task fields plus `ref`, or `{"ref", "error"}` for a ref that is malformed or not found, which does not fail the others. `fields` and `section` apply to every task.
-- Pass sparse `fields`. `task show` and `task list` return the Markdown body in `description` when `fields` names `description`, and `task show` with `section` returns one heading and its contents.
+- Pass sparse `fields`, either as a comma-separated string such as `name,priority` or as a list of strings. `task finish` takes `done` as `true` or `false`, a JSON boolean or the string. `task show` and `task list` return the Markdown body in `description` when `fields` names `description`, and `task show` with `section` returns one heading and its contents.
+- A Page's Markdown is `body` in every page verb: `page create` and `page patch` take `body`, and `page show` returns it.
 - Use `task count` with PQL, such as `stateGroup IN openStates()`, instead of listing and filtering locally. Lists keep pagination unless `complete` is true.
 - `task search` finds tasks in the project by name. It returns only the first few matches and has no cursor.
 - `task projects`, `task states`, `task labels` and `task members` list the names that other verbs accept, and `task me` returns your own member id and display name.
