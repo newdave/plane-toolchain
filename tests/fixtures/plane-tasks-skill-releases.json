@@ -103,6 +103,15 @@
         "v0.18.0",
         "v0.19.0"
       ]
+    },
+    {
+      "fixture": "plane-tasks-SKILL.md.v15",
+      "sha256": "0efb76b804c5914057bbb06f1ad2ed1d6425cd230c26f851f676e92d63ddbbca",
+      "tags": [
+        "v0.20.0",
+        "v0.21.0",
+        "v0.21.1"
+      ]
     }
   ]
 }

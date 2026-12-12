@@ -52,8 +52,32 @@ SELFHOSTED_SKILL_PATHS = (
     ".agents/skills/plane-tasks-selfhosted/SKILL.md",
 )
 
+# The section files that sit beside the plane-tasks SKILL.md. Each one is installed, recorded
+# and refreshed on its own, under the receipt kind "skill/<name>"; SKILL.md keeps the kind "skill".
+SKILL_SECTIONS = {
+    name: (TEMPLATES / "skills/plane-tasks" / name).read_text(encoding="utf-8")
+    for name in (
+        "verbs.md",
+        "lifecycle.md",
+        "layout.md",
+        "intake.md",
+        "planning.md",
+        "without-facade.md",
+    )
+}
+
 # One copy per client: Claude Code reads .claude/skills, Codex and other agents .agents/skills.
-SKILL_PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-tasks/SKILL.md")
+# Each client gets SKILL.md and every section file.
+SKILL_PATHS = tuple(
+    f"{client}/skills/plane-tasks/{name}"
+    for client in (".claude", ".agents")
+    for name in ("SKILL.md", *SKILL_SECTIONS)
+)
+
+# Earlier released versions of each section file, as SHA-256 digests of the LF and CRLF forms,
+# so update replaces an unchanged earlier copy. TO ADD A VERSION: when a released section file
+# changes, add the outgoing file's two digests under its name.
+KNOWN_SKILL_SECTION_SHA256 = {name: set() for name in SKILL_SECTIONS}
 
 # Earlier plane-tasks-selfhosted skill versions, recognised like the list below, with the fixtures
 # tests/fixtures/plane-tasks-selfhosted-SKILL.md.v<N> and the manifest
@@ -76,6 +100,10 @@ KNOWN_SELFHOSTED_SKILL_SHA256 = {
 }
 
 KNOWN_SKILL_SHA256 = {
+    # Single-file skill released in v0.20.0 to v0.21.1, before the section files (PTC-356), LF.
+    "0efb76b804c5914057bbb06f1ad2ed1d6425cd230c26f851f676e92d63ddbbca",
+    # Single-file skill released in v0.20.0 to v0.21.1, CRLF.
+    "2e193d6b40edc063d2567e73e73d1872c20675b4a62ce5f260e7771d7b444a42",
     # Skill released in v0.16.0 to v0.19.0 (Intake through `raw`, PTC-310), LF.
     "20de655825cb88663f859875d73dd4948e28c63847c615c20e55b6c6a126a4d7",
     # Same skill, CRLF.

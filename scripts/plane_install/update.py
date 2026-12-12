@@ -14,6 +14,7 @@ from .constants import (
     HOSTED_MCP_ENTRY,
     KNOWN_SHIM_SHA256,
     KNOWN_SELFHOSTED_SKILL_SHA256,
+    KNOWN_SKILL_SECTION_SHA256,
     KNOWN_SKILL_SHA256,
     LEGACY_BLOCK,
     LEGACY_CODEX_BLOCK,
@@ -25,6 +26,7 @@ from .constants import (
     SHIM,
     SKILL,
     SKILL_PATHS,
+    SKILL_SECTIONS,
 )
 from .kinds import Changed, SHIM_DIGESTS, dump, eol, load, sha256_text, shim_digest, variants
 from .localenv import local_path, with_relative_toolchain
@@ -36,6 +38,7 @@ from .receipt import (
     installation_kinds,
     linked,
     read,
+    skill_kind,
     skill_paths,
     write,
 )
@@ -44,6 +47,7 @@ from .receipt import (
 KNOWN_SKILLS = {
     "skill": KNOWN_SKILL_SHA256,
     "skill-selfhosted": KNOWN_SELFHOSTED_SKILL_SHA256,
+    **{f"skill/{name}": digests for name, digests in KNOWN_SKILL_SECTION_SHA256.items()},
 }
 
 
@@ -139,6 +143,12 @@ def refreshed(kind, text, created, kinds):
             return text
         if sha256_text(text) in KNOWN_SKILL_SHA256:
             result = SKILL.replace("\n", eol(text))
+    elif kind.startswith("skill/") and kind.removeprefix("skill/") in SKILL_SECTIONS:
+        content = SKILL_SECTIONS[kind.removeprefix("skill/")]
+        if text in (content, content.replace("\n", "\r\n")):
+            return text
+        if sha256_text(text) in KNOWN_SKILL_SECTION_SHA256[kind.removeprefix("skill/")]:
+            result = content.replace("\n", eol(text))
     elif kind == "skill-selfhosted":
         if text in (SELFHOSTED_SKILL, SELFHOSTED_SKILL.replace("\n", "\r\n")):
             return text
@@ -234,7 +244,7 @@ def additions(target, receipt, kinds):
     kind, skills = platform_skill(receipt)
     paths = []
     if receipt.get("skills") != "uninstalled":
-        paths = [(rel, kind) for rel in skill_paths(target, skills)]
+        paths = [(rel, skill_kind(rel, kind)) for rel in skill_paths(target, skills)]
     if kind == "skill":
         paths += [(".grok/config.toml", "grok-toml"), (".agents/mcp_config.json", "mcp-json")]
     return [(rel, kind) for rel, kind in paths if rel not in receipt["entries"] and kind in kinds]

@@ -13,7 +13,7 @@ apply, revert, update = installer["apply"], installer["revert"], installer["upda
 BLOCK = installer["BLOCK"]
 RECEIPT = ".plane/install.json"
 SKILL_PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-tasks/SKILL.md")
-SKILL_FIXTURES = [ROOT / f"tests/fixtures/plane-tasks-SKILL.md.v{n}" for n in range(14)]
+SKILL_FIXTURES = [ROOT / f"tests/fixtures/plane-tasks-SKILL.md.v{n}" for n in range(16)]
 EARLIER_BLOCKS = ("LEGACY_BLOCK", "PRE_CONFIG_BLOCK", "HOSTED_BLOCK")
 SERVER = {"command": "bash", "args": [".plane/plane.sh", "mcp"]}
 USER = {
@@ -91,6 +91,83 @@ def test_update_replaces_each_earlier_skill_and_revert_restores_the_original(
     revert(project)
     drop_kept(project)
     assert snapshot(project) == original
+
+
+def test_update_adds_the_section_files_to_a_single_file_skill_install(tmp_path, capsys):
+    project, original = project_with(tmp_path)
+    apply(project)
+    receipt = json.loads((project / RECEIPT).read_text())
+    sections = [rel for rel in installer["SKILL_PATHS"] if not rel.endswith("/SKILL.md")]
+    for rel in sections:
+        del receipt["entries"][rel]
+        (project / rel).unlink()
+    (project / RECEIPT).write_text(json.dumps(receipt, indent=2) + "\n")
+    released = ROOT / "tests/fixtures/plane-tasks-SKILL.md.v15"
+    for rel in SKILL_PATHS:
+        (project / rel).write_text(released.read_text())
+    capsys.readouterr()
+    update(project)
+    out = capsys.readouterr().out
+    for rel in sections:
+        assert f"Added {rel}" in out
+        name = Path(rel).name
+        assert (project / rel).read_text() == installer["SKILL_SECTIONS"][name]
+    receipt = json.loads((project / RECEIPT).read_text())
+    assert {rel: receipt["entries"][rel]["kind"] for rel in sections} == {
+        rel: f"skill/{Path(rel).name}" for rel in sections
+    }
+    for rel in SKILL_PATHS:
+        assert (project / rel).read_text() == installer["SKILL"]
+    revert(project)
+    drop_kept(project)
+    assert snapshot(project) == original
+
+
+def test_skills_update_adds_the_section_files_to_a_single_file_skill_install(tmp_path, capsys):
+    project, original = project_with(tmp_path)
+    apply(project)
+    receipt = json.loads((project / RECEIPT).read_text())
+    sections = [rel for rel in installer["SKILL_PATHS"] if not rel.endswith("/SKILL.md")]
+    for rel in sections:
+        del receipt["entries"][rel]
+        (project / rel).unlink()
+    (project / RECEIPT).write_text(json.dumps(receipt, indent=2) + "\n")
+    released = ROOT / "tests/fixtures/plane-tasks-SKILL.md.v15"
+    for rel in SKILL_PATHS:
+        (project / rel).write_text(released.read_text())
+    mine = project / sections[0]
+    mine.write_text("mine\n")
+    capsys.readouterr()
+    installer["skills"](project, "update")
+    out = capsys.readouterr().out
+    assert f"{sections[0]}: exists but is not recorded; left unchanged." in out
+    assert mine.read_text() == "mine\n"
+    receipt = json.loads((project / RECEIPT).read_text())
+    for rel in sections[1:]:
+        assert f"Added {rel}" in out
+        assert (project / rel).read_text() == installer["SKILL_SECTIONS"][Path(rel).name]
+        assert receipt["entries"][rel] == {"kind": f"skill/{Path(rel).name}", "created": True}
+    assert sections[0] not in receipt["entries"]
+    for rel in SKILL_PATHS:
+        assert (project / rel).read_text() == installer["SKILL"]
+    mine.unlink()
+    revert(project)
+    drop_kept(project)
+    assert snapshot(project) == original
+
+
+def test_skills_uninstall_and_install_cover_every_skill_file(tmp_path):
+    project, _ = project_with(tmp_path)
+    apply(project)
+    installer["skills"](project, "uninstall")
+    for rel in installer["SKILL_PATHS"]:
+        assert not (project / rel).exists(), rel
+    assert not (project / ".claude/skills/plane-tasks").exists()
+    installer["skills"](project, "install")
+    receipt = json.loads((project / RECEIPT).read_text())
+    for rel in installer["SKILL_PATHS"]:
+        assert (project / rel).is_file(), rel
+        assert rel in receipt["entries"], rel
 
 
 @pytest.mark.parametrize("name", EARLIER_BLOCKS)

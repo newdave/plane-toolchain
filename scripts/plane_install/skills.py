@@ -3,10 +3,8 @@
 import json
 
 from .constants import SELFHOSTED_SKILL_PATHS, SKILL_PATHS
-from .receipt import guard, read, skill_paths, write
+from .receipt import guard, is_skill_kind, read, skill_kind, skill_paths, write
 from .update import UPDATE_HINT, installed_receipt, new_directories, platform_skill, refreshed
-
-SKILL_KINDS = ("skill", "skill-selfhosted")
 
 
 def write_receipt(path, receipt):
@@ -33,7 +31,7 @@ def skills(target, action, force=False):
     receipt_path, receipt, kinds = installed_receipt(target)
     entries = receipt["entries"]
     kind, paths = platform_skill(receipt)
-    recorded = [rel for rel, entry in entries.items() if entry["kind"] in SKILL_KINDS]
+    recorded = [rel for rel, entry in entries.items() if is_skill_kind(entry["kind"])]
     changes, notes = {}, []
     if action == "install":
         receipt.pop("skills", None)
@@ -42,20 +40,20 @@ def skills(target, action, force=False):
             text = read(guard(target, rel))
             if rel in entries:
                 if text is None:  # removed by hand, or an interrupted install
-                    changes[rel] = kinds[kind][0](None)
+                    changes[rel] = kinds[skill_kind(rel, kind)][0](None)
             elif text is not None:
                 if not force:
                     notes.append(f"{rel}: exists but is not recorded; left unchanged.")
                     continue
                 notes.append(f"{rel}: existed but was not recorded; overwritten (--force).")
-                changes[rel] = kinds[kind][0](None)
+                changes[rel] = kinds[skill_kind(rel, kind)][0](None)
                 added.append(rel)
             else:
-                changes[rel] = kinds[kind][0](None)
+                changes[rel] = kinds[skill_kind(rel, kind)][0](None)
                 added.append(rel)
         receipt["directories"] = new_directories(target, receipt, added)
         for rel in added:
-            entries[rel] = {"kind": kind, "created": True}
+            entries[rel] = {"kind": skill_kind(rel, kind), "created": True}
         # The receipt goes first: a rerun restores any recorded copy it cannot find.
         write_receipt(receipt_path, receipt)
         for rel, text in changes.items():
@@ -102,9 +100,26 @@ def skills(target, action, force=False):
                 continue
             if new != text:
                 changes[rel] = new
+        # A skill file that this release adds, such as a section file beside an earlier
+        # single-file SKILL.md, is installed and recorded like skills install would.
+        added = []
+        for rel in skill_paths(target, paths) if recorded else []:
+            if rel in entries:
+                continue
+            if read(guard(target, rel)) is not None:
+                notes.append(f"{rel}: exists but is not recorded; left unchanged.")
+                continue
+            changes[rel] = kinds[skill_kind(rel, kind)][0](None)
+            added.append(rel)
+        if added:
+            receipt["directories"] = new_directories(target, receipt, added)
+            for rel in added:
+                entries[rel] = {"kind": skill_kind(rel, kind), "created": True}
+            # The receipt goes first, as in install, so skills install can restore a copy it lacks.
+            write_receipt(receipt_path, receipt)
         for rel, text in changes.items():
             write(target / rel, text)
-            print(f"Updated {rel}")
+            print(f"{'Added' if rel in added else 'Updated'} {rel}")
         if not recorded:
             print("No Plane skill is installed; run skills install to add it.")
         elif not changes:

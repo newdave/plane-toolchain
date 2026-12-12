@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 installer = load_installer()
 apply, revert, update = installer["apply"], installer["revert"], installer["update"]
 doctor, skills = installer["doctor"], installer["skills"]
-CLAUDE_SKILL, AGENTS_SKILL = installer["SKILL_PATHS"]
+CLAUDE_SKILL, AGENTS_SKILL = [p for p in installer["SKILL_PATHS"] if p.endswith("/SKILL.md")]
 SELFHOSTED_URL = "https://plane-mcp.example.test/http/mcp"
 OLD_SKILL = ROOT / "tests/fixtures/plane-tasks-SKILL.md.v7"
 

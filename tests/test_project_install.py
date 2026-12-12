@@ -696,6 +696,7 @@ SKILL_FIXTURES = [
     "tests/fixtures/plane-tasks-SKILL.md.v12",
     "tests/fixtures/plane-tasks-SKILL.md.v13",
     "tests/fixtures/plane-tasks-SKILL.md.v14",
+    "tests/fixtures/plane-tasks-SKILL.md.v15",
 ]
 SKILL_PATH = ".claude/skills/plane-tasks/SKILL.md"
 
@@ -1116,7 +1117,7 @@ def failing_replace(monkeypatch, nth):
 def failure_points(tmp_path_factory, monkeypatch):
     """Every write count at which apply fails; stops at the first that completes."""
     points = []
-    for nth in range(1, 40):
+    for nth in range(1, 60):
         probe = tmp_path_factory.mktemp("probe")
         seed_project(probe)
         with monkeypatch.context() as patch:

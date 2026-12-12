@@ -1,0 +1,36 @@
+# Verbs
+`tools/list` names each action's arguments. In the shell, `bash .plane/plane.sh cli <group> <action> --help` lists the options. This file says what each tool covers and the rules that the argument lists leave out.
+
+## Tools
+- `task`: show, list, count, search, projects, states, labels, members, me, create, update, repair, start, pause, block, unblock, finish, and the owner-gated state_create, state_update, label_create and label_update.
+- `page`: list, show, create, patch, link, attached.
+- `comment`: list, add.
+- `relation`: list, add, plan.
+- `module`: list, show, tasks, create, update, add, remove.
+- `intake`: list, show, add, and the owner-gated accept, decline, snooze and duplicate. Read `intake.md` first.
+- `raw`: one hosted action that has no verb.
+
+## Reads
+- Refs take a UUID or an identifier such as `ABC-12`. An optional `project` UUID selects another project; otherwise the configured project is used.
+- Pass sparse `fields`. `task show` and `task list` return the Markdown body in `description` when `fields` names `description`, and `task show` with `section` returns one heading and its contents.
+- Use `task count` with PQL, such as `stateGroup IN openStates()`, instead of listing and filtering locally. Lists keep pagination unless `complete` is true.
+- `task search` finds tasks in the project by name. It returns only the first few matches and has no cursor.
+- `task projects`, `task states`, `task labels` and `task members` list the names that other verbs accept, and `task me` returns your own member id and display name.
+- `page attached` lists the Pages attached to a task, and `module tasks` lists a module's tasks.
+
+## Writes
+- `task create` needs `name`, `priority` and `markdown` in the layout from `layout.md`. Priority is `urgent`, `high`, `medium` or `low`, never `none`.
+- `task update` changes `name`, `state` and `priority` together, or replaces one Markdown `section`. `state` is a state name or UUID; names resolve in the task's project.
+- Each of these is a separate `task update` call that changes nothing else: `add_label` or `remove_label` with an exact label name, `assign` or `unassign` with a display name, an email address or `me`, and `parent` or `clear_parent` set to true. Labels and assignees change one at a time and never replace the others. The `awaiting-decision` label belongs to `task block` and `task unblock`.
+- A `task update` section replacement and `page patch` read the body just before writing and refuse with a conflict when someone else changed it. Read the new body and redo your edit on top of it.
+- `task repair` removes the empty bullets and paragraphs that Plane's editor can add to a task description, and the whitespace between blocks that causes them. Run it when a read reports hidden empty list items. With `all` (project) or `every_project` (workspace) it lists every damaged task, and repairs them only when `apply` is true.
+- `module create` and `module update` check the stored module; `module add` and `module remove` change the module's task list. Archiving or deleting a module stays with `raw`.
+
+## The owner's switch
+`task state_create`, `task state_update`, `task label_create`, `task label_update` and the Intake triage verbs change configuration that the whole project shares, and the lifecycle verbs depend on the states and labels. They work only while the owner has set `PLANE_AGENT_CONFIG_WRITES=true` in the ignored `config/local.env`. Only the owner sets the switch. Use these verbs only when the owner asked for that change. When one is refused, report the refusal to the owner. When a result carries `warnings`, pass them on, because they name a lifecycle verb that the change affects.
+
+## raw
+- `raw` takes `tool`, `action` and `arguments`. For a hosted tool without actions, `action` is `read`. Pass sparse fields where the action supports them.
+- It refuses an action that a verb covers and names the verb to use, including state, label and Intake writes.
+- It refuses a call that would remove, hide, detach or replace stored data, or clear a field with `null`, unless `destructive` is true. Pass `destructive` only when the owner asked for that exact change. To add one label or assignee, use an additive action such as `manage_label` instead of sending the whole set.
+- Write Markdown in `*_html` arguments; results return those fields as Markdown, such as `description` and `comment`. `full` set to true returns the untrimmed hosted result.

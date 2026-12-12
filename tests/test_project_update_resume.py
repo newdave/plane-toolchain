@@ -25,7 +25,7 @@ def snapshot(path):
 
 
 def old_install(path):
-    """An install from before the Grok and Antigravity entries, with an earlier skill."""
+    """An install from before the Grok and Antigravity entries, with an earlier single-file skill."""
     path.mkdir()
     for rel, text in USER.items():
         (path / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -33,14 +33,16 @@ def old_install(path):
     original = snapshot(path)
     apply(path)
     receipt = json.loads((path / RECEIPT).read_text())
-    for rel in (".grok/config.toml", ".agents/mcp_config.json"):
+    sections = [rel for rel in SKILL_PATHS if not rel.endswith("/SKILL.md")]
+    for rel in (".grok/config.toml", ".agents/mcp_config.json", *sections):
         del receipt["entries"][rel]
         (path / rel).unlink()
     receipt["directories"] = [d for d in receipt["directories"] if d != ".grok"]
     (path / RECEIPT).write_text(json.dumps(receipt, indent=2) + "\n")
     (path / ".grok").rmdir()
     for rel in SKILL_PATHS:
-        (path / rel).write_text(OLD_SKILL)
+        if rel.endswith("/SKILL.md"):
+            (path / rel).write_text(OLD_SKILL)
     return original
 
 
@@ -91,7 +93,12 @@ def expected_after_update(tmp_path):
     return snapshot(path)
 
 
-@pytest.fixture(params=range(1, 10))
+# An update of the old install writes 32 times: the files, plus the receipt after each added
+# file (the six skill section files per client among them). Each crash point is tested.
+WRITES = 32
+
+
+@pytest.fixture(params=range(1, WRITES))
 def crashed(request, tmp_path, monkeypatch):
     """An old install whose update stopped after request.param writes."""
     total = writes_in_an_update(tmp_path)
@@ -107,7 +114,7 @@ def crashed(request, tmp_path, monkeypatch):
 
 
 def test_an_update_writes_enough_to_cover_every_crash_point(tmp_path):
-    assert writes_in_an_update(tmp_path) <= 10
+    assert writes_in_an_update(tmp_path) <= WRITES
 
 
 def test_running_update_again_finishes_an_interrupted_update(crashed, tmp_path, capsys):
