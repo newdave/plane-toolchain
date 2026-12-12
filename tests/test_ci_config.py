@@ -23,10 +23,10 @@ def test_ci_runs_mise_check_and_only_cancels_pull_requests():
     # release.yml matches the check run by this exact job name.
     assert list(ci["jobs"]) == ["check", "release"]
     steps = [s.get("run", "") for s in ci["jobs"]["check"]["steps"]]
-    assert "mise run check" in steps
+    assert "mise run check:full" in steps
     # check imports the locked environment that setup installs.
     assert "mise run setup" in steps
-    assert steps.index("mise run setup") < steps.index("mise run check")
+    assert steps.index("mise run setup") < steps.index("mise run check:full")
     assert not any(
         c.startswith(("uv run", "pytest", "ruff")) for s in steps for c in s.splitlines()
     )

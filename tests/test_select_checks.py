@@ -225,13 +225,16 @@ def test_ci_workflow_selects_checks_and_always_reports():
     # The job itself is never conditional: the required `check` must always conclude.
     assert "if" not in ci["jobs"]["check"]
     by_name = {s["name"]: s for s in steps if "name" in s}
-    assert by_name["Check everything"]["run"] == "mise run check"
+    assert by_name["Check everything"]["run"] == "mise run check:full"
     assert by_name["Check everything"]["if"] == "steps.select.outputs.pytest == 'full'"
     partial = by_name["Run the selected tests"]
     assert "test:partial" in partial["run"]
     assert "${{" not in partial["run"]
     mise = (ROOT / "mise.toml").read_text()
     assert "--no-cov" in mise.split('[tasks."test:partial"]')[1].split("[tasks.")[0]
+    # The full run, and so the coverage floor, stays in `check:full`.
+    full = mise.split('[tasks."check:full"]')[1].split("[tasks.")[0]
+    assert 'depends = ["lint", "lint:ci", "test"]' in full
 
 
 def test_changelog_selects_the_version_test_without_broadening_docs_runs():
@@ -292,3 +295,169 @@ def test_ci_fails_on_selector_failure_and_validates_outputs():
     assert "--validate" in validate["run"]
     assert "if" not in validate
     assert validate["env"]["SELECT_PYTEST"] == "${{ steps.select.outputs.pytest }}"
+
+
+def test_local_check_runs_linters_and_the_locally_selected_tests():
+    mise = (ROOT / "mise.toml").read_text()
+    check = mise.split("[tasks.check]")[1].split("[tasks.")[0]
+    assert 'depends = ["lint", "lint:ci"]' in check
+    assert "scripts/select-checks.py --local" in check
+    assert '"test"' not in check
+    assert "mise run test:partial --" in check
+
+
+def git_repo(path):
+    def run(*args):
+        return subprocess.run(  # noqa: S603 - fixed local fixture
+            ["git", *args],  # noqa: S607
+            cwd=path,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+
+    run("init", "-q", "-b", "main")
+    run("config", "user.email", "t@example.com")
+    run("config", "user.name", "t")
+    run("config", "commit.gpgsign", "false")
+    return run
+
+
+def test_local_paths_cover_commits_staged_unstaged_and_untracked(tmp_path, monkeypatch):
+    run = git_repo(tmp_path)
+    for name in ("committed", "staged", "unstaged"):
+        (tmp_path / name).write_text("a")
+    run("add", ".")
+    run("commit", "-qm", "base")
+    run("switch", "-qc", "work")
+    (tmp_path / "committed").write_text("b")
+    run("commit", "-qam", "work")
+    (tmp_path / "staged").write_text("b")
+    run("add", "staged")
+    (tmp_path / "unstaged").write_text("b")
+    (tmp_path / "untracked").write_text("b")
+    monkeypatch.setattr(sel, "ROOT", tmp_path)
+    assert sel.local_changed_paths("main") == ["committed", "staged", "unstaged", "untracked"]
+    # An unknown base cannot be compared, so the caller runs everything.
+    assert sel.local_changed_paths("origin/main") is None
+
+
+def test_local_mode_without_a_base_runs_everything(tmp_path, capsys, monkeypatch):
+    git_repo(tmp_path)
+    monkeypatch.setattr(sel, "ROOT", tmp_path)
+    out = run_main(capsys, "--local")
+    assert (out["lint_ci"], out["pytest"], out["tests"]) == ("true", "full", "")
+
+
+def test_local_mode_with_no_changes_runs_no_tests(tmp_path, capsys, monkeypatch):
+    run = git_repo(tmp_path)
+    (tmp_path / "a").write_text("a")
+    run("add", "a")
+    run("commit", "-qm", "base")
+    monkeypatch.setattr(sel, "ROOT", tmp_path)
+    out = run_main(capsys, "--local", "--base", "main")
+    assert (out["pytest"], out["tests"]) == ("none", "")
+
+
+def package(tmp_path, modules, tests):
+    src = tmp_path / "src/plane_toolchain"
+    src.mkdir(parents=True)
+    (src / "__init__.py").write_text("")
+    for name, body in modules.items():
+        (src / f"{name}.py").write_text(body)
+    (tmp_path / "tests").mkdir()
+    for name, body in tests.items():
+        (tmp_path / f"tests/{name}").write_text(body)
+
+
+def test_local_source_change_runs_tests_for_the_module_and_its_importers(tmp_path, monkeypatch):
+    package(
+        tmp_path,
+        {
+            "base": "",
+            "middle": "from plane_toolchain.base import x\n",
+            "top": "def f():\n    from plane_toolchain import middle\n",
+            "other": "",
+        },
+        {
+            "test_base.py": "from plane_toolchain.base import x\n",
+            "test_top.py": "from plane_toolchain import top, other\n",
+            "test_path.py": 'ROOT / "src/plane_toolchain/base.py"\n',
+            "test_other.py": "import plane_toolchain.other\n",
+        },
+    )
+    monkeypatch.setattr(sel, "ROOT", tmp_path)
+    lint_ci, mode, tests, _ = sel.select_local(["src/plane_toolchain/base.py", "README.md"])
+    assert (lint_ci, mode) == (False, "partial")
+    assert tests == ["tests/test_base.py", "tests/test_path.py", "tests/test_top.py"]
+    # CI keeps running everything for the same change.
+    assert sel.select(["src/plane_toolchain/base.py"])[1] == "full"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "src/plane_toolchain/__init__.py",
+        "src/plane_toolchain/gone.py",
+        "src/plane_toolchain/untested.py",
+        "pyproject.toml",
+    ],
+)
+def test_local_source_change_without_a_known_test_runs_everything(tmp_path, monkeypatch, path):
+    package(tmp_path, {"untested": ""}, {"test_x.py": ""})
+    monkeypatch.setattr(sel, "ROOT", tmp_path)
+    assert sel.select_local([path])[1] == "full"
+
+
+def test_local_mode_keeps_the_ci_rules_for_other_paths():
+    assert sel.select_local(["tests/test_version.py"])[1:3] == (
+        "partial",
+        ["tests/test_version.py"],
+    )
+    assert sel.select_local(["README.md"])[1] == "none"
+
+
+def test_local_source_change_follows_test_helpers_and_multiline_imports(tmp_path, monkeypatch):
+    package(
+        tmp_path,
+        {"cli": "", "write": ""},
+        {
+            "test_cli.py": "from plane_toolchain.cli import main\n",
+            "test_commands.py": "from test_cli import run\n",
+            "test_write.py": "from plane_toolchain import (\n    other,\n    write,\n)\n",
+        },
+    )
+    monkeypatch.setattr(sel, "ROOT", tmp_path)
+    assert sel.select_local(["src/plane_toolchain/cli.py"])[2] == [
+        "tests/test_cli.py",
+        "tests/test_commands.py",
+    ]
+    assert sel.select_local(["src/plane_toolchain/write.py"])[2] == ["tests/test_write.py"]
+
+
+def test_local_source_change_selects_the_tests_of_files_that_run_it(tmp_path, monkeypatch):
+    package(
+        tmp_path,
+        {"facade": "", "settings": ""},
+        {"test_facade.py": "import plane_toolchain.facade"},
+    )
+    (tmp_path / "templates/project").mkdir(parents=True)
+    (tmp_path / "templates/project/plane.sh").write_text("run_toolchain facade\n")
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts/unmapped.py").write_text("from plane_toolchain.settings import x\n")
+    for name in ("test_project_a.py", "test_session.py", "test_release_archives.py"):
+        (tmp_path / f"tests/{name}").write_text("")
+    monkeypatch.setattr(sel, "ROOT", tmp_path)
+    # The launcher starts the facade without naming the module in full.
+    tests = sel.select_local(["src/plane_toolchain/facade.py"])[2]
+    assert {"tests/test_facade.py", "tests/test_project_a.py", "tests/test_session.py"} <= set(
+        tests
+    )
+    # A file that no rule covers runs everything when it reaches the changed module.
+    assert sel.select_local(["src/plane_toolchain/settings.py"])[1] == "full"
+
+
+def test_local_mapping_reaches_modules_through_the_real_launcher_and_helpers():
+    reach = sel.outside_reach()
+    assert {"facade", "cli", "session", "config"} <= reach["templates/project/plane.sh"]
+    assert "cli" in sel.test_reach()["tests/test_module_commands.py"]
