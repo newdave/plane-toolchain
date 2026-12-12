@@ -9,3 +9,4 @@
 - To act on a task you read earlier, pass its `updated_at` as `if_unchanged_since`; the lifecycle verb then refuses before any write if someone changed the task.
 - A lifecycle result shows the stored fields it confirmed, such as `state`, `start_date`, `target_date` and `awaiting_decision`, with `outcome` set to `unchanged` when nothing needed writing. Do not read the task again after a lifecycle verb.
 - Reconcile status at start, pause, handoff and finish, including before the session ends.
+- `comment show` takes `ref` and `comment_id` and returns one comment as `id`, Markdown `comment`, `created_at` and `author`. `comment update` takes `ref`, `comment_id` and a Markdown `body`, refuses HTML, and returns `id` and `updated_at` after checking the stored body. When either says the comment was not found on this task, it may belong to another task; that answer does not prove it exists nowhere.

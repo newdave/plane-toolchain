@@ -53,6 +53,13 @@ def list_result(hosted: Any, rows: list) -> Any:
     return result
 
 
+def sparse(stored: Any, identity: str, fields: tuple[str, ...]) -> dict:
+    """Keep the id and each wanted field that holds a value; refuse a response for another object."""
+    if not isinstance(stored, dict) or canonical(str(stored.get("id"))) != canonical(identity):
+        raise UsageError("The hosted response did not return the requested object")
+    return {"id": stored["id"]} | {name: stored[name] for name in fields if stored.get(name)}
+
+
 class ReadSession:
     """One hosted session and its project-scoped name cache."""
 
@@ -216,10 +223,10 @@ class ReadSession:
             arguments["cursor"] = cursor
         result = await self._list("workitem_comment", arguments, complete)
         rows = result.get("results", []) if isinstance(result, dict) else result
-        converted = [await self._comment(project, row) for row in rows]
+        converted = [await self.comment_row(project, row) for row in rows]
         return list_result(result, converted)
 
-    async def _comment(self, project: str, row: dict) -> dict:
+    async def comment_row(self, project: str, row: dict) -> dict:
         """Keep a comment's id, Markdown body, creation time and the author's display name."""
         lean = {
             "id": row.get("id"),
@@ -299,6 +306,32 @@ class ReadSession:
     async def labels(self, project: str) -> list[dict]:
         rows = await self.resolver.rows(project, "labels", fresh=True)
         return [{key: row[key] for key in ("id", "name") if key in row} for row in rows]
+
+    async def state_show(self, project: str, state: str) -> dict:
+        """Return one state, found by name or UUID, as its id plus the fields that hold a value."""
+        identity = await self.resolver.state_id(project, state, fresh=False)
+        stored = await self.call(
+            "state", {"action": "retrieve", "project_id": project, "state_id": identity}
+        )
+        return sparse(stored, identity, ("name", "color", "group", "description"))
+
+    async def label_show(self, project: str, label: str) -> dict:
+        """Return one label, found by exact name or UUID, as its id plus the fields that hold a value."""
+        if is_uuid(label):
+            found = await self.resolver.find(
+                project, "labels", lambda row: canonical(row["id"]) == canonical(label)
+            )
+        else:
+            found = await self.resolver.find(project, "labels", lambda row: row["name"] == label)
+        if len(found) > 1:
+            raise UsageError(f"Label {label} is ambiguous; give the label UUID")
+        if not found:
+            names = ", ".join(row["name"] for row in await self.resolver.rows(project, "labels"))
+            raise UsageError(f"Unknown label {label}; labels of this project: {names or '(none)'}")
+        stored = await self.call(
+            "label", {"action": "retrieve", "project_id": project, "label_id": found[0]["id"]}
+        )
+        return sparse(stored, found[0]["id"], ("name", "color", "description", "parent"))
 
     async def members(self, project: str) -> list[dict]:
         """List project members as id, name and role; no other member field is ever returned."""

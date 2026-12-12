@@ -167,9 +167,16 @@ class Host:
             return {"results": rows, "next_page_results": False}
         if tool == "workitem_comment":
             if action == "create":
-                comment = dict(args, id=str(len(self.comments) + 1))
+                comment = dict(args, id="00000000-0000-0000-0000-%012d" % (len(self.comments) + 1))
                 self.comments.append(comment)
                 return comment
+            if action in {"retrieve", "update"}:
+                found = [c for c in self.comments if c["id"] == args["comment_id"]]
+                if not found:
+                    return None
+                if action == "update":
+                    found[0]["comment_html"] = args["comment_html"]
+                return found[0]
             if action == "delete":
                 self.comments = [c for c in self.comments if c["id"] != args["comment_id"]]
                 return None

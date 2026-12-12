@@ -127,6 +127,48 @@ def test_states_and_labels_are_lean(tmp_path):
     assert json.loads(out) == [{"id": W2, "name": "bug"}]
 
 
+def test_state_show_resolves_a_name_and_returns_a_sparse_row(tmp_path):
+    states = page({"id": W1, "name": "Todo", "group": "unstarted"})
+    stored = {
+        "id": W1,
+        "name": "Todo",
+        "group": "unstarted",
+        "color": "#fff",
+        "description": "",
+        "sequence": 3,
+    }
+    fake = Fake([states, stored])
+    code, out, err = run(["task", "state_show", "todo"], fake, tmp_path)
+    assert code == 0, err
+    assert json.loads(out) == {"id": W1, "name": "Todo", "group": "unstarted", "color": "#fff"}
+    assert fake.calls[-1] == (
+        "state",
+        {"action": "retrieve", "project_id": PROJECT, "state_id": W1},
+    )
+
+
+def test_label_show_resolves_a_name_or_uuid_and_returns_a_sparse_row(tmp_path):
+    labels = page({"id": W2, "name": "bug"})
+    stored = {"id": W2, "name": "bug", "color": "#f00", "description": "x", "parent": None}
+    for ref in ("bug", W2):
+        fake = Fake([labels, stored])
+        code, out, err = run(["task", "label_show", ref], fake, tmp_path)
+        assert code == 0, err
+        assert json.loads(out) == {"id": W2, "name": "bug", "color": "#f00", "description": "x"}
+        assert fake.calls[-1] == (
+            "label",
+            {"action": "retrieve", "project_id": PROJECT, "label_id": W2},
+        )
+
+
+@pytest.mark.parametrize("verb", ["state_show", "label_show"])
+def test_an_unknown_state_or_label_is_a_clear_error_without_a_retrieve(tmp_path, verb):
+    fake = Fake([page({"id": W1, "name": "Todo"})])
+    code, _, err = run(["task", verb, "nothing"], fake, tmp_path)
+    assert code != 0 and "Unknown" in err and "Todo" in err
+    assert [name for name, _ in fake.calls] == [verb.split("_")[0]]
+
+
 def test_members_never_include_emails(tmp_path):
     fake = Fake([[MEMBER, HIDDEN]])
     code, out, err = run(["task", "members"], fake, tmp_path)

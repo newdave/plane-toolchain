@@ -15,12 +15,20 @@ from plane_toolchain.cli_commands import (
 )
 from plane_toolchain.ids import IDENTIFIER, is_uuid, canonical
 from plane_toolchain.lifecycle import ConflictError
-from plane_toolchain.connection import paginated, PageWriteError, PendingWriteError, RateLimited
+from plane_toolchain.connection import (
+    ClientRefused,
+    paginated,
+    PageWriteError,
+    PendingWriteError,
+    RateLimited,
+)
 from plane_toolchain.markdown import (
+    HTML_MESSAGE,
     LAYOUT,
     clean,
     empty_items,
     has_block_whitespace,
+    looks_like_html,
     needs_repair,
     to_html,
     headings,
@@ -430,6 +438,52 @@ class WriteSession:
             if not added(result):
                 raise ReadbackError
         return {key: result[key] for key in ("id", "created_at") if result.get(key) is not None}
+
+    async def comment_update(
+        self, project: str, ref: str, comment_id: str, body: str, *, explicit=None
+    ):
+        if not is_uuid(comment_id):
+            raise UsageError("Comment must be a UUID")
+        if looks_like_html(body):
+            raise UsageError(HTML_MESSAGE)
+        if not body.strip():
+            raise UsageError("Comment body must not be empty")
+        html = markdown_html(body)
+        project, uuid = await resolve_task(self.call, project, ref, explicit)
+        ids = {
+            "project_id": project,
+            "workitem_id": uuid,
+            "comment_id": canonical(comment_id),
+        }
+
+        async def stored(action: str, **extra: Any) -> Any:
+            try:
+                return await self.call("workitem_comment", {"action": action, **ids, **extra})
+            except ClientRefused as refused:
+                if refused.status == 404:
+                    # Plane answers 404 for a comment of another task as well, so say only that
+                    # it is not on this task.
+                    raise UsageError(
+                        "Comment not found on this task; nothing was changed"
+                    ) from None
+                raise
+
+        def matches(comment: Any) -> bool:
+            return (
+                isinstance(comment, dict)
+                and canonical(str(comment.get("id") or "")) == ids["comment_id"]
+                and body_text(comment.get("comment_html")) == body_text(html)
+            )
+
+        result = await stored("update", comment_html=html)
+        if not matches(result):
+            # A response that names the comment but not its body is settled by one retrieve.
+            if not isinstance(result, dict) or not result.get("id"):
+                raise ReadbackError
+            result = await stored("retrieve")
+            if not matches(result):
+                raise ReadbackError
+        return {key: result[key] for key in ("id", "updated_at") if result.get(key) is not None}
 
     async def page_patch(
         self, project: str, page_id: str, body: str, *, section=None, append_section=None

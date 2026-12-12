@@ -146,6 +146,12 @@ KNOWN_SKILL_SECTION_SHA256["intake.md"] |= {
     "868204340f2563887b63e01925483bed54cad21c79610bf17805f421610efcdf",
 }
 
+# config.md released in v0.25.0, before it listed the state and label read verbs (PTC-394), LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["config.md"] |= {
+    "1e9b2865122fdb3d9ebb16ff06056043a6d855c0e3d8c3099fdb0f6042cdc47c",
+    "b9028ebbf0d1d2a031400b4dff1740eb7cb4e0616d55ffc45bc1f7ed69aa012d",
+}
+
 # Earlier plane-tasks-selfhosted skill versions, recognised like the list below, with the fixtures
 # tests/fixtures/plane-tasks-selfhosted-SKILL.md.v<N> and the manifest
 # tests/fixtures/plane-tasks-selfhosted-skill-releases.json. The current template is excluded.
@@ -398,16 +404,16 @@ DIRECTORIES = (
     ".agents/skills/plane-tasks-selfhosted",
 )
 
-# verbs.md released in v0.25.0, before the project tool (PTC-392), LF and CRLF.
+# verbs.md released in v0.25.0, before comment show, comment update and the project tool (PTC-393, PTC-392), LF and CRLF.
 KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
     "78bd309638eb46954a52df888350af49f58e24647ac477002f28573aaf27a914",
     "c0fa9c447b721228a442e4a0d3411165a4404b2febf7a41adc35419953cff620",
 }
 
-# config.md released in v0.25.0, before the project tool (PTC-392), LF and CRLF.
-KNOWN_SKILL_SECTION_SHA256["config.md"] |= {
-    "1e9b2865122fdb3d9ebb16ff06056043a6d855c0e3d8c3099fdb0f6042cdc47c",
-    "b9028ebbf0d1d2a031400b4dff1740eb7cb4e0616d55ffc45bc1f7ed69aa012d",
+# lifecycle.md released unchanged in v0.23.0 to v0.25.0, before comment show and update (PTC-393).
+KNOWN_SKILL_SECTION_SHA256["lifecycle.md"] |= {
+    "37e7a8368a10277381a9732aeb05260079afb3cdfab118f0ef80ee2af6a0c3d7",
+    "73b4476d9fdf1790e229c27e79a47f3c792b6f7b184262ee0ef35a7d9ddae914",
 }
 
 # removal.md released in v0.25.0, before the project tool (PTC-392), LF and CRLF.

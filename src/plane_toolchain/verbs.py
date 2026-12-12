@@ -88,7 +88,9 @@ CONTRACT = {
     },
     "workitem_comment": {
         "list": {"project_id", "workitem_id", "cursor", "per_page"},
+        "retrieve": {"project_id", "workitem_id", "comment_id"},
         "create": {"project_id", "workitem_id", "comment_html", "external_source", "external_id"},
+        "update": {"project_id", "workitem_id", "comment_id", "comment_html"},
         "delete": {"project_id", "workitem_id", "comment_id"},
     },
     "workitem_relation": {
@@ -177,7 +179,9 @@ COVERED = {
     },
     "workitem_comment": {
         "list": "comment list",
+        "retrieve": "comment show",
         "create": "comment add",
+        "update": "comment update",
         "delete": "comment delete",
     },
     "workitem_relation": {
@@ -186,11 +190,13 @@ COVERED = {
         "delete": "relation delete",
     },
     "state": {
+        "retrieve": "task state_show",
         "create": "task state_create",
         "update": "task state_update",
         "delete": "task state_delete",
     },
     "label": {
+        "retrieve": "task label_show",
         "create": "task label_create",
         "update": "task label_update",
         "delete": "task label_delete",
@@ -268,6 +274,8 @@ ARGUMENTS = {
         "parent",
         "clear_parent",
     },
+    ("task", "state_show"): {"state"},
+    ("task", "label_show"): {"label"},
     ("task", "state_create"): {"name", "color", "group", "description"},
     ("task", "state_update"): {"state", "name", "color", "group", "description"},
     ("task", "state_delete"): {"state", "destructive"},
@@ -293,7 +301,9 @@ ARGUMENTS = {
     ("page", "delete"): {"page_id", "destructive"},
     ("page", "unlink"): {"page_id", "task", "destructive"},
     ("comment", "list"): {"ref", "per_page", "cursor", "complete"},
+    ("comment", "show"): {"ref", "comment_id"},
     ("comment", "add"): {"ref", "body"},
+    ("comment", "update"): {"ref", "comment_id", "body"},
     ("comment", "delete"): {"ref", "comment_id", "destructive"},
     ("relation", "list"): {"ref"},
     ("relation", "add"): {"ref", "others", "type"},
@@ -709,6 +719,11 @@ class VerbSession:
         project, item = await cli_commands.resolve_task(self.call, project, ref, explicit)
         return await self.reader.comment_list(project, item, **options)
 
+    async def comment_show(self, project, ref, comment_id, *, explicit=None):
+        return await cli_commands.comment_show(
+            self.call, project, argparse.Namespace(ref=ref, comment_id=comment_id, project=explicit)
+        )
+
     async def comment_delete(self, project, ref, comment_id, *, destructive=False, explicit=None):
         cli_commands.require_destructive(destructive)
         return await cli_commands.comment_delete(
@@ -811,6 +826,8 @@ class VerbSession:
             ("task", "projects"): self.reader.projects,
             ("task", "states"): self.reader.states,
             ("task", "labels"): self.reader.labels,
+            ("task", "state_show"): self.reader.state_show,
+            ("task", "label_show"): self.reader.label_show,
             ("task", "members"): self.reader.members,
             ("task", "create"): self.writer.task_create,
             ("task", "update"): self.task_update,
@@ -828,7 +845,9 @@ class VerbSession:
             ("page", "delete"): self.page_delete,
             ("page", "unlink"): self.page_unlink,
             ("comment", "list"): self.comment_list,
+            ("comment", "show"): self.comment_show,
             ("comment", "add"): self.writer.comment_add,
+            ("comment", "update"): self.writer.comment_update,
             ("comment", "delete"): self.comment_delete,
             ("relation", "list"): self.relation_list,
             ("relation", "add"): self.relation_add,
