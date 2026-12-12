@@ -156,3 +156,141 @@ def test_already_member_add_writes_nothing(tmp_path):
     code, out, _ = run(["module", "add", MODULE, OTHER], fake, tmp_path)
     assert code == 0 and json.loads(out)["changed"] == 0
     assert all(a["action"] != "manage_workitems" for _, a in fake.calls)
+
+
+# ----- archive and delete -----
+
+DONE = dict(STORED, status="completed")
+ARCHIVED = dict(DONE, archived_at="2026-12-12T00:00:00Z")
+
+
+def removal(action, *flags):
+    return ["module", action, MODULE, *flags]
+
+
+def sent(fake):
+    return [
+        call[1]["action"] + (":archived" if call[1].get("archived") else "") for call in fake.calls
+    ]
+
+
+def absent(status=404):
+    from plane_toolchain.connection import ClientRefused
+
+    return ClientRefused(status)
+
+
+def test_archive_checks_the_archived_list_for_archived_at(tmp_path):
+    fake = Fake([DONE, None, page(ARCHIVED)])
+    code, out, err = run(removal("archive", "--destructive"), fake, tmp_path)
+    assert code == 0, err
+    assert sent(fake) == ["retrieve", "archive", "list:archived"]
+    assert fake.calls[1] == (
+        "module",
+        {"action": "archive", "project_id": PROJECT, "module_id": MODULE},
+    )
+    result = json.loads(out)
+    assert (result["module"], result["name"], result["status"]) == (MODULE, "Facade", "archived")
+    assert "archived_at set to 2026-12-12" in result["verified"]
+
+
+def test_archive_of_an_archived_module_is_unchanged_and_sends_no_archive(tmp_path):
+    fake = Fake([absent(), page(ARCHIVED)])
+    code, out, _ = run(removal("archive", "--destructive"), fake, tmp_path)
+    assert code == 0 and sent(fake) == ["retrieve", "list:archived"]
+    assert json.loads(out)["status"] == "already archived"
+
+
+def test_archive_of_a_module_in_neither_list_sends_nothing(tmp_path):
+    fake = Fake([absent(), page()])
+    code, _, err = run(removal("archive", "--destructive"), fake, tmp_path)
+    assert code == 2 and "Module not found in project" in err
+    assert sent(fake) == ["retrieve", "list:archived"]
+
+
+def test_archive_of_an_open_module_is_refused_before_any_archive(tmp_path):
+    fake = Fake([STORED])
+    code, _, err = run(removal("archive", "--destructive"), fake, tmp_path)
+    assert code == 2 and "completed or cancelled" in err and "Nothing was changed" in err
+    assert sent(fake) == ["retrieve"]
+
+
+def test_archive_answered_with_http_400_is_nothing_changed(tmp_path):
+    fake = Fake([DONE, absent(400)])
+    code, _, err = run(removal("archive", "--destructive"), fake, tmp_path)
+    assert code == 2 and "Nothing was changed" in err
+    assert sent(fake) == ["retrieve", "archive"]
+
+
+def test_archive_without_destructive_makes_no_request(tmp_path):
+    fake = Fake()
+    code, _, err = run(removal("archive"), fake, tmp_path)
+    assert code == 2 and "Destructive hosted action" in err
+    assert fake.entered == 0 and fake.calls == []
+
+
+def test_archive_that_the_archived_list_does_not_show_fails_verification(tmp_path):
+    fake = Fake([DONE, None, page()])
+    code, _, err = run(removal("archive", "--destructive"), fake, tmp_path)
+    assert code == 5 and "readback" in err
+
+
+def test_delete_removes_the_module_and_checks_both_lists(tmp_path):
+    fake = Fake([STORED, {"deleted": True}, absent(), page()])
+    code, out, err = run(removal("delete", "--destructive"), fake, tmp_path)
+    assert code == 0, err
+    assert sent(fake) == ["retrieve", "delete", "retrieve", "list:archived"]
+    assert fake.calls[1][1] == {"action": "delete", "project_id": PROJECT, "module_id": MODULE}
+    result = json.loads(out)
+    assert (result["module"], result["name"], result["status"]) == (MODULE, "Facade", "deleted")
+    assert "neither" in result["verified"]
+
+
+def test_delete_of_a_module_in_neither_list_is_unchanged_and_sends_no_delete(tmp_path):
+    fake = Fake([absent(), page()])
+    code, out, _ = run(removal("delete", "--destructive"), fake, tmp_path)
+    assert code == 0 and sent(fake) == ["retrieve", "list:archived"]
+    assert json.loads(out)["status"] == "already absent"
+
+
+def test_delete_of_a_module_answered_403_and_in_neither_list_sends_no_delete(tmp_path):
+    from plane_toolchain.connection import AccessError
+
+    fake = Fake([AccessError("Plane refused access"), page()])
+    code, out, _ = run(removal("delete", "--destructive"), fake, tmp_path)
+    assert code == 0 and sent(fake) == ["retrieve", "list:archived"]
+    assert json.loads(out)["status"] == "already absent"
+
+
+def test_delete_of_an_archived_module_is_refused_and_sends_no_delete(tmp_path):
+    fake = Fake([absent(), page(ARCHIVED)])
+    code, _, err = run(removal("delete", "--destructive"), fake, tmp_path)
+    assert code == 2 and "unarchived" in err and "Nothing was changed" in err
+    assert sent(fake) == ["retrieve", "list:archived"]
+
+
+def test_delete_without_destructive_makes_no_request(tmp_path):
+    fake = Fake()
+    code, _, err = run(removal("delete"), fake, tmp_path)
+    assert code == 2 and "Destructive hosted action" in err
+    assert fake.entered == 0 and fake.calls == []
+
+
+def test_delete_still_readable_afterwards_fails_verification(tmp_path):
+    fake = Fake([STORED, {"deleted": True}, STORED, page()])
+    code, _, err = run(removal("delete", "--destructive"), fake, tmp_path)
+    assert code == 5 and "readback" in err
+
+
+def test_delete_that_leaves_the_module_in_the_archived_list_fails_verification(tmp_path):
+    fake = Fake([STORED, {"deleted": True}, absent(), page(ARCHIVED)])
+    code, _, err = run(removal("delete", "--destructive"), fake, tmp_path)
+    assert code == 5 and "readback" in err
+
+
+def test_a_server_error_on_the_read_is_not_taken_for_absence(tmp_path):
+    from plane_toolchain.connection import ServerError
+
+    fake = Fake([ServerError(500)])
+    code, _, _ = run(removal("delete", "--destructive"), fake, tmp_path)
+    assert code != 0 and sent(fake) == ["retrieve"]

@@ -70,6 +70,7 @@ class Host:
             view_props={},
         )
         self.module_items = [ITEM]
+        self.module_gone = False
 
     def record(self, value):
         self.calls.append(value)
@@ -240,7 +241,23 @@ class Host:
             if action in {"create", "update"}:
                 self.module.update(fields)
                 return deepcopy(self.module)
+            if action == "archive":
+                if self.module["status"] not in {"completed", "cancelled"}:
+                    return CallToolResult(
+                        is_error=True,
+                        content=[TextContent(type="text", text="HTTP 400: Bad Request")],
+                    )
+                self.module["archived_at"] = "2026-12-12T00:00:00Z"
+                return None
+            if action == "delete":
+                self.module_gone = True
+                return None
             if action == "retrieve":
+                if self.module_gone or self.module.get("archived_at"):
+                    return CallToolResult(
+                        is_error=True,
+                        content=[TextContent(type="text", text="HTTP 404: Not Found")],
+                    )
                 return dict(deepcopy(self.module), id=args["module_id"])
             if action == "manage_workitems":
                 for item in (args.get("add_ids") or "").split(","):
@@ -251,7 +268,9 @@ class Host:
                         self.module_items.remove(item)
                 return None
             if action == "list":
-                return {"results": [deepcopy(self.module)], "next_page_results": False}
+                shown = bool(self.module.get("archived_at")) == bool(args.get("archived"))
+                rows = [deepcopy(self.module)] if shown and not self.module_gone else []
+                return {"results": rows, "next_page_results": False}
             rows = [{"id": item} for item in self.module_items]
             return {"results": rows, "next_page_results": False}
         if tool == "project":

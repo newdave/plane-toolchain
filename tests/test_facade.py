@@ -15,7 +15,8 @@ import pytest
 from mcp import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
 
-from plane_toolchain.connection import ToolError
+from mcp.types import CallToolResult
+from plane_toolchain.connection import ToolError, decode
 from plane_toolchain.facade import INSTRUCTIONS, create_server, main
 from plane_toolchain.cli_commands import UsageError
 from plane_toolchain.persistent import DISABLED, PersistentSession
@@ -98,6 +99,7 @@ CASES = [
     ("module", "update", {"module_id": PROJECT, "status": "in-progress", "lead": OTHER}),
     ("module", "add", {"module_id": PROJECT, "tasks": [OTHER]}),
     ("module", "remove", {"module_id": PROJECT, "tasks": [OTHER]}),
+    ("module", "delete", {"module_id": PROJECT, "destructive": True}),
     (
         "raw",
         "update",
@@ -192,7 +194,8 @@ def unit_core(tmp_path, *, host=None, env=None):
         async def call(name, arguments):
             if name == "tools/list":
                 return listing
-            return await host.call(name, arguments)
+            result = await host.call(name, arguments)
+            return decode(result) if isinstance(result, CallToolResult) else result
 
         try:
             yield call
@@ -246,9 +249,9 @@ def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
             assert {k: checked[k] for k in ("status", "tools", "actions")} == {
                 "status": "ok",
                 "tools": 10,
-                "actions": 47,
+                "actions": 49,
             }
-            assert len(checked["fallback"]) == 47
+            assert len(checked["fallback"]) == 49
         assert len(opened) == 1
         assert any(c["arguments"].get("description_html") for c in host.calls)
 
@@ -263,6 +266,26 @@ def test_invalid_arguments_never_write(tmp_path, group, action, arguments):
             with pytest.raises(ToolError):
                 await core.execute(group, action, arguments)
         assert not host.calls
+
+    asyncio.run(go())
+
+
+def test_module_archive_and_delete_use_the_archived_list(tmp_path):
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        arguments = {"module_id": PROJECT, "destructive": True}
+        async with core:
+            with pytest.raises(ToolError, match="completed or cancelled"):
+                await core.execute("module", "archive", arguments)
+            assert [c["arguments"]["action"] for c in host.calls][-1] == "retrieve"
+            await core.execute("module", "update", {"module_id": PROJECT, "status": "completed"})
+            result = await core.execute("module", "archive", arguments)
+            assert result["status"] == "archived" and "archived_at" in result["verified"]
+            again = await core.execute("module", "archive", arguments)
+            assert again["status"] == "already archived"
+            with pytest.raises(ToolError, match="unarchived"):
+                await core.execute("module", "delete", arguments)
+            assert not [c for c in host.calls if c["arguments"]["action"] == "delete"]
 
     asyncio.run(go())
 

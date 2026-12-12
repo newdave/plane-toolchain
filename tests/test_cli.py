@@ -38,7 +38,10 @@ class Fake:
             self.calls.append((name, args))
             if self.error:
                 raise self.error
-            return self.results.pop(0)
+            result = self.results.pop(0)
+            if isinstance(result, Exception):
+                raise result
+            return result
 
         yield call
 
