@@ -1,0 +1,16 @@
+templates/project/skills/plane-tasks/SKILL.md
+  h_0ffae09af89a2b 13
+tests/test_release_archives.py
+  h_0ffae09af89a2b 72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "df11aa3cd5d7dcc952001c7dd5a262ddf7e58070",
+  "prompts": {},
+  "humans": {
+    "h_0ffae09af89a2b": {
+      "author": "David Hill <me@newdave.com>"
+    }
+  }
+}
