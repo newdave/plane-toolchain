@@ -235,16 +235,24 @@ def test_skill_is_short_and_names_the_tools_and_rules():
     assert "reread" not in text.lower()
 
 
-def test_verbs_file_names_every_facade_action():
-    text = (SKILL_DIR / "verbs.md").read_text()
-    lines = {
-        match[1]: set(re.findall(r"[a-z_]+", match[2]))
-        for match in re.finditer(r"(?m)^- `([a-z]+)`: (.+)$", text)
-    }
+def test_section_files_name_every_facade_action():
+    text = "".join(
+        (SKILL_DIR / name).read_text()
+        for name in ("verbs.md", "removal.md", "config.md", "maintenance.md")
+    )
+    lines = {}
+    for match in re.finditer(r"(?m)^- `([a-z]+)`: (.+)$", text):
+        lines.setdefault(match[1], set()).update(re.findall(r"[a-z_]+", match[2]))
     for tool, action in ARGUMENTS:
         assert action in lines.get(tool, set()), f"{tool} {action}"
     for needed in ("PLANE_AGENT_CONFIG_WRITES", "`destructive`", "`full`", "conflict"):
         assert needed in text, needed
+
+
+def test_skill_and_verbs_stay_within_the_load_budget():
+    """Every session that touches Plane reads these two files before its first call (PTC-387)."""
+    size = len(TEMPLATE.read_bytes()) + len((SKILL_DIR / "verbs.md").read_bytes())
+    assert size <= 6_000, f"SKILL.md and verbs.md total {size} bytes; move rare material out"
 
 
 def test_skill_layout_file_equals_the_validator_layout():

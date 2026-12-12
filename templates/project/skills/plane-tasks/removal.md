@@ -1,0 +1,9 @@
+# Removal
+Archive, delete, unlink and detach verbs lose or hide stored data. Use one only when the owner asked for that exact change. Each one that takes `destructive` needs it set to true.
+
+- `task`: archive, delete (both need `destructive` true). Archive suits a completed or cancelled task and is the less destructive choice. `task archive` accepts only a task whose state is in the completed or cancelled group and confirms through the archived list. `task delete` refuses an archived task, which must be unarchived first. Both return what the follow-up read showed.
+- `page`: archive, delete, unlink.
+- `comment`: delete (needs `destructive` true).
+- `relation`: delete (needs `destructive` true).
+- `module`: archive, delete (both need `destructive` true). `module archive` takes completed or cancelled modules only. `module delete` is refused for an archived module, which must be unarchived first, and it keeps the module's work items.
+- `intake`: delete (needs `destructive` true and the owner's switch described in `config.md`).
