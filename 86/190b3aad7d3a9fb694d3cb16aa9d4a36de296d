@@ -1,0 +1,31 @@
+docs/cli.md
+  s_ede18c46952b00::t_fcfd701c0a206e 324-328
+tests/test_module_commands.py
+  s_ede18c46952b00::t_c7f71c76788f2a 163-164,172-174,183-184,187,198,200,204-205,208-214,218-224,232-233,238-239,242,246,249-250,252,256,259,261,265-271,280-286
+templates/project/skills/plane-tasks/verbs.md
+  s_ede18c46952b00::t_fcfd701c0a206e 30
+src/plane_toolchain/cli_commands.py
+  s_ede18c46952b00::t_09599c6a1ff22c 1789-1805,1807-1809,1814-1836,1838-1844,1848-1849,1854,1856-1857,1862-1882
+tests/support_facade_host.py
+  s_ede18c46952b00::t_2df22fcac7a6fb 244-253,256,271-273
+docs/facade.md
+  s_ede18c46952b00::t_fcfd701c0a206e 84
+tests/test_facade.py
+  s_ede18c46952b00::t_fcfd701c0a206e 273-292
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "86190b3aad7d3a9fb694d3cb16aa9d4a36de296d",
+  "prompts": {},
+  "sessions": {
+    "s_ede18c46952b00": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15a89411-ccec-4715-816d-4905d447cf45",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
