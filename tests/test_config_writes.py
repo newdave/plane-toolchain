@@ -86,11 +86,13 @@ def test_the_four_verbs_are_gated_and_declared():
         assert ("task", verb) in owner_gate.GATED
         assert ("task", verb) in ARGUMENTS
     assert COVERED["state"] == {
+        "retrieve": "task state_show",
         "create": "task state_create",
         "update": "task state_update",
         "delete": "task state_delete",
     }
     assert COVERED["label"] == {
+        "retrieve": "task label_show",
         "create": "task label_create",
         "update": "task label_update",
         "delete": "task label_delete",
@@ -557,3 +559,17 @@ def test_cli_and_facade_delete_run_with_the_switch_on(tmp_path):
             assert gone["status"] == "deleted" and gone["id"] == made["id"]
 
     go(attempt())
+
+
+def test_facade_shows_one_state_or_label_without_the_switch_and_raw_names_the_verbs(tmp_path):
+    hosted = Hosted()
+    verbs = VerbSession(hosted, tmp_path)
+    state = go(verbs.execute("task", "state_show", {"state": "in progress"}, PROJECT))
+    assert state == {"id": STARTED, "name": "In Progress", "group": "started", "color": "#222222"}
+    label = go(verbs.execute("task", "label_show", {"label": AWAITING}, PROJECT))
+    assert label == {"id": AWAITING, "name": "awaiting-decision", "color": "#444444"}
+    with pytest.raises(UsageError, match="Unknown state"):
+        go(verbs.execute("task", "state_show", {"state": "nope"}, PROJECT))
+    for tool, verb in (("state", "state_show"), ("label", "label_show")):
+        with pytest.raises(UsageError, match=f"Use task {verb}"):
+            go(verbs.raw(tool, "retrieve", {"state_id": "x"}, configured=PROJECT))

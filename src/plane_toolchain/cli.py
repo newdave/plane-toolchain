@@ -112,6 +112,11 @@ def parser() -> argparse.ArgumentParser:
         removal.add_argument(
             "--destructive", action="store_true", help="confirm the owner asked for this removal"
         )
+    for action in ("state", "label"):
+        lookup = task.add_parser(
+            f"{action}_show", parents=[common], help=f"show one project {action} by name or UUID"
+        )
+        lookup.add_argument(action, help=f"{action} name or UUID")
     for action, subject in (("state", "state"), ("label", "label")):
         for verb in ("create", "update"):
             command = task.add_parser(
