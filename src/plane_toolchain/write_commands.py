@@ -78,7 +78,14 @@ class WriteSession:
         module=None,
         dependencies=(),
         parent=None,
+        state=None,
+        labels=(),
+        assignees=(),
+        start=False,
     ):
+        from plane_toolchain.cli_commands import validate_create_setup
+        from plane_toolchain.lifecycle import LifecycleSession
+
         if not name.strip():
             raise UsageError("--name must not be empty")
         if priority not in {"urgent", "high", "medium", "low"}:
@@ -89,6 +96,8 @@ class WriteSession:
         refs = list(dict.fromkeys(ref.upper() for ref in dependencies))
         if any(not IDENTIFIER.fullmatch(ref) for ref in refs):
             raise UsageError("Dependencies must be identifiers such as PTC-12")
+        labels, assignees = list(dict.fromkeys(labels)), list(dict.fromkeys(assignees))
+        validate_create_setup(state, labels, assignees, start)
         parent_id = None
         if parent is not None:
             from plane_toolchain.cli_commands import resolve_parent
@@ -110,6 +119,13 @@ class WriteSession:
             )
             if not found or found.get("id") != canonical(module):
                 raise UsageError("Module not found in project")
+        lifecycle = LifecycleSession(self.call)
+        state_id = await lifecycle.names.state_id(project, state) if state else None
+        if start:
+            await lifecycle.state_for(project, "In Progress", "started")
+        label_ids = [await lifecycle.names.label_id(project, label) for label in labels]
+        member_ids = [await lifecycle.names.member_id(project, who) for who in assignees]
+        label_ids, member_ids = list(dict.fromkeys(label_ids)), list(dict.fromkeys(member_ids))
         warn_size(html)
         sent = {"name": name, "priority": priority, "description_html": html}
         if parent_id:
@@ -124,44 +140,107 @@ class WriteSession:
             or structure(created.get("description_html") or "") != structure(html)
         ):
             raise PartialWriteError(uuid)
-        try:
-            if parent_id:
-                from plane_toolchain.lifecycle import identifier
+        ids = {"project_id": project, "workitem_id": uuid}
 
-                stored = created.get("parent") if "parent" in created else None
-                if "parent" not in created:
-                    again = await self.call(
-                        "workitem",
-                        {
-                            "action": "retrieve",
-                            "project_id": project,
-                            "workitem_id": uuid,
-                            "fields": "id,parent",
-                        },
-                    )
-                    stored = again.get("parent") if isinstance(again, dict) else None
-                if canonical(identifier(stored) or "") != parent_id:
-                    raise ReadbackError
-            if module:
-                ids = {"project_id": project, "module_id": canonical(module)}
-                await self.call("module", {"action": "manage_workitems", **ids, "add_ids": uuid})
-                rows = await paginated(
-                    self.call, "module", {"action": "list_workitems", **ids, "fields": "id"}
+        async def check_parent():
+            from plane_toolchain.lifecycle import identifier
+
+            stored = created.get("parent") if "parent" in created else None
+            if "parent" not in created:
+                again = await self.call(
+                    "workitem", {"action": "retrieve", **ids, "fields": "id,parent"}
                 )
-                if uuid not in {row.get("id") for row in rows}:
-                    raise ReadbackError
-            if targets:
-                from plane_toolchain.cli_commands import write_relations
+                stored = again.get("parent") if isinstance(again, dict) else None
+            if canonical(identifier(stored) or "") != parent_id:
+                raise ReadbackError
 
-                await write_relations(self.call, project, uuid, targets, "blocked_by")
-        except Exception:
-            # The create is already committed remotely. Preserve its identity for recovery,
-            # and never retry a module/relation write with an uncertain outcome.
-            raise PartialWriteError(uuid) from None
+        async def add_to_module():
+            ids = {"project_id": project, "module_id": canonical(module)}
+            await self.call("module", {"action": "manage_workitems", **ids, "add_ids": uuid})
+            rows = await paginated(
+                self.call, "module", {"action": "list_workitems", **ids, "fields": "id"}
+            )
+            if uuid not in {row.get("id") for row in rows}:
+                raise ReadbackError
+
+        async def add_relations():
+            from plane_toolchain.cli_commands import write_relations
+
+            await write_relations(self.call, project, uuid, targets, "blocked_by")
+
+        async def set_labels():
+            for label_id in label_ids:
+                await self.call(
+                    "workitem", {"action": "manage_label", **ids, "add_label_id": label_id}
+                )
+
+        async def set_assignees():
+            for member in member_ids:
+                await self.call(
+                    "workitem", {"action": "manage_assignee", **ids, "add_user_id": member}
+                )
+
+        # Each step runs once, in this order. The create is already committed remotely, so a
+        # failing step reports the identity, the step with an unknown outcome and the steps
+        # not attempted; a module or relation write with an uncertain outcome is never retried.
+        steps = [
+            ("parent", parent_id, check_parent),
+            ("module", module, add_to_module),
+            ("dependencies", targets, add_relations),
+            ("state", state_id, lambda: lifecycle.update(ids, {"state": state_id})),
+            ("labels", label_ids, set_labels),
+            ("assignees", member_ids, set_assignees),
+            ("start", start, lambda: lifecycle.start(project, uuid)),
+        ]
+        steps = [(name, run) for name, wanted, run in steps if wanted]
+        for index, (name, run) in enumerate(steps):
+            try:
+                await run()
+            except Exception:
+                pending = [later for later, _ in steps[index + 1 :]]
+                raise PartialWriteError(uuid, [name], pending) from None
         result = {"id": uuid, "sequence_id": created.get("sequence_id")}
         if parent_id:
             result["parent"] = parent_id
+        if state_id or label_ids or member_ids or start:
+            result.update(await self.stored_setup(ids, state_id, label_ids, member_ids, start))
         return result
+
+    async def stored_setup(self, ids, state_id, label_ids, member_ids, start):
+        """Read the new task back and return the state, labels and assignees it now holds."""
+        from plane_toolchain.cli_commands import member_view
+        from plane_toolchain.lifecycle import identifier, labels as label_set
+
+        fields = ["state", "start_date"] if state_id or start else []
+        fields += (["labels"] if label_ids else []) + (["assignees"] if member_ids else [])
+        try:
+            item = await self.call(
+                "workitem", {"action": "retrieve", **ids, "fields": ",".join(["id", *fields])}
+            )
+            if not isinstance(item, dict) or any(field not in item for field in fields):
+                raise ReadbackError
+            missing = (
+                ({canonical(i) for i in label_ids} - {canonical(i) for i in label_set(item)})
+                if label_ids
+                else set()
+            )
+            people = {canonical(identifier(v)) for v in item.get("assignees") or []}
+            if missing or {canonical(i) for i in member_ids} - people:
+                raise ReadbackError
+            if state_id and canonical(identifier(item["state"]) or "") != canonical(state_id):
+                raise ReadbackError
+            if start and not item.get("start_date"):
+                raise ReadbackError
+        except Exception:
+            raise PartialWriteError(ids["workitem_id"], ["readback"]) from None
+        stored = {field: item[field] for field in fields}
+        if "state" in stored:
+            stored["state"] = identifier(stored["state"])
+        if "labels" in stored:
+            stored["labels"] = sorted(label_set(item))
+        if "assignees" in stored:
+            stored["assignees"] = [member_view(v) for v in stored["assignees"] or []]
+        return stored
 
     async def task_update_section(
         self, project: str, ref: str, section: str, markdown: str, *, explicit=None

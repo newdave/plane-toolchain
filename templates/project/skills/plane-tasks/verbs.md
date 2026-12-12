@@ -12,6 +12,7 @@
 
 ## Reads
 - Refs take a UUID or an identifier such as `ABC-12`. An optional `project` UUID selects another project; otherwise the configured project is used.
+- `task show` takes one `ref` or a list of up to 10 refs, so read several tasks in one call instead of one call each. A list returns `{"tasks": [...]}` with one entry per ref in order: the task fields plus `ref`, or `{"ref", "error"}` for a ref that is malformed or not found, which does not fail the others. `fields` and `section` apply to every task.
 - Pass sparse `fields`. `task show` and `task list` return the Markdown body in `description` when `fields` names `description`, and `task show` with `section` returns one heading and its contents.
 - Use `task count` with PQL, such as `stateGroup IN openStates()`, instead of listing and filtering locally. Lists keep pagination unless `complete` is true.
 - `task search` finds tasks in the project by name. It returns only the first few matches and has no cursor.
@@ -19,12 +20,13 @@
 - `page attached` lists the Pages attached to a task, and `module tasks` lists a module's tasks.
 
 ## Writes
-- `task create` needs `name`, `priority` and `markdown` in the layout from `layout.md`. Priority is `urgent`, `high`, `medium` or `low`, never `none`.
+- `task create` needs `name`, `priority` and `markdown` in the layout from `layout.md`. Priority is `urgent`, `high`, `medium` or `low`, never `none`. It also takes optional `state` (a name), `labels` and `assignees` (lists of names) and `start` set to true, which sets them in the same call and shows the stored values. `start` follows the rules of `task start` and cannot be combined with `state`. `awaiting-decision` is refused as a label because `task block` owns it. Unknown names fail before the task is created. If a later step fails, the error gives the new task's id, the step whose outcome is unknown and the steps not attempted; read the task before repeating anything.
 - `task update` changes `name`, `state` and `priority` together, or replaces one Markdown `section`. `state` is a state name or UUID; names resolve in the task's project.
 - `task update` also takes `add_label` and `remove_label` with exact label names, `assign` and `unassign` with a display name, an email address or `me`, and `parent` or `clear_parent` set to true. Labels and assignees are added or removed without replacing the others.
 - Combine every field, label, assignee and parent change for one task in a single `task update` call; only a section replacement stands alone. An unknown name changes nothing. If a write fails part of the way, the error names what was applied and what was not: read the task before you retry. The `awaiting-decision` label belongs to `task block` and `task unblock`.
 - A `task update` section replacement and `page patch` read the body just before writing and refuse with a conflict when someone else changed it. Read the new body and redo your edit on top of it.
 - `task repair` removes the empty bullets and paragraphs that Plane's editor can add to a task description, and the whitespace between blocks that causes them. Run it when a read reports hidden empty list items. With `all` (project) or `every_project` (workspace) it lists every damaged task, and repairs them only when `apply` is true.
+- `page create` also takes `task` to attach the new Page to a task in the same call; a failed attachment is reported in the result with the Page id, and `page link` retries it.
 - `module create` and `module update` check the stored module; `module add` and `module remove` change the module's task list. Archiving or deleting a module stays with `raw`.
 
 ## The owner's switch

@@ -121,8 +121,10 @@ def parser() -> argparse.ArgumentParser:
                 )
             else:
                 command.add_argument("--parent", default=None, help="parent label name or UUID")
-    show = task.add_parser("show", parents=[common], help="show one task")
-    show.add_argument("ref", help="task UUID or identifier such as PTC-12")
+    show = task.add_parser("show", parents=[common], help="show one or more tasks")
+    show.add_argument(
+        "ref", nargs="+", help="task UUID or identifier such as PTC-12; up to 10 may be given"
+    )
 
     show.add_argument(
         "--fields",
@@ -140,6 +142,14 @@ def parser() -> argparse.ArgumentParser:
     create.add_argument("--blocked-by", nargs="+", default=[], help="prerequisite task identifiers")
     create.add_argument(
         "--parent", default=None, help="parent task in the same project, an identifier or a UUID"
+    )
+    create.add_argument("--state", default=None, help="initial state name or UUID")
+    create.add_argument("--label", dest="labels", nargs="+", default=[], help="label names")
+    create.add_argument(
+        "--assignee", dest="assignees", nargs="+", default=[], help="member names, emails or me"
+    )
+    create.add_argument(
+        "--start", action="store_true", help="start the task as task start does, once created"
     )
     create.add_argument("--md", default=None)
     create.add_argument("--md-file", default=None)
@@ -242,6 +252,9 @@ def parser() -> argparse.ArgumentParser:
     )
     body(page_new, markdown=True)
     page_new.add_argument("--parent", default=None, help="parent Page UUID")
+    page_new.add_argument(
+        "--task", default=None, help="also attach the new Page to this task UUID or identifier"
+    )
     page_patch = page.add_parser(
         "patch", parents=[common], help="replace or append one Page section"
     )
