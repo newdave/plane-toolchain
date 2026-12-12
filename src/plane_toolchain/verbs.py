@@ -91,12 +91,14 @@ CONTRACT = {
         "retrieve": {"project_id", "state_id"},
         "create": {"project_id", "name", "color", "group", "description"},
         "update": {"project_id", "state_id", "name", "color", "group", "description"},
+        "delete": {"project_id", "state_id"},
     },
     "label": {
         "list": {"project_id", "cursor", "per_page"},
         "retrieve": {"project_id", "label_id"},
         "create": {"project_id", "name", "color", "description", "parent"},
         "update": {"project_id", "label_id", "name", "color", "description", "parent"},
+        "delete": {"project_id", "label_id"},
     },
     "member": {"list_project": {"project_id"}, "me": set()},
     "module": {
@@ -173,8 +175,16 @@ COVERED = {
         "create": "relation add",
         "delete": "relation delete",
     },
-    "state": {"create": "task state_create", "update": "task state_update"},
-    "label": {"create": "task label_create", "update": "task label_update"},
+    "state": {
+        "create": "task state_create",
+        "update": "task state_update",
+        "delete": "task state_delete",
+    },
+    "label": {
+        "create": "task label_create",
+        "update": "task label_update",
+        "delete": "task label_delete",
+    },
     "intake": {
         "list": "intake list",
         "retrieve": "intake show",
@@ -242,6 +252,8 @@ ARGUMENTS = {
     },
     ("task", "state_create"): {"name", "color", "group", "description"},
     ("task", "state_update"): {"state", "name", "color", "group", "description"},
+    ("task", "state_delete"): {"state", "destructive"},
+    ("task", "label_delete"): {"label", "destructive"},
     ("task", "label_create"): {"name", "color", "description", "parent"},
     ("task", "label_update"): {"label", "name", "color", "description", "parent"},
     ("task", "me"): set(),
@@ -763,7 +775,14 @@ class VerbSession:
         routes.update(
             {
                 ("task", action): getattr(self.config, action)
-                for action in ("state_create", "state_update", "label_create", "label_update")
+                for action in (
+                    "state_create",
+                    "state_update",
+                    "state_delete",
+                    "label_create",
+                    "label_update",
+                    "label_delete",
+                )
             }
         )
         routes.update(

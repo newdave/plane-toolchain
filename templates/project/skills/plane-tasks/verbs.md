@@ -2,7 +2,7 @@
 `tools/list` names each action's arguments. In the shell, `bash .plane/plane.sh cli <group> <action> --help` lists the options. This file says what each tool covers and the rules that the argument lists leave out.
 
 ## Tools
-- `task`: show, list, count, search, projects, states, labels, members, me, create, update, repair, archive, delete, start, pause, block, unblock, finish (archive and delete need `destructive` true, only when the owner asks; archive suits a completed or cancelled task and is the less destructive choice; start, unblock and finish take an optional Markdown `comment`), and the owner-gated state_create, state_update, label_create and label_update.
+- `task`: show, list, count, search, projects, states, labels, members, me, create, update, repair, archive, delete, start, pause, block, unblock, finish (archive and delete need `destructive` true, only when the owner asks; archive suits a completed or cancelled task and is the less destructive choice; start, unblock and finish take an optional Markdown `comment`), and the owner-gated state_create, state_update, state_delete, label_create, label_update and label_delete.
 - `page`: list, show, create, patch, link, attached, archive, delete, unlink.
 - `comment`: list, add, delete (needs `destructive` true, only when the owner asks).
 - `relation`: list, add, plan, delete (needs `destructive` true, only when the owner asks).
@@ -36,7 +36,7 @@
 - Use one combined call where one is enough: `task create` with `state`, `labels`, `assignees` or `start`; a single `task update` for all field, label, assignee and parent changes; `page create` with `task`; `task show` with a list of up to 10 refs; and `task start`, `unblock` or `finish` with `comment`, and `finish` with `release`.
 
 ## The owner's switch
-`task state_create`, `task state_update`, `task label_create`, `task label_update` and the Intake triage verbs, including `intake delete`, change configuration that the whole project shares, and the lifecycle verbs depend on the states and labels. They work only while the owner has set `PLANE_AGENT_CONFIG_WRITES=true` in the ignored `config/local.env`. Only the owner sets the switch. Use these verbs only when the owner asked for that change. When one is refused, report the refusal to the owner. When a result carries `warnings`, pass them on, because they name a lifecycle verb that the change affects.
+`task state_create`, `task state_update`, `task state_delete`, `task label_create`, `task label_update`, `task label_delete` and the Intake triage verbs, including `intake delete`, change configuration that the whole project shares, and the lifecycle verbs depend on the states and labels. They work only while the owner has set `PLANE_AGENT_CONFIG_WRITES=true` in the ignored `config/local.env`. Only the owner sets the switch. Use these verbs only when the owner asked for that change. When one is refused, report the refusal to the owner. When a result carries `warnings`, pass them on, because they name a lifecycle verb that the change affects.
 
 ## raw
 - `raw` takes `tool`, `action` and `arguments`. For a hosted tool without actions, `action` is `read`. Pass sparse fields where the action supports them.

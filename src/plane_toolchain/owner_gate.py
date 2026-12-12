@@ -19,7 +19,14 @@ GATED = frozenset(
     {("intake", action) for action in ("accept", "decline", "snooze", "duplicate", "delete")}
     | {
         ("task", action)
-        for action in ("state_create", "state_update", "label_create", "label_update")
+        for action in (
+            "state_create",
+            "state_update",
+            "state_delete",
+            "label_create",
+            "label_update",
+            "label_delete",
+        )
     }
 )
 

@@ -29,9 +29,11 @@ ARGV = {
 class Hosted:
     """A stateful stand-in for the hosted state and label tools."""
 
-    def __init__(self, drop_write=False):
+    def __init__(self, drop_write=False, held=0, count=None):
         self.calls = []
         self.drop_write = drop_write
+        self.held = held
+        self.count = {"count": held} if count is None else count
         self.state = [
             {"id": BACKLOG, "name": "Backlog", "group": "backlog", "color": "#111111"},
             {"id": STARTED, "name": "In Progress", "group": "started", "color": "#222222"},
@@ -44,6 +46,8 @@ class Hosted:
 
     async def __call__(self, name, arguments):
         self.calls.append((name, dict(arguments)))
+        if name == "workitem":
+            return self.count
         rows = getattr(self, name)
         fields = {k: v for k, v in arguments.items() if k not in {"action", "project_id"}}
         action = arguments["action"]
@@ -54,12 +58,16 @@ class Hosted:
             return dict(rows[-1])
         wanted = fields.pop(f"{name}_id")
         row = next(row for row in rows if row["id"] == wanted)
+        if action == "delete":
+            if not self.drop_write:
+                rows.remove(row)
+            return {"deleted": True}
         if action == "update" and not self.drop_write:
             row.update(fields)
         return dict(row)
 
     def writes(self):
-        return [call for call in self.calls if call[1]["action"] in {"create", "update"}]
+        return [call for call in self.calls if call[1]["action"] in {"create", "update", "delete"}]
 
 
 def session(hosted, tmp_path, on=True):
@@ -77,8 +85,19 @@ def test_the_four_verbs_are_gated_and_declared():
     for verb in VERBS:
         assert ("task", verb) in owner_gate.GATED
         assert ("task", verb) in ARGUMENTS
-    assert COVERED["state"] == {"create": "task state_create", "update": "task state_update"}
-    assert COVERED["label"] == {"create": "task label_create", "update": "task label_update"}
+    assert COVERED["state"] == {
+        "create": "task state_create",
+        "update": "task state_update",
+        "delete": "task state_delete",
+    }
+    assert COVERED["label"] == {
+        "create": "task label_create",
+        "update": "task label_update",
+        "delete": "task label_delete",
+    }
+    for verb in ("state_delete", "label_delete"):
+        assert ("task", verb) in owner_gate.GATED
+        assert ARGUMENTS[("task", verb)] == {verb.split("_")[0], "destructive"}
 
 
 @pytest.mark.parametrize("verb", VERBS)
@@ -363,5 +382,179 @@ def test_facade_writes_run_with_the_switch_on(tmp_path):
                 "task", "label_update", {"label": "awaiting-decision", "color": "#010203"}
             )
             assert changed["color"] == "#010203"
+
+    go(attempt())
+
+
+EXTRA = "00000000-0000-4000-8000-0000000000c1"
+SPARE = "00000000-0000-4000-8000-0000000000c2"
+
+
+def spare(hosted):
+    hosted.state.append({"id": EXTRA, "name": "Review", "group": "started", "color": "#666666"})
+    hosted.label.append({"id": SPARE, "name": "bug", "color": "#777777"})
+    return hosted
+
+
+def deletes(hosted):
+    return [call for call in hosted.calls if call[1]["action"] == "delete"]
+
+
+@pytest.mark.parametrize("ref", ["Review", "review", EXTRA])
+def test_state_delete_removes_and_reads_the_catalogue_again(tmp_path, ref):
+    hosted = spare(Hosted())
+    result = go(session(hosted, tmp_path).state_delete(PROJECT, ref, True))
+    assert result["status"] == "deleted"
+    assert result["id"] == EXTRA and result["name"] == "Review"
+    assert "no longer lists it" in result["verified"]
+    assert deletes(hosted) == [
+        ("state", {"action": "delete", "project_id": PROJECT, "state_id": EXTRA})
+    ]
+    assert hosted.calls[-1][1]["action"] == "list"
+    assert all(row["id"] != EXTRA for row in hosted.state)
+
+
+@pytest.mark.parametrize("ref", ["bug", SPARE])
+def test_label_delete_removes_and_reads_the_catalogue_again(tmp_path, ref):
+    hosted = spare(Hosted())
+    result = go(session(hosted, tmp_path).label_delete(PROJECT, ref, True))
+    assert result["status"] == "deleted"
+    assert result["id"] == SPARE and result["name"] == "bug"
+    assert "no longer lists it" in result["verified"]
+    assert deletes(hosted) == [
+        ("label", {"action": "delete", "project_id": PROJECT, "label_id": SPARE})
+    ]
+    assert hosted.calls[-1][1]["action"] == "list"
+
+
+@pytest.mark.parametrize(("verb", "ref"), [("state_delete", "Gone"), ("label_delete", "gone")])
+def test_deleting_something_already_absent_sends_no_delete(tmp_path, verb, ref):
+    hosted = Hosted()
+    result = go(getattr(session(hosted, tmp_path), verb)(PROJECT, ref, True))
+    assert result["status"] == "already absent" and result["name"] == ref
+    assert "Nothing was sent" in result["verified"]
+    assert deletes(hosted) == []
+
+
+@pytest.mark.parametrize("verb", ["state_delete", "label_delete"])
+@pytest.mark.parametrize("flag", [False, None, "true", 1])
+def test_delete_without_the_destructive_flag_makes_no_request(tmp_path, verb, flag):
+    hosted = spare(Hosted())
+    with pytest.raises(UsageError, match="Destructive hosted action"):
+        go(getattr(session(hosted, tmp_path), verb)(PROJECT, "Review", flag))
+    assert hosted.calls == []
+
+
+@pytest.mark.parametrize("verb", ["state_delete", "label_delete"])
+def test_delete_with_the_gate_closed_makes_no_request(tmp_path, verb):
+    hosted = spare(Hosted())
+    with pytest.raises(UsageError, match="PLANE_AGENT_CONFIG_WRITES"):
+        go(getattr(session(hosted, tmp_path, on=False), verb)(PROJECT, "Review", True))
+    assert hosted.calls == []
+
+
+@pytest.mark.parametrize("ref", ["In Progress", "in progress", "Backlog", "Done", STARTED, DONE])
+def test_state_delete_refuses_each_state_the_lifecycle_resolves(tmp_path, ref):
+    hosted = Hosted()
+    with pytest.raises(UsageError, match="cannot be deleted"):
+        go(session(hosted, tmp_path).state_delete(PROJECT, ref, True))
+    assert deletes(hosted) == []
+
+
+def test_state_delete_refuses_the_sole_state_of_a_lifecycle_group(tmp_path):
+    hosted = Hosted()
+    hosted.state[1]["name"] = "Doing"
+    with pytest.raises(UsageError, match="cannot be deleted"):
+        go(session(hosted, tmp_path).state_delete(PROJECT, "Doing", True))
+    assert deletes(hosted) == []
+
+
+@pytest.mark.parametrize("ref", ["awaiting-decision", "Awaiting-Decision", AWAITING])
+def test_label_delete_refuses_awaiting_decision(tmp_path, ref):
+    hosted = Hosted()
+    with pytest.raises(UsageError, match="cannot be deleted"):
+        go(session(hosted, tmp_path).label_delete(PROJECT, ref, True))
+    assert deletes(hosted) == []
+
+
+def test_state_delete_refuses_a_state_that_holds_work_items(tmp_path):
+    hosted = spare(Hosted(held=3))
+    with pytest.raises(UsageError, match="holds 3 work item"):
+        go(session(hosted, tmp_path).state_delete(PROJECT, "Review", True))
+    assert deletes(hosted) == []
+    count = next(call for call in hosted.calls if call[0] == "workitem")
+    assert count[1]["pql"] == f'state = "{EXTRA}"'
+
+
+def test_state_delete_refuses_when_the_count_cannot_be_read(tmp_path):
+    hosted = spare(Hosted(count={"hint": "rejected"}))
+    with pytest.raises(UsageError, match="could not be read"):
+        go(session(hosted, tmp_path).state_delete(PROJECT, "Review", True))
+    assert deletes(hosted) == []
+
+
+@pytest.mark.parametrize("verb", ["state_delete", "label_delete"])
+def test_a_delete_that_the_catalogue_still_lists_is_a_readback_error(tmp_path, verb):
+    hosted = spare(Hosted(drop_write=True))
+    ref = "Review" if verb == "state_delete" else "bug"
+    with pytest.raises(ReadbackError):
+        go(getattr(session(hosted, tmp_path), verb)(PROJECT, ref, True))
+    assert len(deletes(hosted)) == 1
+
+
+@pytest.mark.parametrize("verb", ["state_delete", "label_delete"])
+def test_cli_refuses_a_delete_without_destructive_before_any_hosted_call(tmp_path, verb):
+    fake = Fake([])
+    env = ENV | {"PLANE_AGENT_CONFIG_WRITES": "true"}
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config/local.env").write_text("PLANE_AGENT_CONFIG_WRITES=true\n")
+    code, _, err = run(["task", verb, "Review"], fake, tmp_path, env=env)
+    assert code == 2 and "Destructive hosted action" in err
+    assert fake.calls == []
+
+
+@pytest.mark.parametrize("verb", ["state_delete", "label_delete"])
+def test_cli_refuses_a_delete_with_the_switch_off(tmp_path, verb):
+    fake = Fake([])
+    code, _, err = run(["task", verb, "Review", "--destructive"], fake, tmp_path, env=ENV)
+    assert code == 2 and "PLANE_AGENT_CONFIG_WRITES" in err
+    assert fake.entered == 0 and fake.calls == []
+
+
+def test_cli_and_facade_delete_run_with_the_switch_on(tmp_path):
+    import io
+    from contextlib import asynccontextmanager
+
+    from test_facade import unit_core
+
+    from plane_toolchain.cli import main
+
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config/local.env").write_text("PLANE_AGENT_CONFIG_WRITES=true\n")
+    hosted = spare(Hosted())
+
+    @asynccontextmanager
+    async def connect(env=None):
+        yield hosted
+
+    for argv in (
+        ["task", "state_delete", "Review", "--destructive"],
+        ["task", "label_delete", "bug", "--destructive"],
+    ):
+        out, err = io.StringIO(), io.StringIO()
+        code = main(argv, env=ENV, root=tmp_path, connect=connect, out=out, err=err)
+        assert code == 0, err.getvalue()
+        assert json.loads(out.getvalue())["status"] == "deleted"
+
+    async def attempt():
+        core, host, _ = unit_core(tmp_path)
+        async with core:
+            made = await core.execute("task", "label_create", {"name": "temp"})
+            with pytest.raises(Exception, match="Destructive hosted action"):
+                await core.execute("task", "label_delete", {"label": made["id"]})
+            gone = await core.execute(
+                "task", "label_delete", {"label": made["id"], "destructive": True}
+            )
+            assert gone["status"] == "deleted" and gone["id"] == made["id"]
 
     go(attempt())
