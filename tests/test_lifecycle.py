@@ -99,13 +99,19 @@ def test_start_preserves_earlier_dates_and_uses_one_item_read_and_write(stored, 
     assert host.item["state"] == "active" and host.item["start_date"] == expected
     calls = [a for n, a in host.calls if n == "workitem"]
     assert [a["action"] for a in calls] == ["retrieve", "update"]
-    assert "started" in result
+    assert result["outcome"] == "started" and result["start_date"] == expected
     assert host.item["target_date"] == "2027-01-01"
 
 
 def test_start_already_complete_has_no_write():
     host = Hosted(state="active", start_date="2026-01-01")
-    assert run(lifecycle.LifecycleSession(host.call).start(PROJECT, TASK)) == f"{TASK} unchanged"
+    assert run(lifecycle.LifecycleSession(host.call).start(PROJECT, TASK)) == {
+        "task": TASK,
+        "id": TASK,
+        "outcome": "unchanged",
+        "state": {"name": "In Progress", "group": "started"},
+        "start_date": "2026-01-01",
+    }
     assert all(a["action"] != "update" for _, a in host.calls)
 
 
@@ -161,7 +167,7 @@ def test_block_adds_only_its_label_and_retry_completes_state_without_duplicate_c
     assert host.item["labels"] == ["other", "waiting"]
     run(session.block(PROJECT, TASK, **kwargs))
     assert host.item["state"] == "backlog" and len(host.comments) == 1
-    assert run(session.block(PROJECT, TASK, **kwargs)) == f"{TASK} unchanged"
+    assert run(session.block(PROJECT, TASK, **kwargs))["outcome"] == "unchanged"
 
 
 def test_block_on_backlog_still_posts_missing_question_and_adds_label():
@@ -181,7 +187,7 @@ def test_block_keep_active_and_unblock_preserve_state_and_other_labels():
     assert host.item["state"] == "active"
     run(session.unblock(PROJECT, TASK))
     assert host.item["state"] == "active" and host.item["labels"] == ["other"]
-    assert run(session.unblock(PROJECT, TASK)) == f"{TASK} unchanged"
+    assert run(session.unblock(PROJECT, TASK))["outcome"] == "unchanged"
 
 
 @pytest.mark.parametrize("done,state", [(False, "active"), (True, "done")])
@@ -189,10 +195,10 @@ def test_finish_sets_today_reports_previous_date_and_only_moves_state_when_reque
     host = Hosted(state="active")
     result = run(lifecycle.LifecycleSession(host.call).finish(PROJECT, TASK, done=done))
     assert host.item["target_date"] == "2026-12-05" and host.item["state"] == state
-    assert "2027-01-01" in result
+    assert result["previous_target_date"] == "2027-01-01"
     assert (
-        run(lifecycle.LifecycleSession(host.call).finish(PROJECT, TASK, done=done))
-        == f"{TASK} unchanged"
+        run(lifecycle.LifecycleSession(host.call).finish(PROJECT, TASK, done=done))["outcome"]
+        == "unchanged"
     )
 
 
@@ -287,10 +293,13 @@ def test_no_transition_overwrites_unrelated_fields():
 def test_block_records_missing_question_even_when_label_and_state_already_match():
     host = Hosted(labels=["waiting", "other"])
     session = lifecycle.LifecycleSession(host.call)
-    assert "blocked" in run(session.block(PROJECT, TASK, question="Q?", options=["A", "B"]))
+    assert (
+        run(session.block(PROJECT, TASK, question="Q?", options=["A", "B"]))["outcome"] == "blocked"
+    )
     assert len(host.comments) == 1
     assert (
-        run(session.block(PROJECT, TASK, question="Q?", options=["A", "B"])) == f"{TASK} unchanged"
+        run(session.block(PROJECT, TASK, question="Q?", options=["A", "B"]))["outcome"]
+        == "unchanged"
     )
 
 
@@ -300,7 +309,7 @@ def test_pause_already_in_backlog_still_records_missing_progress_once():
     args = dict(done="A", remaining="B", next_step="C")
     run(session.pause(PROJECT, TASK, **args))
     assert len(host.comments) == 1
-    assert run(session.pause(PROJECT, TASK, **args)) == f"{TASK} unchanged"
+    assert run(session.pause(PROJECT, TASK, **args))["outcome"] == "unchanged"
 
 
 def test_state_group_fallback_and_missing_label_are_explicit():
@@ -407,3 +416,177 @@ def test_comment_response_must_confirm_retry_metadata():
             )
         )
     assert host.item["state"] == "active"
+
+
+CALLS = {
+    "start": [("workitem", "retrieve"), ("state", "list"), ("workitem", "update")],
+    "pause": [
+        ("workitem", "retrieve"),
+        ("state", "list"),
+        ("workitem_comment", "list"),
+        ("workitem_comment", "create"),
+        ("workitem", "update"),
+    ],
+    "block": [
+        ("workitem", "retrieve"),
+        ("label", "list"),
+        ("state", "list"),
+        ("workitem_comment", "list"),
+        ("workitem_comment", "create"),
+        ("workitem", "manage_label"),
+        ("workitem", "update"),
+        ("workitem", "retrieve"),
+    ],
+    "block_keep": [
+        ("workitem", "retrieve"),
+        ("label", "list"),
+        ("workitem_comment", "list"),
+        ("workitem_comment", "create"),
+        ("workitem", "manage_label"),
+        ("workitem", "retrieve"),
+    ],
+    "unblock": [
+        ("workitem", "retrieve"),
+        ("label", "list"),
+        ("workitem", "manage_label"),
+        ("workitem", "retrieve"),
+    ],
+    "finish": [("workitem", "retrieve"), ("workitem", "update")],
+    "finish_done": [("workitem", "retrieve"), ("state", "list"), ("workitem", "update")],
+}
+QUESTION = dict(question="Q?", options=["A", "B"])
+CASES = {
+    "start": ({}, {}),
+    "pause": ({}, dict(done="d", remaining="r", next_step="n")),
+    "block": ({}, QUESTION),
+    "block_keep": ({}, dict(QUESTION, keep_active=True)),
+    "unblock": ({"labels": ["waiting", "other"]}, {}),
+    "finish": ({}, {}),
+    "finish_done": ({}, dict(done=True)),
+}
+
+
+def outcome_of(case):
+    item, kwargs = CASES[case]
+    host = Hosted(state="active", **item)
+    verb = getattr(lifecycle.LifecycleSession(host.call), case.split("_")[0])
+    return host, run(verb(PROJECT, TASK, **kwargs))
+
+
+@pytest.mark.parametrize("case", sorted(CASES))
+def test_lifecycle_results_add_no_hosted_request(case):
+    host, _ = outcome_of(case)
+    assert [(name, args["action"]) for name, args in host.calls] == CALLS[case]
+
+
+@pytest.mark.parametrize("case", sorted(CASES))
+def test_lifecycle_result_is_json_serialisable(case):
+    import json
+
+    _, result = outcome_of(case)
+    assert json.loads(json.dumps(result)) == result
+    assert result["task"] == TASK and result["id"] == TASK
+
+
+def test_start_reports_the_stored_state_and_start_date():
+    _, result = outcome_of("start")
+    assert result == {
+        "task": TASK,
+        "id": TASK,
+        "outcome": "started",
+        "state": {"name": "In Progress", "group": "started"},
+        "start_date": "2026-12-05",
+    }
+
+
+def test_pause_reports_comment_posted():
+    _, result = outcome_of("pause")
+    assert result["outcome"] == "paused" and result["comment_posted"] is True
+    assert result["state"] == {"name": "Backlog", "group": "backlog"}
+
+
+def test_block_reports_awaiting_decision_comment_and_state():
+    _, result = outcome_of("block")
+    assert result["outcome"] == "blocked" and result["awaiting_decision"] is True
+    assert result["comment_posted"] is True
+    assert result["state"] == {"name": "Backlog", "group": "backlog"}
+
+
+def test_block_keep_active_reports_no_state_and_reads_no_states():
+    host, result = outcome_of("block_keep")
+    assert "state" not in result and result["awaiting_decision"] is True
+    assert all(name != "state" for name, _ in host.calls)
+
+
+def test_unblock_reports_awaiting_decision_false():
+    _, result = outcome_of("unblock")
+    assert result == {"task": TASK, "id": TASK, "outcome": "unblocked", "awaiting_decision": False}
+
+
+def test_finish_reports_previous_target_date_and_done_state():
+    _, result = outcome_of("finish_done")
+    assert result == {
+        "task": TASK,
+        "id": TASK,
+        "outcome": "finished",
+        "target_date": "2026-12-05",
+        "previous_target_date": "2027-01-01",
+        "state": {"name": "Done", "group": "completed"},
+    }
+
+
+def test_finish_without_previous_target_date_has_no_previous_key():
+    host = Hosted(target_date=None)
+    result = run(lifecycle.LifecycleSession(host.call).finish(PROJECT, TASK))
+    assert result == {"task": TASK, "id": TASK, "outcome": "finished", "target_date": "2026-12-05"}
+    assert lifecycle.summary(result) == f"{TASK} finished, target_date 2026-12-05"
+
+
+def test_identifier_reference_is_echoed_and_id_is_the_uuid():
+    host = Hosted()
+    result = run(lifecycle.LifecycleSession(host.call).start(PROJECT, "PTC-7", explicit=PROJECT))
+    assert result["task"] == "PTC-7" and result["id"] == TASK
+
+
+def test_state_without_a_cached_name_falls_back_to_its_id():
+    async def call(name, args):
+        if name == "state":
+            return {"results": [{"id": "active", "group": "started", "name": "In Progress"}]}
+        return {"id": TASK, "project": PROJECT, "state": "active", "start_date": "2026-01-01"}
+
+    session = lifecycle.LifecycleSession(call)
+    assert session.state_view(PROJECT, "elsewhere") == {"id": "elsewhere"}
+
+
+@pytest.mark.parametrize(
+    "result,line",
+    [
+        ({"task": "T", "outcome": "unchanged"}, "T unchanged"),
+        (
+            {"task": "T", "outcome": "started", "start_date": "2026-12-05"},
+            "T started, start_date 2026-12-05",
+        ),
+        ({"task": "T", "outcome": "paused"}, "T paused"),
+        ({"task": "T", "outcome": "blocked"}, "T blocked"),
+        ({"task": "T", "outcome": "unblocked"}, "T unblocked"),
+        (
+            {"task": "T", "outcome": "finished", "target_date": "D", "previous_target_date": "P"},
+            "T finished, target_date D, previous target_date P",
+        ),
+    ],
+)
+def test_summary_keeps_the_cli_line(result, line):
+    assert lifecycle.summary(result) == line
+
+
+def test_lower_case_identifier_is_echoed_as_given_for_the_cli_line():
+    host = Hosted()
+    result = run(lifecycle.LifecycleSession(host.call).start(PROJECT, "ptc-7", explicit=PROJECT))
+    assert result["task"] == "ptc-7"
+    assert lifecycle.summary(result) == "ptc-7 started, start_date 2026-12-05"
+
+
+def test_unchanged_start_trims_a_stored_timestamp_to_its_date():
+    host = Hosted(state="active", start_date="2026-01-01T00:00:00Z")
+    result = run(lifecycle.LifecycleSession(host.call).start(PROJECT, TASK))
+    assert result["outcome"] == "unchanged" and result["start_date"] == "2026-01-01"
