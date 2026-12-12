@@ -170,8 +170,16 @@ def validate(namespace: argparse.Namespace) -> None:
         ("task", "delete"),
         ("comment", "list"),
         ("comment", "add"),
+        ("comment", "show"),
+        ("comment", "update"),
     }:
         task_reference(namespace.ref)
+    if key in {("comment", "show"), ("comment", "update")} and not is_uuid(namespace.comment_id):
+        raise UsageError("Comment must be a UUID")
+    if key == ("comment", "update"):
+        namespace.body = markdown_body(namespace)
+        if namespace.body is None:
+            raise UsageError("--md or --md-file is required")
     if key in {("task", "archive"), ("task", "delete")}:
         require_destructive(getattr(namespace, "destructive", None))
     if key == ("task", "repair"):
@@ -1143,6 +1151,47 @@ async def comment_add(call: Call, project: str, namespace: argparse.Namespace) -
         namespace.ref,
         namespace.body,
         markdown=namespace.markdown is not None,
+        explicit=getattr(namespace, "project", None),
+    )
+
+
+async def comment_show(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    """One comment of this task as the lean comment row, never HTML."""
+    if not is_uuid(namespace.comment_id):
+        raise UsageError("Comment must be a UUID")
+    comment_id = canonical(namespace.comment_id)
+    project_id, workitem_id = await resolve_task(
+        call, project, namespace.ref, getattr(namespace, "project", None)
+    )
+    try:
+        stored = await call(
+            "workitem_comment",
+            {
+                "action": "retrieve",
+                "project_id": project_id,
+                "workitem_id": workitem_id,
+                "comment_id": comment_id,
+            },
+        )
+    except ClientRefused as refused:
+        if refused.status == 404:
+            # Plane also answers 404 when the comment belongs to another task, so this proves
+            # only that the comment is not on this task.
+            raise UsageError("Comment not found on this task") from None
+        raise
+    if not isinstance(stored, dict) or canonical(str(stored.get("id") or "")) != comment_id:
+        raise ReadbackError
+    return await reader(call, namespace).comment_row(project_id, stored)
+
+
+async def comment_update(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    from plane_toolchain.write_commands import WriteSession
+
+    return await WriteSession(call).comment_update(
+        project,
+        namespace.ref,
+        namespace.comment_id,
+        namespace.body,
         explicit=getattr(namespace, "project", None),
     )
 
@@ -2357,7 +2406,9 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("task", "me"): task_me,
     ("task", "repair"): task_repair,
     ("comment", "list"): comment_list,
+    ("comment", "show"): comment_show,
     ("comment", "add"): comment_add,
+    ("comment", "update"): comment_update,
     ("comment", "delete"): comment_delete,
     ("page", "list"): page_list,
     ("page", "show"): page_show,

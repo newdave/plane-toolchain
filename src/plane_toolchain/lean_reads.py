@@ -216,10 +216,10 @@ class ReadSession:
             arguments["cursor"] = cursor
         result = await self._list("workitem_comment", arguments, complete)
         rows = result.get("results", []) if isinstance(result, dict) else result
-        converted = [await self._comment(project, row) for row in rows]
+        converted = [await self.comment_row(project, row) for row in rows]
         return list_result(result, converted)
 
-    async def _comment(self, project: str, row: dict) -> dict:
+    async def comment_row(self, project: str, row: dict) -> dict:
         """Keep a comment's id, Markdown body, creation time and the author's display name."""
         lean = {
             "id": row.get("id"),

@@ -78,7 +78,9 @@ CONTRACT = {
     },
     "workitem_comment": {
         "list": {"project_id", "workitem_id", "cursor", "per_page"},
+        "retrieve": {"project_id", "workitem_id", "comment_id"},
         "create": {"project_id", "workitem_id", "comment_html", "external_source", "external_id"},
+        "update": {"project_id", "workitem_id", "comment_id", "comment_html"},
         "delete": {"project_id", "workitem_id", "comment_id"},
     },
     "workitem_relation": {
@@ -167,7 +169,9 @@ COVERED = {
     },
     "workitem_comment": {
         "list": "comment list",
+        "retrieve": "comment show",
         "create": "comment add",
+        "update": "comment update",
         "delete": "comment delete",
     },
     "workitem_relation": {
@@ -275,7 +279,9 @@ ARGUMENTS = {
     ("page", "delete"): {"page_id", "destructive"},
     ("page", "unlink"): {"page_id", "task", "destructive"},
     ("comment", "list"): {"ref", "per_page", "cursor", "complete"},
+    ("comment", "show"): {"ref", "comment_id"},
     ("comment", "add"): {"ref", "body"},
+    ("comment", "update"): {"ref", "comment_id", "body"},
     ("comment", "delete"): {"ref", "comment_id", "destructive"},
     ("relation", "list"): {"ref"},
     ("relation", "add"): {"ref", "others", "type"},
@@ -684,6 +690,11 @@ class VerbSession:
         project, item = await cli_commands.resolve_task(self.call, project, ref, explicit)
         return await self.reader.comment_list(project, item, **options)
 
+    async def comment_show(self, project, ref, comment_id, *, explicit=None):
+        return await cli_commands.comment_show(
+            self.call, project, argparse.Namespace(ref=ref, comment_id=comment_id, project=explicit)
+        )
+
     async def comment_delete(self, project, ref, comment_id, *, destructive=False, explicit=None):
         cli_commands.require_destructive(destructive)
         return await cli_commands.comment_delete(
@@ -795,7 +806,9 @@ class VerbSession:
             ("page", "delete"): self.page_delete,
             ("page", "unlink"): self.page_unlink,
             ("comment", "list"): self.comment_list,
+            ("comment", "show"): self.comment_show,
             ("comment", "add"): self.writer.comment_add,
+            ("comment", "update"): self.writer.comment_update,
             ("comment", "delete"): self.comment_delete,
             ("relation", "list"): self.relation_list,
             ("relation", "add"): self.relation_add,
