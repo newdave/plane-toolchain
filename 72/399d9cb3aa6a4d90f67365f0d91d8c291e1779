@@ -1,0 +1,23 @@
+tests/test_skill_release_manifest.py
+  s_0553507074b06f::t_70d60ffd6699ed 75-94
+tests/fixtures/plane-tasks-selfhosted-skill-releases.json
+  s_0553507074b06f::t_e6164c3db481fe 34-35
+scripts/plane_install/constants.py
+  s_0553507074b06f::t_e6164c3db481fe 81-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "72399d9cb3aa6a4d90f67365f0d91d8c291e1779",
+  "prompts": {},
+  "sessions": {
+    "s_0553507074b06f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "73d2c08f-e97c-48e8-a698-8e4b8ae62d71",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
