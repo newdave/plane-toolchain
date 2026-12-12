@@ -339,27 +339,32 @@ def parser() -> argparse.ArgumentParser:
         action="store_true",
         help="write benchmark: creates and deletes labelled test objects in --project",
     )
-    measuring.add_argument("--repetitions", type=int, default=3, help="write mode runs (default 3)")
+    measuring.add_argument(
+        "--repetitions", type=int, default=None, help="write mode runs (default 3)"
+    )
     measuring.add_argument(
         "--context-tokens",
         type=int,
-        default=20000,
+        default=None,
         help="write mode: conversation tokens re-sent for each extra turn (default 20000)",
     )
     measuring.add_argument(
         "--cache-share",
         type=float,
-        default=0.9,
+        default=None,
         help="write mode: share of re-sent context billed as a prompt-cache read (default 0.9)",
     )
     measuring.add_argument(
         "--cache-price",
         type=float,
-        default=0.1,
+        default=None,
         help="write mode: price of a cache read as a fraction of the input price (default 0.1)",
     )
     measuring.add_argument(
-        "--pause", type=float, default=12.0, help="write mode: seconds between calls (min 10)"
+        "--pause",
+        type=float,
+        default=None,
+        help="write mode: seconds between calls (min 10, default 12)",
     )
     measuring.add_argument(
         "--launcher", default=None, help="write mode: plane.sh to start the facade"
@@ -370,7 +375,8 @@ def parser() -> argparse.ArgumentParser:
     measuring.add_argument(
         "--from-runs",
         default=None,
-        help="write mode: rebuild the report from a saved .runs.json file, without Plane",
+        help="write mode: rebuild the report from a saved .runs.json file, without Plane; "
+        "the options stored in it apply unless given",
     )
     measuring.add_argument(
         "--cleanup-ledger",

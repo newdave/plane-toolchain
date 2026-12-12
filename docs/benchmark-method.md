@@ -287,29 +287,30 @@ A run leaves two private files, both written with mode 0600 and both of which ma
 
 - **The ledger** lists every object name the run generated and every task, module and Page it created, each with its identifier and whether it has been cleaned up. By default it is a file named `plane-measure-RUN.json` in the system's temporary directory. Choose the location with `--ledger`. It is written as each object appears, so an interrupted run still has it. `measure --write --cleanup-ledger FILE` deletes what the ledger still lists as pending and prints the same counts as a run's cleanup section: the tasks and modules deleted and verified, those still present and the deletes that were refused.
 - **The call record** is the file next to the ledger with the suffix `.runs.json`. It holds, for every path and repetition, every recorded call with its scenario, tool, action, request text, response text, seconds, turn, error flags, write flag and the values a later step needs, together with the failures, failed and skipped scenarios and which combined facade verbs were available. It also holds the facade's and the hosted server's tool listings and instructions, the cleanup counts, the number of Pages left and the run token. It is written before the report is built.
+- **The run facts** are stored in the call record under `facts`, and the report prints them at its top. They are the toolchain version (from the installed package, or from `pyproject.toml` when the package is not installed), the Git commit (recorded only when the toolchain runs from the top of a Git checkout, so a release archive records none), the run date in UTC, the tokenade version (or none), whether tokens were counted with the token counting API or with the estimate, the resolved value of every option that changes a figure (`--repetitions`, `--pause`, `--context-tokens`, `--cache-share`, `--cache-price` and `--count-model`), and the command line built from those values. The command line is built from the options, not copied from the shell, so it holds the placeholder `PROJECT_UUID` instead of the project and leaves out file paths such as `--ledger` and `--launcher`. The run facts hold no key, workspace, project or endpoint. The rest of the call record still holds the recorded requests and responses, which contain identifiers, so the call record as a whole stays private.
 
-The record does not hold the tokenade variants, because they are recomputed, and it does not hold token counts, the options of the report, the model name, the release version or the command line.
+The record does not hold the tokenade variants or the token counts, because both are recomputed when the report is built.
 
 ### Rebuilding a report
 
-Run the same command with `--from-runs`:
+Run `measure --write` with `--from-runs` and no other option:
 
 ```sh
 mise run plane:measure -- --project PROJECT_UUID --write \
-  --from-runs plane-measure-RUN.runs.json \
-  --pause 12 --context-tokens 20000 --cache-share 0.9 --cache-price 0.1 \
-  --count-model claude-sonnet-5-5
+  --from-runs plane-measure-RUN.runs.json
 ```
 
-Pass the same values of `--pause`, `--context-tokens`, `--cache-share`, `--cache-price` and `--count-model` as the original run, because none of them is stored in the record. The report's second line states the counter, the repetition count, the pause and the context tokens, so compare it with the original. The number of repetitions is taken from the record.
+The rebuild takes `--pause`, `--context-tokens`, `--cache-share`, `--cache-price` and `--count-model` from the run facts, and the number of repetitions from the recorded calls, so with the same toolchain, tokenade and counter it prints the same report as the original run. An option given on the command line overrides the stored value, and the report then says which option was given, the value the run used and the value the report uses. The report also says when the rebuild counts tokens differently from the run, when the installed tokenade version differs, and when the toolchain version differs. `--repetitions` cannot change a rebuild, so a different value is reported and ignored.
 
-The rebuild needs the same revision of the toolchain, the same tokenade version (or none), `ANTHROPIC_API_KEY` for exact counts and the toolchain environment. It makes no tool call to Plane and creates and deletes nothing. The command line still opens its normal hosted session, which sends an MCP `initialize` and a `tools/list` request, so the environment must name a workspace and key that validate. `--from-runs` still needs `--project` and `--write` on the command line, and replaces a normal run.
+A call record written before the run facts were added has no `facts` entry. The rebuild still reads it, uses the options given on the command line or their defaults, and the report says which facts the file does not hold.
+
+The rebuild needs the same version of the toolchain, the same tokenade version (or none), `ANTHROPIC_API_KEY` for exact counts and the toolchain environment, and the report names any of these that differ from the run. It makes no tool call to Plane and creates and deletes nothing. The command line still opens its normal hosted session, which sends an MCP `initialize` and a `tools/list` request, so the environment must name a workspace and key that validate. `--from-runs` still needs `--project` and `--write` on the command line, and replaces a normal run.
 
 The token columns of the rebuilt report equal the original only if the same counter and model were used, since the token counting service can change its tokenizer between models. Without a key, the estimate is exact and repeatable. For a check without the API, remove `ANTHROPIC_API_KEY` from the environment and compare calls, turns and the folding counts, which do not depend on the counter, and compare the rest against the estimate.
 
 ### What the report leaves out
 
-The report prints only fixed scenario names and numbers. It never prints an identifier, a name, the project, the workspace, the key or the endpoint, because it is meant to be published. The cleanup section lists only counts, the number of Pages left, the ledger's file path and the run token. Remove the ledger path before publishing if the path itself is private. The ledger and the call record are withheld for the same reason: they hold identifiers and the content of the project.
+The report prints only the run facts, fixed scenario names and numbers. It never prints an identifier, a name, the project, the workspace, the key or the endpoint, because it is meant to be published. The cleanup section lists only counts, the number of Pages left, the ledger's file path and the run token. Remove the ledger path before publishing if the path itself is private. The ledger and the call record are withheld for the same reason: they hold identifiers and the content of the project.
 
 ## Recording a published result
 
@@ -322,4 +323,4 @@ A published result should state what a reader needs to repeat it:
 5. The date of the run and the kind of Plane (Plane Cloud, or a self-hosted version).
 6. How the benchmark project was set up, if it differs from [the project described above](#building-an-equivalent-project).
 
-The toolchain does not yet write the release version or the command line into the report or into the `.runs.json` file, so a person publishing a result has to add them to the published text by hand. The `plane` command has no version option, so read the version from `pyproject.toml` at the revision you ran.
+The report's opening lines give the first four of these and the date of the run: the toolchain version and Git commit, the command line with `PROJECT_UUID`, the counter, the tokenade version and the run date. A person publishing a result adds only the kind of Plane and any difference in how the benchmark project was set up. A run from a release archive records no Git commit, so give the release tag `vX.Y.Z` that matches the recorded version.
