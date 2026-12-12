@@ -193,6 +193,10 @@ ARGUMENTS = {
         "module",
         "dependencies",
         "parent",
+        "state",
+        "labels",
+        "assignees",
+        "start",
     },
     ("task", "update"): {
         "ref",
@@ -214,11 +218,11 @@ ARGUMENTS = {
     ("task", "label_update"): {"label", "name", "color", "description", "parent"},
     ("task", "me"): set(),
     ("task", "repair"): {"ref", "all", "every_project", "apply"},
-    ("task", "start"): {"ref", "if_unchanged_since"},
+    ("task", "start"): {"ref", "comment", "if_unchanged_since"},
     ("task", "pause"): {"ref", "done", "remaining", "next_step", "if_unchanged_since"},
     ("task", "block"): {"ref", "question", "options", "keep_active", "if_unchanged_since"},
-    ("task", "unblock"): {"ref", "if_unchanged_since"},
-    ("task", "finish"): {"ref", "done", "release", "if_unchanged_since"},
+    ("task", "unblock"): {"ref", "comment", "if_unchanged_since"},
+    ("task", "finish"): {"ref", "done", "release", "comment", "if_unchanged_since"},
     ("page", "list"): set(),
     ("page", "show"): {"page_id", "section"},
     ("page", "create"): {"name", "body", "parent_id", "access", "task"},
@@ -263,11 +267,21 @@ def validate_arguments(group, action, arguments):
             "every_project",
             "clear_parent",
             "force",
+            "start",
         } or (name == "done" and action == "finish"):
             expected = bool
         elif name in {"per_page", "access"}:
             expected = int
-        elif name in {"dependencies", "options", "others", "pairs", "tasks", "members"}:
+        elif name in {
+            "dependencies",
+            "labels",
+            "assignees",
+            "options",
+            "others",
+            "pairs",
+            "tasks",
+            "members",
+        }:
             expected = list
         if name == "ref" and (group, action) == ("task", "show") and type(value) is list:
             expected = list

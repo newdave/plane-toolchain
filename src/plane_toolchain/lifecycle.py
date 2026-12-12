@@ -41,6 +41,15 @@ def normal(field, value):
 
 def summary(result: dict) -> str:
     """Render a lifecycle result as the one plain line the CLI prints."""
+    line = _outcome_line(result)
+    if result.get("comment_error"):
+        return f"{line}; the comment was not posted ({result['comment_error']}), do not repeat the change"
+    if result.get("comment_id"):
+        return f"{line}; comment {result['comment_id']}"
+    return line
+
+
+def _outcome_line(result: dict) -> str:
     task, outcome = result["task"], result["outcome"]
     if outcome == "started":
         return f"{task} started, start_date {result['start_date']}"
@@ -149,7 +158,7 @@ class LifecycleSession:
         if existing is not None:
             if body_text(existing.get("comment_html")) != body_text(html):
                 raise ReadbackError
-            return False
+            return False, existing.get("id")
         result = await self.call(
             "workitem_comment",
             {
@@ -180,9 +189,37 @@ class LifecycleSession:
             )
         ):
             raise ReadbackError
-        return True
+        return True, result["id"]
 
-    async def start(self, project, ref, *, if_unchanged_since=None, explicit=None):
+    async def evidence(self, ids, action, html, item, fields):
+        """Post the optional evidence comment after the state change is verified.
+
+        A failure here must not hide the verified change, so it is reported in the
+        result instead of raised; the caller then knows not to repeat the change.
+        """
+        if html is None:
+            return fields
+        try:
+            created, comment_id = await self.comment(
+                ids, action, html, item.get("updated_at"), reuse_existing=True
+            )
+        except Exception as error:
+            return {**fields, "comment_posted": False, "comment_error": str(error) or "failed"}
+        return {**fields, "comment_posted": created, "comment_id": comment_id}
+
+    @staticmethod
+    def evidence_html(comment):
+        """Convert the optional Markdown comment before any write, so a bad one fails early."""
+        if comment is None:
+            return None
+        if not comment.strip():
+            raise UsageError("comment must not be empty")
+        from plane_toolchain.write_commands import markdown_html
+
+        return markdown_html(comment)
+
+    async def start(self, project, ref, *, comment=None, if_unchanged_since=None, explicit=None):
+        html = self.evidence_html(comment)
         ids, item = await self.current(project, ref, if_unchanged_since, explicit)
         state = await self.state_for(ids["project_id"], "In Progress", "started")
         changes = {}
@@ -196,8 +233,10 @@ class LifecycleSession:
             "start_date": str(changes.get("start_date") or item.get("start_date"))[:10],
         }
         if not changes:
+            fields = await self.evidence(ids, "start", html, item, fields)
             return self.result(ref, ids, "unchanged", **fields)
         await self.update(ids, changes)
+        fields = await self.evidence(ids, "start", html, item, fields)
         return self.result(ref, ids, "started", **fields)
 
     async def pause(
@@ -216,7 +255,7 @@ class LifecycleSession:
             )
             + "</ul>"
         )
-        created = await self.comment(
+        created, _ = await self.comment(
             ids, "pause", html, item.get("updated_at"), reuse_existing=not needs_state
         )
         if needs_state:
@@ -254,7 +293,7 @@ class LifecycleSession:
             + "".join(f"<li>{escape(option)}</li>" for option in options)
             + "</ul>"
         )
-        created = await self.comment(
+        created, _ = await self.comment(
             ids, "block", html, item.get("updated_at"), reuse_existing=label in labels(item)
         )
         fields = {"awaiting_decision": True, "comment_posted": created}
@@ -278,16 +317,19 @@ class LifecycleSession:
             raise ReadbackError
         return self.result(ref, ids, "blocked", **fields)
 
-    async def unblock(self, project, ref, *, if_unchanged_since=None, explicit=None):
+    async def unblock(self, project, ref, *, comment=None, if_unchanged_since=None, explicit=None):
+        html = self.evidence_html(comment)
         ids, item = await self.current(project, ref, if_unchanged_since, explicit)
         label = await self.label_id(ids["project_id"])
         if label not in labels(item):
-            return self.result(ref, ids, "unchanged", awaiting_decision=False)
+            fields = await self.evidence(ids, "unblock", html, item, {"awaiting_decision": False})
+            return self.result(ref, ids, "unchanged", **fields)
         await self.call("workitem", {"action": "manage_label", **ids, "remove_label_id": label})
         result = await self.call("workitem", {"action": "retrieve", **ids, "fields": "labels"})
         if not isinstance(result, dict) or "labels" not in result or label in labels(result):
             raise ReadbackError
-        return self.result(ref, ids, "unblocked", awaiting_decision=False)
+        fields = await self.evidence(ids, "unblock", html, item, {"awaiting_decision": False})
+        return self.result(ref, ids, "unblocked", **fields)
 
     async def link_release(self, ids, release, explicit):
         """Record that the release task is blocked by the finished task, and nothing else.
@@ -325,8 +367,17 @@ class LifecycleSession:
         )
 
     async def finish(
-        self, project, ref, *, done=False, release=None, if_unchanged_since=None, explicit=None
+        self,
+        project,
+        ref,
+        *,
+        done=False,
+        release=None,
+        comment=None,
+        if_unchanged_since=None,
+        explicit=None,
     ):
+        html = self.evidence_html(comment)
         if release is not None and not done:
             raise UsageError("release needs done: link a release task when the task is Done")
         ids, item = await self.current(project, ref, if_unchanged_since, explicit)
@@ -348,10 +399,12 @@ class LifecycleSession:
         if not changes:
             if done:
                 fields["state"] = self.state_view(ids["project_id"], state)
+            fields = await self.evidence(ids, "finish", html, item, fields)
             return self.result(ref, ids, "unchanged", **fields)
         await self.update(ids, changes)
         if item.get("target_date"):
             fields["previous_target_date"] = str(item["target_date"])[:10]
         if done:
             fields["state"] = self.state_view(ids["project_id"], state)
+        fields = await self.evidence(ids, "finish", html, item, fields)
         return self.result(ref, ids, "finished", **fields)

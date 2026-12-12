@@ -143,6 +143,14 @@ def parser() -> argparse.ArgumentParser:
     create.add_argument(
         "--parent", default=None, help="parent task in the same project, an identifier or a UUID"
     )
+    create.add_argument("--state", default=None, help="initial state name or UUID")
+    create.add_argument("--label", dest="labels", nargs="+", default=[], help="label names")
+    create.add_argument(
+        "--assignee", dest="assignees", nargs="+", default=[], help="member names, emails or me"
+    )
+    create.add_argument(
+        "--start", action="store_true", help="start the task as task start does, once created"
+    )
     create.add_argument("--md", default=None)
     create.add_argument("--md-file", default=None)
 
@@ -212,6 +220,10 @@ def parser() -> argparse.ArgumentParser:
                 default=None,
                 metavar="REF",
                 help="with --done, the next release's task; it becomes blocked by this task",
+            )
+        if action in ("start", "unblock", "finish"):
+            lifecycle.add_argument(
+                "--comment", default=None, help="Markdown evidence comment posted after the change"
             )
 
     comment = groups.add_parser("comment", help="comments").add_subparsers(
