@@ -99,7 +99,6 @@ CASES = [
     ("module", "update", {"module_id": PROJECT, "status": "in-progress", "lead": OTHER}),
     ("module", "add", {"module_id": PROJECT, "tasks": [OTHER]}),
     ("module", "remove", {"module_id": PROJECT, "tasks": [OTHER]}),
-    ("module", "archive", {"module_id": PROJECT, "destructive": True}),
     ("module", "delete", {"module_id": PROJECT, "destructive": True}),
     (
         "raw",
@@ -267,6 +266,26 @@ def test_invalid_arguments_never_write(tmp_path, group, action, arguments):
             with pytest.raises(ToolError):
                 await core.execute(group, action, arguments)
         assert not host.calls
+
+    asyncio.run(go())
+
+
+def test_module_archive_and_delete_use_the_archived_list(tmp_path):
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        arguments = {"module_id": PROJECT, "destructive": True}
+        async with core:
+            with pytest.raises(ToolError, match="completed or cancelled"):
+                await core.execute("module", "archive", arguments)
+            assert [c["arguments"]["action"] for c in host.calls][-1] == "retrieve"
+            await core.execute("module", "update", {"module_id": PROJECT, "status": "completed"})
+            result = await core.execute("module", "archive", arguments)
+            assert result["status"] == "archived" and "archived_at" in result["verified"]
+            again = await core.execute("module", "archive", arguments)
+            assert again["status"] == "already archived"
+            with pytest.raises(ToolError, match="unarchived"):
+                await core.execute("module", "delete", arguments)
+            assert not [c for c in host.calls if c["arguments"]["action"] == "delete"]
 
     asyncio.run(go())
 

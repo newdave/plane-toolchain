@@ -1786,50 +1786,100 @@ async def module_look(call: Call, ids: dict) -> dict | None:
     return stored
 
 
+async def module_archived(call: Call, project: str, module: str) -> dict | None:
+    """The module's row in the project's archived list, or None when it is not archived.
+
+    Plane answers a retrieve of an archived module with HTTP 404, so the archived list is the
+    only place that shows it and its archived_at."""
+    rows = await paginated(
+        call, "module", {"action": "list", "project_id": project, "archived": True}
+    )
+    for row in rows:
+        if isinstance(row, dict) and canonical(str(row.get("id") or "")) == module:
+            return row if row.get("archived_at") else None
+    return None
+
+
+ARCHIVABLE = ("completed", "cancelled")
+
+
 async def module_archive(call: Call, project: str, namespace: argparse.Namespace) -> Any:
-    """Archive one module, then read it again and check that archived_at is set."""
+    """Archive one module, then check the archived list shows it with archived_at set.
+
+    Plane archives only a completed or cancelled module and answers HTTP 400 for any other."""
     require_destructive(getattr(namespace, "destructive", None))
     ids = {"project_id": project, "module_id": namespace.module_id}
     before = await module_look(call, ids)
     if before is None:
-        raise UsageError("Module not found in project")
-    already = before.get("archived_at")
-    if already:
-        seen = f"Nothing was sent: the read before the archive showed archived_at set to {already}"
-    else:
+        found = await module_archived(call, project, ids["module_id"])
+        if found is None:
+            raise UsageError("Module not found in project; nothing was changed")
+        return {
+            "module": ids["module_id"],
+            "name": found.get("name"),
+            "status": "already archived",
+            "verified": "Nothing was sent: the archived list shows archived_at set to "
+            + str(found["archived_at"]),
+        }
+    if before.get("archived_at"):
+        return {
+            "module": ids["module_id"],
+            "name": before.get("name"),
+            "status": "already archived",
+            "verified": f"Nothing was sent: the read showed archived_at set to {before['archived_at']}",
+        }
+    if before.get("status") not in ARCHIVABLE:
+        raise UsageError(
+            f"Module status is {before.get('status')}; Plane archives only a completed or "
+            "cancelled module. Nothing was changed"
+        )
+    try:
         await call("module", {"action": "archive", **ids})
-        after = await module_look(call, ids)
-        if not after or not after.get("archived_at"):
-            raise ReadbackError
-        seen = f"The follow-up read shows archived_at set to {after['archived_at']}"
+    except ClientRefused as refused:
+        if refused.status == 400:
+            raise UsageError("Plane refused the archive (HTTP 400). Nothing was changed") from None
+        raise
+    after = await module_archived(call, project, ids["module_id"])
+    if after is None:
+        raise ReadbackError
     return {
         "module": ids["module_id"],
         "name": before.get("name"),
-        "status": "already archived" if already else "archived",
-        "verified": seen,
+        "status": "archived",
+        "verified": f"The archived list shows archived_at set to {after['archived_at']}",
     }
 
 
 async def module_delete(call: Call, project: str, namespace: argparse.Namespace) -> Any:
-    """Delete one module, then read it again; a module that is already gone is left unchanged.
+    """Delete one module, then check it is in neither the open nor the archived list.
 
-    Plane keeps the module's work items; only their membership of the module ends."""
+    A module that is archived cannot be deleted: Plane answers its retrieve with 404, so it must
+    be unarchived first. Plane keeps the module's work items."""
     require_destructive(getattr(namespace, "destructive", None))
     ids = {"project_id": project, "module_id": namespace.module_id}
     before = await module_look(call, ids)
-    if before is not None:
-        await call("module", {"action": "delete", **ids})
-    after = await module_look(call, ids) if before is not None else None
-    status = deletion_status(before is not None, after is not None)
-    shown = {"module": ids["module_id"], "status": status}
     if before is None:
-        shown["verified"] = (
-            "Nothing was sent: the read before the delete did not find the module in this project"
-        )
-    else:
-        shown["name"] = before.get("name")
-        shown["verified"] = "The follow-up read no longer finds the module"
-    return shown
+        if await module_archived(call, project, ids["module_id"]) is not None:
+            raise UsageError(
+                "Module is archived and must be unarchived before it can be deleted. "
+                "Nothing was changed"
+            )
+        return {
+            "module": ids["module_id"],
+            "status": "already absent",
+            "verified": "Nothing was sent: the module is in neither the open nor the archived "
+            "list of this project",
+        }
+    await call("module", {"action": "delete", **ids})
+    after = await module_look(call, ids)
+    archived = await module_archived(call, project, ids["module_id"])
+    status = deletion_status(True, after is not None or archived is not None)
+    return {
+        "module": ids["module_id"],
+        "name": before.get("name"),
+        "status": status,
+        "verified": "The follow-up read finds the module in neither the open nor the archived list",
+    }
 
 
 async def module_tasks(call: Call, project: str, namespace: argparse.Namespace) -> Any:
