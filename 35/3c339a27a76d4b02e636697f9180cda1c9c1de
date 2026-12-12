@@ -1,0 +1,21 @@
+docs/facade.md
+  s_13561c98fcb1aa::t_114039ba13fc36 131,136-137
+README.md
+  s_13561c98fcb1aa::t_114039ba13fc36 42,47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "353c339a27a76d4b02e636697f9180cda1c9c1de",
+  "prompts": {},
+  "sessions": {
+    "s_13561c98fcb1aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bd20c9b5-c7d9-4c04-b54d-8b2fd2ced842",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
