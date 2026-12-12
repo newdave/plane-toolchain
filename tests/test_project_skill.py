@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from support_installer import load_installer
 from plane_toolchain import markdown
-from plane_toolchain.markdown import LAYOUT, layout_reference
+from plane_toolchain.markdown import LAYOUT, check_layout, layout_reference
 from plane_toolchain.verbs import ARGUMENTS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -248,7 +248,11 @@ def test_verbs_file_names_every_facade_action():
 
 
 def test_skill_layout_file_equals_the_validator_layout():
-    assert (SKILL_DIR / "layout.md").read_text() == layout_reference()
+    text = (SKILL_DIR / "layout.md").read_text()
+    assert text == layout_reference()
+    titles = [title for title, _ in LAYOUT]
+    assert re.findall(r"^- `## (\w+)`", text, re.M) == titles
+    assert check_layout(titles) == []
 
 
 def test_layout_comparison_detects_a_changed_definition(monkeypatch):
