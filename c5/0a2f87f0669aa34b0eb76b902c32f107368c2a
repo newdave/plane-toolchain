@@ -1,0 +1,89 @@
+AGENTS.md
+  s_ede18c46952b00::t_56981b61ebd742 15
+CONTRIBUTING.md
+  s_ede18c46952b00::t_a1f6f2621080da 59-66
+README.md
+  s_ede18c46952b00::t_17a3527a9ea3ff 56-57
+docs/agent-workflow.md
+  s_ede18c46952b00::t_3c1ee905c30176 62
+docs/cli.md
+  s_ede18c46952b00::t_1df86b8d644385 166,172-173,176,189,192
+docs/facade.md
+  s_ede18c46952b00::t_f2a6d37497a750 78,88
+docs/github-actions.md
+  s_ede18c46952b00::t_de1e808d12beea 9,12,190
+mise.toml
+  s_ede18c46952b00::t_2ff24f0384b50a 34,45-48
+scripts/git-land-pr.sh
+  s_ede18c46952b00::t_4cba0adc7cccf2 1-161
+scripts/plane_install/constants.py
+  s_ede18c46952b00::t_4d241495484760 23-25,84-88,108-111
+scripts/plane_install/kinds.py
+  s_ede18c46952b00::t_1d441ce68fd6bc 21,182
+scripts/plane_install/update.py
+  s_ede18c46952b00::t_b2d789dc02903b 20,83-87,166
+scripts/release-files.txt
+  s_ede18c46952b00::t_d4a32b6e93a23f 22
+src/plane_toolchain/cli.py
+  s_ede18c46952b00::t_a3ef6788575637 216-221,293-304
+src/plane_toolchain/cli_commands.py
+  s_ede18c46952b00::t_1d9aafd5d40184 307-310,331-332,348-349,1179
+src/plane_toolchain/facade.py
+  s_ede18c46952b00::t_954f964fe827ee 21,80
+src/plane_toolchain/lifecycle.py
+  s_ede18c46952b00::t_aa9f3914b97821 7,292-331,333-336,342-343
+src/plane_toolchain/measure_live.py
+  s_ede18c46952b00::t_c594367c391196 23-24,337-338,418-419,424-436,445,467-468
+src/plane_toolchain/measure_scenarios.py
+  s_ede18c46952b00::t_29c1a19252d45f 48,701-902,943-945,992-993
+src/plane_toolchain/measure_write.py
+  s_ede18c46952b00::t_2090645d110bca 15,24,41-45,89,228-246,267,338,414-425,432,461,470-485,501,618-634,636-646,657-664,681,696,706,719,721,732,734
+src/plane_toolchain/relation_plan.py
+  s_ede18c46952b00::t_76f045978013ef 114-151,180
+src/plane_toolchain/verbs.py
+  s_ede18c46952b00::t_0a2c146fe51add 225
+templates/project/AGENTS.md
+  s_ede18c46952b00::t_2ef00994d5a5d8 11
+templates/project/AGENTS.md.v8
+  s_ede18c46952b00::t_ce24e7520b2d9a 1-16
+templates/project/skills/plane-tasks-selfhosted/SKILL.md
+  s_ede18c46952b00::t_73e3e59f5bf67c 42
+templates/project/skills/plane-tasks/lifecycle.md
+  s_ede18c46952b00::t_e35dc56cc6f6c3 5-6
+tests/fixtures/plane-tasks-lifecycle.md.v0
+  s_ede18c46952b00::t_bb3597f2fd8bd3 1-9
+tests/fixtures/plane-tasks-selfhosted-skill-releases.json
+  s_ede18c46952b00::t_928df343e6dab6 26-35
+tests/test_cli.py
+  s_ede18c46952b00::t_9d459fa1c84ab1 1282-1284,1313-1317,1320
+tests/test_git_land_pr.py
+  s_ede18c46952b00::t_ff4a5e4cb9f660 1-166
+tests/test_lifecycle.py
+  s_ede18c46952b00::t_dfc4e16480b38b 593-697
+tests/test_measure_write.py
+  s_ede18c46952b00::t_6803542faebbe9 78-80,596-597,688-804
+tests/test_project_install.py
+  s_ede18c46952b00::t_c5292441f84f26 627-646
+tests/test_project_skill.py
+  s_ede18c46952b00::t_ce966c082d4de7 318-319
+tests/test_project_update.py
+  s_ede18c46952b00::t_5a1448c24be14a 17,159-189
+tests/test_skill_release_manifest.py
+  s_ede18c46952b00::t_4aa1747aeeb214 75-94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c50a2f87f0669aa34b0eb76b902c32f107368c2a",
+  "prompts": {},
+  "sessions": {
+    "s_ede18c46952b00": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15a89411-ccec-4715-816d-4905d447cf45",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
