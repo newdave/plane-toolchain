@@ -328,7 +328,7 @@ def save_runs(runs, path: Path, extra=None) -> None:
 
 def load_runs(path: Path):
     runs = []
-    saved = json.loads(path.read_text(encoding="utf-8"))
+    saved = json.loads(Path(path).read_text(encoding="utf-8"))
     for data in saved["runs"]:
         run = PathRun(data["profile"], data["rep"])
         run.calls = [Call(**{**c, "need": tuple(c["need"])}) for c in data["calls"]]
@@ -644,8 +644,11 @@ def render(
     unavailable=(),
     cache_share=DEFAULT_CACHE_SHARE,
     cache_price=DEFAULT_CACHE_PRICE,
+    facts=(),
 ):
     out = ["# Plane write benchmark", ""]
+    for line in facts:
+        out += [line, ""]
     out.append(
         f"Token counting: {counter.label}. Repetitions: {repetitions}. "
         f"Pause between calls: {number(pause)} s. Context re-sent per extra turn: {context_tokens} tokens."

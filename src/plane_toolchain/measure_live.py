@@ -8,8 +8,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import uuid
 from contextlib import AsyncExitStack, asynccontextmanager
+from datetime import UTC, datetime
+from importlib import metadata
 from pathlib import Path
 
 import httpx2
@@ -52,6 +55,174 @@ HOSTED_USED = {
     "page",
     "module",
 }
+# The options that change a computed figure, in command-line order, with their flags.
+FACT_OPTIONS = {
+    "repetitions": "--repetitions",
+    "pause": "--pause",
+    "context_tokens": "--context-tokens",
+    "cache_share": "--cache-share",
+    "cache_price": "--cache-price",
+    "count_model": "--count-model",
+}
+FACT_NAMES = {
+    "toolchain_version": "toolchain version",
+    "git_commit": "Git commit",
+    "command": "command line",
+    "run_date": "run date",
+    "tokenade_version": "tokenade version",
+    "exact_counts": "counter",
+    "options": "options",
+}
+
+
+# ----- run facts -----
+
+
+def toolchain_version(root):
+    """The installed package version, or the checkout's pyproject version when not installed."""
+    try:
+        return metadata.version("plane-toolchain")
+    except metadata.PackageNotFoundError:
+        try:
+            with (Path(root) / "pyproject.toml").open("rb") as handle:
+                return tomllib.load(handle)["project"]["version"]
+        except (OSError, KeyError, tomllib.TOMLDecodeError):
+            return None
+
+
+def git_commit(root):
+    """HEAD when root is itself the top of a Git checkout; None for an archive or no Git."""
+    try:
+        done = subprocess.run(  # noqa: S603 - fixed git arguments; root is the toolchain's own
+            ["git", "-C", str(root), "rev-parse", "--show-toplevel", "HEAD"],  # noqa: S607
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    lines = done.stdout.split()
+    if done.returncode or len(lines) != 2:
+        return None
+    return lines[1] if Path(lines[0]).resolve() == Path(root).resolve() else None
+
+
+def tokenade_version(path):
+    if not path:
+        return None
+    try:
+        done = subprocess.run(  # noqa: S603 - the tokenade found on PATH, fixed argument
+            [path, "--version"], capture_output=True, text=True, timeout=10, check=False
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return (done.stdout.strip().splitlines() or [None])[0] if done.returncode == 0 else None
+
+
+def option_text(value):
+    return number_text(value) if isinstance(value, float) else str(value)
+
+
+def number_text(value):
+    return str(int(value)) if float(value).is_integer() else str(value)
+
+
+def command_line(options):
+    """The measure command for these options, with the project as a placeholder and no paths."""
+    words = ["mise run plane:measure -- --project PROJECT_UUID --write"]
+    words += [f"{FACT_OPTIONS[name]} {option_text(options[name])}" for name in FACT_OPTIONS]
+    return " ".join(words)
+
+
+def run_facts(root, options, env, now=None):
+    """What a reader needs to repeat a run. Holds no key, project, workspace, endpoint or path."""
+    return {
+        "toolchain_version": toolchain_version(root),
+        "git_commit": git_commit(root),
+        "command": command_line(options),
+        "run_date": (now or datetime.now(UTC)).isoformat(timespec="seconds"),
+        "tokenade_version": tokenade_version(tokenade_path()),
+        "exact_counts": bool(env.get("ANTHROPIC_API_KEY")),
+        "options": {name: options[name] for name in FACT_OPTIONS},
+    }
+
+
+def counter_text(exact):
+    return "the Anthropic token counting API" if exact else "the estimate"
+
+
+def facts_lines(facts):
+    """The report's opening lines: the stored facts, or which of them the run file lacks."""
+    facts = facts or {}
+    missing = [label for key, label in FACT_NAMES.items() if key not in facts]
+    lines = []
+    if "toolchain_version" in facts:
+        commit = facts.get("git_commit") or "not recorded (not run from a Git checkout)"
+        tokenade = facts.get("tokenade_version") or "not found"
+        lines.append(
+            f"Toolchain version: {facts['toolchain_version'] or 'unknown'}. Git commit: {commit}. "
+            f"Run date: {facts.get('run_date', 'not recorded')}. tokenade: {tokenade}."
+        )
+    if "command" in facts:
+        lines.append(f"Command: `{facts['command']}`")
+    if missing:
+        lines.append(
+            "This run file was written before run facts were recorded, so it does not hold the "
+            + ", ".join(missing)
+            + ". The figures below use the options given on the command line or their defaults."
+        )
+    return lines
+
+
+def rebuild_options(given, facts, runs, env, root):
+    """Options for a rebuild: stored values, overridden by any given, with a note per change."""
+    stored = (facts or {}).get("options") or {}
+    defaults = {
+        "pause": DEFAULT_PAUSE,
+        "context_tokens": DEFAULT_CONTEXT_TOKENS,
+        "cache_share": DEFAULT_CACHE_SHARE,
+        "cache_price": DEFAULT_CACHE_PRICE,
+        "count_model": env.get("ANTHROPIC_COUNT_MODEL") or DEFAULT_COUNT_MODEL,
+    }
+    options, notes = {"repetitions": len({run.rep for run in runs})}, []
+    if "repetitions" in given and given["repetitions"] != options["repetitions"]:
+        notes.append(
+            f"`--repetitions {given['repetitions']}` was given on the command line, but a rebuild "
+            f"takes the repetitions from the run file, which holds {options['repetitions']}."
+        )
+    for name, default in defaults.items():
+        options[name] = given.get(name, stored.get(name, default))
+        if name in given and name in stored and given[name] != stored[name]:
+            flag = FACT_OPTIONS[name]
+            notes.append(
+                f"`{flag} {option_text(given[name])}` was given on the command line; the run "
+                f"used {option_text(stored[name])}. This report uses {option_text(given[name])}."
+            )
+    if (
+        facts
+        and "exact_counts" in facts
+        and facts["exact_counts"] != bool(env.get("ANTHROPIC_API_KEY"))
+    ):
+        notes.append(
+            f"The run counted tokens with {counter_text(facts['exact_counts'])}; this rebuild "
+            f"uses {counter_text(not facts['exact_counts'])}, so the token columns differ."
+        )
+    if facts and "tokenade_version" in facts:
+        now = tokenade_version(tokenade_path())
+        if now != facts["tokenade_version"]:
+            notes.append(
+                f"The run used tokenade: {facts['tokenade_version'] or 'not found'}; this rebuild "
+                f"uses {now or 'tokenade: not found'}, so the tokenade variants may differ."
+            )
+    if facts and facts.get("toolchain_version"):
+        now = toolchain_version(root)
+        if now and now != facts["toolchain_version"]:
+            notes.append(
+                f"The run used toolchain version {facts['toolchain_version']}; this rebuild uses "
+                f"{now}, so the scenarios and the report may differ."
+            )
+    return options, notes
 
 
 class Endpoint:
@@ -341,6 +512,7 @@ async def run_benchmark(
     count_model=DEFAULT_COUNT_MODEL,
     progress=lambda message: None,
     sleep=asyncio.sleep,
+    facts=None,
 ):
     """Run every path for each repetition against Plane, then clean up and render the report."""
     if pause < MINIMUM_PAUSE:
@@ -405,6 +577,8 @@ async def run_benchmark(
         "ledger": str(ledger.path),
         "run_id": run_id,
     }
+    if facts is not None:
+        extra["facts"] = facts
     runs_file = ledger.path.with_suffix(".runs.json")
     mw_save_runs(runs, runs_file, extra)
     return await build_report(
@@ -418,6 +592,7 @@ async def run_benchmark(
         cache_share=cache_share,
         cache_price=cache_price,
         count_model=count_model,
+        facts=facts,
     )
 
 
@@ -433,6 +608,8 @@ async def build_report(
     count_model,
     cache_share=DEFAULT_CACHE_SHARE,
     cache_price=DEFAULT_CACHE_PRICE,
+    facts=None,
+    notes=(),
 ):
     """Replay through tokenade, count tokens and render; needs no connection to Plane."""
     skill = (root / SKILL).read_text(encoding="utf-8") if (root / SKILL).exists() else ""
@@ -470,4 +647,5 @@ async def build_report(
         fixed=fixed,
         cleanup=cleaned,
         unavailable=unavailable,
+        facts=[*facts_lines(facts), *notes],
     )
