@@ -1,0 +1,27 @@
+mise.toml
+  s_d31135a04bd41a::t_9eb27aebeeb4d9 34,45-48
+scripts/git-land-pr.sh
+  s_d31135a04bd41a::t_557a8a1be899c7 1-142
+tests/test_git_land_pr.py
+  s_d31135a04bd41a::t_9ed7074d86411e 1-136
+CONTRIBUTING.md
+  s_d31135a04bd41a::t_c900c5b8f2cb99 59-66
+README.md
+  s_d31135a04bd41a::t_c900c5b8f2cb99 74-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8f50363cecb4040766444e73666f83cb619e9d34",
+  "prompts": {},
+  "sessions": {
+    "s_d31135a04bd41a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9fef8c79-7247-49bf-9a4b-5ec193a470bc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
