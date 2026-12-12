@@ -1136,7 +1136,7 @@ async def task_lifecycle(call: Call, project: str, namespace: argparse.Namespace
     fields = {
         "pause": ("done", "remaining", "next_step"),
         "block": ("question", "options", "keep_active"),
-        "finish": ("done", "comment"),
+        "finish": ("done", "release", "comment"),
         "start": ("comment",),
         "unblock": ("comment",),
     }.get(namespace.action, ())

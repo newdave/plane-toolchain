@@ -130,7 +130,9 @@ mise run plane:cli -- task repair --every-project --apply
 
 `comment add` accepts the same Markdown options and confirms its ID and comparable body from the create response. It prints only the new comment's `id` and `created_at`, not the whole stored comment. Its HTML options retain their meaning. `task update --html` and `--file` continue replacing the full HTML description and verifying it through a reread.
 
-Measurement (read-only):
+### Measurement
+
+Use the read-only measurement to compare compact payload sizes. See the [published facade comparison](facade.md#benchmark-results) for an example of how to report the results.
 
 ```sh
 mise run plane:measure -- --project 00000000-0000-0000-0000-000000000001 --task PTC-12
@@ -178,10 +180,11 @@ mise run plane:cli -- task start PTC-12
 mise run plane:cli -- task pause PTC-12 --done "Changes tested" --remaining "Review" --next "Open PR"
 mise run plane:cli -- task block PTC-12 --question "Which option?" --option "A" --option "B"
 mise run plane:cli -- task unblock PTC-12
+mise run plane:cli -- task finish PTC-12 --done --release PTC-20
 mise run plane:cli -- task finish PTC-12 --done --comment "Merged in PR 42; check passed."
 ```
 
-`start` sets In Progress and today's start date, preserving a start date that is today or earlier. `pause` records Done, Remaining and Next in a comment and moves to Backlog. `block` records the question and options, adds `awaiting-decision` and moves to Backlog. `--keep-active` preserves its state. `unblock` removes that label and preserves the state. `finish` sets `target_date` to today and reports the previous date. Its `--done` flag also moves to Done. The caller confirms applicable acceptance and delivery gates before supplying that flag.
+`start` sets In Progress and today's start date, preserving a start date that is today or earlier. `pause` records Done, Remaining and Next in a comment and moves to Backlog. `block` records the question and options, adds `awaiting-decision` and moves to Backlog. `--keep-active` preserves its state. `unblock` removes that label and preserves the state. `finish` sets `target_date` to today and reports the previous date. Its `--done` flag also moves to Done; pass it once the acceptance criteria are met and the change is merged. Shipping the change is separate work that belongs to the task for the next release or deployment. `--release REF`, which needs `--done`, adds a blocked_by relation from that task to the finished one. It checks that the release task is open and in the same project, and it never changes the release task's state or dates. The relation is written before the state, so a rerun after a failed state write completes the finish. Without `--done`, `finish` changes only the date and leaves the task in its current state.
 
 `start`, `unblock` and `finish` also accept an optional `--comment` holding Markdown, such as the evidence for a finished task. The comment is posted once, only after the state change has been confirmed, and the line printed ends with the new comment's id. If the change succeeds but the comment cannot be stored, the line says that the comment was not posted and that the change must not be repeated; repeating the command with the same `--comment` then posts only the missing comment. A blank comment is refused before any write.
 

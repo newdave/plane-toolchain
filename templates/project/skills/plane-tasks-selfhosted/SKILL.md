@@ -39,7 +39,7 @@ Plane owns approved scope, acceptance, dependencies, priority and status. Git ow
 1. Read the task, acceptance, comments and relations. Check whether another session owns active work. Move it to In Progress only when implementation or verification starts.
 2. Keep In Progress limited to active work. When work pauses and nobody continues, record completed work, remaining acceptance and the unblock condition, then return it to Backlog or the project's waiting state.
 3. For a human decision, post the exact question and options, add `awaiting-decision`, and move the task out of In Progress unless other work continues. Verify the comment, label and state writes. Remove the label when answered and resume.
-4. Mark Done only when acceptance and the project's merge, deployment and health gates are met. A merged PR alone does not prove completion. Record evidence and the actual completion date in a comment. Preserve planned start and target dates unless the owner explicitly changes them.
+4. Mark Done once acceptance is met and the change is merged. A merged PR alone does not prove acceptance. Releasing or deploying the change is separate work: ship it, or add a blocked_by relation from the open task for the next release or deployment to the finished task, creating that task if none exists. Never keep merged work In Progress to wait for a release. Record evidence and the actual completion date in a comment. Preserve planned start and target dates unless the owner explicitly changes them.
 5. Reconcile status before handoff or finishing the session. When a required action is unavailable, report the pending change and leave the remote state as observed.
 
 ## Dependencies
