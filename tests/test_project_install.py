@@ -218,6 +218,7 @@ def test_v040_receipt_still_reverts(tmp_path):
     shutil.rmtree(tmp_path / ".claude/skills")
     shutil.rmtree(tmp_path / ".agents")
     shutil.rmtree(tmp_path / ".grok")
+    shutil.rmtree(tmp_path / ".plane/lib")  # the launcher helpers came with PTC-377
     (tmp_path / ".plane/install.json").write_text(json.dumps(V040_RECEIPT, indent=2) + "\n")
     # That install kept its values, and the ignore rules for them, in .plane/.
     (tmp_path / "config/local.env").rename(tmp_path / ".plane/local.env")
@@ -825,7 +826,7 @@ def test_revert_refuses_one_word_edit_of_the_shim_in_every_style(tmp_path, style
 
 def test_known_shim_digests_are_earlier_versions_only():
     known = installer["KNOWN_SHIM_SHA256"]
-    assert len(known) == 16
+    assert len(known) == 17
     assert installer["shim_digest"](installer["SHIM"]) not in known
     assert installer["shim_digest"](installer["SHIM"]) in installer["SHIM_DIGESTS"]
     assert known <= installer["SHIM_DIGESTS"]
@@ -1153,7 +1154,7 @@ def failing_replace(monkeypatch, nth):
 def failure_points(tmp_path_factory, monkeypatch):
     """Every write count at which apply fails; stops at the first that completes."""
     points = []
-    for nth in range(1, 60):
+    for nth in range(1, 90):
         probe = tmp_path_factory.mktemp("probe")
         seed_project(probe)
         with monkeypatch.context() as patch:
@@ -1215,7 +1216,7 @@ def test_repeat_apply_after_failed_apply_finishes_and_reverts_cleanly(
 def test_revert_after_failed_apply_keeps_edits_made_since(tmp_path, monkeypatch):
     seed_project(tmp_path)
     with monkeypatch.context() as patch:
-        failing_replace(patch, 14)  # AGENTS.md and .mcp.json are written and marked done
+        failing_replace(patch, 22)  # AGENTS.md and .mcp.json are written and marked done
         with pytest.raises(OSError, match="injected"):
             apply(tmp_path)
     (tmp_path / "AGENTS.md").write_text("# Rules\n\nMine, edited after the failure.\n")

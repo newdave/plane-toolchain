@@ -45,6 +45,7 @@ def test_every_parser_reads_the_line_the_same_way(line, value, tmp_path):
     (project / "config").mkdir(parents=True)
     (project / ".plane").mkdir()
     shutil.copy(ROOT / "templates/project/plane.sh", project / ".plane/plane.sh")
+    shutil.copytree(ROOT / "templates/project/lib", project / ".plane/lib")
     toolchain = tmp_path / "tc/src/plane_toolchain"
     toolchain.mkdir(parents=True)
     shutil.copy(ROOT / "src/plane_toolchain/session.py", toolchain / "session.py")
