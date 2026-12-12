@@ -1,0 +1,33 @@
+templates/project/skills/plane-tasks/lifecycle.md
+  s_0553507074b06f::t_60eed37380e2a9 5-6
+tests/test_project_skill.py
+  s_0553507074b06f::t_60eed37380e2a9 318-319
+scripts/plane_install/constants.py
+  s_0553507074b06f::t_0cc58be60f3a62 100-103
+AGENTS.md
+  s_0553507074b06f::t_60eed37380e2a9 15
+src/plane_toolchain/facade.py
+  s_0553507074b06f::t_60eed37380e2a9 21
+docs/agent-workflow.md
+  s_0553507074b06f::t_60eed37380e2a9 62
+templates/project/skills/plane-tasks-selfhosted/SKILL.md
+  s_0553507074b06f::t_0cc58be60f3a62 42
+tests/fixtures/plane-tasks-selfhosted-skill-releases.json
+  s_0553507074b06f::t_8cdf2e2b62ef8e 26-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a067b7042bc902972672d71e495ebf8d53a212a5",
+  "prompts": {},
+  "sessions": {
+    "s_0553507074b06f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "73d2c08f-e97c-48e8-a698-8e4b8ae62d71",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
