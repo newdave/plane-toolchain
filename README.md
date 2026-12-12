@@ -39,12 +39,12 @@ Already connected? See how to [upgrade an existing install](docs/project-install
 
 ## Measured impact
 
-**92% less tool metadata.** The hosted listing was **73,679 bytes** and the seven-tool facade listing was **5,889 bytes**. These are compact JSON sizes measured on 12 December 2026 at revision `713f219`. Context use depends on which schemas your client loads. [CLI measurement guide](docs/cli.md)
+**90% less tool metadata.** The hosted listing was **73,679 bytes** and the seven-tool facade listing was **7,048 bytes**. These are compact JSON sizes measured with `plane measure` on 12 December 2026 at revision `fbe74d1` (release 0.24.0). Context use depends on which schemas your client loads. [CLI measurement guide](docs/cli.md)
 
 ```text
 Tool listing size (% of the hosted listing)
 Hosted  ████████████████████  100%
-Facade  █▋                      8%
+Facade  █▉                     10%
 ```
 
 **95–97% fewer estimated request and response tokens in a 22-scenario benchmark.** One Plane Cloud run on 12 December 2026 compared an earlier facade build with two direct-access profiles. The expert profile requested sparse fields and reused identifiers. The typical profile fetched full results and performed lookups and verification during each scenario.
