@@ -1133,7 +1133,7 @@ async def relation_plan_run(call: Call, project: str, namespace: argparse.Namesp
 
 
 async def task_lifecycle(call: Call, project: str, namespace: argparse.Namespace) -> str:
-    from plane_toolchain.lifecycle import LifecycleSession
+    from plane_toolchain.lifecycle import LifecycleSession, summary
 
     if not hasattr(namespace, "lifecycle"):
         namespace.lifecycle = LifecycleSession(call)
@@ -1147,7 +1147,10 @@ async def task_lifecycle(call: Call, project: str, namespace: argparse.Namespace
         "finish": ("done",),
     }.get(namespace.action, ())
     arguments.update({field: getattr(namespace, field) for field in fields})
-    return await getattr(namespace.lifecycle, namespace.action)(project, namespace.ref, **arguments)
+    result = await getattr(namespace.lifecycle, namespace.action)(
+        project, namespace.ref, **arguments
+    )
+    return summary(result)
 
 
 # Hosted module statuses, as the hosted module tool documents them.
