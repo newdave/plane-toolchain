@@ -34,6 +34,8 @@ WRITES = {
     ("task", "finish"),
     ("task", "update"),
     ("task", "repair"),
+    ("task", "archive"),
+    ("task", "delete"),
     ("task", "create"),
     ("comment", "add"),
     ("comment", "delete"),
@@ -101,6 +103,15 @@ def parser() -> argparse.ArgumentParser:
         ("members", "list the project's members, without emails"),
     ):
         task.add_parser(name, parents=[common], help=text)
+    for verb, text in (
+        ("archive", "archive a completed or cancelled task"),
+        ("delete", "delete a task"),
+    ):
+        removal = task.add_parser(verb, parents=[common], help=f"{text} (needs --destructive)")
+        removal.add_argument("ref", help="task UUID or identifier such as PTC-12")
+        removal.add_argument(
+            "--destructive", action="store_true", help="confirm the owner asked for this removal"
+        )
     for action, subject in (("state", "state"), ("label", "label")):
         for verb in ("create", "update"):
             command = task.add_parser(

@@ -51,6 +51,9 @@ CONTRACT = {
             "parent",
         },
         "manage_label": {"project_id", "workitem_id", "add_label_id", "remove_label_id"},
+        "list_archived": {"project_id", "fields", "per_page", "cursor"},
+        "archive": {"project_id", "workitem_id"},
+        "delete": {"project_id", "workitem_id"},
         "search": {"query"},
         "manage_assignee": {"project_id", "workitem_id", "add_user_id", "remove_user_id"},
     },
@@ -148,6 +151,9 @@ COVERED = {
         "retrieve_by_identifier": "task show",
         "create": "task create",
         "update": "task update",
+        "list_archived": "task archive or task delete",
+        "archive": "task archive",
+        "delete": "task delete",
     },
     "page": {
         "list": "page list",
@@ -252,6 +258,8 @@ ARGUMENTS = {
     ("task", "label_update"): {"label", "name", "color", "description", "parent"},
     ("task", "me"): set(),
     ("task", "repair"): {"ref", "all", "every_project", "apply"},
+    ("task", "archive"): {"ref", "destructive"},
+    ("task", "delete"): {"ref", "destructive"},
     ("task", "start"): {"ref", "comment", "if_unchanged_since"},
     ("task", "pause"): {"ref", "done", "remaining", "next_step", "if_unchanged_since"},
     ("task", "block"): {"ref", "question", "options", "keep_active", "if_unchanged_since"},
@@ -487,6 +495,10 @@ class VerbSession:
                 replacement = None
         if tool == "module" and action == "list" and arguments.get("archived"):
             replacement = None
+        if tool == "workitem" and (
+            action == "list_archived" or (action == "archive" and arguments.get("archive") is False)
+        ):
+            replacement = None
         if replacement:
             raise UsageError(f"Use {replacement}")
         schema = tool_index(await self.schemas()).get(tool)
@@ -690,6 +702,14 @@ class VerbSession:
             ),
         )
 
+    async def task_removal(self, project, ref, *, action, destructive=False, explicit=None):
+        cli_commands.require_destructive(destructive)
+        namespace = argparse.Namespace(
+            group="task", action=action, ref=ref, destructive=destructive, project=explicit
+        )
+        cli_commands.validate(namespace)
+        return await cli_commands.HANDLERS[("task", action)](self.call, project, namespace)
+
     async def module(self, project, *, action, explicit=None, **arguments):
         # The facade builds the same namespace the CLI parser does, so one
         # validation and one handler serve both surfaces.
@@ -733,6 +753,8 @@ class VerbSession:
             ("task", "update"): self.task_update,
             ("task", "repair"): self.task_repair,
             ("task", "me"): self.task_me,
+            ("task", "archive"): partial(self.task_removal, action="archive"),
+            ("task", "delete"): partial(self.task_removal, action="delete"),
             ("page", "list"): self.page_list,
             ("page", "show"): self.reader.page_show,
             ("page", "create"): self.page_create,

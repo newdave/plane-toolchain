@@ -249,9 +249,9 @@ def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
             assert {k: checked[k] for k in ("status", "tools", "actions")} == {
                 "status": "ok",
                 "tools": 10,
-                "actions": 51,
+                "actions": 54,
             }
-            assert len(checked["fallback"]) == 51
+            assert len(checked["fallback"]) == 54
         assert len(opened) == 1
         assert any(c["arguments"].get("description_html") for c in host.calls)
 
@@ -286,6 +286,34 @@ def test_module_archive_and_delete_use_the_archived_list(tmp_path):
             with pytest.raises(ToolError, match="unarchived"):
                 await core.execute("module", "delete", arguments)
             assert not [c for c in host.calls if c["arguments"]["action"] == "delete"]
+
+    asyncio.run(go())
+
+
+def test_task_archive_and_delete_use_the_archived_list(tmp_path):
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        arguments = {"ref": ITEM, "destructive": True}
+        async with core:
+            with pytest.raises(ToolError, match="Destructive hosted action"):
+                await core.execute("task", "archive", {"ref": ITEM})
+            with pytest.raises(ToolError, match="completed or cancelled"):
+                await core.execute("task", "archive", arguments)
+            assert "archive" not in [c["arguments"]["action"] for c in host.calls]
+            await core.execute("task", "update", {"ref": ITEM, "state": "Done"})
+            result = await core.execute("task", "archive", arguments)
+            assert result["status"] == "archived" and "archived_at" in result["verified"]
+            assert (result["task"], result["id"]) == ("ABC-1", ITEM)
+            again = await core.execute("task", "archive", arguments)
+            assert again["status"] == "already archived"
+            with pytest.raises(ToolError, match="unarchived"):
+                await core.execute("task", "delete", arguments)
+            assert "delete" not in [c["arguments"]["action"] for c in host.calls]
+            host.item["archived_at"] = None
+            deleted = await core.execute("task", "delete", arguments)
+            assert deleted["status"] == "deleted" and "HTTP 404" in deleted["verified"]
+            gone = await core.execute("task", "delete", arguments)
+            assert gone["status"] == "already absent"
 
     asyncio.run(go())
 
