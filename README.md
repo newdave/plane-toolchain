@@ -53,6 +53,8 @@ Direct, typical  ███████████████████  75,7
 Direct, expert   █████████            37,302
 Facade           ▌                     1,992
 ```
+To land a finished branch through its pull request, run `mise run git:land-pr` from the branch's worktree; [landing a branch](CONTRIBUTING.md#landing-a-branch) explains what it checks and cleans up.
+
 
 The facade completed the scenarios in 22 agent-facing calls, compared with 28 for the expert profile and 65 for the typical profile. The estimates use bytes divided by four and exclude setup, tool definitions, and conversation context. Some facade calls took longer individually because they combined several hosted requests. [Write benchmark and reproduction steps](docs/cli.md#write-benchmark)
 
