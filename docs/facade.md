@@ -130,15 +130,15 @@ The table lists every facade write and how its response is verified. "Response" 
 | `task repair` | Response compared as parsed elements | Identity and what was repaired |
 | `task state_create`, `state_update`, `label_create`, `label_update` | Response, else one retrieve | The stored configuration fields |
 | `task archive`, `task delete`, `state_delete`, `label_delete` | Absence, from the archived listing or a follow-up read | Status and what the read showed |
-| `comment add` | Response | Comment identity and creation time |
+| `comment add` | Response, else one retrieve by the returned comment id; a response with no id is a read-back error because there is nothing to look up | Comment identity and creation time |
 | `comment delete` | Absence, from the comment list | Status and what the read showed |
 | `relation add`, `relation plan` | Read of the relation list after the write, because the hosted relation create response does not carry the stored relations | The stored relations |
 | `relation delete` | Absence, from the relation list | Status per relation |
-| `page create` | Response, compared as parsed elements and text | Page identity, name and access |
-| `page patch` | Response, compared as parsed elements and text across the whole Page | Page identity and byte sizes |
+| `page create` | Response, else one retrieve by the returned Page id, compared as parsed elements and text; a response with no id is a read-back error | Page identity, name and access |
+| `page patch` | Response, else one retrieve, compared as parsed elements and text across the whole Page | Page identity and byte sizes |
 | `page link`, `page unlink` | Read of the task's attached Pages | Page identity and whether it changed |
 | `page archive`, `page delete` | Absence or `archived_at`, from a follow-up Page read | Status and what the read showed |
-| `module create`, `module update` | Response, else one retrieve | The stored module fields |
+| `module create`, `module update` | Response, else one sparse retrieve that must return the same module id | The stored module fields |
 | `module add`, `module remove` | Read of the module's work items, because `manage_workitems` returns nothing | Module and the changed tasks |
 | `module archive`, `module delete` | Absence or `archived_at`, from the archived and open lists | Status and what the read showed |
 | `intake add` | Response, else one retrieve | The stored item |
