@@ -636,3 +636,29 @@ def test_facade_intake_tool_lists_through_the_shared_core(tmp_path):
         assert host.calls[-1]["arguments"]["action"] == "list"
 
     go(attempt())
+
+
+def test_list_returns_only_results_total_count_and_next_cursor_when_more_pages_exist():
+    hosted = {
+        "results": [record()],
+        "next_page_results": True,
+        "next_cursor": "c1",
+        "prev_cursor": "c0",
+        "prev_page_results": False,
+        "grouped_by": None,
+        "sub_grouped_by": None,
+        "extra_stats": None,
+        "total_pages": 3,
+        "total_count": 9,
+        "count": 1,
+        "total_results": 9,
+    }
+
+    async def call(name, arguments):
+        return hosted
+
+    intake = IntakeSession(call)
+    assert set(go(intake.list(PROJECT))) == {"results", "total_count", "next_cursor"}
+    hosted["next_page_results"] = False
+    page = go(intake.list(PROJECT))
+    assert set(page) == {"results", "total_count"} and page["total_count"] == 9

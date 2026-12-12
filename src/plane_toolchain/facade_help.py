@@ -61,7 +61,8 @@ HELP = {
     ),
     ("task", "list"): (
         "list(fields?, pql?, per_page?, cursor?, complete?). Without complete true the result "
-        "is one page with its cursor."
+        "is one page: results, total_count, and next_cursor only when another page exists; with "
+        "complete true it is a plain list of rows."
         " fields is a comma-separated string or a list of strings."
     ),
     ("task", "count"): "count(pql?, group_by?).",
@@ -134,7 +135,9 @@ HELP = {
     ("page", "unlink"): "unlink(page_id, task, destructive true)." + ON_REQUEST,
     ("comment", "list"): (
         "list(ref, per_page?, cursor?, complete?). Each row has id, comment (Markdown), created_at and "
-        "author, where author is the commenter's display name."
+        "author, where author is the commenter's display name. Without complete true the result is "
+        "results, total_count, and next_cursor only when another page exists; with complete true it "
+        "is a plain list of rows."
     ),
     ("comment", "add"): "add(ref, body).",
     ("comment", "delete"): "delete(ref, comment_id, destructive true)." + ON_REQUEST,
@@ -147,8 +150,11 @@ HELP = {
     ),
     ("module", "list"): "list().",
     ("module", "show"): "show(module_id).",
-    ("module", "tasks"): "tasks(module_id, fields?, per_page?, cursor?, complete?)."
-    + " fields is a comma-separated string or a list of strings.",
+    ("module", "tasks"): (
+        "tasks(module_id, fields?, per_page?, cursor?, complete?). fields is a comma-separated "
+        "string or a list of strings. Without complete true the result is results, total_count, and "
+        "next_cursor only when another page exists; with complete true it is a plain list of rows."
+    ),
     ("module", "create"): (
         "create(name, description?, status?, start_date?, target_date?, lead?, members?)."
     ),
@@ -162,7 +168,9 @@ HELP = {
     ("module", "delete"): "delete(module_id, destructive true)." + ON_REQUEST,
     ("intake", "list"): (
         "list(status?, per_page?, cursor?, complete?) gives lean rows with status words. status "
-        "is pending, declined, snoozed, accepted or duplicate."
+        "is pending, declined, snoozed, accepted or duplicate. Without complete true the result is "
+        "results, total_count, and next_cursor only when another page exists; with complete true it "
+        "is a plain list of rows."
     ),
     ("intake", "show"): "show(ref) gives the Markdown body.",
     ("intake", "add"): (
