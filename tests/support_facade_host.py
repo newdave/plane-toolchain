@@ -391,6 +391,8 @@ def create_server(host, *, missing_field=False):
         views: bool | None = None,
         pages: bool | None = None,
         intakes: bool | None = None,
+        epics: bool | None = None,
+        timezone: str | None = None,
     ):
         values = locals()
         result = await host.call(

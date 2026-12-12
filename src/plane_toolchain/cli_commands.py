@@ -2446,7 +2446,11 @@ async def project_archiving(call: Call, project: str, namespace: argparse.Namesp
         require_destructive(getattr(namespace, "destructive", None))
     stored = await call("project", {"action": namespace.action, "project_id": project})
     if not (isinstance(stored, dict) and "archived_at" in stored):
-        stored = await call("project", {"action": "retrieve", "project_id": project})
+        try:
+            stored = await call("project", {"action": "retrieve", "project_id": project})
+        except ClientRefused as error:
+            # An archived project may be hidden from retrieve, so a refused read proves nothing.
+            raise ReadbackError from error
     if not isinstance(stored, dict) or bool(stored.get("archived_at")) != archive:
         raise ReadbackError
     return {"project": project, "status": namespace.action + "d", **lean_project(stored)}

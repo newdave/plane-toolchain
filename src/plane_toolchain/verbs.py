@@ -550,6 +550,14 @@ class VerbSession:
                 raise UsageError("Separate verb-covered updates from raw-only updates")
             if changed - MODULE_VERB_FIELDS:
                 replacement = None
+        if tool == "project" and action in {"update", "update_features"}:
+            # The verbs cover only some project fields and feature switches; raw keeps the rest.
+            verb_fields = ARGUMENTS[("project", action)]
+            changed = set(arguments) - {"project_id"}
+            if changed & verb_fields and changed - verb_fields:
+                raise UsageError("Separate verb-covered updates from raw-only updates")
+            if changed - verb_fields:
+                replacement = None
         if tool == "module" and action == "list" and arguments.get("archived"):
             replacement = None
         if tool == "workitem" and (

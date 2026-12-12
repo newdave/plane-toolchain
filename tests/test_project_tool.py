@@ -8,6 +8,7 @@ from test_cli import ENV, PROJECT, Fake, run
 
 from plane_toolchain import owner_gate
 from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.connection import ClientRefused
 from plane_toolchain.verbs import ARGUMENTS, COVERED
 
 NEW = "00000000-0000-4000-8000-0000000000c1"
@@ -80,6 +81,15 @@ def test_archive_needs_destructive_and_no_switch(tmp_path):
     assert fake.calls == [("project", {"action": "archive", "project_id": PROJECT})]
 
 
+def test_archive_whose_readback_is_refused_never_claims_nothing_changed(tmp_path):
+    # Plane may answer an archive without archived_at and then hide the archived project
+    # from retrieve, as it does for archived modules; the archive may have happened.
+    fake = Fake([None, ClientRefused(404)])
+    code, _, err = run(["project", "archive", "--destructive"], fake, tmp_path)
+    assert code == 5
+    assert "nothing was changed" not in err
+
+
 def test_unarchive_checks_archived_at_is_cleared(tmp_path):
     enable(tmp_path)
     fake = Fake([{"id": PROJECT, "archived_at": None}])
@@ -136,3 +146,30 @@ def test_validation_refusals():
     ):
         with pytest.raises(UsageError):
             validate(Namespace(**{**base, **extra}, action=action))
+
+
+def test_raw_keeps_the_project_fields_that_no_verb_covers(tmp_path):
+    # The verbs cover name, description and five feature switches; raw must still reach the
+    # rest of the hosted fields, such as timezone or the epics switch, as it did before.
+    from plane_toolchain.connection import ToolError
+    from test_facade import unit_core
+
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        async with core:
+            for action, arguments, message in [
+                ("update", {"name": "New"}, "Use project update"),
+                ("update_features", {"modules": True}, "Use project update_features"),
+                ("update", {"name": "New", "timezone": "UTC"}, "Separate verb-covered"),
+                ("update_features", {"modules": True, "epics": True}, "Separate verb-covered"),
+            ]:
+                with pytest.raises(ToolError, match=message):
+                    await core.execute("raw", action, dict(tool="project", arguments=arguments))
+            assert host.calls == []
+            await core.execute("raw", "update", dict(tool="project", arguments={"timezone": "UTC"}))
+            await core.execute(
+                "raw", "update_features", dict(tool="project", arguments={"epics": True})
+            )
+        assert [call["tool"] for call in host.calls] == ["project", "project"]
+
+    asyncio.run(go())
