@@ -146,6 +146,12 @@ KNOWN_SKILL_SECTION_SHA256["intake.md"] |= {
     "868204340f2563887b63e01925483bed54cad21c79610bf17805f421610efcdf",
 }
 
+# config.md released in v0.25.0, before it listed the state and label read verbs (PTC-394), LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["config.md"] |= {
+    "1e9b2865122fdb3d9ebb16ff06056043a6d855c0e3d8c3099fdb0f6042cdc47c",
+    "b9028ebbf0d1d2a031400b4dff1740eb7cb4e0616d55ffc45bc1f7ed69aa012d",
+}
+
 # Earlier plane-tasks-selfhosted skill versions, recognised like the list below, with the fixtures
 # tests/fixtures/plane-tasks-selfhosted-SKILL.md.v<N> and the manifest
 # tests/fixtures/plane-tasks-selfhosted-skill-releases.json. The current template is excluded.

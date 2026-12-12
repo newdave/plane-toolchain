@@ -456,6 +456,13 @@ async def task_labels(call: Call, project: str, namespace: argparse.Namespace) -
     return await reader(call, namespace).labels(project)
 
 
+async def task_config_show(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    session = reader(call, namespace)
+    if namespace.action == "state_show":
+        return await session.state_show(project, namespace.state)
+    return await session.label_show(project, namespace.label)
+
+
 async def task_members(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     return await reader(call, namespace).members(project)
 
@@ -2351,6 +2358,8 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("task", "projects"): task_projects,
     ("task", "states"): task_states,
     ("task", "labels"): task_labels,
+    ("task", "state_show"): task_config_show,
+    ("task", "label_show"): task_config_show,
     ("task", "members"): task_members,
     ("task", "show"): task_show,
     ("task", "update"): task_update,
