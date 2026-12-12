@@ -1294,6 +1294,9 @@ def test_task_update_assign_and_unassign_of_an_empty_name_is_refused(tmp_path):
         ["--baseline-only"],
         ["--repetitions", "0"],
         ["--context-tokens", "-1"],
+        ["--cache-share", "1.5"],
+        ["--cache-share", "-0.1"],
+        ["--cache-price", "-1"],
         ["--pause", "9"],
     ],
 )
@@ -1322,9 +1325,14 @@ def test_measure_write_hands_its_options_to_the_benchmark(tmp_path, monkeypatch)
 
     monkeypatch.setattr(measure_live, "run_benchmark", benchmark)
     argv = ["measure", "--project", PROJECT, "--write", "--repetitions", "2", "--pause", "11"]
-    code, out, _ = run(argv + ["--context-tokens", "5000"], Fake(), tmp_path)
+    code, out, _ = run(
+        argv + ["--context-tokens", "5000", "--cache-share", "0.5", "--cache-price", "0.25"],
+        Fake(),
+        tmp_path,
+    )
     assert (code, out) == (0, "report text\n\n")
     assert (seen["repetitions"], seen["pause"], seen["context_tokens"]) == (2, 11.0, 5000)
+    assert (seen["cache_share"], seen["cache_price"]) == (0.5, 0.25)
     assert seen["project"] == PROJECT and seen["root"] == tmp_path
 
 

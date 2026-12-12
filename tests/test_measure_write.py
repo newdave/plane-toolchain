@@ -75,6 +75,9 @@ def test_scenarios_cover_the_scope():
         "module_status",
         "module_add_task",
         "invalid_pql",
+        "workflow_task_setup",
+        "workflow_task_finish",
+        "workflow_page_for_task",
         *(f"{verb}_{temperature}" for verb in NEW_VERBS for temperature in ("cold", "warm")),
     }
     assert required == set(sc.SCENARIO_NAMES)
@@ -590,8 +593,8 @@ def test_run_benchmark_runs_every_path_cleans_up_and_reports(monkeypatch, tmp_pa
         )
     )
     assert len(messages) == 4 and messages[0].startswith("Estimated ")
-    assert len(deleted) == 14 and "private Pages left for the owner: 6" in text
-    assert "tasks deleted and verified: 11" in text and "modules deleted and verified: 3" in text
+    assert len(deleted) == 20 and "private Pages left for the owner: 9" in text
+    assert "tasks deleted and verified: 17" in text and "modules deleted and verified: 3" in text
     assert len(starts) == 1 + len(NEW_VERBS), "one start, plus a fresh start per cold scenario"
     assert "Newer verbs, cold and warm name cache" in text
     assert "Unavailable variants" in text and "direct native typical" in text
@@ -682,3 +685,120 @@ def test_empty_responses_are_counted_not_dropped():
     run.calls.append(call)
     call.seen = {"mcp-wrap": "", "shell-wrap": ""}
     assert len(mw.summarise([run], mw.EstimateCounter())["rows"]) == 3
+
+
+WORKFLOWS = ("workflow_task_setup", "workflow_task_finish", "workflow_page_for_task")
+
+
+@pytest.mark.parametrize("profile", mw.PROFILES)
+def test_workflow_scenarios_run_on_every_path_and_record_what_they_create(profile):
+    d, _ = run(profile)
+    assert not set(WORKFLOWS) & set(d.run.failed + d.run.skipped)
+    for name in WORKFLOWS:
+        assert any(c.scenario == name and c.write for c in d.run.calls)
+    kinds = [item["kind"] for item in d.ledger.items]
+    assert kinds.count("page") == 3 and kinds.count("task") == 6
+
+
+def refusing(*arguments):
+    """A fake facade that refuses a (tool, action, argument) combination it does not have."""
+    backend = measure_live.DryBackend()
+    sent = []
+
+    async def send(tool, args):
+        inner = args.get("arguments", {})
+        if any(
+            (tool, args.get("action"), name) == a and name in inner
+            for a in arguments
+            for name in a[2:]
+        ):
+            return "Unsupported verb arguments", True
+        sent.append((tool, args))
+        if (tool, args.get("action")) == ("task", "finish"):
+            return "PTC-1 finished", False  # a plain line, as the facade answers today
+        return await backend.send(tool, args)
+
+    return send, sent
+
+
+def workflow_calls(d, name):
+    return [(c.tool, c.action) for c in d.run.calls if c.scenario == name]
+
+
+def test_facade_workflows_use_combined_calls_when_the_facade_accepts_them():
+    d, _ = run(sc.FACADE)
+    assert d.run.features == {"create_setup": True, "finish_comment": True, "page_task": True}
+    assert workflow_calls(d, "workflow_task_setup") == [("task", "create")]
+    assert workflow_calls(d, "workflow_task_finish") == [("task", "finish")]
+    assert workflow_calls(d, "workflow_page_for_task") == [("page", "create")]
+    assert mw.summarise([d.run], mw.EstimateCounter())["combined"] == dict.fromkeys(
+        d.run.features, "combined call"
+    )
+
+
+def test_facade_workflows_fall_back_to_separate_calls_and_drop_the_refusal():
+    send, sent = refusing(
+        ("task", "create", "start"), ("task", "finish", "comment"), ("page", "create", "task")
+    )
+    d = driver(send, sc.FACADE)
+    asyncio.run(mw.run_scenarios(d))
+    assert not set(WORKFLOWS) & set(d.run.failed + d.run.skipped)
+    assert d.run.features == {"create_setup": False, "finish_comment": False, "page_task": False}
+    assert workflow_calls(d, "workflow_task_setup") == [
+        ("task", "create"),
+        ("task", "update"),
+        ("task", "start"),
+    ]
+    assert workflow_calls(d, "workflow_task_finish") == [
+        ("comment", "add"),
+        ("task", "finish"),
+        ("task", "show"),
+    ]
+    assert workflow_calls(d, "workflow_page_for_task") == [("page", "create"), ("page", "link")]
+    assert not any(c.error for c in d.run.calls) and not d.run.failures
+    forms = mw.summarise([d.run], mw.EstimateCounter())["combined"]
+    assert set(forms.values()) == {"separate calls"}
+    assert "- task create with a label, an assignee and start: separate calls" in mw.render(
+        mw.summarise([d.run], mw.EstimateCounter()),
+        counter=mw.EstimateCounter(),
+        repetitions=1,
+        context_tokens=100,
+        pause=12.0,
+    )
+
+
+def test_a_failure_that_is_not_a_refusal_is_an_uncertain_write():
+    async def send(tool, args):
+        if args.get("arguments", {}).get("start"):
+            return "HTTP 500: boom", True
+        return await measure_live.DryBackend().send(tool, args)
+
+    d = driver(send, sc.FACADE)
+    asyncio.run(mw.run_scenarios(d))
+    assert "workflow_task_setup" in d.run.failed
+
+
+def test_turn_cost_with_prompt_caching_is_arithmetic_on_the_share_and_price():
+    assert mw.cached_turn_tokens(20000, 0.9, 0.1) == pytest.approx(2000 + 1800)
+    assert mw.cached_turn_tokens(20000, 0.0, 0.1) == 20000
+    assert mw.cached_turn_tokens(20000, 1.0, 0.5) == 10000
+    d, _ = run(sc.EXPERT)
+    summary = mw.summarise(
+        [d.run], mw.EstimateCounter(), context_tokens=1000, cache_share=0.5, cache_price=0.2
+    )
+    for row in summary["rows"]:
+        assert row["turn_cost"] == max(row["turns"] - 1, 0) * 1000
+        assert row["turn_cost_cached"] == pytest.approx(max(row["turns"] - 1, 0) * 600)
+    total = summary["totals"][0]
+    assert total["turn_cost_cached"] == pytest.approx(0.6 * total["turn_cost"])
+    text = mw.render(
+        summary,
+        counter=mw.EstimateCounter(),
+        repetitions=1,
+        context_tokens=1000,
+        pause=12.0,
+        cache_share=0.5,
+        cache_price=0.2,
+    )
+    assert "50 percent of that context is billed as a prompt-cache read at 20 percent" in text
+    assert "extra-turn cost cached" in text and "total with cached turns" in text
