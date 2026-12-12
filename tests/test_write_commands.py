@@ -369,12 +369,12 @@ def test_markdown_refusal_before_connection(tmp_path):
             "--priority",
             "high",
             "--md",
-            BODY.replace("Why.", "*emphasis*"),
+            BODY.replace("Why.", "> quote"),
         ],
         fake,
         tmp_path,
     )
-    assert code == 2 and "em" in err and fake.entered == 0
+    assert code == 2 and "blockquote" in err and fake.entered == 0
 
 
 def test_edit_refuses_layout_name_at_wrong_heading_level(tmp_path):

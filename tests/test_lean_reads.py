@@ -79,7 +79,7 @@ def test_page_show_returns_one_markdown_body():
     )
     assert asyncio.run(ReadSession(call).page_show(PROJECT, PROJECT)) == {
         "name": "Page",
-        "description": "Hello **there**",
+        "body": "Hello **there**",
     }
 
 

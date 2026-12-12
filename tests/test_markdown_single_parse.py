@@ -14,15 +14,15 @@ BODY = (
 )
 NOTICES = (
     "\n\n[3 empty list items hidden; `task repair` removes them]"
-    "\n\n[HTML preserved for unsupported elements: em, mention-component]"
+    "\n\n[HTML preserved for unsupported elements: mention-component]"
 )
 WHOLE = (
-    "## Context\n\nWhy <em>now</em>.\n\n* one\n\n### Sub\n\nDeep "
+    "## Context\n\nWhy *now*.\n\n* one\n\n### Sub\n\nDeep "
     '<mention-component data-id="m">Al</mention-component>\n\n## Scope\n\n* a\n\n'
     "## Acceptance\n\ndone" + NOTICES
 )
 CONTEXT = (
-    "## Context\n\nWhy <em>now</em>.\n\n* one\n\n### Sub\n\nDeep "
+    "## Context\n\nWhy *now*.\n\n* one\n\n### Sub\n\nDeep "
     '<mention-component data-id="m">Al</mention-component>' + NOTICES
 )
 SCOPE = "## Scope\n\n* a\n\n[3 empty list items hidden; `task repair` removes them]"

@@ -302,7 +302,7 @@ async def measure(
             "name": "page",
             "arguments": dict(arguments, action="update", description_html=updated),
         }
-        lean_update = facade_call("page", "patch", page_id=page, section=title, markdown=body)
+        lean_update = facade_call("page", "patch", page_id=page, section=title, body=body)
         page_facts.update(
             wide_update=result_bytes(wide_update), lean_update=result_bytes(lean_update)
         )

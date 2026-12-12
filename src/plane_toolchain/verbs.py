@@ -268,7 +268,7 @@ ARGUMENTS = {
     ("page", "list"): set(),
     ("page", "show"): {"page_id", "section"},
     ("page", "create"): {"name", "body", "parent_id", "access", "task"},
-    ("page", "patch"): {"page_id", "markdown", "section", "append_section"},
+    ("page", "patch"): {"page_id", "body", "section", "append_section"},
     ("page", "link"): {"page_id", "task"},
     ("page", "attached"): {"task"},
     ("page", "archive"): {"page_id", "destructive"},
