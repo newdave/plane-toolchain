@@ -72,6 +72,26 @@ def test_every_released_skill_has_a_fixture():
     )
 
 
+def test_every_released_skill_section_file_is_recognised():
+    """A section file changed after a release must keep that release's digest, so that
+    update replaces an unchanged earlier copy instead of reporting it as edited."""
+    tags = release_tags()
+    if not tags:
+        pytest.skip("no release tags in this checkout (shallow clone); run git fetch --tags")
+    missing = []
+    for name, current in installer["SKILL_SECTIONS"].items():
+        recognised = installer["KNOWN_SKILL_SECTION_SHA256"][name] | {
+            hashlib.sha256(current.encode()).hexdigest()
+        }
+        for tag in tags:
+            shown = git("show", f"{tag}:templates/project/skills/plane-tasks/{name}")
+            if shown.returncode == 0 and hashlib.sha256(shown.stdout).hexdigest() not in recognised:
+                missing.append(f"{tag}:{name}")
+    assert not missing, (
+        "Released section files with no digest in KNOWN_SKILL_SECTION_SHA256: " + ", ".join(missing)
+    )
+
+
 def test_selfhosted_manifest_digests_match_their_fixtures():
     for entry in SELFHOSTED_MANIFEST:
         assert (

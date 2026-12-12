@@ -75,7 +75,7 @@ The `intake` tool is a separate tool and not a set of actions on `task`. The com
 
 `module list` and `module show` (which takes `module_id`) return each module's `id`, `name`, `description`, `status`, `start_date`, `target_date` and `lead`. `module create` needs `name`, and `module update` needs `module_id` and at least one field to change. Both accept `description` as plain text, `status` (one of `backlog`, `planned`, `in-progress`, `paused`, `completed` or `cancelled`), `start_date` and `target_date` as `YYYY-MM-DD`, `lead` as a member UUID and `members` as a list of member UUIDs. An update changes only the fields it names. Both check the module the server returns against the values they sent. `module add` and `module remove` take `module_id` and a non-empty `tasks` list of task references in the module's project. They read the module's work items first, send one write for the tasks whose membership must change, and read the work items again to confirm the change. Archiving or deleting a module has no verb and stays with `raw`, which refuses it unless `destructive` is `true`.
 
-Lifecycle verbs accept `if_unchanged_since` to detect a changed task snapshot. `pause` needs `done`, `remaining` and `next_step` strings. `block` needs a `question` and an `options` list. `keep_active`, `finish`'s `done`, and relation plan `apply` take JSON booleans. The core validates JSON types before a write.
+Lifecycle verbs accept `if_unchanged_since` to detect a changed task snapshot. `pause` needs `done`, `remaining` and `next_step` strings. `block` needs a `question` and an `options` list. `keep_active`, `finish`'s `done`, and relation plan `apply` take JSON booleans. `finish` also accepts `release`, a reference to the task for the next release or deployment, which it links as blocked by the finished task; `release` needs `done`. The core validates JSON types before a write.
 
 Each lifecycle verb returns the fields it has confirmed in Plane, so the result is itself the verification and no read is needed afterwards. Every result has `task` (the reference exactly as given), `id` (the task's UUID) and `outcome`, which is `started`, `paused`, `blocked`, `unblocked` or `finished`, or `unchanged` when the task already matched and nothing was written. The other fields depend on the verb, and an unchanged result reports the same fields with their current values. A state is given as its `name` and `group`, or as its `id` in the rare case that the name is not known to the session.
 
@@ -85,7 +85,7 @@ Each lifecycle verb returns the fields it has confirmed in Plane, so the result 
 | `pause` | `state`, and `comment_posted`, which is false when the same progress comment was already there |
 | `block` | `awaiting_decision` (always true), `comment_posted`, and `state` unless `keep_active` is true |
 | `unblock` | `awaiting_decision` (always false) |
-| `finish` | `target_date`, `previous_target_date` when the task already had a target date, and `state` when `done` is true |
+| `finish` | `target_date`, `previous_target_date` when the task already had a target date, `state` when `done` is true, and `release` (the release task and the task it is now blocked by) when `release` is given |
 
 Building these results makes no extra request to Plane: the values come from the reads and writes the verb already makes, and state names come from the session's cached state list.
 
