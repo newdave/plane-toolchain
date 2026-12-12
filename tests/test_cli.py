@@ -703,8 +703,7 @@ def test_relation_list(tmp_path):
 
 def test_relation_remove_is_not_a_command(tmp_path):
     fake = Fake()
-    for verb in ("remove", "delete"):
-        assert run(["relation", verb, W1, W2], fake, tmp_path)[0] == 2
+    assert run(["relation", "remove", W1, W2], fake, tmp_path)[0] == 2
     assert fake.entered == 0
 
 
@@ -1372,3 +1371,75 @@ def test_lifecycle_finish_cli_line_keeps_the_previous_target_date(tmp_path, monk
     code, out, err = run(["task", "finish", PROJECT], fake, tmp_path)
     assert (code, err) == (0, "")
     assert out == f"{PROJECT} finished, target_date 2026-12-05, previous target_date 2027-01-01\n"
+
+
+DELETE = ["relation", "delete", W1, W2, "--destructive"]
+
+
+def delete_call(is_dependency=True):
+    return (
+        "workitem_relation",
+        {
+            "action": "delete",
+            "project_id": PROJECT,
+            "workitem_id": W1,
+            "related_workitem_id": W2,
+            "is_dependency": is_dependency,
+        },
+    )
+
+
+def test_relation_delete_removes_and_verifies(tmp_path):
+    fake = Fake(
+        [
+            relations("blocked_by", W2),
+            {"deleted": True, "confirmed": False},
+            relations("blocked_by"),
+        ]
+    )
+    code, out, _ = run(DELETE, fake, tmp_path)
+    assert code == 0
+    assert [c[1]["action"] for c in fake.calls] == ["list", "delete", "list"]
+    assert fake.calls[1] == delete_call()
+    result = json.loads(out)
+    assert result["relations"] == [
+        {"task": W1, "related": W2, "type": "blocked_by", "status": "deleted"}
+    ]
+    assert "no longer shows" in result["verified"]
+
+
+def test_relation_delete_non_dependency_type_sends_false(tmp_path):
+    fake = Fake([relations("start_before", W2), None, relations("start_before")])
+    assert run([*DELETE, "--type", "start_before"], fake, tmp_path)[0] == 0
+    assert fake.calls[1] == delete_call(False)
+
+
+def test_relation_delete_already_absent_is_unchanged(tmp_path):
+    fake = Fake([relations("blocked_by")])
+    code, out, _ = run(DELETE, fake, tmp_path)
+    assert code == 0
+    assert [c[1]["action"] for c in fake.calls] == ["list"]
+    assert json.loads(out)["relations"][0]["status"] == "already absent"
+
+
+def test_relation_delete_without_destructive_makes_no_request(tmp_path):
+    fake = Fake()
+    code, _, err = run(DELETE[:-1], fake, tmp_path)
+    assert code == 2
+    assert "Destructive hosted action" in err
+    assert fake.entered == 0 and fake.calls == []
+
+
+def test_relation_delete_rejects_task_in_another_project(tmp_path):
+    fake = Fake([{"project": OTHER, "id": W2}])
+    code, _, err = run(["relation", "delete", W1, "PTC-2", "--destructive"], fake, tmp_path)
+    assert code == 2
+    assert "one project" in err
+    assert [c[0] for c in fake.calls] == ["workitem"]
+
+
+def test_relation_delete_still_listed_fails_verification(tmp_path):
+    fake = Fake([relations("blocked_by", W2), None, relations("blocked_by", W2)])
+    code, _, err = run(DELETE, fake, tmp_path)
+    assert code == 5
+    assert "readback" in err

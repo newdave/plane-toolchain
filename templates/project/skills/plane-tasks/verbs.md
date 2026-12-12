@@ -5,7 +5,7 @@
 - `task`: show, list, count, search, projects, states, labels, members, me, create, update, repair, start, pause, block, unblock, finish (start, unblock and finish take an optional Markdown `comment`), and the owner-gated state_create, state_update, label_create and label_update.
 - `page`: list, show, create, patch, link, attached.
 - `comment`: list, add.
-- `relation`: list, add, plan.
+- `relation`: list, add, plan, delete (needs `destructive` true, only when the owner asks).
 - `module`: list, show, tasks, create, update, add, remove.
 - `intake`: list, show, add, and the owner-gated accept, decline, snooze and duplicate. Read `intake.md` first.
 - `raw`: one hosted action that has no verb.

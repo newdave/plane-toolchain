@@ -171,6 +171,14 @@ class Host:
                     {"id": item, "project_id": PROJECT} for item in args["workitem_ids"]
                 ]
                 return None
+            if action == "delete":
+                kind = "blocked_by" if args.get("is_dependency") else "relates_to"
+                self.related[kind] = [
+                    row
+                    for row in self.related.get(kind, [])
+                    if row["id"] != args["related_workitem_id"]
+                ]
+                return None
             return {
                 "dependencies": self.related
                 if args["workitem_id"] == ITEM
@@ -287,6 +295,8 @@ def create_server(host, *, missing_field=False):
         workitem_ids: list[str] | None = None,
         assignees: list[str] | None = None,
         relation_type: str | None = None,
+        related_workitem_id: str | None = None,
+        is_dependency: bool | None = None,
         query: str | None = None,
         state_id: str | None = None,
         label_id: str | None = None,

@@ -97,6 +97,12 @@ KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
     "7738b4fb0a32598d4e89816d4e05cee08f3e4b885702f0c159f7efd3d43d6183",
 }
 
+# verbs.md released in v0.23.0, before relation delete (PTC-370), LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
+    "93f8cf8c3670d2f0eaf35d9f09f3719d8a011b7ea3047caa860cf158e7b8f100",
+    "b8251faeffebccbe48ae055891ff7f0ae81814a47af59c7bb51f6d04fa184fc6",
+}
+
 # Earlier plane-tasks-selfhosted skill versions, recognised like the list below, with the fixtures
 # tests/fixtures/plane-tasks-selfhosted-SKILL.md.v<N> and the manifest
 # tests/fixtures/plane-tasks-selfhosted-skill-releases.json. The current template is excluded.
@@ -122,6 +128,10 @@ KNOWN_SELFHOSTED_SKILL_SHA256 = {
 }
 
 KNOWN_SKILL_SHA256 = {
+    # Skill released in v0.22.0 and v0.23.0 (before delete verbs, PTC-370), LF.
+    "6152397055a04d05a77925e323bee33d7f23290600eda58955afca01046d6bd1",
+    # Same skill, CRLF.
+    "40ae99ecbf05bf884b657eedd2b7c839df1d6843e4b9faa69fb75b434ab28df6",
     # Single-file skill released in v0.20.0 to v0.21.1, before the section files (PTC-356), LF.
     "0efb76b804c5914057bbb06f1ad2ed1d6425cd230c26f851f676e92d63ddbbca",
     # Single-file skill released in v0.20.0 to v0.21.1, CRLF.

@@ -92,7 +92,7 @@ def create_server(core):
 
     @server.tool(structured_output=False)
     async def relation(action: str, arguments: dict[str, Any]) -> Any:
-        """Relation verbs. Optional project UUID. list(ref). add(ref,others,type?). plan(pairs,apply?). Pairs contain blocked/blocker task identifiers. Default type is blocked_by."""
+        """Relation verbs. Optional project UUID. list(ref). add(ref,others,type?). delete(ref,others,type?,destructive:true) on the owner's request. plan(pairs,apply?). Pairs contain blocked/blocker task identifiers. Default type is blocked_by."""
         return await invoke("relation", action, arguments)
 
     @server.tool(structured_output=False)

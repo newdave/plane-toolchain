@@ -294,6 +294,13 @@ def validate(namespace: argparse.Namespace) -> None:
             task_reference(ref)
         if len({ref.upper() for ref in refs}) != len(refs):
             raise UsageError("Relation tasks must be distinct")
+    if key == ("relation", "delete"):
+        require_destructive(namespace.destructive)
+        refs = [namespace.ref, *namespace.others]
+        for ref in refs:
+            task_reference(ref)
+        if len({ref.upper() for ref in refs}) != len(refs):
+            raise UsageError("Relation tasks must be distinct")
     if key == ("relation", "plan"):
         from plane_toolchain import relation_plan
 
@@ -1281,6 +1288,79 @@ async def relation_add(call: Call, project: str, namespace: argparse.Namespace) 
     return {"id": workitem_id, "relation_type": namespace.type, "related": targets}
 
 
+def require_destructive(destructive: Any) -> None:
+    """Refuse a delete verb that was not given destructive true, before any hosted request.
+
+    The wording matches the refusal raw gives, so every delete verb refuses the same way."""
+    if destructive is not True:
+        raise UsageError("Destructive hosted action; pass destructive true only when asked")
+
+
+def deletion_status(present_before: bool, present_after: bool) -> str:
+    """Name a verified delete as deleted or already absent; a stored object is a failed delete."""
+    if present_after:
+        raise ReadbackError
+    return "deleted" if present_before else "already absent"
+
+
+async def relation_delete(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    require_destructive(getattr(namespace, "destructive", None))
+    project_id, workitem_id = await resolve_task(
+        call, project, namespace.ref, getattr(namespace, "project", None)
+    )
+    resolved = [
+        await resolve_task(call, project, ref, getattr(namespace, "project", None))
+        for ref in namespace.others
+    ]
+    targets = [target for _, target in resolved]
+    if workitem_id in targets:
+        raise UsageError("A task cannot be related to itself")
+    if len(set(targets)) != len(targets):
+        raise UsageError("Relation tasks must be distinct")
+    if any(other != project_id for other, _ in resolved):
+        raise UsageError("Relation tasks must be in one project")
+    ids = {"project_id": project_id, "workitem_id": workitem_id}
+    kind = namespace.type
+
+    def related(listing: Any) -> set[str]:
+        rows = lean_relations(listing).get(kind, []) if isinstance(listing, dict) else []
+        return {canonical(row["id"]) for row in rows}
+
+    before = related(await call("workitem_relation", {"action": "list", **ids}))
+    for target in targets:
+        if target in before:
+            await call(
+                "workitem_relation",
+                {
+                    "action": "delete",
+                    **ids,
+                    "related_workitem_id": target,
+                    "is_dependency": kind in DEPENDENCY_TYPES,
+                },
+            )
+    after = (
+        related(await call("workitem_relation", {"action": "list", **ids}))
+        if before & set(targets)
+        else before
+    )
+    outcome = [
+        {
+            "task": workitem_id,
+            "related": target,
+            "type": kind,
+            "status": deletion_status(target in before, target in after),
+        }
+        for target in targets
+    ]
+    return {
+        "relations": outcome,
+        "verified": "The follow-up relation read no longer shows any of these relations",
+    }
+
+
+DEPENDENCY_TYPES = ("blocked_by", "blocking")
+
+
 async def write_relations(
     call: Call, project_id: str, workitem_id: str, targets: list[str], kind: str
 ) -> Any:
@@ -1678,5 +1758,6 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("page", "attached"): page_attached,
     ("relation", "list"): relation_list,
     ("relation", "add"): relation_add,
+    ("relation", "delete"): relation_delete,
     ("relation", "plan"): relation_plan_run,
 }

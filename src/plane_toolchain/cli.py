@@ -40,6 +40,7 @@ WRITES = {
     ("page", "patch"),
     ("page", "link"),
     ("relation", "add"),
+    ("relation", "delete"),
     ("relation", "plan"),
     ("intake", "add"),
     *owner_gate.GATED,
@@ -345,6 +346,15 @@ def parser() -> argparse.ArgumentParser:
     relation_add.add_argument("ref", help="task UUID or identifier such as PTC-12")
     relation_add.add_argument("others", nargs="+", metavar="other_ref", help="related tasks")
     relation_add.add_argument("--type", choices=RELATION_TYPES, default="blocked_by")
+    relation_delete = relation.add_parser(
+        "delete", parents=[common], help="delete relations (needs --destructive)"
+    )
+    relation_delete.add_argument("ref", help="task UUID or identifier such as PTC-12")
+    relation_delete.add_argument("others", nargs="+", metavar="other_ref", help="related tasks")
+    relation_delete.add_argument("--type", choices=RELATION_TYPES, default="blocked_by")
+    relation_delete.add_argument(
+        "--destructive", action="store_true", help="confirm the owner asked for this removal"
+    )
     relation_plan = relation.add_parser(
         "plan", parents=[common], help="add blocked_by relations from a JSON plan (dry run)"
     )
