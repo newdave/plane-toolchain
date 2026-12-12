@@ -104,7 +104,7 @@ INSTALL
 )
 git archive --format=zip --prefix="$name/" --add-virtual-file="$name/INSTALL.md:$install" \
   -o "$staging/$name.zip" "$revision" "${runtime[@]}" .mcp.json .codex/config.toml \
-  templates/project/plane.sh docs/configuration.md docs/cli.md docs/facade.md
+  templates/project/plane.sh templates/project/lib docs/configuration.md docs/cli.md docs/facade.md
 
 # Secrets must never ship: refuse any archive that lists an env or key file.
 for archive in "$staging/"*.zip; do

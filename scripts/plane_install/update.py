@@ -11,7 +11,10 @@ from .constants import (
     DIRECTORIES,
     HOSTED_BLOCK,
     HOSTED_CODEX_BLOCK,
+    HELPER_PATHS,
+    HELPERS,
     HOSTED_MCP_ENTRY,
+    KNOWN_HELPER_SHA256,
     KNOWN_SHIM_SHA256,
     KNOWN_SELFHOSTED_SKILL_SHA256,
     KNOWN_SKILL_SECTION_SHA256,
@@ -30,13 +33,24 @@ from .constants import (
     SKILL_PATHS,
     SKILL_SECTIONS,
 )
-from .kinds import Changed, SHIM_DIGESTS, dump, eol, load, sha256_text, shim_digest, variants
+from .kinds import (
+    Changed,
+    HELPER_DIGESTS,
+    SHIM_DIGESTS,
+    dump,
+    eol,
+    load,
+    sha256_text,
+    shim_digest,
+    variants,
+)
 from .localenv import local_path, with_relative_toolchain
 from .release import deploy
 from .receipt import (
     PLANNED,
     fingerprint,
     guard,
+    helper_kind,
     installation_kinds,
     linked,
     read,
@@ -114,6 +128,13 @@ def outdated(target, receipt):
                     f"{rel}: shim is not the current version. Run update "
                     "to update this installation."
                 )
+        name = entry["kind"].removeprefix("helper/")
+        if entry["kind"].startswith("helper/") and name in HELPERS and text != HELPERS[name]:
+            if shim_digest(text) in HELPER_DIGESTS[name]:
+                notes.append(
+                    f"{rel}: launcher helper is not the current version. Run update "
+                    "to update this installation."
+                )
         if (
             rel == ".claude/settings.json"
             and entry["kind"] == "hooks-json"
@@ -150,6 +171,13 @@ def refreshed(kind, text, created, kinds):
             return text
         if digest in KNOWN_SHIM_SHA256:
             result = SHIM
+    elif kind.startswith("helper/") and kind.removeprefix("helper/") in HELPERS:
+        name = kind.removeprefix("helper/")
+        digest = shim_digest(text)
+        if text == HELPERS[name] or (digest is not None and digest == shim_digest(HELPERS[name])):
+            return text
+        if digest in KNOWN_HELPER_SHA256[name]:
+            result = HELPERS[name]
     elif kind == "skill":
         if text in (SKILL, SKILL.replace("\n", "\r\n")):
             return text
@@ -260,9 +288,9 @@ def platform_skill(receipt):
 def additions(target, receipt, kinds):
     """(path, kind) pairs the current installer places that this receipt does not record."""
     kind, skills = platform_skill(receipt)
-    paths = []
+    paths = [(rel, helper_kind(rel)) for rel in HELPER_PATHS]
     if receipt.get("skills") != "uninstalled":
-        paths = [(rel, skill_kind(rel, kind)) for rel in skill_paths(target, skills)]
+        paths += [(rel, skill_kind(rel, kind)) for rel in skill_paths(target, skills)]
     if kind == "skill":
         paths += [(".grok/config.toml", "grok-toml"), (".agents/mcp_config.json", "mcp-json")]
     return [(rel, kind) for rel, kind in paths if rel not in receipt["entries"] and kind in kinds]
@@ -339,6 +367,8 @@ def update(target, replace_toolchain=False):
         for note in notes:
             print(note)
         return
+    # Added files go first: a new launcher is never written ahead of the helpers it sources.
+    changes = {**{rel: text for rel, text in changes.items() if rel in added}, **changes}
     directories = new_directories(target, receipt, added)
     final = {**receipt, "directories": directories, "entries": {**entries, **added}}
     if added:

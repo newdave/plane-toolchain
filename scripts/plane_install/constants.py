@@ -47,6 +47,20 @@ LEGACY_BLOCK = (
 
 SHIM = (TEMPLATES / "plane.sh").read_text()
 
+# The bash helpers plane.sh sources from .plane/lib/ (decision 0010). Each one is installed,
+# recorded and refreshed on its own, under the receipt kind "helper/<name>".
+HELPERS = {
+    name: (TEMPLATES / "lib" / name).read_text()
+    for name in ("localenv.sh", "release.sh", "toolchain.sh", "key.sh")
+}
+
+HELPER_PATHS = tuple(f".plane/lib/{name}" for name in HELPERS)
+
+# SHA-256 of `shim_digest` for every earlier version of each helper, by file name, so that update
+# replaces an unmodified older copy. TO ADD A VERSION: record the outgoing helper's `shim_digest`
+# here with a comment naming the release, as KNOWN_SHIM_SHA256 does for plane.sh.
+KNOWN_HELPER_SHA256 = {name: set() for name in HELPERS}
+
 SKILL = (TEMPLATES / "skills/plane-tasks/SKILL.md").read_text(encoding="utf-8")
 
 SELFHOSTED_SKILL = (TEMPLATES / "skills/plane-tasks-selfhosted/SKILL.md").read_text(
@@ -231,6 +245,8 @@ KNOWN_SKILL_SHA256 = {
 # First run test_current_shim_is_line_safe and the whitespace-guard tests on that template: a
 # digest is only safe to record if `shim_is_line_safe` is True for it.
 KNOWN_SHIM_SHA256 = {
+    # v0.23.0 shim, before the toolchain and key logic moved into sourced helpers (PTC-377).
+    "f9600c2c140063bd6d90bfae8ad50f186865fc3335950f8e92fc966e0fa8f2bf",
     # Shim before mcp exported PLANE_PROJECT for the facade (PTC-304).
     "a6efd5fcf9424532e9e07aca99bb1ce8181f8e12e6c574733a54d7d46643eaba",
     # Shim before a relative PLANE_TOOLCHAIN was resolved against its local.env (PTC-220).
@@ -345,6 +361,7 @@ LABEL = {
 # Directories the installer may create and, once empty, remove again (children before parents).
 DIRECTORIES = (
     ".plane",
+    ".plane/lib",
     "config",
     ".claude",
     ".codex",
