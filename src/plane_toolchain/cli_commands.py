@@ -603,7 +603,13 @@ async def task_update_parent(
 
     before = await call("workitem", {"action": "retrieve", **ids, "fields": "id,parent"})
     if stored(before) != target:
-        await call("workitem", {"action": "update", **ids, "parent": target})
+        await settled_write(
+            call,
+            {"action": "update", **ids, "parent": target},
+            ids,
+            {"parent": stored(before)},
+            {"parent": target},
+        )
     item = await call("workitem", {"action": "retrieve", **ids, "fields": "id,parent"})
     if stored(item) != target:
         raise ReadbackError
@@ -642,7 +648,13 @@ async def task_update_assignees(
     wanted = current | {member} if assign is not None else current - {member}
     if wanted != current:
         key = "add_user_id" if assign is not None else "remove_user_id"
-        await call("workitem", {"action": "manage_assignee", **ids, key: member})
+        await settled_write(
+            call,
+            {"action": "manage_assignee", **ids, key: member},
+            ids,
+            {"assignees": current},
+            {"assignees": wanted},
+        )
     item = await call("workitem", {"action": "retrieve", **ids, "fields": "id,assignees"})
     if not isinstance(item, dict) or "assignees" not in item:
         raise ReadbackError
@@ -672,9 +684,12 @@ async def task_update_labels(
     wanted = (labels(before) - {remove_id}) | ({add_id} - {None})
     if wanted != labels(before):
         sent = {"add_label_id": add_id, "remove_label_id": remove_id}
-        await call(
-            "workitem",
+        await settled_write(
+            call,
             {"action": "manage_label", **ids, **{k: v for k, v in sent.items() if v}},
+            ids,
+            {"labels": labels(before)},
+            {"labels": wanted},
         )
     item = await call("workitem", {"action": "retrieve", **ids, "fields": "id,labels"})
     if not isinstance(item, dict) or "labels" not in item or labels(item) != wanted:
@@ -699,6 +714,69 @@ def stored_matches(field: str, item: dict, wanted: Any) -> bool:
             return value == wanted
         return canonical(str(value)) == canonical(str(wanted))
     return value == wanted
+
+
+SETTLE_WAIT_LIMIT = 60
+
+
+def uncertain_write(error: Exception) -> bool:
+    """Report whether a failed write may still have been stored.
+
+    A tool failure counts unless Plane definitely refused the request (a 4xx answer other than
+    the ambiguous ones, or an access refusal). A rate limit that asks for more than a minute is
+    not worth waiting for, so it is returned to the caller as it is.
+    """
+    from plane_toolchain.connection import AccessError, ClientRefused, RateLimited, ToolError
+
+    if not isinstance(error, ToolError) or isinstance(error, (AccessError, ClientRefused)):
+        return False
+    return not (isinstance(error, RateLimited) and (error.retry_after or 0) > SETTLE_WAIT_LIMIT)
+
+
+def old_value(field: str, before: dict) -> Any:
+    """The stored value of a state or parent field in the form ``stored_matches`` compares."""
+    from plane_toolchain.lifecycle import identifier
+
+    return identifier(before[field])
+
+
+def verdict(item: Any, old: dict, new: dict) -> str | None:
+    """Say whether a stored task shows the new values, the old values, or neither."""
+    if not isinstance(item, dict) or any(field not in item for field in new):
+        return None
+    if all(stored_matches(field, item, value) for field, value in new.items()):
+        return "applied"
+    if all(stored_matches(field, item, old[field]) for field in new):
+        return "unchanged"
+    return None
+
+
+async def settled_write(
+    call: Call, write: dict, ids: dict, old: dict[str, Any], new: dict[str, Any]
+) -> Any:
+    """Send one state, label, assignee or parent write and settle an uncertain outcome itself.
+
+    After an uncertain failure the field is read again through the shared rate budget. A stored
+    new value counts as success, and only a stored old value allows the write to be sent once
+    more. Any other result, or a failed read, raises the original uncertain error.
+    """
+    try:
+        return await call("workitem", write)
+    except Exception as error:
+        if not uncertain_write(error):
+            raise
+        try:
+            stored = await call(
+                "workitem", {"action": "retrieve", **ids, "fields": ",".join(["id", *new])}
+            )
+            outcome = verdict(stored, old, new)
+        except Exception:
+            raise error from None
+        if outcome == "applied":
+            return None
+        if outcome != "unchanged":
+            raise error from None
+    return await call("workitem", write)
 
 
 async def task_update_combined(call: Call, namespace: argparse.Namespace, ids: dict) -> Any:
@@ -745,11 +823,21 @@ async def task_update_combined(call: Call, namespace: argparse.Namespace, ids: d
     if not isinstance(before, dict) or any(field not in before for field in read):
         raise ReadbackError
     wanted: dict[str, Any] = dict(fields)
-    steps: list[tuple[list[str], dict | None]] = []
+    steps: list[tuple[list[str], dict | None, tuple[dict, dict] | None]] = []
     sent = {f: v for f, v in fields.items() if not stored_matches(f, before, v)}
     if fields:
+        # Only state and parent changes can be settled by reading them back.
+        settle = (
+            ({f: old_value(f, before) for f in sent}, dict(sent))
+            if sent and set(sent) <= {"state", "parent"}
+            else None
+        )
         steps.append(
-            ([option[f] for f in fields], {"action": "update", **ids, **sent} if sent else None)
+            (
+                [option[f] for f in fields],
+                {"action": "update", **ids, **sent} if sent else None,
+                settle,
+            )
         )
     if label:
         current = labels(before)
@@ -763,6 +851,7 @@ async def task_update_combined(call: Call, namespace: argparse.Namespace, ids: d
                 {"action": "manage_label", **ids, **{keys[o]: v for o, v in label.items()}}
                 if wanted["labels"] != current
                 else None,
+                ({"labels": current}, {"labels": wanted["labels"]}),
             )
         )
     if member:
@@ -773,18 +862,36 @@ async def task_update_combined(call: Call, namespace: argparse.Namespace, ids: d
         if "assign" in member:
             needed = member["assign"] not in current
             payload = {"action": "manage_assignee", **ids, "add_user_id": member["assign"]}
-            steps.append((["assign"], payload if needed else None))
+            after = current | {member["assign"]}
+            steps.append(
+                (
+                    ["assign"],
+                    payload if needed else None,
+                    ({"assignees": current}, {"assignees": after}),
+                )
+            )
+            current = after
         if "unassign" in member:
             needed = member["unassign"] in current
             payload = {"action": "manage_assignee", **ids, "remove_user_id": member["unassign"]}
-            steps.append((["unassign"], payload if needed else None))
+            after = current - {member["unassign"]}
+            steps.append(
+                (
+                    ["unassign"],
+                    payload if needed else None,
+                    ({"assignees": current}, {"assignees": after}),
+                )
+            )
 
     applied: list[str] = []
-    for index, (changes, payload) in enumerate(steps):
+    for index, (changes, payload, settle) in enumerate(steps):
         if payload is not None:
-            pending = [name for later, _ in steps[index + 1 :] for name in later]
+            pending = [name for later, _, _ in steps[index + 1 :] for name in later]
             try:
-                await call("workitem", payload)
+                if settle:
+                    await settled_write(call, payload, ids, *settle)
+                else:
+                    await call("workitem", payload)
             except (ClientRefused, RateLimited, AccessError):
                 raise PartialUpdateError(applied, changes, "refused", pending) from None
             except Exception:
@@ -857,7 +964,19 @@ async def task_update(call: Call, project: str, namespace: argparse.Namespace) -
     if not sent:
         raise UsageError("Nothing to update")
     ids = {"project_id": project_id, "workitem_id": workitem_id}
-    await call("workitem", {"action": "update", **ids, **sent})
+    if set(sent) == {"state"}:
+        before = await call("workitem", {"action": "retrieve", **ids, "fields": "id,state"})
+        if not isinstance(before, dict) or "state" not in before:
+            raise ReadbackError
+        await settled_write(
+            call,
+            {"action": "update", **ids, **sent},
+            ids,
+            {"state": old_value("state", before)},
+            {"state": sent["state"]},
+        )
+    else:
+        await call("workitem", {"action": "update", **ids, **sent})
     item = await call("workitem", {"action": "retrieve", **ids})
     for field, value in sent.items():
         if field == "description_html":
