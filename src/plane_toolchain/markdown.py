@@ -50,6 +50,7 @@ class _Converter(MarkdownConverter):
 def to_markdown(html: str, section: str | None = None) -> str:
     """Convert supported markup and retain unknown elements as HTML with a notice."""
     soup = BeautifulSoup(html or "", "html.parser")
+    _unwrap_outer_div(soup)
     empty = _count_empty(soup)
     _clean_soup(soup)
     if section is not None:
@@ -70,6 +71,13 @@ def to_markdown(html: str, section: str | None = None) -> str:
             + "]"
         )
     return text
+
+
+def _unwrap_outer_div(soup) -> None:
+    """Drop a lone attribute-free outer div so its children convert normally."""
+    content = [node for node in soup.contents if str(node).strip()]
+    if len(content) == 1 and content[0].name == "div" and not content[0].attrs:
+        content[0].unwrap()
 
 
 # Ordered once for validation and the plane-tasks skill's layout.md file (a test compares them).
