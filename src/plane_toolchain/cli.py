@@ -45,6 +45,7 @@ WRITES = {
     ("relation", "add"),
     ("relation", "delete"),
     ("relation", "plan"),
+    ("project", "archive"),
     ("module", "archive"),
     ("module", "delete"),
     ("intake", "add"),
@@ -460,6 +461,36 @@ def parser() -> argparse.ArgumentParser:
         "--destructive", action="store_true", help="confirm the owner asked for this removal"
     )
     duplicate.add_argument("--of", required=True, help="the task it duplicates, in this project")
+
+    project = groups.add_parser("project", help="project settings and features").add_subparsers(
+        dest="action", required=True
+    )
+    project_new = project.add_parser(
+        "create", parents=[common], help="create a project (owner switch required)"
+    )
+    project_new.add_argument("--name", required=True)
+    project_new.add_argument("--identifier", required=True, help="short project key such as ABC")
+    project_change = project.add_parser(
+        "update", parents=[common], help="update a project (owner switch required)"
+    )
+    project_change.add_argument("--name", default=None)
+    project_change.set_defaults(identifier=None)
+    for command in (project_new, project_change):
+        command.add_argument("--description", default=None, help="plain-text description")
+    project.add_parser(
+        "archive", parents=[common], help="archive the project (needs --destructive)"
+    ).add_argument(
+        "--destructive", action="store_true", help="confirm the owner asked for this removal"
+    )
+    project.add_parser(
+        "unarchive", parents=[common], help="unarchive the project (owner switch required)"
+    )
+    project.add_parser("worklog_summary", parents=[common], help="show logged time totals")
+    features = project.add_parser(
+        "update_features", parents=[common], help="turn project features on or off"
+    )
+    for feature in cli_commands.PROJECT_FEATURES:
+        features.add_argument(f"--{feature}", action=argparse.BooleanOptionalAction, default=None)
 
     module = groups.add_parser("module", help="project modules").add_subparsers(
         dest="action", required=True

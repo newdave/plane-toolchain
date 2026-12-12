@@ -27,6 +27,7 @@ SUMMARY = {
     "page": "Project Pages.",
     "comment": "Task comments.",
     "relation": "Task relations.",
+    "project": "Project settings and features.",
     "module": "Modules.",
     "intake": "Intake items.",
 }
@@ -118,6 +119,10 @@ def create_server(core):
     @server.tool(structured_output=False, description=describe("relation"))
     async def relation(action: str, arguments: dict[str, Any] | None = None) -> Any:
         return await invoke("relation", action, arguments)
+
+    @server.tool(structured_output=False, description=describe("project"))
+    async def project(action: str, arguments: dict[str, Any] | None = None) -> Any:
+        return await invoke("project", action, arguments)
 
     @server.tool(structured_output=False, description=describe("module"))
     async def module(action: str, arguments: dict[str, Any] | None = None) -> Any:

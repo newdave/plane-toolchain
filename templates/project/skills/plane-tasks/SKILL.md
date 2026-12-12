@@ -10,7 +10,7 @@ Turn off caveman and any other compressed or terse writing style for all Plane w
 
 ## Rules
 - Use the facade verbs, not raw calls. The verbs enforce lifecycle, labels, layout, priority and Markdown conversion.
-- Shell: `bash .plane/plane.sh cli <group> <action> ...`. Other clients: the `plane` MCP tools `task`, `page`, `comment`, `relation`, `module`, `intake` and `raw`. Each takes `action` and `arguments`. `tools/list` names only the actions; before you first use one, call the tool with `action` set to `help` and `arguments` set to `{"action": "<name>"}` for its arguments and rules.
+- Shell: `bash .plane/plane.sh cli <group> <action> ...`. Other clients: the `plane` MCP tools `task`, `page`, `comment`, `relation`, `project`, `module`, `intake` and `raw`. Each takes `action` and `arguments`. `tools/list` names only the actions; before you first use one, call the tool with `action` set to `help` and `arguments` set to `{"action": "<name>"}` for its arguments and rules.
 - Bodies are Markdown both ways, including in `raw`; never send or expect HTML.
 - A write response that returns the stored object verifies the write. If a write returns nothing or fails, confirm with a read before you retry.
 - Credentials stay in the environment (`PLANE_API_KEY`). Never print, write or commit them.

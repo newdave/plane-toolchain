@@ -11,7 +11,7 @@ Call `help` for each action's arguments; in the shell, `bash .plane/plane.sh cli
 
 ## Reads
 - Refs take a UUID or an identifier such as `ABC-12`. An optional `project` UUID selects another project.
-- `task show` takes one `ref` or a list of up to 10, so read several tasks in one call. A list returns `{"tasks": [...]}` in order, with `{"ref", "error"}` for a ref that is malformed or not found, which does not fail the others.
+- `task show` takes one `ref` or a list of up to 10, so read several tasks at once. A list returns `{"tasks": [...]}` in order, with `{"ref", "error"}` for a ref that is malformed or not found, which does not fail the others.
 - `task list`, `module tasks`, `comment list` and `intake list` return `results`, `total_count` and, only when another page exists, `next_cursor`; pass it as `cursor`, or pass `complete` for every row.
 - Pass sparse `fields`, as a comma-separated string or a list. `description` returns the Markdown body, and `task show` with `section` returns one heading and its contents.
 - Use `task count` with PQL, such as `stateGroup IN openStates()`, instead of listing and filtering locally. `task search` matches names only and returns a few results.

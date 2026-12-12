@@ -57,7 +57,17 @@ CONTRACT = {
         "search": {"query"},
         "manage_assignee": {"project_id", "workitem_id", "add_user_id", "remove_user_id"},
     },
-    "project": {"list": {"cursor", "per_page"}, "get_features": {"project_id"}},
+    "project": {
+        "list": {"cursor", "per_page"},
+        "get_features": {"project_id"},
+        "retrieve": {"project_id"},
+        "create": {"name", "identifier", "description"},
+        "update": {"project_id", "name", "description"},
+        "archive": {"project_id"},
+        "unarchive": {"project_id"},
+        "worklog_summary": {"project_id"},
+        "update_features": {"project_id", *cli_commands.PROJECT_FEATURES},
+    },
     "intake": {
         "list": {"project_id", "cursor", "per_page"},
         "retrieve": {"project_id", "workitem_id"},
@@ -192,6 +202,14 @@ COVERED = {
         "update": "intake accept, decline, snooze or duplicate",
         "delete": "intake delete",
     },
+    "project": {
+        "create": "project create",
+        "update": "project update",
+        "archive": "project archive",
+        "unarchive": "project unarchive",
+        "worklog_summary": "project worklog_summary",
+        "update_features": "project update_features",
+    },
     "module": {
         "list": "module list",
         "retrieve": "module show",
@@ -289,6 +307,12 @@ ARGUMENTS = {
     ("intake", "snooze"): {"ref", "until"},
     ("intake", "duplicate"): {"ref", "of"},
     ("intake", "delete"): {"ref", "destructive"},
+    ("project", "create"): {"name", "identifier", "description"},
+    ("project", "update"): {"name", "description"},
+    ("project", "archive"): {"destructive"},
+    ("project", "unarchive"): set(),
+    ("project", "worklog_summary"): set(),
+    ("project", "update_features"): set(cli_commands.PROJECT_FEATURES),
     ("module", "list"): set(),
     ("module", "show"): {"module_id"},
     ("module", "tasks"): {"module_id", "fields", "per_page", "cursor", "complete"},
@@ -339,6 +363,7 @@ def validate_arguments(group, action, arguments):
             "force",
             "start",
             "destructive",
+            *cli_commands.PROJECT_FEATURES,
         } or (name == "done" and action == "finish"):
             if name == "done" and type(value) is not bool:
                 raise UsageError("done must be true or false")
@@ -769,6 +794,14 @@ class VerbSession:
         cli_commands.validate(namespace)
         return await cli_commands.HANDLERS[("module", action)](self.call, project, namespace)
 
+    async def project(self, project, *, action, explicit=None, **arguments):
+        defaults = dict.fromkeys((*cli_commands.PROJECT_FIELDS, *cli_commands.PROJECT_FEATURES))
+        namespace = argparse.Namespace(
+            group="project", action=action, project=explicit, **(defaults | arguments)
+        )
+        cli_commands.validate(namespace)
+        return await cli_commands.HANDLERS[("project", action)](self.call, project, namespace)
+
     def routes(self):
         routes = {
             ("task", "show"): self.reader.task_show,
@@ -827,6 +860,19 @@ class VerbSession:
                     "snooze",
                     "duplicate",
                     "delete",
+                )
+            }
+        )
+        routes.update(
+            {
+                ("project", action): partial(self.project, action=action)
+                for action in (
+                    "create",
+                    "update",
+                    "archive",
+                    "unarchive",
+                    "worklog_summary",
+                    "update_features",
                 )
             }
         )

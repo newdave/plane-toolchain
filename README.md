@@ -1,6 +1,6 @@
 # Plane Toolchain
 
-Give your coding agent a smaller, simpler way to work in Plane Cloud. Plane Toolchain runs a local MCP facade in front of Plane’s hosted MCP server. Your agent gets seven tools for working with tasks, Pages, comments, relations, modules, and Intake, with access to other supported hosted actions through `raw`.
+Give your coding agent a smaller, simpler way to work in Plane Cloud. Plane Toolchain runs a local MCP facade in front of Plane’s hosted MCP server. Your agent gets eight tools for working with tasks, Pages, comments, relations, projects, modules, and Intake, with access to other supported hosted actions through `raw`.
 
 [Quickstart](#quickstart) · [Measured impact](#measured-impact) · [Documentation](#documentation)
 

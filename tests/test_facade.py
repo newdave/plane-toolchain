@@ -231,6 +231,7 @@ def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
             "page",
             "comment",
             "relation",
+            "project",
             "module",
             "intake",
             "raw",
@@ -249,9 +250,9 @@ def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
             assert {k: checked[k] for k in ("status", "tools", "actions")} == {
                 "status": "ok",
                 "tools": 10,
-                "actions": 54,
+                "actions": 61,
             }
-            assert len(checked["fallback"]) == 54
+            assert len(checked["fallback"]) == 61
         assert len(opened) == 1
         assert any(c["arguments"].get("description_html") for c in host.calls)
 
