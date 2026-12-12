@@ -130,7 +130,9 @@ mise run plane:cli -- task repair --every-project --apply
 
 `comment add` accepts the same Markdown options and confirms its ID and comparable body from the create response. It prints only the new comment's `id` and `created_at`, not the whole stored comment. Its HTML options retain their meaning. `task update --html` and `--file` continue replacing the full HTML description and verifying it through a reread.
 
-Measurement (read-only):
+### Measurement
+
+Use the read-only measurement to compare compact payload sizes. See the [published facade comparison](facade.md#benchmark-results) for an example of how to report the results.
 
 ```sh
 mise run plane:measure -- --project 00000000-0000-0000-0000-000000000001 --task PTC-12
