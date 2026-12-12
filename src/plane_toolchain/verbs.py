@@ -268,7 +268,7 @@ ARGUMENTS = {
     ("page", "list"): set(),
     ("page", "show"): {"page_id", "section"},
     ("page", "create"): {"name", "body", "parent_id", "access", "task"},
-    ("page", "patch"): {"page_id", "markdown", "section", "append_section"},
+    ("page", "patch"): {"page_id", "body", "section", "append_section"},
     ("page", "link"): {"page_id", "task"},
     ("page", "attached"): {"task"},
     ("page", "archive"): {"page_id", "destructive"},
@@ -317,9 +317,9 @@ def validate_arguments(group, action, arguments):
     `fields` may be a list of strings and `done` on `task finish` may be the string true or false."""
     allowed = ARGUMENTS.get((group, action))
     if allowed is None:
-        raise UsageError("Unknown verb")
+        raise UsageError("Unknown verb; see help")
     if set(arguments) - (allowed | {"project"}):
-        raise UsageError("Unsupported verb arguments")
+        raise UsageError("Unsupported verb arguments; see help")
     if "fields" in arguments:
         arguments["fields"] = normalise_fields(arguments["fields"])
     if action == "finish" and type(arguments.get("done")) is str:
@@ -748,7 +748,7 @@ class VerbSession:
             "delete": {"module_id"},
         }.get(action, set())
         if required - arguments.keys():
-            raise UsageError("Invalid verb arguments")
+            raise UsageError("Invalid verb arguments; see help")
         defaults = dict.fromkeys(cli_commands.MODULE_FIELDS)
         if action == "tasks":
             defaults |= {
@@ -858,7 +858,7 @@ class VerbSession:
         validate_arguments(group, action, arguments)
         handler = self.routes().get((group, action))
         if handler is None:
-            raise UsageError("Unknown verb")
+            raise UsageError("Unknown verb; see help")
         owner_gate.guard(group, action, self.intake.root)
         parameters = dict(arguments)
         explicit = parameters.pop("project", None)
@@ -868,7 +868,7 @@ class VerbSession:
         try:
             inspect.signature(handler).bind(project, **parameters)
         except TypeError:
-            raise UsageError("Invalid verb arguments") from None
+            raise UsageError("Invalid verb arguments; see help") from None
         return await handler(project, **parameters)
 
 

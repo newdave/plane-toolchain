@@ -14,11 +14,31 @@ from mcp.server.mcpserver.exceptions import ToolError as MCPToolError
 from plane_toolchain.cli import quiet_logging
 from plane_toolchain.cli_commands import UsageError
 from plane_toolchain.connection import PendingWriteError, ToolError
+from plane_toolchain.facade_help import actions, help_text
 from plane_toolchain.settings import Settings
 from plane_toolchain.rate_budget import USAGE
 from plane_toolchain.verbs import FacadeCore
 
-INSTRUCTIONS = """Plane owns scope, acceptance and status. Read the task before writing. Start only active work. For a human decision, post the exact question and options, add awaiting-decision, and pause unless other work continues. Remove the label when answered. Finish with done once acceptance is met and the change is merged; hand delivery to the next release's task with release, never by keeping the task open. Preserve unrelated work and planned dates under project policy. Use Markdown task sections Context, Scope and Acceptance, with lists for Scope and Acceptance. New tasks need urgent, high, medium or low priority. Put planning narratives in project Pages. Bodies are Markdown both ways: the facade converts to and from Plane's HTML, so never send or expect HTML. Existing Page edits use patch with a heading or append_section. A stored write response verifies a write. Uncertain outcomes require a read before retry. Credentials remain in the environment. raw serves hosted actions without a verb and requires sparse fields where supported. Read local AGENTS.md for the project's decisions and exact lifecycle conventions."""
+INSTRUCTIONS = """Plane owns scope, acceptance and status. Read the task before writing. Start only active work. For a human decision, post the exact question and options, add awaiting-decision, and pause unless other work continues. Remove the label when answered. Finish with done once acceptance is met and the change is merged; hand delivery to the next release's task with release, never by keeping the task open. Preserve unrelated work and planned dates under project policy. Use Markdown task sections Context, Scope and Acceptance, with lists for Scope and Acceptance. New tasks need urgent, high, medium or low priority. Put planning narratives in project Pages. Bodies are Markdown both ways: the facade converts to and from Plane's HTML, so never send or expect HTML. Existing Page edits use patch with a heading or append_section. A stored write response verifies a write. Uncertain outcomes require a read before retry. Credentials remain in the environment. raw serves hosted actions without a verb and requires sparse fields where supported. Each tool lists its actions; call it with action help and arguments {"action":name} for that action's arguments and rules before first use. Archive, delete, remove and unlink need destructive true, only on the owner's request. Configuration writes and intake triage are refused unless the owner set PLANE_AGENT_CONFIG_WRITES=true. Read local AGENTS.md for the project's decisions and exact lifecycle conventions."""
+
+
+SUMMARY = {
+    "task": "Plane tasks: reads, writes, lifecycle and project configuration.",
+    "page": "Project Pages.",
+    "comment": "Task comments.",
+    "relation": "Task relations.",
+    "module": "Modules.",
+    "intake": "Intake items.",
+}
+RAW_DESCRIPTION = (
+    "One hosted Plane action that has no verb: tool, action and that action's arguments, with "
+    "optional project, destructive and full. Call with action help for the rules."
+)
+
+
+def describe(tool):
+    """A tool's listing description: its purpose and action names. help gives the rest."""
+    return f"{SUMMARY[tool]} Actions: {', '.join(actions(tool))}, help."
 
 
 async def warn_on_contract_drift(core):
@@ -57,6 +77,14 @@ def create_server(core):
     server = MCPServer("plane", instructions=INSTRUCTIONS, lifespan=lifespan)
 
     async def invoke(group, action, arguments):
+        # help is answered here: it needs no connection and makes no hosted call.
+        arguments = {} if arguments is None else arguments
+        if action == "help":
+            name = arguments.get("action")
+            try:
+                return help_text(group, name)
+            except UsageError as error:
+                raise MCPToolError(str(error)) from None
         USAGE.reset()
         try:
             result = await core.execute(group, action, arguments)
@@ -72,55 +100,48 @@ def create_server(core):
             else json.dumps(result, separators=(",", ":"), ensure_ascii=False)
         )
 
-    @server.tool(structured_output=False)
+    @server.tool(structured_output=False, description=describe("task"))
     async def task(
         action: str,
-        arguments: dict[str, Any],
+        arguments: dict[str, Any] | None = None,
     ) -> Any:
-        """Task verbs. Optional project UUID. show(ref or up to 10 refs,fields?,section?); a list returns {"tasks":[{"ref",...fields or "error"}]}. fields may name description for the Markdown body. list(fields?,pql?,per_page?,cursor?,complete?). count(pql?,group_by?). search(query) finds task names in the project. projects() lists the workspace's projects; states(), labels() and members() list the project's. create(name,priority,markdown,module?,dependencies?,parent?,state?,labels?,assignees?,start?:true). Labels and assignees are lists of names; state is a name; start applies the start rules and excludes state; awaiting-decision is refused as a label. update(ref, any of name/state/priority/add_label/remove_label/assign/unassign/parent/clear_parent:true in one call, or section,markdown). repair(ref) removes empty list items and whitespace between blocks; repair(all or every_project, apply?) finds them in the project or workspace and repairs only with apply. archive/delete(ref,destructive:true) on the owner's request. start/unblock(ref,comment?). pause(ref,done,remaining,next_step). block(ref,question,options,keep_active?). finish(ref,done?,release?,comment?) links the next release's task, which it never starts. start, unblock and finish take an optional Markdown comment, posted once after the change is verified; the result adds comment_id, or comment_error when only the comment failed (do not repeat the change). Lifecycle accepts if_unchanged_since and returns the confirmed fields; no read is needed after it. state_create(name,color,group,description?), state_update(state,name?/color?/group?/description?), label_create(name,color?,description?,parent?) and label_update(label,name?/color?/description?/parent?) change shared configuration; state_delete(state,destructive:true) and label_delete(label,destructive:true) delete one on the owner's request. color is #RRGGBB, group is backlog, unstarted, started, completed or cancelled. Refused unless the owner set PLANE_AGENT_CONFIG_WRITES=true in config/local.env."""
         return await invoke("task", action, arguments)
 
-    @server.tool(structured_output=False)
-    async def page(action: str, arguments: dict[str, Any]) -> Any:
-        """Page verbs. Optional project UUID. list(). show(page_id,section?). create(name,body,parent_id?,access?,task?) attaches the new Page to a task in the same call. patch(page_id,markdown,section? or append_section?). link(page_id,task). attached(task) lists the Pages attached to a task. archive, delete(page_id,destructive:true) and unlink(page_id,task,destructive:true) on the owner's request. Bodies are Markdown both ways; never send or expect HTML."""
+    @server.tool(structured_output=False, description=describe("page"))
+    async def page(action: str, arguments: dict[str, Any] | None = None) -> Any:
         return await invoke("page", action, arguments)
 
-    @server.tool(structured_output=False)
-    async def comment(action: str, arguments: dict[str, Any]) -> Any:
-        """Comment verbs. Optional project UUID. list(ref,per_page?,cursor?,complete?). add(ref,body). delete(ref,comment_id,destructive:true) on the owner's request. Bodies are Markdown both ways; never send or expect HTML."""
+    @server.tool(structured_output=False, description=describe("comment"))
+    async def comment(action: str, arguments: dict[str, Any] | None = None) -> Any:
         return await invoke("comment", action, arguments)
 
-    @server.tool(structured_output=False)
-    async def relation(action: str, arguments: dict[str, Any]) -> Any:
-        """Relation verbs. Optional project UUID. list(ref). add(ref,others,type?). delete(ref,others,type?,destructive:true) on the owner's request. plan(pairs,apply?). Pairs contain blocked/blocker task identifiers. Default type is blocked_by."""
+    @server.tool(structured_output=False, description=describe("relation"))
+    async def relation(action: str, arguments: dict[str, Any] | None = None) -> Any:
         return await invoke("relation", action, arguments)
 
-    @server.tool(structured_output=False)
-    async def module(action: str, arguments: dict[str, Any]) -> Any:
-        """Module verbs. Optional project UUID. list(). show(module_id). tasks(module_id,fields?,per_page?,cursor?,complete?). create(name,description?,status?,start_date?,target_date?,lead?,members?). update(module_id, any create field). add/remove(module_id,tasks). archive/delete(module_id,destructive:true) on the owner's request. Status: backlog, planned, in-progress, paused, completed or cancelled. Dates YYYY-MM-DD; lead and members are member UUIDs."""
+    @server.tool(structured_output=False, description=describe("module"))
+    async def module(action: str, arguments: dict[str, Any] | None = None) -> Any:
         return await invoke("module", action, arguments)
 
-    @server.tool(structured_output=False)
-    async def intake(action: str, arguments: dict[str, Any]) -> Any:
-        """Intake verbs. Optional project UUID. list(status?,per_page?,cursor?,complete?) gives lean rows with status words. show(ref) gives the Markdown body. add(name,priority,markdown,force?) checks tasks and pending items for duplicates first. accept/decline(ref), snooze(ref,until YYYY-MM-DD) and duplicate(ref,of) triage, and are refused unless the owner set PLANE_AGENT_CONFIG_WRITES=true in config/local.env. delete(ref,destructive:true) also needs that switch and the owner's request. ref and of are task identifiers or UUIDs of this project."""
+    @server.tool(structured_output=False, description=describe("intake"))
+    async def intake(action: str, arguments: dict[str, Any] | None = None) -> Any:
         return await invoke("intake", action, arguments)
 
-    @server.tool(structured_output=False)
+    @server.tool(structured_output=False, description=RAW_DESCRIPTION)
     async def raw(
         action: str,
-        tool: str,
-        arguments: dict[str, Any],
+        tool: str = "",
+        arguments: dict[str, Any] | None = None,
         project: str | None = None,
         destructive: bool = False,
         full: bool = False,
     ) -> Any:
-        """One hosted action without a verb. Use read for a hosted tool without action. Pass only that action's supported arguments. Sparse read fields are required where supported. project_id defaults to the configured project (or the one project names) when the hosted action documents it, and an explicit project_id must be that same project. Bodies are Markdown both ways: write Markdown in any `*_html` argument, which the facade converts and refuses when it already is HTML, and read `description` and `comment` in place of `description_html` and `comment_html`, with the stripped, binary and JSON body copies left out. Archive, delete and remove actions need destructive true and only on the owner's request. Page create and update results are trimmed to id, name, access, updated_at, body_length and body_sha256, and a failed PQL query returns its error with a short hint; pass full true to keep every other hosted field, including the body copies and a Page write's body check, unchanged; bodies are still Markdown."""
         return await invoke(
             "raw",
             action,
             {
                 "tool": tool,
-                "arguments": arguments,
+                "arguments": arguments or {},
                 "project": project,
                 "destructive": destructive,
                 "full": full,

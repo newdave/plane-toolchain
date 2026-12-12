@@ -73,8 +73,8 @@ CASES = [
     ("page", "list", {}),
     ("page", "show", {"page_id": PAGE}),
     ("page", "create", {"name": "Example", "body": MARKDOWN}),
-    ("page", "patch", {"page_id": PAGE, "section": "Scope", "markdown": "- Updated"}),
-    ("page", "patch", {"page_id": PAGE, "append_section": "Notes", "markdown": "Added"}),
+    ("page", "patch", {"page_id": PAGE, "section": "Scope", "body": "- Updated"}),
+    ("page", "patch", {"page_id": PAGE, "append_section": "Notes", "body": "Added"}),
     ("page", "link", {"page_id": PAGE, "task": ITEM}),
     ("page", "attached", {"task": ITEM}),
     ("page", "unlink", {"page_id": PAGE, "task": ITEM, "destructive": True}),
@@ -691,7 +691,7 @@ def test_failed_page_patch_returns_the_pending_markdown_through_the_core(tmp_pat
         async with core:
             with pytest.raises(PendingWriteError) as caught:
                 await core.execute(
-                    "page", "patch", dict(page_id=PAGE, section="Scope", markdown="- Keep me")
+                    "page", "patch", dict(page_id=PAGE, section="Scope", body="- Keep me")
                 )
         assert not isinstance(caught.value, ToolError)
         assert "- Keep me" in str(caught.value) and "untrusted" not in str(caught.value)
