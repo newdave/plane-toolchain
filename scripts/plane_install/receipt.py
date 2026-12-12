@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 from .constants import (
     KNOWN_SELFHOSTED_SKILL_SHA256,
+    HELPER_PATHS,
     KNOWN_SKILL_SHA256,
     SELFHOSTED_SKILL,
     SELFHOSTED_SKILL_PATHS,
@@ -72,6 +73,7 @@ def guard(target, rel):
 # Every path plan() can produce; a receipt naming any other path is not ours.
 PLANNED = {
     ".plane/plane.sh",
+    *HELPER_PATHS,
     ".plane/.gitignore",
     "config/.gitignore",
     "AGENTS.md",
@@ -114,6 +116,11 @@ def skill_kind(rel, kind):
     return kind if name == "SKILL.md" else f"skill/{name}"
 
 
+def helper_kind(rel):
+    """Receipt kind of one sourced helper: "helper/<name>"."""
+    return f"helper/{Path(rel).name}"
+
+
 def is_skill_kind(kind):
     return kind in ("skill", "skill-selfhosted") or kind.startswith("skill/")
 
@@ -141,6 +148,8 @@ def plan(target, preapprove=True, platform="cloud"):
     """Return (relative path, kind) pairs for this target's current layout."""
     claude = read(guard(target, "CLAUDE.md"))
     steps = [
+        # The helpers go first, so a launcher is never installed ahead of what it sources.
+        *((rel, helper_kind(rel)) for rel in HELPER_PATHS),
         (".plane/plane.sh", "shim"),
         ("config/.gitignore", "ignore"),
         ("AGENTS.md", "block"),

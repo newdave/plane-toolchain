@@ -25,6 +25,8 @@ from .constants import (
     MCP_ENTRY,
     PRE_CONFIG_BLOCK,
     SHIM,
+    HELPERS,
+    KNOWN_HELPER_SHA256,
     SKILL,
     SKILL_SECTIONS,
 )
@@ -121,6 +123,12 @@ def shim_digest(text):
 # Every shim revert accepts: earlier versions, and the current one re-indented. Never None, which
 # `shim_digest` returns for text it cannot normalise safely.
 SHIM_DIGESTS = (KNOWN_SHIM_SHA256 | {shim_digest(SHIM)}) - {None}
+
+# The same for each helper: earlier versions and the current one re-indented, never None.
+HELPER_DIGESTS = {
+    name: (KNOWN_HELPER_SHA256[name] | {shim_digest(text)}) - {None}
+    for name, text in HELPERS.items()
+}
 
 
 def sha256_text(text):
@@ -339,6 +347,14 @@ def section_kinds(force=False):
     }
 
 
+def helper_kinds():
+    """One kind for each sourced helper, named "helper/<file name>"; shfmt may re-indent them."""
+    return {
+        f"helper/{name}": insert_file(text, digests=HELPER_DIGESTS[name], digest=shim_digest)
+        for name, text in HELPERS.items()
+    }
+
+
 KINDS = {
     "ignore": (insert_ignore, remove_ignore),
     "shim": insert_file(SHIM, digests=SHIM_DIGESTS, digest=shim_digest),
@@ -353,4 +369,5 @@ KINDS = {
     "codex-toml": (insert_codex, remove_codex),
     "grok-toml": (insert_grok, remove_grok),
     **section_kinds(),
+    **helper_kinds(),
 }

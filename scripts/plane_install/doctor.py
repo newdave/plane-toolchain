@@ -6,7 +6,7 @@ import subprocess
 import tomllib
 from pathlib import Path
 
-from .constants import RECEIPT
+from .constants import HELPER_PATHS, RECEIPT
 from .kinds import load
 from .localenv import env_values, release_version, session_reader
 from .release import data_directory, resolve_without_pin
@@ -73,6 +73,14 @@ def installation_findings(target):
         except ValueError as error:
             found.append(("problem", f"{error}; revert refuses until the text is restored."))
     found += [("problem", note) for note in outdated(target, receipt)]
+    found += [
+        (
+            "problem",
+            f"{rel}: launcher helper is not installed, so .plane/plane.sh cannot run. Run update.",
+        )
+        for rel in HELPER_PATHS
+        if rel not in receipt["entries"]
+    ]
     if receipt.get("skills") != "uninstalled":
         try:
             wanted = skill_paths(target, platform_skill(receipt)[1])

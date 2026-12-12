@@ -2,7 +2,7 @@
 
 import json
 
-from .constants import DIRECTORIES, LOCAL_FILES, RECEIPT
+from .constants import DIRECTORIES, HELPERS, LOCAL_FILES, RECEIPT
 from .key import remove_created_key
 from .receipt import fingerprint, guard, reverted, write
 
@@ -19,6 +19,10 @@ def revert(target):
     # Ignored local files (values, encrypted key, switch baseline) are the user's to delete.
     plane = target / ".plane"
     ours = {"plane.sh", ".gitignore", "install.json"}
+    lib = plane / "lib"
+    # The helper directory is ours too, unless it holds something besides the helpers.
+    if lib.is_dir() and not lib.is_symlink() and {p.name for p in lib.iterdir()} <= set(HELPERS):
+        ours.add("lib")
     kept = sorted(p.name for p in plane.iterdir() if p.name not in ours)
     if kept:
         changes.pop(".plane/.gitignore", None)

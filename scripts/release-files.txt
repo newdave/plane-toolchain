@@ -16,6 +16,7 @@ installer scripts/plane_install/*.py
 installer scripts/github_examples.py
 installer examples/github/*.yml
 installer templates/project/plane.sh
+installer templates/project/lib/*.sh
 installer templates/project/AGENTS.md
 installer templates/project/AGENTS.md.pre-config
 installer templates/project/AGENTS.md.v7
