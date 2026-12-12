@@ -25,6 +25,7 @@
 - Combine every field, label, assignee and parent change for one task in a single `task update` call; only a section replacement stands alone. An unknown name changes nothing. If a write fails part of the way, the error names what was applied and what was not: read the task before you retry. The `awaiting-decision` label belongs to `task block` and `task unblock`.
 - A `task update` section replacement and `page patch` read the body just before writing and refuse with a conflict when someone else changed it. Read the new body and redo your edit on top of it.
 - `task repair` removes the empty bullets and paragraphs that Plane's editor can add to a task description, and the whitespace between blocks that causes them. Run it when a read reports hidden empty list items. With `all` (project) or `every_project` (workspace) it lists every damaged task, and repairs them only when `apply` is true.
+- `page create` also takes `task` to attach the new Page to a task in the same call; a failed attachment is reported in the result with the Page id, and `page link` retries it.
 - `module create` and `module update` check the stored module; `module add` and `module remove` change the module's task list. Archiving or deleting a module stays with `raw`.
 
 ## The owner's switch

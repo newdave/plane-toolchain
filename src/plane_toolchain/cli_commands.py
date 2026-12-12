@@ -229,7 +229,9 @@ def validate(namespace: argparse.Namespace) -> None:
             from plane_toolchain.write_commands import markdown_html
 
             markdown_html(namespace.markdown)
-    if key in {("page", "link"), ("page", "attached")}:
+    if key in {("page", "link"), ("page", "attached")} or (
+        key == ("page", "create") and namespace.task is not None
+    ):
         task_reference(namespace.task)
     if key in {("page", "show"), ("page", "link"), ("page", "patch")} and not is_uuid(
         namespace.page_id
@@ -1074,16 +1076,62 @@ async def page_show(call: Call, project: str, namespace: argparse.Namespace) -> 
     )
 
 
-async def page_create(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+async def create_page(
+    call: Call,
+    project: str,
+    name: str,
+    body: str,
+    *,
+    parent_id=None,
+    access=1,
+    markdown=True,
+    task=None,
+    explicit=None,
+) -> dict:
+    """Create a Page, and attach it to a task in the same call when one is given.
+
+    The task is resolved before anything is created, so an unknown task changes nothing. A
+    failed attachment leaves the Page in place and is reported in the result.
+    """
     from plane_toolchain.write_commands import WriteSession
 
-    return await WriteSession(call).page_create(
+    ids = None
+    if task is not None:
+        project_id, workitem_id = await resolve_task(call, project, task, explicit)
+        if project_id != canonical(project):
+            raise UsageError("Task is not in the Page's project")
+        ids = {"project_id": project_id, "workitem_id": workitem_id}
+    page = await WriteSession(call).page_create(
+        project, name, body, parent_id=parent_id, access=access, markdown=markdown
+    )
+    if ids is None:
+        return page
+    try:
+        await attach_page(call, ids, page["id"])
+    except Exception as error:
+        return {
+            **page,
+            "attached": False,
+            "attachment_error": str(error) or type(error).__name__,
+            "note": (
+                f"Page {page['id']} was created but was not attached to the task. "
+                "Run page link to retry the attachment."
+            ),
+        }
+    return {**page, "attached": True, "task_id": ids["workitem_id"]}
+
+
+async def page_create(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await create_page(
+        call,
         project,
         namespace.name,
         namespace.body,
         parent_id=namespace.parent,
         access=0 if namespace.public else 1,
         markdown=namespace.markdown is not None,
+        task=namespace.task,
+        explicit=getattr(namespace, "project", None),
     )
 
 
@@ -1116,6 +1164,16 @@ async def attached(call: Call, ids: dict, page_id: str) -> bool:
     return any(str(row["id"]).lower() == page_id for row in await attached_pages(call, ids))
 
 
+async def attach_page(call: Call, ids: dict, page_id: str) -> bool:
+    """Attach a Page once and reread the attachment; return whether it was newly attached."""
+    created = not await attached(call, ids, page_id)
+    if created:
+        await call("page", {"action": "attach_to_workitem", **ids, "page_id": page_id})
+    if not await attached(call, ids, page_id):
+        raise ReadbackError
+    return created
+
+
 async def page_attached(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     project_id, workitem_id = await resolve_task(
         call, project, namespace.task, getattr(namespace, "project", None)
@@ -1132,11 +1190,7 @@ async def page_link(call: Call, project: str, namespace: argparse.Namespace) -> 
     if not isinstance(page, dict):
         raise UsageError("Page not found")
     ids = {"project_id": project_id, "workitem_id": workitem_id}
-    created = not await attached(call, ids, page_id)
-    if created:
-        await call("page", {"action": "attach_to_workitem", **ids, "page_id": page_id})
-    if not await attached(call, ids, page_id):
-        raise ReadbackError
+    created = await attach_page(call, ids, page_id)
     return {"created": created, "page_id": page_id, "title": str(page.get("name") or "").strip()}
 
 

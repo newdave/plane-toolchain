@@ -219,11 +219,14 @@ mise run plane:cli -- page create --name "Design" --md-file design.md --parent P
 mise run plane:cli -- page patch PAGE_ID --section "Risks" --md-file risks.md
 mise run plane:cli -- page patch PAGE_ID --append-section "Rollback" --md-file -
 mise run plane:cli -- page create --name "Notes" --html "<p>Hi</p>" --public
+mise run plane:cli -- page create --name "Plan" --md-file plan.md --task PTC-12
 mise run plane:cli -- page link 00000000-0000-0000-0000-000000000001 --task PTC-12
 mise run plane:cli -- page attached PTC-12
 ```
 
 Pages are private by default. `--public` makes a Page visible to the whole project. `page create` accepts Markdown through `--md` or `--md-file` and retains its HTML options. `--parent PAGE_ID` creates a child Page. The stored create response confirms the ID, name, access, requested parent and the complete body, using the same structural comparison as `page patch`. Output contains compact identity metadata.
+
+`page create --task REF` also attaches the new Page to a work item, given as a UUID or an identifier such as PTC-12, so a Page for a task needs one call instead of `page create` followed by `page link`. The task is resolved before the Page is created, so an unknown task, or one in a different project from the Page, is refused and nothing is created. The Page is then attached with the same `attach_to_workitem` action and the same reread of the attached Pages that `page link` uses, and the output adds `attached: true` and `task_id`. If the Page is created but the attachment fails or is not confirmed, the command still exits 0 with the Page identity, `attached: false`, an `attachment_error` and a note saying that the Page exists but was not attached. Run `page link` with the returned Page ID to retry, and do not create the Page again.
 
 `page patch` takes exactly one of `--section HEADING` and `--append-section HEADING`, together with `--md` or `--md-file` (`-` reads standard input). It converts the supplied Markdown before connecting. A replacement keeps the matching heading and replaces its content through the next heading of the same or higher level. A missing or duplicate heading prevents the update. Appending adds a level-two heading and refuses an existing title. Heading matching ignores case and surrounding whitespace.
 
