@@ -20,6 +20,9 @@ PRE_CONFIG_BLOCK = (TEMPLATES / "AGENTS.md.pre-config").read_text()
 # Block as installed before the verification rule of decision 0007 (PTC-199).
 HOSTED_BLOCK = (TEMPLATES / "AGENTS.md.v7").read_text()
 
+# Block as installed up to v0.22.0, which kept merged work open until a release (PTC-367).
+MERGE_NOT_DONE_BLOCK = (TEMPLATES / "AGENTS.md.v8").read_text()
+
 # Plane block as installed by PTC-48, before the awaiting-decision rule. Installs made then
 # still carry it: revert accepts it, and apply reports it as outdated without rewriting it.
 LEGACY_BLOCK = (
