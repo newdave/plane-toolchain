@@ -315,7 +315,8 @@ def test_skill_says_when_to_use_the_lifecycle_verbs():
         "`task unblock`",
         "awaiting-decision",
         "`task finish --done`",
-        "merge and deployment gates",
+        "`release`",
+        "Never keep merged work In Progress",
         "`relation add` blocked_by",
         "before the session ends",
     ):

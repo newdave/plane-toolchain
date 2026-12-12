@@ -130,7 +130,9 @@ mise run plane:cli -- task repair --every-project --apply
 
 `comment add` accepts the same Markdown options and confirms its ID and comparable body from the create response. It prints only the new comment's `id` and `created_at`, not the whole stored comment. Its HTML options retain their meaning. `task update --html` and `--file` continue replacing the full HTML description and verifying it through a reread.
 
-Measurement (read-only):
+### Measurement
+
+Use the read-only measurement to compare compact payload sizes. See the [published facade comparison](facade.md#benchmark-results) for an example of how to report the results.
 
 ```sh
 mise run plane:measure -- --project 00000000-0000-0000-0000-000000000001 --task PTC-12
@@ -171,17 +173,17 @@ The other options are `--pause` (seconds between calls, at least 10, default 12,
 
 **Failures and cleanup.** A failed read is retried up to twice, after a longer pause. A failed write is never retried, because its outcome is unknown. The scenario is recorded as failed and the run goes on. Every object is named `[PTC-264 test] <run token> ...`. The ids and names are written to the private ledger file (mode 0600, by default in the system temporary directory) as they are created, so an interrupted run can still be cleaned up by hand. After each path the harness deletes the tasks and modules it created and confirms each deletion with a read. Plane answers a read of a deleted work item or module with a 403 "permission to view" error or a 404, and only that answer counts as verified; the report counts the verified deletions, the refused deletes and any survivors. If a run is interrupted, `measure --write --cleanup-ledger <file>` deletes whatever the ledger file still lists as pending and prints the same counts. Beside the ledger, every run writes a private `.runs.json` file (the same name with the suffix `.runs.json`) holding every recorded call, before the report is built. If the report step fails, `measure --write --from-runs <file>` rebuilds the report from that file without contacting Plane, so a long run is never lost. `--from-runs` and `--cleanup-ledger` each replace a normal run, and `--from-runs` still needs `--project --write` on the command line. The run also retries its preflight reads, and it ignores an error raised only while the sessions close after every call has finished. Pages are created private and are never deleted or archived: the report gives their number, and their ids are in the ledger for the owner to remove. The report itself prints only fixed scenario names and numbers, never identifiers or names read from Plane. The facade and direct paths run one after another, never at the same time. Both paths are paced the same way: the harness waits `--pause` seconds before every call, and every hosted request, whether it comes from the facade or from a direct call, also passes through the shared local rate budget described in [the rate budget](#the-rate-budget). The facade makes several hosted requests for one verb, so its latency includes any wait for the budget, and a direct call's latency includes such a wait too.
 
-Lifecycle commands apply the project's state and date rules and return one plain-text line.
+Lifecycle commands apply the project's state and date rules and print one plain-text line. Through the facade, the same verbs return a small JSON object instead, described in [facade tools](facade.md), which holds the fields each verb has already confirmed, so no read is needed after a lifecycle call.
 
 ```sh
 mise run plane:cli -- task start PTC-12
 mise run plane:cli -- task pause PTC-12 --done "Changes tested" --remaining "Review" --next "Open PR"
 mise run plane:cli -- task block PTC-12 --question "Which option?" --option "A" --option "B"
 mise run plane:cli -- task unblock PTC-12
-mise run plane:cli -- task finish PTC-12 --done
+mise run plane:cli -- task finish PTC-12 --done --release PTC-20
 ```
 
-`start` sets In Progress and today's start date, preserving a start date that is today or earlier. `pause` records Done, Remaining and Next in a comment and moves to Backlog. `block` records the question and options, adds `awaiting-decision` and moves to Backlog. `--keep-active` preserves its state. `unblock` removes that label and preserves the state. `finish` sets `target_date` to today and reports the previous date. Its `--done` flag also moves to Done. The caller confirms applicable acceptance and delivery gates before supplying that flag.
+`start` sets In Progress and today's start date, preserving a start date that is today or earlier. `pause` records Done, Remaining and Next in a comment and moves to Backlog. `block` records the question and options, adds `awaiting-decision` and moves to Backlog. `--keep-active` preserves its state. `unblock` removes that label and preserves the state. `finish` sets `target_date` to today and reports the previous date. Its `--done` flag also moves to Done; pass it once the acceptance criteria are met and the change is merged. Shipping the change is separate work that belongs to the task for the next release or deployment. `--release REF`, which needs `--done`, adds a blocked_by relation from that task to the finished one. It checks that the release task is open and in the same project, and it never changes the release task's state or dates. The relation is written before the state, so a rerun after a failed state write completes the finish. Without `--done`, `finish` changes only the date and leaves the task in its current state.
 
 States resolve by case-insensitive name first, then the sole state in the matching group. Ambiguous candidates are reported. The project must already have the `awaiting-decision` label. An already completed transition prints `unchanged` and makes no write. A snapshot identifies each pause or block occurrence. Retries reuse its comment after a partial label or state failure. The same text in a later lifecycle cycle receives a new comment. Comments escape user text, and label operations preserve other labels.
 

@@ -4,6 +4,7 @@ import hashlib
 from datetime import date
 from html import escape
 
+from plane_toolchain import relation_plan
 from plane_toolchain.cli_commands import ReadbackError, UsageError, body_text, task_reference
 from plane_toolchain.connection import paginated
 from plane_toolchain.ids import canonical, is_uuid
@@ -38,6 +39,18 @@ def normal(field, value):
     return identifier(value)
 
 
+def summary(result: dict) -> str:
+    """Render a lifecycle result as the one plain line the CLI prints."""
+    task, outcome = result["task"], result["outcome"]
+    if outcome == "started":
+        return f"{task} started, start_date {result['start_date']}"
+    if outcome == "finished":
+        previous = result.get("previous_target_date")
+        suffix = f", previous target_date {previous}" if previous else ""
+        return f"{task} finished, target_date {result['target_date']}{suffix}"
+    return f"{task} {outcome}"
+
+
 class LifecycleSession:
     """One hosted session, with project state and label catalogues remembered."""
 
@@ -50,6 +63,18 @@ class LifecycleSession:
 
     async def label_id(self, project):
         return await self.names.label_id(project, "awaiting-decision")
+
+    def state_view(self, project, state):
+        """Name and group of a state from the session cache, or its id when not cached."""
+        row = self.names.cached(project, "state", str(state))
+        if row and row.get("name"):
+            return {"name": row["name"], "group": row.get("group")}
+        return {"id": state}
+
+    @staticmethod
+    def result(ref, ids, outcome, **fields):
+        """The stored fields a lifecycle verb verified, ready for the facade to return."""
+        return {"task": ref, "id": ids["workitem_id"], "outcome": outcome, **fields}
 
     async def current(self, project, ref, if_unchanged_since=None, explicit=None):
         task_reference(ref)
@@ -166,10 +191,14 @@ class LifecycleSession:
         day = today()
         if not item.get("start_date") or item["start_date"] > day:
             changes["start_date"] = day
+        fields = {
+            "state": self.state_view(ids["project_id"], state),
+            "start_date": str(changes.get("start_date") or item.get("start_date"))[:10],
+        }
         if not changes:
-            return f"{ref} unchanged"
+            return self.result(ref, ids, "unchanged", **fields)
         await self.update(ids, changes)
-        return f"{ref} started, start_date {changes.get('start_date', item.get('start_date'))}"
+        return self.result(ref, ids, "started", **fields)
 
     async def pause(
         self, project, ref, *, done, remaining, next_step, if_unchanged_since=None, explicit=None
@@ -192,9 +221,10 @@ class LifecycleSession:
         )
         if needs_state:
             await self.update(ids, {"state": state})
+        fields = {"state": self.state_view(ids["project_id"], state), "comment_posted": created}
         if not created and not needs_state:
-            return f"{ref} unchanged"
-        return f"{ref} paused"
+            return self.result(ref, ids, "unchanged", **fields)
+        return self.result(ref, ids, "paused", **fields)
 
     async def block(
         self,
@@ -227,8 +257,11 @@ class LifecycleSession:
         created = await self.comment(
             ids, "block", html, item.get("updated_at"), reuse_existing=label in labels(item)
         )
+        fields = {"awaiting_decision": True, "comment_posted": created}
+        if state is not None:
+            fields["state"] = self.state_view(ids["project_id"], state)
         if label in labels(item) and not needs_state and not created:
-            return f"{ref} unchanged"
+            return self.result(ref, ids, "unchanged", **fields)
         if label not in labels(item):
             await self.call("workitem", {"action": "manage_label", **ids, "add_label_id": label})
         if needs_state:
@@ -243,33 +276,82 @@ class LifecycleSession:
             or (state is not None and identifier(result.get("state")) != state)
         ):
             raise ReadbackError
-        return f"{ref} blocked"
+        return self.result(ref, ids, "blocked", **fields)
 
     async def unblock(self, project, ref, *, if_unchanged_since=None, explicit=None):
         ids, item = await self.current(project, ref, if_unchanged_since, explicit)
         label = await self.label_id(ids["project_id"])
         if label not in labels(item):
-            return f"{ref} unchanged"
+            return self.result(ref, ids, "unchanged", awaiting_decision=False)
         await self.call("workitem", {"action": "manage_label", **ids, "remove_label_id": label})
         result = await self.call("workitem", {"action": "retrieve", **ids, "fields": "labels"})
         if not isinstance(result, dict) or "labels" not in result or label in labels(result):
             raise ReadbackError
-        return f"{ref} unblocked"
+        return self.result(ref, ids, "unblocked", awaiting_decision=False)
 
-    async def finish(self, project, ref, *, done=False, if_unchanged_since=None, explicit=None):
+    async def link_release(self, ids, release, explicit):
+        """Record that the release task is blocked by the finished task, and nothing else.
+
+        The release task keeps its state and dates: linking a change to a release never
+        starts the release. A release task that is already closed is refused, because the
+        change must then go to the task for the next release."""
+        release_ids, item = await self.current(ids["project_id"], release, None, explicit)
+        if release_ids["workitem_id"] == ids["workitem_id"]:
+            raise UsageError("A task cannot be its own release task")
+        if canonical(release_ids["project_id"]) != canonical(ids["project_id"]):
+            raise UsageError("The release task must be in the task's project")
+        states = await self.names.rows(ids["project_id"], "state")
+        group = next(
+            (s.get("group") for s in states if s.get("id") == identifier(item.get("state"))),
+            None,
+        )
+        if group in ("completed", "cancelled"):
+            raise UsageError(
+                f"Release task {release} is closed; link the task for the next release instead"
+            )
+        release_id, task_id = release_ids["workitem_id"], ids["workitem_id"]
+        listing = await self.call(
+            "workitem_relation",
+            {"action": "list", "project_id": ids["project_id"], "workitem_id": release_id},
+        )
+        if task_id in {i for i, _ in relation_plan.rows(listing, "blocked_by")}:
+            return
+        # The new link makes a cycle only if the task already depends on the release task,
+        # so only the task's blocked_by chain is read, not everything the release ships.
+        _, edges = await relation_plan.walk(self.call, ids["project_id"], [task_id], blocking=False)
+        relation_plan.refuse_cycle(edges | {(release_id, task_id)})
+        await relation_plan.apply(
+            self.call, ids["project_id"], {release_ids["workitem_id"]: [ids["workitem_id"]]}
+        )
+
+    async def finish(
+        self, project, ref, *, done=False, release=None, if_unchanged_since=None, explicit=None
+    ):
+        if release is not None and not done:
+            raise UsageError("release needs done: link a release task when the task is Done")
         ids, item = await self.current(project, ref, if_unchanged_since, explicit)
+        # The link goes first, so a task never reaches Done without its release handoff and a
+        # rerun after a failed state write still finds the link in place.
+        if release is not None:
+            await self.link_release(ids, release, explicit)
         changes = {}
         day = today()
         if item.get("target_date") != day:
             changes["target_date"] = day
+        fields = {"target_date": day}
+        if release is not None:
+            fields["release"] = {"task": release, "blocked_by": ref}
         if done:
             state = await self.state_for(ids["project_id"], "Done", "completed")
             if identifier(item.get("state")) != state:
                 changes["state"] = state
         if not changes:
-            return f"{ref} unchanged"
+            if done:
+                fields["state"] = self.state_view(ids["project_id"], state)
+            return self.result(ref, ids, "unchanged", **fields)
         await self.update(ids, changes)
-        previous = (
-            f", previous target_date {item['target_date']}" if item.get("target_date") else ""
-        )
-        return f"{ref} finished, target_date {day}{previous}"
+        if item.get("target_date"):
+            fields["previous_target_date"] = str(item["target_date"])[:10]
+        if done:
+            fields["state"] = self.state_view(ids["project_id"], state)
+        return self.result(ref, ids, "finished", **fields)

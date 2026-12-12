@@ -1,6 +1,18 @@
 # Local Plane facade
 
-This project's client registrations run `templates/project/plane.sh mcp` through mise. The launcher finds `PLANE_API_KEY` in the environment or decrypts it with sops, and then starts `python -m plane_toolchain.facade` with uv. The seven stdio tools share the existing CLI implementations. Task descriptions, Page bodies and comments use the shared Markdown converter. Metadata remains structured JSON.
+The local facade gives coding agents a small, project-aware interface to Plane Cloud. It sends requests to Plane’s hosted API-key MCP server and returns compact JSON, with task descriptions, Page bodies, and comments in Markdown. Its seven tools share the same implementation as the CLI.
+
+Each verb can do the hosted work for one user request. For example, `page patch` reads the current Page, replaces the requested section, checks for an intervening edit before writing, and verifies the stored result. The agent passes the heading and new Markdown. This reduces what the agent has to read and send when the Page is long. For operations without a dedicated verb, `raw` exposes supported hosted actions under the project’s controls.
+
+```mermaid
+flowchart LR
+    A["Coding agent"] -->|"Local stdio MCP"| B["Plane Toolchain facade"]
+    B -->|"HTTPS with Plane API key"| C["Plane Cloud MCP server"]
+```
+
+[Quickstart](https://github.com/newdave/plane-toolchain#quickstart) · [Project installation](https://github.com/newdave/plane-toolchain/blob/main/docs/project-install.md) · [Benchmark results](#benchmark-results)
+
+## Tools and actions
 
 | Tool | Actions |
 | --- | --- |
@@ -16,6 +28,8 @@ This project's client registrations run `templates/project/plane.sh mcp` through
 
 Each verb takes `action` and an `arguments` object. The descriptions returned by `tools/list` name each action's arguments. An optional `project` UUID selects an explicit project, otherwise the configured project is used. References accept task UUIDs or identifiers such as `ABC-12`. Lists retain pagination unless `complete` is explicitly `true`.
 
+### Read a task
+
 This `task` call reads one task's name and priority. It changes nothing, so it is a safe way to check a new client connection.
 
 ```json
@@ -27,6 +41,8 @@ This `task` call reads one task's name and priority. It changes nothing, so it i
   }
 }
 ```
+
+### Edit a task section
 
 This `task` call replaces the Acceptance section.
 
@@ -59,7 +75,19 @@ The `intake` tool is a separate tool and not a set of actions on `task`. The com
 
 `module list` and `module show` (which takes `module_id`) return each module's `id`, `name`, `description`, `status`, `start_date`, `target_date` and `lead`. `module create` needs `name`, and `module update` needs `module_id` and at least one field to change. Both accept `description` as plain text, `status` (one of `backlog`, `planned`, `in-progress`, `paused`, `completed` or `cancelled`), `start_date` and `target_date` as `YYYY-MM-DD`, `lead` as a member UUID and `members` as a list of member UUIDs. An update changes only the fields it names. Both check the module the server returns against the values they sent. `module add` and `module remove` take `module_id` and a non-empty `tasks` list of task references in the module's project. They read the module's work items first, send one write for the tasks whose membership must change, and read the work items again to confirm the change. Archiving or deleting a module has no verb and stays with `raw`, which refuses it unless `destructive` is `true`.
 
-Lifecycle verbs accept `if_unchanged_since` to detect a changed task snapshot. `pause` needs `done`, `remaining` and `next_step` strings. `block` needs a `question` and an `options` list. `keep_active`, `finish`'s `done`, and relation plan `apply` take JSON booleans. The core validates JSON types before a write.
+Lifecycle verbs accept `if_unchanged_since` to detect a changed task snapshot. `pause` needs `done`, `remaining` and `next_step` strings. `block` needs a `question` and an `options` list. `keep_active`, `finish`'s `done`, and relation plan `apply` take JSON booleans. `finish` also accepts `release`, a reference to the task for the next release or deployment, which it links as blocked by the finished task; `release` needs `done`. The core validates JSON types before a write.
+
+Each lifecycle verb returns the fields it has confirmed in Plane, so the result is itself the verification and no read is needed afterwards. Every result has `task` (the reference exactly as given), `id` (the task's UUID) and `outcome`, which is `started`, `paused`, `blocked`, `unblocked` or `finished`, or `unchanged` when the task already matched and nothing was written. The other fields depend on the verb, and an unchanged result reports the same fields with their current values. A state is given as its `name` and `group`, or as its `id` in the rare case that the name is not known to the session.
+
+| Verb | Fields |
+|---|---|
+| `start` | `state` and `start_date` |
+| `pause` | `state`, and `comment_posted`, which is false when the same progress comment was already there |
+| `block` | `awaiting_decision` (always true), `comment_posted`, and `state` unless `keep_active` is true |
+| `unblock` | `awaiting_decision` (always false) |
+| `finish` | `target_date`, `previous_target_date` when the task already had a target date, `state` when `done` is true, and `release` (the release task and the task it is now blocked by) when `release` is given |
+
+Building these results makes no extra request to Plane: the values come from the reads and writes the verb already makes, and state names come from the session's cached state list.
 
 `raw` takes separate `tool`, `action` and `arguments` values. For a hosted tool without an action parameter, use `action` equal to `read`. The hosted schema determines available tools, actions and argument types. Updates covered by a verb return the corresponding verb name. Raw-only task, Page or module metadata updates and archived module lists remain available, and a mixture of covered and raw-only changes requires separate calls. Sparse fields are required for supported work-item reads and module/cycle `list_workitems`. Page and project reads use their own action contracts. Like the verbs, `raw` works in the configured project: a `project_id` in `arguments` that names a different project is refused before any hosted call, unless the separate `project` value names that same project. When the hosted description of the action lists `project_id`, required or optional, and the call leaves it out, `raw` adds the configured project (or the project named by `project`) before sending, because some actions otherwise look the object up in the workspace and answer with a 404 for a project Page. An action whose description does not list `project_id` is sent unchanged, so workspace-level calls stay possible through such actions. `raw` refuses a call unless `destructive` is `true` when it would remove, hide, detach or replace stored data. That covers hosted actions and tools whose names contain `archive`, `unarchive`, `delete`, `remove`, `destroy`, `detach` or `unlink`. It also covers any argument whose name contains one of those words or `unassign`, `unsubscribe` or `clear` with a non-empty value, such as `remove_ids`, `remove_user_id`, `remove_label_id`, `detach_ids` or `unlink_ids`, and the `archive` and `archive_pages` arguments with any value. Finally, an `update` or `set` action is refused when it carries a list value, or one of the fields `labels`, `assignees`, `members`, `project_ids`, `link_ids`, `widget_ids` or `row_ids`, because the hosted service replaces the whole stored set with what is sent. Use the additive actions such as `manage_label` with `add_label_id` instead. The same update and set actions are also refused when any field in the arguments is `null`, at any depth, because that clears the stored value, as in `parent`, `lead`, `start_date` or `target_date`; the refusal names the field, and project policy keeps planned dates unless the owner changes them. In addition, actions whose names contain `transfer`, such as `transfer_workitems`, actions that change a role, such as `change_project_role` and `change_workspace_role`, and `set_value`, which overwrites a custom property's stored value, are refused because they move data, change member access or overwrite data. Ordinary updates that send values for scalar fields still work without the flag. The refusal names the action, argument or field. Agents pass `destructive` only when the owner asked for that exact change. The two trimmed `raw` results are the following. A Page `create` or `update` returns the Page's `id`, `name`, `access` and `updated_at`, plus `body_length` (the length of the stored `description_html`) and `body_sha256` (the first 16 hexadecimal characters of its SHA-256 digest) as a short check that the body was stored, instead of the body in five encodings, which is about 4,700 characters for a small Page. A hosted result that carries a `pql_reference`, which is how a rejected PQL query answers, comes back with its `error` and `failed_pql` values and a `hint` that names the hosted `get_pql_reference` tool, without the reference itself. Pass `full` as `true` on the `raw` tool to receive the unchanged hosted result in either case. `relation list` returns related tasks grouped by relation type with `id`, `identifier` and `name`, without empty groups. `task list` and `task count` apply the same PQL error trimming, and `module` results omit fields that have no value.
 
@@ -79,6 +107,34 @@ For a request, `raw` treats every argument whose name ends in `_html`, at any de
 For a result, `raw` recursively replaces every `*_html` field with a Markdown field of the same base name, so `description_html` becomes `description` and `comment_html` becomes `comment`. A hosted field that already had the base name, such as the legacy document copy of a Page body, is replaced by the Markdown. Unless `full` is `true`, the redundant copies of the same body (`description_stripped`, `description_binary`, `description_json` and the matching `comment` copies) are left out. A Page `create` or `update` keeps the lean shape with `body_length` and `body_sha256` and carries no body at all. With `full` set to `true`, `raw` still converts the HTML fields, because the owner's rule is that agents never see HTML, but it keeps every other hosted field unchanged, including those body copies and a Page write's complete result. The facade verbs read the hosted HTML internally to check what they wrote and return only Markdown. A test runs recorded hosted results for work items, comments, Pages and Intake items through the verbs and `raw` and asserts that no result contains an `_html` field or a tag.
 
 `task show` and `task list` return a task's Markdown body in a `description` field when `fields` names `description`. The older name `description_html` is still accepted as a deprecated alias for the same request and returns the same `description` field. A client that talks to the hosted server without the facade has to convert Markdown to compact HTML itself, because the hosted server accepts only HTML.
+
+## Benchmark results
+
+### Tool listing size
+
+A read-only comparison on 12 December 2026 used revision `713f219`. The measurement compared Plane Cloud’s live `tools/list` result with the same listing from the seven-tool facade, built locally.
+
+| Tool listing | Compact JSON bytes |
+| --- | ---: |
+| Direct Plane Cloud MCP | 73,679 |
+| Local facade | 5,889 |
+| Reduction | 92.0% |
+
+The measurement counts decoded results serialised as compact UTF-8 JSON. It excludes transport envelopes. A client that loads only the schemas it uses will see a different impact on its model context. In the same measurement, a fixed example task-create request was 323 bytes direct and 236 bytes through the facade, a 26.9% reduction. The example sized the requests without creating a task. [Read-only measurement method](cli.md#measurement)
+
+### Workflow token estimates
+
+The repeatable write benchmark ran once against Plane Cloud on 12 December 2026 with the six-tool facade. It covered 22 scenarios, including task reads and edits, lifecycle changes, Page edits, module changes, and an invalid PQL query. The expert direct profile used sparse fields where available, resolved identifiers in setup, and skipped rereads after writes. The typical direct profile fetched full results and performed lookups and verification during the scenario.
+
+| Path | Agent-facing calls | Turns | Estimated request + response tokens |
+| --- | ---: | ---: | ---: |
+| Local facade | 22 | 22 | 1,992 |
+| Direct hosted MCP, expert | 28 | 28 | 37,302 |
+| Direct hosted MCP, typical | 65 | 61 | 75,773 |
+
+The figures use bytes divided by four. The totals exclude setup, tool definitions, skill text, and conversation context re-sent on later turns. Calls count requests from the benchmark driver to its MCP endpoint. A single facade call may send several requests to Plane.
+
+Editing a section of a roughly 6 KB Page used 81 estimated tokens through the facade, 22,741 with the direct expert profile, and 34,218 with the direct typical profile. Adding a task to a module cost the direct expert profile 53 estimated tokens and the facade 69. Individual facade calls in this run took roughly 2–12 seconds, while direct calls generally took 1–2 seconds with occasional rate-budget delays. The harness paced calls and ran each scenario once, so these figures describe this run. [Benchmark command, profiles, and safety requirements](cli.md#write-benchmark)
 
 ## Connection and recovery
 
