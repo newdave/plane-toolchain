@@ -1,0 +1,32 @@
+tests/test_select_checks.py
+  s_842d404e13b7ac::t_469dfcb5f9de61 312-316,413-416
+  s_842d404e13b7ac::t_67205ca1b520f5 228,235-237,298-311,317-412,417
+tests/test_ci_config.py
+  s_842d404e13b7ac::t_67205ca1b520f5 26,29
+scripts/select-checks.py
+  s_842d404e13b7ac::t_ec615e0bacf6ef 7-12,26,29,282-376
+  s_842d404e13b7ac::t_9a75bfd91b41ec 410-414,425-434,441,447
+  s_842d404e13b7ac::t_56bc00e93449c7 377-378
+CONTRIBUTING.md
+  s_842d404e13b7ac::t_16394bd8cd7c60 5,89,107,109-121
+.github/workflows/ci.yml
+  s_842d404e13b7ac::t_66816cdbe43804 86
+mise.toml
+  s_842d404e13b7ac::t_774c320e933c05 43-45,47-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "34a0a2347f6fc179d6079f8e5515ec271ccca685",
+  "prompts": {},
+  "sessions": {
+    "s_842d404e13b7ac": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b80e279c-b084-49a0-8501-6254962a70cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
