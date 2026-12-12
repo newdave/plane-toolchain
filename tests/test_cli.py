@@ -1512,3 +1512,65 @@ def test_comment_delete_rejects_a_comment_id_that_is_not_a_uuid(tmp_path):
     code, _, _ = run(["comment", "delete", OTHER, "nope", "--destructive"], fake, tmp_path)
     assert code == 2
     assert fake.entered == 0
+
+
+PAGE_ARCHIVED = {**PLAN_PAGE, "archived_at": "2026-12-12T00:00:00Z"}
+
+
+def page_call(action, **extra):
+    return ("page", {"action": action, "project_id": PROJECT, **extra})
+
+
+def test_page_archive_archives_and_rereads(tmp_path):
+    fake = Fake([PLAN_PAGE, None, PAGE_ARCHIVED])
+    code, out, _ = run(["page", "archive", PAGE, "--destructive"], fake, tmp_path)
+    assert code == 0
+    assert fake.calls == [
+        page_call("retrieve", page_id=PAGE),
+        page_call("archive", page_id=PAGE),
+        page_call("retrieve", page_id=PAGE),
+    ]
+    result = json.loads(out)
+    assert (result["page_id"], result["title"], result["status"]) == (PAGE, "Plan", "archived")
+    assert "archived_at set" in result["verified"]
+
+
+def test_page_delete_deletes_an_archived_page_and_rereads(tmp_path):
+    fake = Fake([PAGE_ARCHIVED, None, None])
+    code, out, _ = run(["page", "delete", PAGE, "--destructive"], fake, tmp_path)
+    assert code == 0
+    assert [c[1]["action"] for c in fake.calls] == ["retrieve", "delete", "retrieve"]
+    assert json.loads(out)["status"] == "deleted"
+
+
+def test_page_delete_exits_5_when_the_page_is_still_retrievable(tmp_path):
+    fake = Fake([PAGE_ARCHIVED, None, PAGE_ARCHIVED])
+    code, _, _ = run(["page", "delete", PAGE, "--destructive"], fake, tmp_path)
+    assert code == 5
+
+
+def test_page_unlink_detaches_by_link_id_and_rereads(tmp_path):
+    fake = Fake([ATTACHED, None, []])
+    code, out, _ = run(["page", "unlink", PAGE, "--task", OTHER, "--destructive"], fake, tmp_path)
+    assert code == 0
+    assert fake.calls[1] == (
+        "page",
+        {"action": "detach_from_workitem", **LINK_IDS, "workitem_page_id": "wp1"},
+    )
+    assert json.loads(out)["status"] == "unlinked"
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["page", "archive", PAGE],
+        ["page", "delete", PAGE],
+        ["page", "unlink", PAGE, "--task", OTHER],
+    ],
+)
+def test_page_removals_without_destructive_make_no_request(tmp_path, argv):
+    fake = Fake()
+    code, _, err = run(argv, fake, tmp_path)
+    assert code == 2
+    assert "Destructive hosted action" in err
+    assert fake.entered == 0 and fake.calls == []

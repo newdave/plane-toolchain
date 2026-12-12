@@ -67,7 +67,10 @@ CONTRACT = {
         "retrieve": {"project_id", "page_id"},
         "create": {"project_id", "name", "description_html", "access", "parent_id"},
         "update": {"project_id", "page_id", "description_html"},
+        "archive": {"project_id", "page_id"},
+        "delete": {"project_id", "page_id"},
         "attach_to_workitem": {"project_id", "workitem_id", "page_id"},
+        "detach_from_workitem": {"project_id", "workitem_id", "workitem_page_id"},
         "list_workitem_pages": {"project_id", "workitem_id"},
     },
     "workitem_comment": {
@@ -148,6 +151,9 @@ COVERED = {
         "create": "page create",
         "update": "page patch",
         "attach_to_workitem": "page link",
+        "archive": "page archive",
+        "delete": "page delete",
+        "detach_from_workitem": "page unlink",
     },
     "workitem_comment": {
         "list": "comment list",
@@ -241,6 +247,9 @@ ARGUMENTS = {
     ("page", "patch"): {"page_id", "markdown", "section", "append_section"},
     ("page", "link"): {"page_id", "task"},
     ("page", "attached"): {"task"},
+    ("page", "archive"): {"page_id", "destructive"},
+    ("page", "delete"): {"page_id", "destructive"},
+    ("page", "unlink"): {"page_id", "task", "destructive"},
     ("comment", "list"): {"ref", "per_page", "cursor", "complete"},
     ("comment", "add"): {"ref", "body"},
     ("comment", "delete"): {"ref", "comment_id", "destructive"},
@@ -576,6 +585,25 @@ class VerbSession:
             self.call, project, argparse.Namespace(task=task, project=explicit)
         )
 
+    async def page_archive(self, project, page_id, *, destructive=False, explicit=None):
+        return await self.page_removal("archive", project, page_id, destructive, explicit)
+
+    async def page_delete(self, project, page_id, *, destructive=False, explicit=None):
+        return await self.page_removal("delete", project, page_id, destructive, explicit)
+
+    async def page_unlink(self, project, page_id, task, *, destructive=False, explicit=None):
+        return await self.page_removal("unlink", project, page_id, destructive, explicit, task)
+
+    async def page_removal(self, verb, project, page_id, destructive, explicit, task=None):
+        cli_commands.require_destructive(destructive)
+        return await cli_commands.HANDLERS[("page", verb)](
+            self.call,
+            project,
+            argparse.Namespace(
+                page_id=page_id, task=task, destructive=destructive, project=explicit
+            ),
+        )
+
     async def task_repair(
         self, project, ref=None, *, all=False, every_project=False, apply=False, explicit=None
     ):
@@ -691,6 +719,9 @@ class VerbSession:
             ("page", "patch"): self.writer.page_patch,
             ("page", "link"): self.page_link,
             ("page", "attached"): self.page_attached,
+            ("page", "archive"): self.page_archive,
+            ("page", "delete"): self.page_delete,
+            ("page", "unlink"): self.page_unlink,
             ("comment", "list"): self.comment_list,
             ("comment", "add"): self.writer.comment_add,
             ("comment", "delete"): self.comment_delete,
