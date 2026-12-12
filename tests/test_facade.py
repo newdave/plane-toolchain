@@ -576,6 +576,32 @@ def test_raw_refuses_a_destructive_tool_name_even_for_a_read(tmp_path, tool):
     asyncio.run(go())
 
 
+def test_page_create_with_task_attaches_in_one_call_and_reports_a_failed_attachment(tmp_path):
+    class Refusing(Host):
+        async def call(self, name, arguments):
+            if arguments.get("action") == "attach_to_workitem":
+                raise RuntimeError("untrusted remote text")
+            return await super().call(name, arguments)
+
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        async with core:
+            made = await core.execute(
+                "page", "create", dict(name="Example", body=MARKDOWN, task=ITEM)
+            )
+            assert made["attached"] is True and made["id"] == PAGE
+            assert host.attached == [{"page": {"id": PAGE}}]
+        core, _, _ = unit_core(tmp_path, host=Refusing())
+        async with core:
+            made = await core.execute(
+                "page", "create", dict(name="Example", body=MARKDOWN, task=ITEM)
+            )
+            assert made["attached"] is False and made["id"] == PAGE
+            assert "was not attached" in made["note"]
+
+    asyncio.run(go())
+
+
 def test_failed_page_patch_returns_the_pending_markdown_through_the_core(tmp_path):
     from plane_toolchain.connection import PendingWriteError
 
