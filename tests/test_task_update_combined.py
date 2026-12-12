@@ -8,7 +8,7 @@ from copy import deepcopy
 
 import pytest
 from plane_toolchain.cli import main
-from plane_toolchain.connection import ClientRefused, ServerError
+from plane_toolchain.connection import ClientRefused, RateLimited, ServerError
 from plane_toolchain.connection import ToolError
 from support_facade_host import ITEM, STARTED, USER
 from test_cli import ENV, OTHER, PROJECT, W1, W2
@@ -68,7 +68,7 @@ class Host:
         if action == "retrieve" and args["workitem_id"] != OTHER:
             return deepcopy(self.others[args["workitem_id"]])
         if action == "retrieve":
-            keys = args["fields"].split(",")
+            keys = args["fields"].split(",") if "fields" in args else list(self.task)
             return {key: deepcopy(self.task[key]) for key in keys if key in self.task}
         if action == "update":
             self.task.update({k: v for k, v in args.items() if k not in {"action", *IDS}})
@@ -322,3 +322,111 @@ def test_the_facade_passes_the_partial_message_on(tmp_path):
                 )
 
     asyncio.run(go())
+
+
+# Settling uncertain writes by reading the field back (PTC-362).
+
+
+class Lossy(Host):
+    """A host whose first write to a field raises, and that stores it or not as told."""
+
+    def __init__(self, *, stored, **task):
+        super().__init__(**task)
+        self.stored = stored
+
+    async def call(self, tool, args):
+        action = args.get("action")
+        if action in WRITES and not getattr(self, "raised", False):
+            self.raised = True
+            if self.stored:
+                await super().call(tool, args)
+            else:
+                self.calls.append((tool, deepcopy(args)))
+            raise RateLimited(1)
+        return await super().call(tool, args)
+
+
+SETTLE = {
+    "state": (["--state", "Doing"], {"state": DOING}),
+    "label": (["--add-label", "beta"], {"labels": sorted([ALPHA, BETA])}),
+    "assignee": (["--assign", "Ada"], {"assignees": sorted([ADA, GRACE])}),
+    "parent": (["--parent", W1], {"parent": W1}),
+}
+
+
+def attempts(host):
+    return [args for tool, args in host.calls if args.get("action") in WRITES]
+
+
+@pytest.mark.parametrize("kind", SETTLE)
+def test_stored_change_after_a_429_is_reported_without_repeating_the_write(tmp_path, kind):
+    argv, stored = SETTLE[kind]
+    host = Lossy(stored=True)
+    code, out, err = run(host, tmp_path, *argv)
+    assert code == 0, err
+    assert len(attempts(host)) == 1
+    assert {k: host.task[k] for k in stored} == stored
+
+
+@pytest.mark.parametrize("kind", SETTLE)
+def test_missing_change_after_a_429_is_retried_exactly_once(tmp_path, kind):
+    argv, stored = SETTLE[kind]
+    host = Lossy(stored=False)
+    code, out, err = run(host, tmp_path, *argv)
+    assert code == 0, err
+    assert len(attempts(host)) == 2
+    assert {k: host.task[k] for k in stored} == stored
+
+
+def test_a_failed_check_read_returns_the_uncertain_error(tmp_path):
+    host = Lossy(stored=True)
+    real = host.call
+
+    async def call(tool, args):
+        if args.get("action") == "retrieve" and getattr(host, "raised", False):
+            raise ToolError("Plane MCP tool failed; remote outcome must be checked")
+        return await real(tool, args)
+
+    host.call = call
+    code, _, err = run(host, tmp_path, "--add-label", "beta")
+    assert code == 4
+    assert "rate limit" in err
+    assert len(attempts(host)) == 1
+
+
+def test_a_value_that_is_neither_old_nor_new_is_returned_uncertain(tmp_path):
+    host = Lossy(stored=False)
+    real = host.call
+
+    async def call(tool, args):
+        result = await real(tool, args)
+        if args.get("action") == "retrieve" and getattr(host, "raised", False):
+            return {**result, "state": "00000000-0000-0000-0000-0000000000ff"}
+        return result
+
+    host.call = call
+    code, _, err = run(host, tmp_path, "--state", "Doing", "--assign", "Ada")
+    assert code == 5
+    assert len(attempts(host)) == 1
+
+
+def test_a_refusal_is_never_settled(tmp_path):
+    host = Host(fail={("workitem", "update"): ClientRefused(422)})
+    code, _, _ = run(host, tmp_path, "--state", "Doing")
+    assert code == 4
+    assert len(attempts(host)) == 1
+
+
+def test_a_long_rate_limit_wait_is_not_waited_for(tmp_path):
+    host = Host(fail={("workitem", "update"): RateLimited(600)})
+    code, _, _ = run(host, tmp_path, "--state", "Doing")
+    assert code == 4
+    assert [a["action"] for _, a in host.calls if a.get("action") == "retrieve"] == ["retrieve"]
+
+
+def test_names_and_bodies_are_not_settled(tmp_path):
+    host = Host(fail={("workitem", "update"): RateLimited(1)})
+    code, _, _ = run(host, tmp_path, "--name", "New")
+    assert code != 0
+    assert len(attempts(host)) == 1
+    assert not any(a.get("action") == "retrieve" for _, a in host.calls[-1:])

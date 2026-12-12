@@ -194,6 +194,22 @@ def unit_core(tmp_path, *, host=None, env=None):
     return FacadeCore(env=env or dict(ENV), root=tmp_path, connect=connect), host, opened
 
 
+def test_task_show_reads_a_list_in_one_facade_call(tmp_path):
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        async with core:
+            result = await core.execute("task", "show", {"ref": [ITEM, "PTC-1"], "fields": "name"})
+            assert [entry["ref"] for entry in result["tasks"]] == [ITEM, "PTC-1"]
+            with pytest.raises(ToolError, match="at most 10"):
+                await core.execute("task", "show", {"ref": ["PTC-1"] * 11})
+            with pytest.raises(ToolError, match="must contain strings"):
+                await core.execute("task", "show", {"ref": [1]})
+            with pytest.raises(ToolError, match="Invalid JSON type"):
+                await core.execute("task", "update", {"ref": [ITEM], "name": "x"})
+
+    asyncio.run(go())
+
+
 def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
     async def go():
         core, host, opened = unit_core(tmp_path)
@@ -572,6 +588,32 @@ def test_raw_refuses_a_destructive_tool_name_even_for_a_read(tmp_path, tool):
             with pytest.raises(ToolError, match="Destructive hosted action"):
                 await core.execute("raw", "read", dict(tool=tool, arguments={}))
         assert host.calls == []
+
+    asyncio.run(go())
+
+
+def test_page_create_with_task_attaches_in_one_call_and_reports_a_failed_attachment(tmp_path):
+    class Refusing(Host):
+        async def call(self, name, arguments):
+            if arguments.get("action") == "attach_to_workitem":
+                raise RuntimeError("untrusted remote text")
+            return await super().call(name, arguments)
+
+    async def go():
+        core, host, _ = unit_core(tmp_path)
+        async with core:
+            made = await core.execute(
+                "page", "create", dict(name="Example", body=MARKDOWN, task=ITEM)
+            )
+            assert made["attached"] is True and made["id"] == PAGE
+            assert host.attached == [{"page": {"id": PAGE}}]
+        core, _, _ = unit_core(tmp_path, host=Refusing())
+        async with core:
+            made = await core.execute(
+                "page", "create", dict(name="Example", body=MARKDOWN, task=ITEM)
+            )
+            assert made["attached"] is False and made["id"] == PAGE
+            assert "was not attached" in made["note"]
 
     asyncio.run(go())
 

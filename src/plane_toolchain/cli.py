@@ -121,8 +121,10 @@ def parser() -> argparse.ArgumentParser:
                 )
             else:
                 command.add_argument("--parent", default=None, help="parent label name or UUID")
-    show = task.add_parser("show", parents=[common], help="show one task")
-    show.add_argument("ref", help="task UUID or identifier such as PTC-12")
+    show = task.add_parser("show", parents=[common], help="show one or more tasks")
+    show.add_argument(
+        "ref", nargs="+", help="task UUID or identifier such as PTC-12; up to 10 may be given"
+    )
 
     show.add_argument(
         "--fields",
@@ -238,6 +240,9 @@ def parser() -> argparse.ArgumentParser:
     )
     body(page_new, markdown=True)
     page_new.add_argument("--parent", default=None, help="parent Page UUID")
+    page_new.add_argument(
+        "--task", default=None, help="also attach the new Page to this task UUID or identifier"
+    )
     page_patch = page.add_parser(
         "patch", parents=[common], help="replace or append one Page section"
     )

@@ -341,3 +341,85 @@ def test_patch_readback_requires_meaningful_table_spans(tmp_path, attrs, expecte
     args = ["page", "patch", PAGE, "--section", "Risks", "--md", "| A |\n| --- |\n| b |\n"]
     code, _, _ = run(args, fake, tmp_path)
     assert code == expected and len(fake.calls) == 3
+
+
+CREATE_ARGV = ["page", "create", "--name", "Plan", "--html", "<p>x</p>"]
+CREATED = {"id": PAGE, "name": "Plan", "access": 1, "description_html": "<p>x</p>"}
+TASK_IDS = {"project_id": PROJECT, "workitem_id": OTHER}
+ATTACHED_ROW = [{"id": "wp1", "page": {"id": PAGE, "name": "Plan"}}]
+
+
+def test_page_create_with_task_creates_then_attaches_and_reports_it(tmp_path):
+    fake = Fake([CREATED, [], {}, ATTACHED_ROW])
+    code, out, err = run([*CREATE_ARGV, "--task", OTHER], fake, tmp_path)
+    assert (code, err) == (0, "")
+    assert [a["action"] for _, a in fake.calls] == [
+        "create",
+        "list_workitem_pages",
+        "attach_to_workitem",
+        "list_workitem_pages",
+    ]
+    assert fake.calls[2][1] == {"action": "attach_to_workitem", **TASK_IDS, "page_id": PAGE}
+    result = json.loads(out)
+    assert result["id"] == PAGE and result["attached"] is True and result["task_id"] == OTHER
+
+
+def test_page_create_with_identifier_resolves_the_task_first(tmp_path):
+    found = {"id": OTHER, "project": PROJECT}
+    fake = Fake([found, CREATED, [], {}, ATTACHED_ROW])
+    code, out, _ = run([*CREATE_ARGV, "--task", "ptc-12"], fake, tmp_path)
+    assert code == 0
+    assert fake.calls[0] == (
+        "workitem",
+        {"action": "retrieve_by_identifier", "workitem_identifier": "PTC-12"},
+    )
+    assert fake.calls[1][1]["action"] == "create"
+    assert json.loads(out)["attached"] is True
+
+
+def test_page_create_with_unknown_task_creates_nothing(tmp_path):
+    fake = Fake(error=ToolError("not found"))
+    code, _, _ = run([*CREATE_ARGV, "--task", "PTC-99999"], fake, tmp_path)
+    assert code != 0
+    assert [a["action"] for _, a in fake.calls] == ["retrieve_by_identifier"]
+
+
+def test_page_create_with_a_malformed_task_does_not_connect(tmp_path):
+    fake = Fake([])
+    code, _, _ = run([*CREATE_ARGV, "--task", "x"], fake, tmp_path)
+    assert code == 2 and fake.calls == []
+
+
+def test_page_create_reports_the_page_when_the_attachment_fails(tmp_path):
+    fake = Fake([CREATED, [], ToolError("denied")])
+
+    @asynccontextmanager
+    async def connect(env=None):
+        async def call(name, args):
+            fake.calls.append((name, args))
+            result = fake.results.pop(0)
+            if isinstance(result, Exception):
+                raise result
+            return result
+
+        yield call
+
+    fake.connect = connect
+    code, out, _ = run([*CREATE_ARGV, "--task", OTHER], fake, tmp_path)
+    assert code == 0
+    result = json.loads(out)
+    assert result["id"] == PAGE and result["attached"] is False
+    assert "was not attached" in result["note"] and "denied" in result["attachment_error"]
+
+
+def test_page_create_reports_the_page_when_the_attachment_is_not_reread(tmp_path):
+    fake = Fake([CREATED, [], {}, []])
+    code, out, _ = run([*CREATE_ARGV, "--task", OTHER], fake, tmp_path)
+    assert code == 0
+    assert json.loads(out)["attached"] is False and json.loads(out)["id"] == PAGE
+
+
+def test_page_create_without_task_is_unchanged(tmp_path):
+    fake = Fake([CREATED])
+    code, out, _ = run(CREATE_ARGV, fake, tmp_path)
+    assert code == 0 and "attached" not in json.loads(out) and len(fake.calls) == 1

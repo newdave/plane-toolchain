@@ -177,6 +177,21 @@ def test_task_show_rejects_bad_reference_without_connecting(tmp_path):
     assert err.startswith("plane: ")
 
 
+def test_task_show_takes_several_references(tmp_path):
+    fake = Fake([{"name": "A", "project": PROJECT}, {"name": "B", "project": PROJECT}])
+    code, out, _ = run(["task", "show", "PTC-1", "PTC-2"], fake, tmp_path)
+    assert code == 0
+    assert [t["ref"] for t in json.loads(out)["tasks"]] == ["PTC-1", "PTC-2"]
+    assert fake.entered == 1
+
+
+def test_task_show_refuses_more_than_ten_references(tmp_path):
+    fake = Fake()
+    refs = [f"PTC-{n}" for n in range(1, 12)]
+    code, _, err = run(["task", "show", *refs], fake, tmp_path)
+    assert code == 2 and "at most 10" in err
+
+
 def test_project_option_overrides_default(tmp_path):
     fake = Fake([{}, {}])
     run(["--project", OTHER, "task", "list"], fake, tmp_path)
@@ -343,9 +358,9 @@ def test_task_update_state_and_html_readback(tmp_path):
 
 def test_task_update_state_name_resolves_before_the_write(tmp_path):
     states = {"results": [{"id": OTHER, "name": "Todo", "group": "unstarted"}]}
-    fake = Fake([states, {}, {"state": OTHER}])
+    fake = Fake([states, {"state": None}, {}, {"state": OTHER}])
     assert run(["task", "update", OTHER, "--state", "todo"], fake, tmp_path)[0] == 0
-    assert fake.calls[1][1]["state"] == OTHER
+    assert fake.calls[2][1]["state"] == OTHER
 
 
 def test_task_update_unknown_state_name_is_refused_before_any_write(tmp_path):
