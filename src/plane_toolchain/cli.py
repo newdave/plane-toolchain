@@ -232,6 +232,9 @@ def parser() -> argparse.ArgumentParser:
     )
     body(page_new, markdown=True)
     page_new.add_argument("--parent", default=None, help="parent Page UUID")
+    page_new.add_argument(
+        "--task", default=None, help="also attach the new Page to this task UUID or identifier"
+    )
     page_patch = page.add_parser(
         "patch", parents=[common], help="replace or append one Page section"
     )
