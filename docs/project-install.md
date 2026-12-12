@@ -1,6 +1,10 @@
 # Installing into other projects
 
-`scripts/install_project.py` connects another checkout to Plane Cloud through a local stdio MCP server and makes Plane its authoritative task system. The local server calls Plane Cloud's hosted API-key endpoint on the agent's behalf. It uses only the Python standard library, so the target project needs no dependencies of its own.
+The Cloud installer registers Plane Toolchain as the project’s `plane` MCP server. The installer uses the Python standard library. The facade runs locally with uv and forwards requests to Plane Cloud’s hosted API-key endpoint. It gives agents project-aware task and Page commands, compact Markdown results, and write verification without changing your Plane workspace.
+
+For a first install, follow the [Cloud quickstart](../README.md#quickstart) with a release archive. For an existing direct Cloud registration, see [Migrating from the hosted OAuth install](#migrating-from-the-hosted-oauth-install). The facade and CLI use the same verbs. [Facade guide and benchmark results](facade.md)
+
+If you already have a clone of Plane Toolchain, run these commands from the clone.
 
 ```sh
 mise run setup                                        # in this checkout, once

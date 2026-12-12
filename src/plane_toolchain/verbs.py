@@ -218,7 +218,7 @@ ARGUMENTS = {
     ("task", "pause"): {"ref", "done", "remaining", "next_step", "if_unchanged_since"},
     ("task", "block"): {"ref", "question", "options", "keep_active", "if_unchanged_since"},
     ("task", "unblock"): {"ref", "comment", "if_unchanged_since"},
-    ("task", "finish"): {"ref", "done", "comment", "if_unchanged_since"},
+    ("task", "finish"): {"ref", "done", "release", "comment", "if_unchanged_since"},
     ("page", "list"): set(),
     ("page", "show"): {"page_id", "section"},
     ("page", "create"): {"name", "body", "parent_id", "access"},

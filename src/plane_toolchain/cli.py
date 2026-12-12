@@ -205,6 +205,12 @@ def parser() -> argparse.ArgumentParser:
             lifecycle.add_argument("--keep-active", action="store_true")
         if action == "finish":
             lifecycle.add_argument("--done", action="store_true")
+            lifecycle.add_argument(
+                "--release",
+                default=None,
+                metavar="REF",
+                help="with --done, the next release's task; it becomes blocked by this task",
+            )
         if action in ("start", "unblock", "finish"):
             lifecycle.add_argument(
                 "--comment", default=None, help="Markdown evidence comment posted after the change"
@@ -279,6 +285,18 @@ def parser() -> argparse.ArgumentParser:
         type=int,
         default=20000,
         help="write mode: conversation tokens re-sent for each extra turn (default 20000)",
+    )
+    measuring.add_argument(
+        "--cache-share",
+        type=float,
+        default=0.9,
+        help="write mode: share of re-sent context billed as a prompt-cache read (default 0.9)",
+    )
+    measuring.add_argument(
+        "--cache-price",
+        type=float,
+        default=0.1,
+        help="write mode: price of a cache read as a fraction of the input price (default 0.1)",
     )
     measuring.add_argument(
         "--pause", type=float, default=12.0, help="write mode: seconds between calls (min 10)"

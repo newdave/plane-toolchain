@@ -6,10 +6,10 @@ The examples call the hosted Plane MCP server with the same authentication and p
 | --- | --- | --- |
 | `plane-check.yml` | Manual dispatch | Retrieve the configured project; no writes |
 | `plane-comment.yml` | Manual dispatch on the default branch | Append a workflow-run link to an explicit work item |
-| `plane-complete.yml` | Reusable workflow called after verified deployment | Append evidence, then set an explicit completed state |
+| `plane-complete.yml` | Reusable workflow called after verified deployment | Append evidence, then complete the task that owns the release or deployment |
 | `plane-commits.yml` | Push to the default branch | Comment on each task named by a `Plane-Tasks:` trailer in a pushed commit; no state change |
 
-The examples intentionally do not mark a task Done when a PR merges. A release may contain multiple tasks, and a merged change may not yet be deployed. Adapt task selection to your release process rather than guessing from PR titles.
+The examples never mark a code-change task Done. The agent or person who merges a change moves its task to Done once its acceptance is met, and links it to the open task for the next release or deployment. `plane-complete.yml` completes that release or deployment task after the deployment is verified. A release may contain several tasks, so adapt task selection to your release process rather than guessing from PR titles.
 
 ## Configure a consuming repository
 
@@ -187,7 +187,7 @@ Behaviour to rely on:
 - The workflow runs only on `push` to the default branch. The command refuses any other event or ref, so the Plane key never reaches pull request code.
 - It reads the commits a push added from the GitHub compare endpoint, up to 250 per push. A push of more than 250 commits fails with a warning, and none of its commits are recorded.
 - Each comment is keyed by commit and task, so a rerun or a repeated delivery adds nothing. Commits pushed before you installed the workflow are not recorded.
-- It never changes task state. A merged commit is not a deployed or accepted one, so words such as `Closes` do nothing. Finish tasks through `plane-complete.yml` after a verified deployment.
+- It never changes task state, so words such as `Closes` do nothing. A merged commit does not prove acceptance, so the task's owner moves it to Done. `plane-complete.yml` completes the release or deployment task after a verified deployment.
 - A Plane outage or a bad trailer shows as a warning and a job-summary line. The step uses `continue-on-error`, so the run itself stays green and the merge is not marked failed.
 - The concurrency group is the commit SHA. Do not change it to a shared group: GitHub would drop an older queued run, and with it the commits that push added.
 

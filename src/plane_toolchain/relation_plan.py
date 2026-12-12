@@ -111,6 +111,44 @@ def rows(listing: Any, kind: str) -> list[tuple[str, str | None]]:
     return found
 
 
+async def walk(
+    call: Call, project: str, start: list[str], *, blocking: bool = True
+) -> tuple[dict[str, set[str]], set[tuple[str, str]]]:
+    """Follow blocked_by relations, and blocking ones unless `blocking` is false,
+    transitively from `start` within `project`.
+
+    Return ({item: its blockers}, {(blocked, blocker)}) for every item fetched. It fetches
+    at most MAX_ITEMS items, and related items in another project stay as edges but are
+    never fetched."""
+    existing: dict[str, set[str]] = {}
+    edges: set[tuple[str, str]] = set()
+    queue = list(start)
+    fetched: set[str] = set()
+    while queue:
+        uuid = queue.pop(0)
+        if uuid in fetched:
+            continue
+        if len(fetched) >= MAX_ITEMS:
+            raise UsageError(f"Cycle check reached more than {MAX_ITEMS} items; split the plan")
+        fetched.add(uuid)
+        listing = await call(
+            "workitem_relation",
+            {"action": "list", "project_id": canonical(project), "workitem_id": uuid},
+        )
+        blocker_rows = rows(listing, "blocked_by")
+        blockers = [i for i, _ in blocker_rows]
+        existing[uuid] = set(blockers)
+        edges |= {(uuid, blocker) for blocker in blockers}
+        blocked_rows = rows(listing, "blocking") if blocking else []
+        edges |= {(blocked, uuid) for blocked, _ in blocked_rows}
+        queue.extend(
+            i
+            for i, item_project in [*blocker_rows, *blocked_rows]
+            if i not in fetched and item_project in (None, canonical(project))
+        )
+    return existing, edges
+
+
 async def inspect_remote(
     call: Call, project: str, plan: Plan
 ) -> tuple[dict[str, list[str]], dict[str, str]]:
@@ -139,32 +177,7 @@ async def inspect_remote(
             raise UsageError(f"Relation tasks must be in one project: {ident} is not")
         names[canonical(found["id"])] = ident
     ids = {ident: uuid for uuid, ident in names.items()}
-    existing: dict[str, set[str]] = {}
-    edges: set[tuple[str, str]] = set()
-    queue = list(names)
-    fetched: set[str] = set()
-    while queue:
-        uuid = queue.pop(0)
-        if uuid in fetched:
-            continue
-        if len(fetched) >= MAX_ITEMS:
-            raise UsageError(f"Cycle check reached more than {MAX_ITEMS} items; split the plan")
-        fetched.add(uuid)
-        listing = await call(
-            "workitem_relation",
-            {"action": "list", "project_id": canonical(project), "workitem_id": uuid},
-        )
-        blocker_rows = rows(listing, "blocked_by")
-        blockers = [i for i, _ in blocker_rows]
-        existing[uuid] = set(blockers)
-        edges |= {(uuid, blocker) for blocker in blockers}
-        blocked_rows = rows(listing, "blocking")
-        edges |= {(blocked, uuid) for blocked, _ in blocked_rows}
-        queue.extend(
-            i
-            for i, item_project in [*blocker_rows, *blocked_rows]
-            if i not in fetched and item_project in (None, canonical(project))
-        )
+    existing, edges = await walk(call, project, list(names))
     edges |= {(ids[blocked], ids[blocker]) for blocked, blocker in plan}
     refuse_cycle(edges)
     missing: dict[str, list[str]] = {}
