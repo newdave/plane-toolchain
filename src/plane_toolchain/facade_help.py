@@ -70,6 +70,14 @@ HELP = {
     ("task", "projects"): "projects() lists the workspace's projects.",
     ("task", "states"): "states() lists the project's states.",
     ("task", "labels"): "labels() lists the project's labels.",
+    ("task", "state_show"): (
+        "state_show(state) returns one state by name or UUID: id, name, group, color and "
+        "description where set."
+    ),
+    ("task", "label_show"): (
+        "label_show(label) returns one label by exact name or UUID: id, name, color, description "
+        "and parent where set."
+    ),
     ("task", "members"): "members() lists the project's members.",
     ("task", "me"): "me() returns the member that the API key belongs to.",
     ("task", "create"): (
