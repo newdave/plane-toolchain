@@ -71,6 +71,7 @@ class Host:
         )
         self.module_items = [ITEM]
         self.module_gone = False
+        self.item_gone = False
 
     def record(self, value):
         self.calls.append(value)
@@ -90,6 +91,30 @@ class Host:
                 ],
             )
         if tool == "workitem":
+            hidden = self.item_gone or bool(self.item.get("archived_at"))
+            if action in {"retrieve", "retrieve_by_identifier"} and hidden:
+                return CallToolResult(
+                    is_error=True,
+                    content=[TextContent(type="text", text="HTTP 404: Not Found")],
+                )
+            if action == "archive":
+                group = next(r["group"] for r in self.states if r["id"] == self.item["state"])
+                if group not in {"completed", "cancelled"}:
+                    return CallToolResult(
+                        is_error=True,
+                        content=[TextContent(type="text", text="HTTP 400: Bad Request")],
+                    )
+                self.item["archived_at"] = None if args.get("archive") is False else "2026-12-12"
+                return {"workitem_id": args["workitem_id"], "archived": True}
+            if action == "delete":
+                self.item_gone = True
+                return None
+            if action == "list_archived":
+                shown = bool(self.item.get("archived_at")) and not self.item_gone
+                return {
+                    "results": [deepcopy(self.item)] if shown else [],
+                    "next_page_results": False,
+                }
             if action in {"retrieve", "retrieve_by_identifier"}:
                 result = deepcopy(self.item)
                 if (
@@ -138,7 +163,8 @@ class Host:
                 return None
             if action == "count":
                 return {"count": 1}
-            return {"results": [deepcopy(self.item)], "next_page_results": False}
+            rows = [] if hidden else [deepcopy(self.item)]
+            return {"results": rows, "next_page_results": False}
         if tool == "workitem_comment":
             if action == "create":
                 comment = dict(args, id=str(len(self.comments) + 1))

@@ -2,7 +2,7 @@
 `tools/list` names each action's arguments. In the shell, `bash .plane/plane.sh cli <group> <action> --help` lists the options. This file says what each tool covers and the rules that the argument lists leave out.
 
 ## Tools
-- `task`: show, list, count, search, projects, states, labels, members, me, create, update, repair, start, pause, block, unblock, finish (start, unblock and finish take an optional Markdown `comment`), and the owner-gated state_create, state_update, label_create and label_update.
+- `task`: show, list, count, search, projects, states, labels, members, me, create, update, repair, archive, delete, start, pause, block, unblock, finish (archive and delete need `destructive` true, only when the owner asks; archive suits a completed or cancelled task and is the less destructive choice; start, unblock and finish take an optional Markdown `comment`), and the owner-gated state_create, state_update, label_create and label_update.
 - `page`: list, show, create, patch, link, attached, archive, delete, unlink.
 - `comment`: list, add, delete (needs `destructive` true, only when the owner asks).
 - `relation`: list, add, plan, delete (needs `destructive` true, only when the owner asks).
@@ -25,6 +25,7 @@
 - `task update` also takes `add_label` and `remove_label` with exact label names, `assign` and `unassign` with a display name, an email address or `me`, and `parent` or `clear_parent` set to true. Labels and assignees are added or removed without replacing the others.
 - Combine every field, label, assignee and parent change for one task in a single `task update` call; only a section replacement stands alone. An unknown name changes nothing. If a write fails part of the way, the error names what was applied and what was not: read the task before you retry. The `awaiting-decision` label belongs to `task block` and `task unblock`.
 - A `task update` section replacement and `page patch` read the body just before writing and refuse with a conflict when someone else changed it. Read the new body and redo your edit on top of it.
+- `task archive` accepts only a task whose state is in the completed or cancelled group and confirms through the archived list; `task delete` refuses an archived task, which must be unarchived first. Both return what the follow-up read showed.
 - `task repair` removes the empty bullets and paragraphs that Plane's editor can add to a task description, and the whitespace between blocks that causes them. Run it when a read reports hidden empty list items. With `all` (project) or `every_project` (workspace) it lists every damaged task, and repairs them only when `apply` is true.
 - `page create` also takes `task` to attach the new Page to a task in the same call; a failed attachment is reported in the result with the Page id, and `page link` retries it.
 - `module create` and `module update` check the stored module; `module add` and `module remove` change the module's task list. `module archive` (completed or cancelled modules only) and `module delete` (refused for an archived module, which must be unarchived first) need `destructive` true, only on the owner's request; deleting a module keeps its work items.
