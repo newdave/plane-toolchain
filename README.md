@@ -7,7 +7,7 @@ Give your coding agent a smaller, simpler way to work in Plane Cloud. Plane Tool
 ## Why use the facade?
 
 - **Keep more of the conversation for the work.** Ask for selected task fields, read a single section, read up to 10 tasks in one call, or count matching tasks without fetching their bodies. Task descriptions, Pages, and comments come back as Markdown.
-- **Make one call for a complete change.** An agent can block a task or patch a Page heading in one call. The facade handles the Plane requests and verifies the stored result. Before replacing a section, it checks whether the body changed since it read it.
+- **Make one call for a complete change.** An agent can block a task or patch a Page heading in one call. The facade handles the Plane requests and verifies the stored result. Before replacing a section, it checks whether the body changed since it read it. When a state, label, assignee or parent write has an uncertain outcome, such as a rate limit or a server error, the facade reads the field back and settles the outcome itself where it can. Starting, unblocking or finishing a task can also post an evidence comment in the same call.
 - **Apply the same project rules in MCP and the CLI.** Both use the same commands and share a local rate budget. The MCP facade defaults to the configured project. Intake triage and changes to project states or labels require an owner to opt in.
 
 The facade runs on your machine and forwards requests to Plane Cloud using your Plane API key. Your team continues to work in the same Plane workspace.
@@ -53,8 +53,6 @@ Direct, typical  ███████████████████  75,7
 Direct, expert   █████████            37,302
 Facade           ▌                     1,992
 ```
-To land a finished branch through its pull request, run `mise run git:land-pr` from the branch's worktree; [landing a branch](CONTRIBUTING.md#landing-a-branch) explains what it checks and cleans up.
-
 
 The facade completed the scenarios in 22 agent-facing calls, compared with 28 for the expert profile and 65 for the typical profile. The estimates use bytes divided by four and exclude setup, tool definitions, and conversation context. Some facade calls took longer individually because they combined several hosted requests. [Write benchmark and reproduction steps](docs/cli.md#write-benchmark)
 
@@ -67,10 +65,11 @@ The facade completed the scenarios in 22 agent-facing calls, compared with 28 fo
 - Gate pull requests and record delivery evidence. [GitHub Actions](docs/github-actions.md)
 - See how agents select, verify, and complete work. [Agent workflow](docs/agent-workflow.md)
 - Read the design rationale for the facade and its write checks. [Architecture decision](docs/decisions/0007-local-mcp-facade.md)
+- Read which writes are settled automatically after an uncertain outcome. [Decision 0009](docs/decisions/0009-settle-uncertain-writes-by-reading-back.md)
 
 ## Contributing
 
-For local development, install [mise](https://mise.jdx.dev/) and follow the [contributing guide](CONTRIBUTING.md). See [Support](SUPPORT.md) for help, the [Security policy](SECURITY.md) for private vulnerability reporting, and the [Changelog](CHANGELOG.md) for released changes.
+For local development, install [mise](https://mise.jdx.dev/) and follow the [contributing guide](CONTRIBUTING.md). To land a finished branch through its pull request, run `mise run git:land-pr` from the branch's worktree; [landing a branch](CONTRIBUTING.md#landing-a-branch) explains what it checks and cleans up. See [Support](SUPPORT.md) for help, the [Security policy](SECURITY.md) for private vulnerability reporting, and the [Changelog](CHANGELOG.md) for released changes.
 
 ## License
 
