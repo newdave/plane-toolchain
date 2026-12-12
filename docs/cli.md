@@ -215,7 +215,10 @@ Comments (`comment list` takes `--per-page` and `--cursor`):
 ```sh
 mise run plane:cli -- comment list PTC-12
 mise run plane:cli -- comment add PTC-12 --html "<p>Deployed.</p>"
+mise run plane:cli -- comment delete PTC-12 00000000-0000-0000-0000-000000000000 --destructive
 ```
+
+`comment delete` removes one comment of the named task and takes the task reference and the comment UUID, which `comment list` shows as `id`. It deletes only when the owner has asked for that exact removal, and it refuses with exit code 2, before any request to Plane, unless you pass `--destructive`. The command first reads all the task's comments. It deletes the comment only when that read shows it, and it treats a comment that is already absent as unchanged, so repeating the command is safe. A comment that is not in the task's comments, including one that belongs to another task, is reported as `already absent` from this task, and nothing is deleted. After the delete it reads the task's comments again and prints the task, the comment `id`, whether the comment was `deleted` or `already absent` from this task, and a statement that the follow-up read no longer shows it on this task. `already absent` says only that the task does not list the comment; it does not say the comment no longer exists anywhere. If the follow-up read still shows the comment, the command exits 5.
 
 Pages:
 

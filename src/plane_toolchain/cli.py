@@ -36,6 +36,7 @@ WRITES = {
     ("task", "repair"),
     ("task", "create"),
     ("comment", "add"),
+    ("comment", "delete"),
     ("page", "create"),
     ("page", "patch"),
     ("page", "link"),
@@ -238,6 +239,14 @@ def parser() -> argparse.ArgumentParser:
     added = comment.add_parser("add", parents=[common], help="add a comment")
     added.add_argument("ref", help="task UUID or identifier such as PTC-12")
     body(added, markdown=True)
+    comment_delete = comment.add_parser(
+        "delete", parents=[common], help="delete a comment (needs --destructive)"
+    )
+    comment_delete.add_argument("ref", help="task UUID or identifier such as PTC-12")
+    comment_delete.add_argument("comment_id", help="comment UUID")
+    comment_delete.add_argument(
+        "--destructive", action="store_true", help="confirm the owner asked for this removal"
+    )
 
     page = groups.add_parser("page", help="project Pages").add_subparsers(
         dest="action", required=True

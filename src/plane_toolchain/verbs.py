@@ -72,6 +72,7 @@ CONTRACT = {
     "workitem_comment": {
         "list": {"project_id", "workitem_id", "cursor", "per_page"},
         "create": {"project_id", "workitem_id", "comment_html", "external_source", "external_id"},
+        "delete": {"project_id", "workitem_id", "comment_id"},
     },
     "workitem_relation": {
         "list": {"project_id", "workitem_id"},
@@ -147,7 +148,11 @@ COVERED = {
         "update": "page patch",
         "attach_to_workitem": "page link",
     },
-    "workitem_comment": {"list": "comment list", "create": "comment add"},
+    "workitem_comment": {
+        "list": "comment list",
+        "create": "comment add",
+        "delete": "comment delete",
+    },
     "workitem_relation": {
         "list": "relation list",
         "create": "relation add",
@@ -236,6 +241,7 @@ ARGUMENTS = {
     ("page", "attached"): {"task"},
     ("comment", "list"): {"ref", "per_page", "cursor", "complete"},
     ("comment", "add"): {"ref", "body"},
+    ("comment", "delete"): {"ref", "comment_id", "destructive"},
     ("relation", "list"): {"ref"},
     ("relation", "add"): {"ref", "others", "type"},
     ("relation", "delete"): {"ref", "others", "type", "destructive"},
@@ -587,6 +593,16 @@ class VerbSession:
         project, item = await cli_commands.resolve_task(self.call, project, ref, explicit)
         return await self.reader.comment_list(project, item, **options)
 
+    async def comment_delete(self, project, ref, comment_id, *, destructive=False, explicit=None):
+        cli_commands.require_destructive(destructive)
+        return await cli_commands.comment_delete(
+            self.call,
+            project,
+            argparse.Namespace(
+                ref=ref, comment_id=comment_id, destructive=destructive, project=explicit
+            ),
+        )
+
     async def relation_list(self, project, ref, *, explicit=None):
         return await cli_commands.relation_list(
             self.call, project, argparse.Namespace(ref=ref, project=explicit)
@@ -674,6 +690,7 @@ class VerbSession:
             ("page", "attached"): self.page_attached,
             ("comment", "list"): self.comment_list,
             ("comment", "add"): self.writer.comment_add,
+            ("comment", "delete"): self.comment_delete,
             ("relation", "list"): self.relation_list,
             ("relation", "add"): self.relation_add,
             ("relation", "delete"): self.relation_delete,

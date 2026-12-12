@@ -87,7 +87,7 @@ def create_server(core):
 
     @server.tool(structured_output=False)
     async def comment(action: str, arguments: dict[str, Any]) -> Any:
-        """Comment verbs. Optional project UUID. list(ref,per_page?,cursor?,complete?). add(ref,body). Bodies are Markdown both ways; never send or expect HTML."""
+        """Comment verbs. Optional project UUID. list(ref,per_page?,cursor?,complete?). add(ref,body). delete(ref,comment_id,destructive:true) on the owner's request. Bodies are Markdown both ways; never send or expect HTML."""
         return await invoke("comment", action, arguments)
 
     @server.tool(structured_output=False)
