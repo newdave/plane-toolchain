@@ -20,6 +20,8 @@ from mcp.client.streamable_http import streamable_http_client
 from plane_toolchain.connection import MAX_SSE_EVENT_SIZE, ToolError, refuse_redirect
 from plane_toolchain.measure_scenarios import EXPERT, FACADE, TYPICAL
 from plane_toolchain.measure_write import (
+    DEFAULT_CACHE_PRICE,
+    DEFAULT_CACHE_SHARE,
     DEFAULT_CONTEXT_TOKENS,
     DEFAULT_PAUSE,
     MINIMUM_PAUSE,
@@ -332,6 +334,8 @@ async def run_benchmark(
     repetitions=3,
     pause=DEFAULT_PAUSE,
     context_tokens=DEFAULT_CONTEXT_TOKENS,
+    cache_share=DEFAULT_CACHE_SHARE,
+    cache_price=DEFAULT_CACHE_PRICE,
     launcher=None,
     ledger_path=None,
     count_model=DEFAULT_COUNT_MODEL,
@@ -411,11 +415,25 @@ async def run_benchmark(
         repetitions=repetitions,
         pause=pause,
         context_tokens=context_tokens,
+        cache_share=cache_share,
+        cache_price=cache_price,
         count_model=count_model,
     )
 
 
-async def build_report(runs, extra, *, env, root, repetitions, pause, context_tokens, count_model):
+async def build_report(
+    runs,
+    extra,
+    *,
+    env,
+    root,
+    repetitions,
+    pause,
+    context_tokens,
+    count_model,
+    cache_share=DEFAULT_CACHE_SHARE,
+    cache_price=DEFAULT_CACHE_PRICE,
+):
     """Replay through tokenade, count tokens and render; needs no connection to Plane."""
     skill = (root / SKILL).read_text(encoding="utf-8") if (root / SKILL).exists() else ""
     tokenade, unavailable = tokenade_path(), []
@@ -424,7 +442,7 @@ async def build_report(runs, extra, *, env, root, repetitions, pause, context_to
     else:
         unavailable = ["mcp-wrap", "shell-wrap (tokenade not found)"]
     counter = choose_counter(env, anthropic_post, count_model)
-    summary = summarise(runs, counter, context_tokens)
+    summary = summarise(runs, counter, context_tokens, cache_share, cache_price)
     count = lambda text: counter.count_many([text])[0]  # noqa: E731
     fixed = fixed_costs(
         extra["listings"],
@@ -446,6 +464,8 @@ async def build_report(runs, extra, *, env, root, repetitions, pause, context_to
         counter=counter,
         repetitions=repetitions,
         context_tokens=context_tokens,
+        cache_share=cache_share,
+        cache_price=cache_price,
         pause=pause,
         fixed=fixed,
         cleanup=cleaned,
