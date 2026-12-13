@@ -165,7 +165,7 @@ Exported values win over files. [Configuration](configuration.md#connection-valu
 | `XDG_CONFIG_HOME` | `~/.config` | The launcher and the installer, for the user-level `plane-toolchain/plane.enc.env` and the sops age key file. |
 | `XDG_DATA_HOME` | `~/.local/share` | The launcher and the installer, for the deployed toolchain. |
 | `XDG_CACHE_HOME` | `~/.cache` | The rate budget, for its shared state file. |
-| `SOPS_AGE_KEY` and `SOPS_AGE_KEY_FILE` | The default sops age key file | The launcher and the installer, to unlock `config/plane.enc.env`. The launcher removes both before it starts the toolchain. |
+| `SOPS_AGE_KEY` and `SOPS_AGE_KEY_FILE` | The default sops age key file | The launcher and the installer, to decrypt `config/plane.enc.env`. The launcher removes both before it starts the toolchain. |
 | `CLAUDE_CONFIG_DIR` and `CODEX_HOME` | `~/.claude` and `~/.codex` | The installer's `doctor`, to find user-level client configuration. |
 
 ### Measurement
@@ -197,6 +197,19 @@ The GitHub variables are set by the composite actions and example workflows. [Gi
 | `PLANE_MAINTENANCE_VALUE` | `dependency-update` | The driver. |
 | `PLANE_EXAMPLE_ACTION` | `check` | `examples/github/plane_event.py`: `check`, `comment` or `complete`. |
 | `PLANE_WORKITEM_ID`, `PLANE_DEFAULT_BRANCH`, `PLANE_DEPLOYMENT_VERIFIED` and `PLANE_DONE_STATE_ID` | None | The example, for the `comment` and `complete` actions. |
+| `PLANE_TOOLCHAIN_REF` | None | The example workflows. A GitHub Actions repository variable holding the full 40-character commit SHA of the toolchain to check out. |
+
+### Landing pull requests
+
+`scripts/git-land-pr.sh`, which `mise run git:land-pr` runs, reads these variables. It also sets `GH_PROMPT_DISABLED` for the `gh` commands it starts.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `GIT_LAND_PR_ATTEMPTS` | `3` | How many times the script merges `origin/main` again and repeats the wait when main moved while the workflow ran. |
+| `GIT_LAND_PR_GATES` | Empty | A space-separated list of mise tasks to run in the branch's worktree before the push. The `--gates` and `--no-gates` options override it. |
+| `GIT_LAND_PR_POLL` | `10` | Seconds between checks of the workflow run. |
+| `GIT_LAND_PR_TIMEOUT` | `900` | Seconds to wait for the workflow run before giving up. |
+| `GIT_LAND_PR_WORKFLOW` | `ci.yml` | The workflow whose run the script waits for. |
 
 ## Facade tools
 

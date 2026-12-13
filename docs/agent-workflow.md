@@ -65,7 +65,9 @@ PQL works on Cloud. Pass a `pql` filter to `task list` or `task count`, for exam
 
 ## Epics and sub-issues
 
-Create a child task with `task create` and `parent`, naming a parent task in the same project by identifier or UUID. Nest an existing task with `task update` and `parent`, and remove the nesting with `clear_parent`.
+Create a child task with `task create` and `parent`, naming a parent task in the same project by identifier or UUID. Nest an existing task with `task update` and `parent`, and remove the nesting with `clear_parent`. List a parent's children with a `pql` filter such as `childOf("ABC-12")` on `task list`, and follow pagination.
+
+An epic is a task of the `Epic` work item type, and Plane Cloud serves work item types through the hosted server. No verb covers them, so use the facade's `raw` tool. The project must have the work item types and epics features switched on. Read the hosted tool's schema first, because action names vary by version, then resolve the `Epic` type for the project and create the epic with that type. Create the children with `task create` and `parent` as above. Do not invent an endpoint, and do not stand in for a missing type with another resource.
 
 ## Task lifecycle
 
@@ -119,7 +121,7 @@ An agent skill or plugin that defaults to writing specs or plans into the reposi
 
 The official `page` tool supports list, retrieve, create, update, archive, delete, `attach_to_workitem` and `list_workitem_pages`. Its `update` replaces the whole body, so retrieve first and send the complete new body.
 
-In a project with the local facade or the CLI, change an existing Page section with `page patch` (`page patch PAGE_ID --section NAME --md-file FILE` in the CLI). It retrieves the current whole body, replaces only the named section or appends one, and reads the Page again just before the write. It refuses with a conflict when another client changed the Page, sends the full body through `update` and checks the stored result. See [facade tools](facade.md) and [Plane CLI](cli.md).
+In a project with the local facade or the CLI, change an existing Page section with `page patch` (`page patch PAGE_ID --section NAME --md-file FILE` in the CLI). It retrieves the current whole body, replaces only the named section or appends one, and reads the Page again just before the write. It refuses with a conflict when another client changed the Page, sends the full body through `update` and checks the stored result. It also refuses a locked Page (`Page is locked`) and an archived one (`Page is archived`). See [facade tools](facade.md) and [Plane CLI](cli.md).
 
 Do not delete or archive a Page unless the task explicitly asks, and never duplicate a Page to avoid an edit. If a Page action is unavailable, report it and keep the pending text. Do not claim the Page changed, and do not fall back to a repository file.
 

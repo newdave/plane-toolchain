@@ -70,7 +70,7 @@ Archive the Page first with page archive; Plane deletes only archived Pages
 Plane refused the archive (HTTP 400). Nothing was changed
 ```
 
-Plane answers a retrieve of an archived task or module with 404, so an archived object looks missing. An archived Page stays readable, and a section edit on it stops with `Page is archived`. Delete verbs on a Page need it archived first. Plane archives only a completed or cancelled module, and it refuses the archive of a task in a state it does not allow with HTTP 400. Change the state first. Archive and delete verbs also need `destructive` (see below).
+Plane answers a retrieve of an archived task or module with 404, so an archived object looks missing. An archived Page stays readable, and a section edit on it stops with `Page is archived`. A section edit on a locked Page stops with `Page is locked`. Delete verbs on a Page need it archived first. Plane archives only a completed or cancelled module, and it refuses the archive of a task in a state it does not allow with HTTP 400. Change the state first. Archive and delete verbs also need `destructive` (see below).
 
 ## Rate limiting and HTTP 429
 

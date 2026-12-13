@@ -62,7 +62,7 @@ mise installs the tools and runs the tasks. `mise.toml` pins these tools:
 
 ## The launcher and bash
 
-`plane.sh` and its helpers have to run under the bash that ships with macOS, which is version 3.2. A comment in `plane.sh` records one case: a pattern replacement of the form `${word//\'/...}` keeps its backslashes in bash 3.2, so the launcher puts the pattern and replacement in variables. The launcher sets `set -euo pipefail` and finds its helpers from its own location, not from the current directory. The tests run the prompt shim under `/bin/bash` and under the bash on the path. Check any new launcher code against bash 3.2 for that reason.
+`plane.sh` starts with `#!/usr/bin/env bash`, so it runs under whichever bash is first on the path, including the bash 3.2 that ships with macOS. A comment in `plane.sh` records one case: in bash 3.2 a pattern replacement of the form `${word//\'/...}` keeps its backslashes, so the launcher puts the pattern and replacement in variables. The launcher sets `set -euo pipefail` and finds its helpers from its own location, not from the current directory. The tests run the prompt shim under `/bin/bash` and under the bash on the path.
 
 ## sops and age
 

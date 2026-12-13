@@ -12,7 +12,7 @@ It keeps Plane traffic out of the agent's context. An agent can ask for selected
 
 It does a whole change in one call. Blocking a task or patching one heading of a Page is a single call. The facade makes the Plane requests and checks the stored result, so an agent does not read a task, Page, comment or module back after a write. A write that the stored state does not confirm is reported as an error, never as a success. [Write verification](docs/facade.md#write-verification) · [Combined verbs](docs/combined-verbs.md)
 
-It applies the same rules in MCP and the CLI. Both share one verb core and one local rate budget. Archive and delete verbs need an explicit `destructive` flag. Intake triage and changes to project states and labels are refused until the owner opts in. [Safety model](docs/safety-model.md)
+It applies the same rules in MCP and the CLI. Both share one verb core and one local rate budget. Archive and delete verbs need an explicit `destructive` flag. Intake triage and changes to project states, labels and settings are refused until the owner opts in. [Safety model](docs/safety-model.md)
 
 ## Quickstart
 

@@ -90,7 +90,7 @@ An Intake item is a proposed task in the project's inbox. Intake must be switche
 
 ## Projects and members
 
-A project row has `id`, `name`, `identifier`, `description` and `archived_at`. `task projects` lists the workspace's projects as `id`, `identifier` and `name`. `project create` takes `name`, `identifier` and `description`, and the identifier cannot be changed later. `project update_features` takes `cycles`, `modules`, `views`, `pages` and `intakes`, each `true` or `false`.
+A project row has `id`, `name`, `identifier`, `description` and `archived_at`. `task projects` lists the workspace's projects as `id`, `identifier` and `name`. `project create` takes `name`, `identifier` and `description`. `project update` takes only `name` and `description`, so the identifier is not changed through the toolchain. `project update_features` takes `cycles`, `modules`, `views`, `pages` and `intakes`, each `true` or `false`.
 
 `task members` returns each member as `id`, `name` and `role`. It never returns an email address, and a display name that looks like an address is replaced by the first name. `task me` returns the member that the API key belongs to.
 
@@ -108,7 +108,7 @@ Every task description uses these `##` headings in this order. Context, Scope an
 | `Dependencies` | No |
 | `Notes` | No |
 
-Scope and Acceptance must hold a list. The validator is `check_layout` in `markdown.py` with `task_body` in `write_commands.py`. It reports `Missing heading`, `Unknown heading`, `Duplicate heading`, `Headings are out of layout order` and `Scope requires a list` as a usage error before anything is sent. A section edit checks the headings that already exist but does not require the missing ones, and the new content may not hold a level-1 or level-2 heading. The toolchain prints a warning when a description is over 1,500 bytes, because longer text belongs in a Page.
+Scope and Acceptance must hold a list. The validator is `check_layout` in `markdown.py` with `task_body` in `write_commands.py`. It reports `Missing heading`, `Unknown heading`, `Duplicate heading`, `Headings are out of layout order` and `Scope requires a list` or `Acceptance requires a list` as a usage error before anything is sent. A section edit checks the headings that already exist but does not require the missing ones, and the new content may not hold a level-1 or level-2 heading. The toolchain prints a warning when a description is over 1,500 bytes, because longer text belongs in a Page.
 
 ## Markdown conversion
 
@@ -133,7 +133,7 @@ The toolchain keeps these files and no others.
 | `.plane/install.json` | The install receipt: what the installer placed, the platform and the pending, updating or reverting flags. |
 | `.plane/plane.sh` and `.plane/lib/` | The launcher and its helpers. |
 | `config/local.env` | The non-secret values and the owner's switch, as literal `KEY=value` lines. Git ignores it. |
-| `config/enable-backup.json` | The value of `PLANE_ENABLED` before the first activation, so `disable` can restore it. |
+| `config/enable-backup.json` (`.plane/enable-backup.json` in an install that has not moved to `config/`, and `.agent-state/plane/enable-backup.json` in this repository's own checkout) | The value of `PLANE_ENABLED` before the first activation, so `disable` can restore it. |
 | `${XDG_CACHE_HOME:-~/.cache}/plane-toolchain/rate-HASH.json` | The shared rate budget. `HASH` is a one-way hash of the workspace, and the file holds no secrets. |
 | `plane-measure-RUN.json` and `plane-measure-RUN.runs.json` | The benchmark ledger and call record, in the system's temporary directory unless you pass `--ledger`. The call record holds project identifiers and object names, so treat it as private. |
 

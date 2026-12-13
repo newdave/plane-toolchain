@@ -4,7 +4,7 @@ This page is for the owner of a project and for anyone who gives an agent access
 
 ## The enable switch
 
-`PLANE_ENABLED` is the checkout's on and off switch. The toolchain makes no hosted call unless its value is `true`. The launcher and the CLI read it from the environment first and then from the ignored `config/local.env` (`session.switch` and `cli.environment`). `.plane/plane.sh enable` and `.plane/plane.sh disable` write it through `config.py`, which keeps the first value it saw in `config/enable-backup.json` so that `disable` can restore it.
+`PLANE_ENABLED` is the checkout's on and off switch. The toolchain makes no hosted call unless its value is `true`. The launcher and the CLI read it from the environment first and then from the ignored `config/local.env` (`session.switch` and `cli.environment`). `.plane/plane.sh enable` and `.plane/plane.sh disable` write it through `config.py`, which keeps the first value it saw in `enable-backup.json` beside that file (`config/` in an installed project, `.plane/` before it has moved, `.agent-state/plane/` in this repository's own checkout) so that `disable` can restore it.
 
 A disabled project fails closed. The facade still starts, and it skips its background contract check (`warn_on_contract_drift` in `facade.py`). Every verb call then reaches the transport owner in `persistent.py`, which refuses it with `Plane integration disabled` before it opens a connection. The CLI reads the same value and exits with code 3 and the message `Plane integration disabled; use .plane/plane.sh enable` (`mise run plane:enable` in this repository's own checkout). A value other than `true` or `false` is not guessed: the CLI exits with code 3 and the message `Invalid PLANE_ENABLED`.
 
@@ -28,7 +28,7 @@ These verbs need it:
 
 Agents pass the flag only when the owner asked for that exact removal. The toolchain cannot tell whether the owner did, so the rule is a prompt to the agent, not a check on the owner. The facade's instructions and the help text of each verb say so.
 
-The `raw` tool applies the same rule to hosted actions that have no verb. Before it forwards a call it looks at the action name, the tool name and the argument names and values. Words such as archive, delete and remove, a field set to null, or a list that would replace stored values make it refuse with `Destructive hosted action; pass destructive true only when asked` (`destructive_reason` in `verbs.py`). The same `destructive` argument unlocks it.
+The `raw` tool applies the same rule to hosted actions that have no verb. Before it forwards a call it looks at the action name, the tool name and the argument names and values. Words such as archive, delete and remove, a field set to null, or a list that would replace stored values make it refuse with `Destructive hosted action; pass destructive true only when asked` (`destructive_reason` in `verbs.py`). The same `destructive` argument allows it.
 
 ## The owner's switch
 
@@ -40,7 +40,7 @@ The `raw` tool applies the same rule to hosted actions that have no verb. Before
 | `task` | `state_create`, `state_update`, `state_delete`, `label_create`, `label_update`, `label_delete` |
 | `project` | `create`, `update`, `unarchive`, `update_features` |
 
-The list is the set `GATED` in `owner_gate.py`. A new verb joins it by being added there. `config_writes.py` and `intake.py` also call `owner_gate.require` inside their own sessions, so a gated verb cannot skip the check by reaching the session another way. The reads (`state_show`, `label_show`, `intake list`, `intake show`) and `project worklog_summary` are not gated, and `project archive` needs only the destructive flag.
+The list is the set `GATED` in `owner_gate.py`. A new verb joins it by being added there. `config_writes.py` and `intake.py` also call `owner_gate.require` inside their own sessions, so a gated verb cannot skip the check by reaching the session another way. A `raw` call that would create, update or delete a state or label, create a project or change Intake is refused with a pointer to the gated verb, and a `raw` project update or `update_features` call with fields the verbs do not cover is checked against the switch directly. The reads (`state_show`, `label_show`, `intake list`, `intake show`) and `project worklog_summary` are not gated, and `project archive` needs only the destructive flag.
 
 The switch must be set in the git-ignored `config/local.env` of the project (`.plane/local.env` in an installed project that has not yet moved to `config/`). The same worktree layering as the other values applies, and a later line wins. `owner_gate.enabled` reads only that file. It ignores the environment, tool arguments, `config/defaults.env` and `.env`. A missing file, an unreadable file or any value other than `true` means off.
 
@@ -52,7 +52,7 @@ The lifecycle verbs depend on three states and one label, and the toolchain prot
 
 `task start`, `pause`, `block` and `finish` resolve the states In Progress (group `started`), Backlog (group `backlog`) and Done (group `completed`) by name inside their groups (`NameResolver.state_for` in `names.py`). `config_writes.py` refuses a state change that would make that resolution ambiguous, warns when a change touches one of these states, and refuses `state_delete` for a state the lifecycle uses, for one whose removal would leave a group unresolvable, and for one that still holds work items.
 
-`awaiting-decision` belongs to `task block` and `task unblock`. `task create` and `task update` refuse it as a label with `awaiting-decision belongs to task block and task unblock` (`cli_commands.py`). `label_create` and `label_update` refuse a name that differs from it only by case, because `block` uses the exact name. `label_delete` refuses it outright. Archiving a state or label stays behind `raw` with the destructive flag.
+`awaiting-decision` belongs to `task block` and `task unblock`. `task create` and `task update` refuse it as a label with `awaiting-decision belongs to task block and task unblock` (`cli_commands.py`). `label_create` and `label_update` refuse a name that differs from it only by case, because `block` uses the exact name. `label_delete` refuses it outright. Hosted actions that have no verb stay reachable through `raw`. Where they remove data they need only the destructive flag, and the owner's switch does not cover them.
 
 ## Verification of writes
 
@@ -94,7 +94,7 @@ The GitHub examples follow the same boundary for pull requests. The write workfl
 | --- | --- | --- |
 | `PLANE_ENABLED` | Any hosted call from a checkout that is not switched on | `persistent.py`, `settings.py`, `session.py`, `cli.py` |
 | `destructive` flag | Archive, delete, remove and unlink without an explicit request | `cli_commands.py` (`require_destructive`), `verbs.py` (`raw`) |
-| `PLANE_AGENT_CONFIG_WRITES` | State, label, project and Intake triage changes by an agent | `owner_gate.py`, `config_writes.py`, `intake.py` |
+| `PLANE_AGENT_CONFIG_WRITES` | State, label, project and Intake triage changes by an agent | `owner_gate.py`, `config_writes.py`, `intake.py`, `verbs.py` (`raw`) |
 | Protected states and label | Breaking the lifecycle verbs or the `block` label | `config_writes.py`, `cli_commands.py`, `names.py` |
 | Write verification | Reporting success for a change Plane did not store | `connection.py`, `config_writes.py`, `lifecycle.py` |
 | `if_unchanged_since` | Overwriting a task changed since it was read | `lifecycle.py` |

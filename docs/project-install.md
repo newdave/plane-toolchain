@@ -177,7 +177,7 @@ bash .plane/plane.sh skills uninstall          # remove the skill
 bash .plane/plane.sh skills update             # refresh the skill to the current version
 ```
 
-The skill follows the platform recorded in `.plane/install.json`: `plane-tasks` for Plane Cloud and `plane-tasks-selfhosted` for self-hosted Plane. It goes to `.claude/skills/<name>/` for Claude Code and `.agents/skills/<name>/` for the other clients, or to a single shared copy when one skills directory is a symlink to the other, exactly as apply places it. The `plane-tasks` skill is a `SKILL.md` file and six section files beside it, and each file is installed, recorded and removed on its own. The self-hosted skill is a single `SKILL.md`.
+The skill follows the platform recorded in `.plane/install.json`: `plane-tasks` for Plane Cloud and `plane-tasks-selfhosted` for self-hosted Plane. It goes to `.claude/skills/<name>/` for Claude Code and `.agents/skills/<name>/` for the other clients, or to a single shared copy when one skills directory is a symlink to the other, exactly as apply places it. The `plane-tasks` skill is a `SKILL.md` file and nine section files beside it, and each file is installed, recorded and removed on its own. The self-hosted skill is a single `SKILL.md`.
 
 Each command records what it does in the receipt, so `revert` still restores the project exactly. Every command is safe to repeat. All three stop without writing when there is no receipt or an apply or revert was interrupted. Restart the client after a change so that it loads the new skill list.
 

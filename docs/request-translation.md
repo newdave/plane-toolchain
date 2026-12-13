@@ -71,7 +71,7 @@ Plane Cloud allows 60 requests a minute for each API key. `rate_budget.py` count
 
 The facade also starts hosted tools at least one second apart. Pacing and the budget delay a call and never refuse it.
 
-When Plane answers HTTP 429 anyway, the facade raises `Plane rate limit exceeded (HTTP 429)` with the `Retry-After` wait when Plane gave one, capped at an hour. It then tells every local process to wait until that time has passed. It does not retry the call. A read can be repeated, and a write must be checked first. The one exception is a bulk `task repair`, which waits and repeats rate-limited calls up to six times because Plane refuses them before acting.
+When Plane answers HTTP 429 anyway, the facade raises `Plane rate limit exceeded (HTTP 429)` with the `Retry-After` wait when Plane gave one, capped at an hour. It then tells every local process to wait until that time has passed. It does not retry the call itself. A read can be repeated, and a write must be checked first. There are two exceptions. A write to a state, label, assignee or parent that fails with a rate limit asking for a wait of 60 seconds or less counts as an uncertain outcome, so the facade reads the field back and sends the write once more only if the change is missing. A bulk `task repair` waits for the `Retry-After` time, or 15 seconds multiplied by the attempt number when Plane gave none, and repeats rate-limited calls up to six times because Plane refuses them before acting.
 
 A facade result that waited or that left fewer than 10 requests in the budget carries a `rate` note with `used`, `budget` and `waited` in seconds. See [the rate budget](facade.md#the-rate-budget).
 

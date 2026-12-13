@@ -168,7 +168,7 @@ bash .plane/plane.sh cli task finish ABC-12 --done --release ABC-20 --comment "M
 {"action": "finish", "arguments": {"ref": "ABC-12", "done": true, "release": "ABC-20", "comment": "Merged in PR 41. The timeout test passes in CI."}}
 ```
 
-When `finish` gets `release` and `comment` together, it links the release task, then changes the state, then posts the comment. If the result has `comment_error`, the state change already happened. Call the verb again with the same `comment` to post only the comment. Without `done` the task is not marked Done, and a merged task must not stay In Progress to wait for a release.
+When `finish` gets `release` and `comment` together, it links the release task, then changes the state, then posts the comment. If the result has `comment_error`, the state change already happened. Call the verb again with the same `comment` to post only the comment. `release` needs `done`, and the verb refuses it without. A merged task must not stay In Progress to wait for a release.
 
 To act on a task you read earlier, pass its `updated_at` as `if_unchanged_since` (`--if-unchanged-since` in the shell). The verb then refuses before any write if someone changed the task in between.
 
