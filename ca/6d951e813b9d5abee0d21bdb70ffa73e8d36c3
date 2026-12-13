@@ -1,0 +1,27 @@
+tests/conftest.py
+  s_6dff6ceca1ce2a::t_1a2ed712606491 19-29
+scripts/plane_install/release.py
+  s_6dff6ceca1ce2a::t_1a2ed712606491 11,72-99,101-111
+README.md
+  s_6dff6ceca1ce2a::t_843ee2ec357775 36
+tests/test_project_deploy.py
+  s_6dff6ceca1ce2a::t_1a2ed712606491 263-320
+docs/project-install.md
+  s_6dff6ceca1ce2a::t_a2c1ee7f45d5f1 31,223
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ca6d951e813b9d5abee0d21bdb70ffa73e8d36c3",
+  "prompts": {},
+  "sessions": {
+    "s_6dff6ceca1ce2a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f8bf76e9-9189-4ad5-9d8c-aeca1820db00",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
