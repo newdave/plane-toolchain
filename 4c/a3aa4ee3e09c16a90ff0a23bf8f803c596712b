@@ -1,0 +1,23 @@
+scripts/plane_install/release.py
+  s_6dff6ceca1ce2a::t_ba0569cc4ee380 23-25,93,95-97
+tests/test_project_deploy.py
+  s_6dff6ceca1ce2a::t_ba0569cc4ee380 321-332
+docs/project-install.md
+  s_6dff6ceca1ce2a::t_ba0569cc4ee380 223
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4ca3aa4ee3e09c16a90ff0a23bf8f803c596712b",
+  "prompts": {},
+  "sessions": {
+    "s_6dff6ceca1ce2a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f8bf76e9-9189-4ad5-9d8c-aeca1820db00",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
