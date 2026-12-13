@@ -1,6 +1,6 @@
 # Reference
 
-This page lists the entry points, launcher modes, installer commands, exit codes, environment variables and facade tools of plane-toolchain, for readers who already know what they are looking for. It explains little. Each table links to the page that owns the explanation.
+These tables list the entry points, launcher modes, installer commands, exit codes, environment variables and facade tools of plane-toolchain. Use them to look something up. Each table links to the page that explains it.
 
 ## Entry points
 

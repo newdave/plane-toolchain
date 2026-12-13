@@ -1,8 +1,8 @@
 # Installing into other projects
 
-This guide is for the person who installs Plane Toolchain into a project, keeps the installation current and removes it again. It covers prerequisites, installing from a release archive, checking the result with `doctor`, updating, reverting, uninstalling and the launcher helpers that the installer places in `.plane/lib/`. For the values you put in `config/local.env` and where the API key comes from, see [configuration](configuration.md). For symptoms and fixes, see [troubleshooting](troubleshooting.md).
+The installer puts Plane Toolchain into a project, and the same installer keeps it current and removes it. This guide covers prerequisites, installing from a release archive, checking the result with `doctor`, updating, reverting, uninstalling and the launcher helpers that the installer places in `.plane/lib/`. For the values you put in `config/local.env` and where the API key comes from, see [configuration](configuration.md). For symptoms and fixes, see [troubleshooting](troubleshooting.md).
 
-The installer registers Plane Toolchain as the project's `plane` MCP server. It uses only the Python standard library. The facade it registers runs locally with uv and forwards requests to the hosted MCP server on Plane Cloud's API-key endpoint. It gives agents project-aware task and Page verbs, compact Markdown results and verified writes. The installer never changes your Plane workspace. The facade and the CLI use the same verbs, described in the [facade guide](facade.md).
+The installer registers Plane Toolchain as the project's `plane` MCP server and uses only the Python standard library. The facade it registers runs locally with uv and forwards requests to the hosted MCP server on Plane Cloud's API-key endpoint. Agents get project-aware task and Page verbs, compact Markdown results and verified writes. The installer never changes your Plane workspace. The facade and the CLI use the same verbs, described in the [facade guide](facade.md).
 
 For a first install, follow the [Cloud quickstart](../README.md#quickstart). For a project that still has the direct hosted OAuth registration, see [Migrating from the hosted OAuth install](#migrating-from-the-hosted-oauth-install).
 
@@ -160,7 +160,7 @@ In `config/local.env`, update changes `PLANE_TOOLCHAIN` only. A value that names
 
 Running update a second time changes nothing and says so. It stops without writing when there is no receipt or an apply or revert was interrupted. When update adds files, it records them in a pending receipt first. If update itself is interrupted, run `update` again. It keeps the added files it had already written, adds the rest and finishes the upgrade. Until then `apply`, `skills` and `doctor` say that an update was interrupted, and `revert` still restores the project exactly.
 
-Update does not do three things:
+Update leaves three things alone:
 
 - It does not add a missing `plane` pre-approval to `.claude/settings.json`. The report names it, and revert followed by apply adds it.
 - It does not bring the skill back after `skills uninstall`, described in the next section.

@@ -1,6 +1,6 @@
 # Architecture
 
-This page is for you if you are deciding whether to use the toolchain, or if you are about to change it. It explains the parts, how a request travels through them, what crosses each boundary and how the facade process behaves while it runs. For setup, see [project-install.md](project-install.md). For the exact arguments of each verb, see [facade.md](facade.md) and [cli.md](cli.md).
+The toolchain is a local facade, a CLI, a launcher and Plane's hosted MCP server. This page covers each part, how a request travels through them, what crosses each boundary and how the facade process behaves while it runs. Read it before you decide to use the toolchain or before you change it. For setup, see [project-install.md](project-install.md). For the exact arguments of each verb, see [facade.md](facade.md) and [cli.md](cli.md).
 
 ## Components
 
@@ -27,7 +27,7 @@ flowchart LR
 
 ## How a request flows
 
-An agent calls a facade tool, for example `task` with the action `show`. The facade checks the arguments against the table in `verbs.py`, refuses a write that needs the owner's switch while the switch is off, and hands the operation to the connection owner. The connection owner opens the hosted connection if none is open, waits for the rate budget, and calls the matching tool on the hosted MCP server. The verb core converts Markdown to the HTML Plane stores and back, reads the stored object after a write to verify it, and returns a compact result.
+An agent calls a facade tool, for example `task` with the action `show`. The facade checks the arguments against the table in `verbs.py`, refuses a write that needs the owner's switch while the switch is off, and hands the operation to the connection owner. The connection owner opens the hosted connection if none is open, waits for the rate budget and calls the matching tool on the hosted MCP server. The verb core converts Markdown to the HTML Plane stores and back. After a write it reads the stored object to verify it, then returns a compact result.
 
 The CLI takes the same route without the stdio layer: it parses a command line, calls the same verb and prints the result.
 
@@ -50,7 +50,7 @@ The helpers sit beside it in `.plane/lib/` and are installed with it. The launch
 
 The facade and the CLI both open the same kind of connection to Plane. It is Streamable HTTP to `https://mcp.plane.so/http/api-key/mcp`, which is the default when `PLANE_MCP_URL` is unset. Each request carries two headers, `Authorization: Bearer <API key>` and `x-workspace-slug: <workspace>`, set in `connection.py`. The client does not follow redirects and refuses any redirect response, so the key never travels to a second host.
 
-`Settings.from_env` in `settings.py` validates the URL for both entry points. It requires HTTPS, with plain HTTP allowed only for `localhost`, `127.0.0.1` and `::1`, and it refuses credentials, a query string or a fragment in the URL. The two entry points then differ on purpose:
+`Settings.from_env` in `settings.py` validates the URL for both entry points. It requires HTTPS, with plain HTTP allowed only for `localhost`, `127.0.0.1` and `::1`, and it refuses credentials, a query string or a fragment in the URL. The two entry points differ on purpose:
 
 - The CLI accepts any URL that passes that validation, because you run it yourself and chose the value. This is how a self-hosted or proxied endpoint is reached.
 - The facade accepts only the Plane Cloud endpoint or a loopback address, and refuses anything else with `Facade requires the hosted Plane API-key endpoint` (`verbs.py`). An agent client controls part of the facade's environment, and this rule stops that environment from sending the API key to an arbitrary host.
@@ -67,7 +67,7 @@ GitHub Actions use a separate path. The example workflows in `examples/github/` 
 
 ## Facade behaviour
 
-The facade is one process per client session. These rules hold for its whole life.
+The facade is one process per client session.
 
 The enable switch is checked on every call. `PersistentSession` in `persistent.py` reads the environment again for each operation, and a project with `PLANE_ENABLED` not set to `true` gets `Plane integration disabled` and makes no hosted call. A disabled facade still starts and still answers `help`, which is served locally. Turning the switch on or off needs no restart.
 

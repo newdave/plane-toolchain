@@ -1,14 +1,14 @@
 # Upstream tool coverage
 
-This page is for agent authors and maintainers who need to know which hosted Plane MCP actions the facade covers with a verb and which an agent can reach only through `raw`. It lists each local tool's verbs with the hosted tool and action they use, explains how `raw` validates a call, and describes the hosted contract check.
+The facade covers some hosted Plane MCP actions with a verb and leaves the rest to `raw`. Agent authors and maintainers can use this page to see which is which. It lists each local tool's verbs with the hosted tool and action they use, explains how `raw` validates a call and describes the hosted contract check.
 
 The tables are a snapshot of `src/plane_toolchain/verbs.py`. The `COVERED` mapping in that file records which hosted action each verb replaces, and the `CONTRACT` mapping records the hosted actions and arguments the verb core calls. If a table here disagrees with `verbs.py`, `verbs.py` is right.
 
 ## Hosted tools and local tools
 
-The hosted MCP server at `mcp.plane.so` exposes one tool per object kind, and each tool takes an `action`. The facade exposes seven tools of its own (`task`, `page`, `comment`, `relation`, `project`, `module` and `intake`) plus `raw`. One local tool can use several hosted tools. The `task` tool, for example, uses the hosted `workitem`, `state`, `label` and `member` tools.
+The hosted MCP server at `mcp.plane.so` has one tool per object kind, and each tool takes an `action`. The facade has seven tools of its own (`task`, `page`, `comment`, `relation`, `project`, `module` and `intake`) plus `raw`. One local tool can use several hosted tools. The `task` tool, for example, uses the hosted `workitem`, `state`, `label` and `member` tools.
 
-`CONTRACT` names ten hosted tools and 63 actions. `COVERED` lists the hosted actions that have a verb of their own. A hosted action that is in `CONTRACT` but not in `COVERED` is one the verbs call internally or not at all, and `raw` may call it.
+`CONTRACT` names ten hosted tools and 63 actions. `COVERED` lists the hosted actions that have a verb of their own. A hosted action in `CONTRACT` but not in `COVERED` is one the verbs call internally or not at all, and `raw` may call it.
 
 ## Verbs and the hosted actions they use
 
@@ -72,11 +72,11 @@ Each verb may send more hosted requests than the one named here, for name resolu
 
 These hosted actions are in `CONTRACT` but have no entry in `COVERED`, so `raw` accepts them: `workitem` `manage_assignee`, `manage_label` and `search`, `project` `get_features`, `list` and `retrieve`, `page` `list_workitem_pages`, `state` `list`, `label` `list`, `member` `list_project` and `me`, and `module` `list_workitems`. Several of them have a verb that uses them internally, such as `task search`.
 
-`raw` also reaches hosted tools that `CONTRACT` does not name, such as the `cycle` tool. The hosted listing decides what exists. Some covered tools keep part of their surface for `raw`: archived task lists (`workitem` `list_archived`), unarchiving a task (`workitem` `archive` with `archive` false), a module list with `archived`, and any `workitem` `update` that sets only fields the verbs do not cover, such as `target_date` or `parent`. A `project` `update` or `update_features` call with fields the project verbs do not cover is accepted only when the owner's switch (`PLANE_AGENT_CONFIG_WRITES`) is on.
+`raw` also reaches hosted tools that `CONTRACT` does not name, such as the `cycle` tool. The hosted listing decides what exists. Some covered tools leave part of their actions to `raw`: archived task lists (`workitem` `list_archived`), unarchiving a task (`workitem` `archive` with `archive` false), a module list with `archived`, and any `workitem` `update` that sets only fields the verbs do not cover, such as `target_date` or `parent`. A `project` `update` or `update_features` call with fields the project verbs do not cover is accepted only when the owner's switch (`PLANE_AGENT_CONFIG_WRITES`) is on.
 
 ## How raw checks a call
 
-`raw` takes `tool`, `action` and `arguments`, with optional `project`, `destructive` and `full`. The facade fetches the live hosted tool listing once per session and keeps it. The checks below run against that listing before `raw` sends anything, and the first failure stops the call.
+`raw` takes `tool`, `action` and `arguments`, with optional `project`, `destructive` and `full`. The facade fetches the live hosted tool listing once per session and keeps it. `raw` runs the checks below against that listing before it sends anything, and the first failure stops the call.
 
 1. A call to an action that is destructive by name or by argument is refused unless `destructive` is the JSON boolean `true`. The test covers action words such as `archive`, `delete`, `remove`, `detach` and `unlink`, arguments that carry such words, a null inside an update body, and a list sent to an update, which would replace the stored set.
 2. A `project_id` in the arguments must match the configured project, or the call must name another with `project`. A mismatch is refused.
@@ -91,9 +91,9 @@ After the request, `raw` verifies a `create` or `update` when the hosted tool al
 
 ## The hosted contract check
 
-The verbs rely on hosted action and argument names. `check_contract` compares every action in `CONTRACT` with the hosted listing. It reports an action that the tool's `action` enum lacks, an argument the hosted description does not list for that action, and a tool or `action` property that is missing. The hosted description lists each action's own arguments. For an action it does not list, the check falls back to the tool-wide schema properties, which is weaker because another action of the same tool may still accept the argument. Those actions are reported as `fallback`.
+The verbs rely on hosted action and argument names. `check_contract` compares every action in `CONTRACT` with the hosted listing. It reports an action that the tool's `action` enum lacks, an argument the hosted description does not list for that action, and a tool or `action` property that is missing. The hosted description normally lists each action's own arguments. When it lists none for an action, the check falls back to the tool-wide schema properties. That check is weaker, because another action of the same tool may still accept the argument, so the output reports those actions as `fallback`.
 
-When the facade starts a session, a background task runs this check once. It never delays or fails a request, and a project with the integration switched off makes no hosted call. The check logs to standard error and never raises:
+When the facade starts a session, a background task runs this check once. It never delays or fails a request, and a project with the integration switched off makes no hosted call. The check logs to standard error and never raises an exception:
 
 ```text
 plane facade: hosted contract check: Hosted contract missing workitem.update.parent

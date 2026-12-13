@@ -8,11 +8,11 @@ Plane Toolchain connects coding agents, terminals and GitHub Actions to Plane Cl
 
 The facade runs on your machine and forwards requests to Plane Cloud with your Plane API key. Your team keeps working in the same Plane workspace, and nothing changes on the Plane side.
 
-It keeps Plane traffic out of the agent's context. An agent can ask for selected task fields, read one section of a description, read up to 10 tasks in one call, or count matching tasks without fetching their bodies. Task descriptions, Pages and comments come back as Markdown. [Request translation and verification](docs/request-translation.md)
+The facade keeps Plane traffic out of the agent's context. An agent can ask for selected task fields, read one section of a description, read up to 10 tasks in one call or count matching tasks without fetching their bodies. Task descriptions, Pages and comments come back as Markdown. [Request translation and verification](docs/request-translation.md)
 
-It does a whole change in one call. Blocking a task or patching one heading of a Page is a single call. The facade makes the Plane requests and checks the stored result, so an agent does not read a task, Page, comment or module back after a write. A write that the stored state does not confirm is reported as an error, never as a success. [Write verification](docs/facade.md#write-verification) · [Combined verbs](docs/combined-verbs.md)
+Blocking a task or patching one heading of a Page is a single call. The facade makes the Plane requests and checks the stored result, so the agent never reads a task, Page, comment or module back after a write. A write that the stored state does not confirm is reported as an error, never as a success. [Write verification](docs/facade.md#write-verification) · [Combined verbs](docs/combined-verbs.md)
 
-It applies the same rules in MCP and the CLI. Both share one verb core and one local rate budget. Archive and delete verbs need an explicit `destructive` flag. Intake triage and changes to project states, labels and settings are refused until the owner opts in. [Safety model](docs/safety-model.md)
+MCP and the CLI follow the same rules. They share one verb core and one local rate budget. Archive and delete verbs need an explicit `destructive` flag. Intake triage and changes to project states, labels and settings are refused until the owner opts in. [Safety model](docs/safety-model.md)
 
 ## Quickstart
 
@@ -49,7 +49,7 @@ Hosted  ████████████████████  100%
 Facade  ▊                       4%
 ```
 
-A 22-scenario benchmark used 95% to 97% fewer estimated request and response tokens. One Plane Cloud run on 12 December 2026 compared an earlier facade build with two direct-access profiles. The expert profile requested sparse fields and reused identifiers. The typical profile fetched full results and performed lookups and verification during each scenario.
+A 22-scenario benchmark used 95% to 97% fewer estimated request and response tokens. One Plane Cloud run on 12 December 2026 compared an earlier facade build with two direct-access profiles. The expert profile requested sparse fields and reused identifiers. The typical profile fetched full results and ran its own lookups and verification reads in each scenario.
 
 ```text
 Estimated request and response tokens (each block ≈ 4,000)

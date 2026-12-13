@@ -1,6 +1,6 @@
 # Contributing
 
-This guide is for anyone who changes this repository. It covers local setup, the checks you run before you commit, the commit message rules, how a branch lands, how releases are cut, what CI runs, the layout of the project installer and where each kind of documentation lives. By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Report a vulnerability as [SECURITY.md](SECURITY.md) describes, never in a public issue. For questions, see [SUPPORT.md](SUPPORT.md).
+Changes to this repository go through a branch, `mise run check` and a pull request. This guide covers local setup, the checks you run before you commit, the commit message rules, how a branch lands, how releases are cut, what CI runs, the layout of the project installer and where each kind of documentation lives. By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Report a vulnerability as [SECURITY.md](SECURITY.md) describes, never in a public issue. For questions, see [SUPPORT.md](SUPPORT.md).
 
 ## Local setup
 

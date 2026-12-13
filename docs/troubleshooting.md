@@ -1,6 +1,6 @@
 # Troubleshooting
 
-This guide is for anyone who runs the Plane CLI or the facade and meets an error. It is organised by the symptom you see: each entry quotes the message from the code, gives the cause and says what to do. For setup details, see [configuration](configuration.md) and [project install](project-install.md). In an installed project, `bash .plane/plane.sh doctor` finds most configuration problems on its own. It reads files only and makes no network call.
+Find the message you see below. Each entry quotes it from the code, gives the cause and says what to do. For setup details, see [configuration](configuration.md) and [project install](project-install.md). In an installed project, `bash .plane/plane.sh doctor` finds most configuration problems on its own. It reads files only and makes no network call.
 
 ## The integration is disabled
 

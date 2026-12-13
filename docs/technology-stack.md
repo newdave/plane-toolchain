@@ -1,6 +1,6 @@
 # Technology stack
 
-This page is a reference for contributors and for anyone who needs to know what the toolchain depends on. Every version below is the one the repository files pin: `pyproject.toml`, `mise.toml`, `uv.lock`, `examples/github/uv-requirements.txt` and `.github/workflows/`. For how the parts fit together, see [architecture.md](architecture.md).
+This page lists what the toolchain depends on, for contributors and anyone auditing it. Every version below is the one the repository files pin: `pyproject.toml`, `mise.toml`, `uv.lock`, `examples/github/uv-requirements.txt` and `.github/workflows/`. For how the parts fit together, see [architecture.md](architecture.md).
 
 ## Languages
 
@@ -41,7 +41,7 @@ These are in the `dev` group of `pyproject.toml`.
 
 ## Build and packaging
 
-The build backend is `hatchling` (`>=1.27,<2`). The package is `plane-toolchain`, licensed under MIT. uv installs it and its locked dependencies with `uv sync --locked`, and every mise task runs Python through `uv run --locked` with `VIRTUAL_ENV` cleared, so an unrelated active virtualenv does not interfere.
+The build backend is `hatchling` (`>=1.27,<2`). The package is `plane-toolchain`, licensed under MIT. uv installs it and its locked dependencies with `uv sync --locked`. Every mise task runs Python through `uv run --locked` with `VIRTUAL_ENV` cleared, so an unrelated active virtualenv cannot interfere.
 
 The example GitHub workflows bootstrap uv from `examples/github/uv-requirements.txt`, which pins `uv==0.13.4` with hashes and is installed with `pip install --require-hashes`. The pin in `mise.toml` is a different one, for development and CI of this repository.
 

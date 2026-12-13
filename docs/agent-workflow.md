@@ -1,6 +1,6 @@
 # Agent workflow guide
 
-This guide is for agents and for the people who set them up. It says how an agent works Plane tasks in a project that uses this toolchain, and it is the longer reference behind the `plane-tasks` skill that the project installer ships (see [project install](project-install.md)). For worked calls, see [usage walkthroughs](usage.md). A project's own `AGENTS.md` or contributing guide wins where it is stricter.
+An agent that works Plane tasks in a project using this toolchain follows the rules below. This guide is the longer reference behind the `plane-tasks` skill that the project installer ships (see [project install](project-install.md)). For worked calls, see [usage walkthroughs](usage.md). A project's own `AGENTS.md` or contributing guide wins where it is stricter.
 
 Plane owns approved scope, acceptance, dependencies, priority and status. Git owns code, technical contracts and delivery records. Git commits, PRs and merges never update Plane by themselves.
 
@@ -121,7 +121,7 @@ An agent skill or plugin that defaults to writing specs or plans into the reposi
 
 The official `page` tool supports list, retrieve, create, update, archive, delete, `attach_to_workitem` and `list_workitem_pages`. Its `update` replaces the whole body, so retrieve first and send the complete new body.
 
-In a project with the local facade or the CLI, change an existing Page section with `page patch` (`page patch PAGE_ID --section NAME --md-file FILE` in the CLI). It retrieves the current whole body, replaces only the named section or appends one, and reads the Page again just before the write. It refuses with a conflict when another client changed the Page, sends the full body through `update` and checks the stored result. It also refuses a locked Page (`Page is locked`) and an archived one (`Page is archived`). See [facade tools](facade.md) and [Plane CLI](cli.md).
+In a project with the local facade or the CLI, change an existing Page section with `page patch` (`page patch PAGE_ID --section NAME --md-file FILE` in the CLI). It retrieves the current whole body, replaces only the named section or appends one, and reads the Page again just before the write. If another client changed the Page, it refuses with a conflict. Otherwise it sends the full body through `update` and checks the stored result. It also refuses a locked Page (`Page is locked`) and an archived one (`Page is archived`). See [facade tools](facade.md) and [Plane CLI](cli.md).
 
 Do not delete or archive a Page unless the task explicitly asks, and never duplicate a Page to avoid an edit. If a Page action is unavailable, report it and keep the pending text. Do not claim the Page changed, and do not fall back to a repository file.
 

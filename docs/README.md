@@ -1,8 +1,8 @@
 # Plane Toolchain documentation
 
-This index lists every chapter and says who each part is for. The [front page](../README.md) has the quickstart and the headline benchmark figures.
+Every chapter is listed below, grouped by who needs it. The [front page](../README.md) has the quickstart and the headline benchmark figures.
 
-Each fact has one home. A chapter explains what it owns and links to the others for the rest, so follow the links when a chapter stops short.
+Each fact has one home. A chapter explains what it owns and links to the others for the rest.
 
 ## Part I: Introduction
 

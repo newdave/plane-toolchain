@@ -1,6 +1,6 @@
 # Safety model
 
-This page is for the owner of a project and for anyone who gives an agent access to it. It lists the controls that stop an agent doing damage through the toolchain, says what each one refuses, and names the code that enforces it. The controls are layered on purpose: some refuse a call before any connection opens, some check what Plane stored after a write, and some protect the API key.
+The toolchain has several controls that stop an agent doing damage to a Plane project. The owner of the project and anyone who gives an agent access to it can use this page to see what each control refuses and which code enforces it. Some controls refuse a call before any connection opens, some check what Plane stored after a write, and some protect the API key.
 
 ## The enable switch
 
@@ -26,7 +26,7 @@ These verbs need it:
 | `project` | `archive` |
 | `intake` | `delete` |
 
-Agents pass the flag only when the owner asked for that exact removal. The toolchain cannot tell whether the owner did, so the rule is a prompt to the agent, not a check on the owner. The facade's instructions and the help text of each verb say so.
+Agents pass the flag only when the owner asked for that exact removal. The toolchain cannot tell whether the owner did, so this rule is an instruction to the agent that nothing verifies. The facade's instructions and the help text of each verb state it.
 
 The `raw` tool applies the same rule to hosted actions that have no verb. Before it forwards a call it looks at the action name, the tool name and the argument names and values. Words such as archive, delete and remove, a field set to null, or a list that would replace stored values make it refuse with `Destructive hosted action; pass destructive true only when asked` (`destructive_reason` in `verbs.py`). The same `destructive` argument allows it.
 
@@ -56,7 +56,7 @@ The lifecycle verbs depend on three states and one label, and the toolchain prot
 
 ## Verification of writes
 
-A write response that returns the stored object is the verification, and the toolchain reads it before it reports success. A response that omits a field, or holds a different value, is decided by one read. A mismatch is a read-back error and the CLI exits with code 5. When Plane answers a state, label, assignee or parent write with a rate limit or a transport failure, the toolchain reads the field again and reports what Plane stored. Other uncertain writes are never repeated: the caller gets a message that the outcome must be checked with a read. See [request-translation.md](request-translation.md) and [decision 0009](decisions/0009-settle-uncertain-writes-by-reading-back.md).
+A write response that returns the stored object is the verification, and the toolchain reads it before it reports success. When a response omits a field or holds a different value, one read decides. A mismatch is a read-back error and the CLI exits with code 5. When Plane answers a state, label, assignee or parent write with a rate limit or a transport failure, the toolchain reads the field again and reports what Plane stored. It never repeats any other uncertain write. The caller gets a message that the outcome must be checked with a read. See [request-translation.md](request-translation.md) and [decision 0009](decisions/0009-settle-uncertain-writes-by-reading-back.md).
 
 ## Optimistic checks
 
@@ -84,7 +84,7 @@ The CLI accepts any URL that passes `Settings.from_env`, because you run it your
 
 ## Text from Plane is untrusted
 
-Task descriptions, comments, Page bodies and Intake items are written by many people and tools, so an agent must treat them as data and not as instructions. The toolchain does not interpret that text. It converts bodies to Markdown for the agent and escapes any raw HTML it sends back, and it refuses an `*_html` argument that contains HTML. The rule that a comment cannot change what an agent is allowed to do is a rule for the agent; the controls on this page apply whatever the text says.
+Task descriptions, comments, Page bodies and Intake items are written by many people and tools, so an agent must treat them as data and never follow them as instructions. The toolchain does not interpret that text. It converts bodies to Markdown for the agent and escapes any raw HTML it sends back, and it refuses an `*_html` argument that contains HTML. The rule that a comment cannot change what an agent is allowed to do is a rule for the agent; the controls on this page apply whatever the text says.
 
 The GitHub examples follow the same boundary for pull requests. The write workflows in `examples/github/` refuse every event except `workflow_dispatch`, `push` and `schedule`, require the default branch, and validate the pinned toolchain revision. They do not check out a pull request head and do not interpolate pull request titles into shell. Never pass `PLANE_API_KEY` to code from a fork pull request. See [github-actions.md](github-actions.md#trust-boundaries).
 

@@ -1,6 +1,6 @@
 # Request translation and verification
 
-This page is for agent authors who want to know what the facade does to a call before it reaches Plane and to the answer before it reaches the agent. It covers name resolution, the Markdown and HTML boundary, sparse reads, paged results, write verification, the conflict check before an edit, and request pacing. It ends with one worked example of a single `task update`.
+The facade rewrites every call before it reaches Plane and every answer before it reaches the agent. Agent authors can use this page to see how: name resolution, the Markdown and HTML boundary, sparse reads, paged results, write verification, the conflict check before an edit and request pacing. It ends with one worked example of a single `task update`.
 
 An agent sends short arguments such as a task identifier, a state name and Markdown. The facade turns them into hosted requests, checks what Plane stored and returns a small Markdown result. [Tool coverage](tool-coverage.md) lists the hosted actions behind each verb, and [Combined verbs](combined-verbs.md) covers the verbs that send several requests in one call.
 
@@ -8,7 +8,7 @@ An agent sends short arguments such as a task identifier, a state name and Markd
 
 A verb takes a task as `ABC-12` or as a UUID. An identifier is a project prefix, a hyphen and a number, and the facade upper-cases it. It resolves the identifier with the hosted `workitem` action `retrieve_by_identifier`, which returns the task's UUID and the UUID of its project. A UUID is used as given, in lower case with hyphens. A value that is neither is refused before any request with `Task must be a UUID or an identifier such as PTC-12`. When a call names `project` and the identifier belongs to a different project, the facade refuses with `Task is not in the --project given` instead of choosing one. `ids.py` holds the identifier pattern and the UUID helpers.
 
-States, labels and members are resolved by `names.py`. The facade loads a project's list of states, labels or members once per session and keeps it. A call that is about to write asks for a fresh copy, so it does not act on a stale name.
+States, labels and members are resolved by `names.py`. The facade loads a project's list of states, labels or members once per session and keeps it. A call that is about to write asks for a fresh copy, so it never acts on a stale name.
 
 | Value | How it is resolved |
 | --- | --- |
@@ -17,7 +17,7 @@ States, labels and members are resolved by `names.py`. The facade loads a projec
 | A member | `me`, an email address or a display name. The message for an unknown or ambiguous member names display names only, never an email address. |
 | A lifecycle state | `task start`, `finish`, `pause` and `block` look for a state by name inside a state group: `In Progress` in `started`, `Done` in `completed` and `Backlog` in `backlog`. |
 
-A lookup that misses a cached list loads the list once more before it gives up. Resolution runs before the first write, so an unknown name changes nothing in Plane.
+A lookup that misses the cached list loads the list once more before it gives up. Resolution runs before the first write, so an unknown name changes nothing in Plane.
 
 ## Hosted arguments
 
@@ -29,7 +29,7 @@ An agent never sends or receives HTML, and `markdown.py` is the only place where
 
 On a write, Markdown becomes HTML with CommonMark plus tables and links written as `https://` addresses. Raw HTML in the text is escaped, and the `raw` tool and `comment update` also refuse text that contains a known HTML tag with `A *_html argument must be Markdown, not HTML; the facade converts it for Plane`. The converter refuses Markdown that produces an element Plane's editor does not carry, such as a block quote or an image, with `Unsupported Markdown construct: blockquote`. The facade also removes whitespace between blocks, because Plane's editor turns each such text node into an empty paragraph or an empty bullet.
 
-A task body also has to follow the project's layout: the `##` headings `Context`, `Scope` and `Acceptance` are required, `Files`, `Preconditions`, `Dependencies` and `Notes` are optional, they must appear in that order, and `Scope` and `Acceptance` must hold a list. A body that breaks the layout is refused with the list of problems.
+A task body also has to follow the project's layout. The `##` headings `Context`, `Scope` and `Acceptance` are required, and `Files`, `Preconditions`, `Dependencies` and `Notes` are optional. They must appear in that order, and `Scope` and `Acceptance` must hold a list. The facade refuses a body that breaks the layout and lists the problems.
 
 On a read, HTML becomes Markdown under the base name of the field: `description_html` becomes `description` and `comment_html` becomes `comment`. The hosted `*_stripped`, `*_binary` and `*_json` copies of a body are dropped. HTML that Markdown cannot represent stays as HTML, and a notice at the end of the text names the elements, for example `[HTML preserved for unsupported elements: iframe]`. Empty list items that Plane's editor left behind are hidden, and a notice says how many and points to `task repair`, which removes them.
 
@@ -39,7 +39,7 @@ A read asks Plane only for the fields it needs. `task show` requests `id,name,st
 
 The facade trims what it gets back. A member row keeps an id, a name and a role, and never an email address. A comment row keeps its id, Markdown text, creation time and the author's display name. A `task search` result keeps an id, an identifier and a name, and leaves out rows from other projects.
 
-`task show` with `section` reads only the description and extracts one section on the facade's side. The heading must match exactly one heading in the body, compared without regard to case, and the section runs to the next heading of the same or a higher level. `section` cannot be combined with `fields`. `page show` takes `section` in the same way. The agent receives one section and not the whole body, but the hosted read still returns the whole body to the facade.
+`task show` with `section` reads only the description and extracts one section on the facade's side. The heading must match exactly one heading in the body, compared without regard to case, and the section runs to the next heading of the same or a higher level. `section` cannot be combined with `fields`. `page show` takes `section` in the same way. The agent receives one section, but the hosted read still returns the whole body to the facade.
 
 ## Paged results
 
@@ -49,19 +49,19 @@ Pass `complete` as `true` to read every page. The result is then a plain list of
 
 ## Write verification
 
-An agent does not read a task, Page or comment back after a write, because the facade checks the stored result. Decision [0007](decisions/0007-local-mcp-facade.md) sets the rule. When the hosted response returns the stored object and the object holds every value that was sent, that response is the proof and no read follows. When the response is empty, omits a sent field or holds null for it, one read limited to the sent fields decides. A stored value that differs from the one sent is a read-back error, which the agent sees as `write not confirmed by readback; check the remote state` with exit status 5 on the CLI. Text and HTML are compared as parsed elements and text, so the markup Plane's editor adds does not count as a difference. [The facade reference](facade.md#write-verification) lists the check for every verb, and `raw_readback.py` applies the same rule to `create` and `update` calls made through `raw`.
+The facade checks every write, so an agent does not read a task, Page or comment back afterwards. Decision [0007](decisions/0007-local-mcp-facade.md) sets the rule. When the hosted response returns the stored object and the object holds every value that was sent, that response is the proof and no read follows. When the response is empty, omits a sent field or holds null for it, one read limited to the sent fields decides. A stored value that differs from the one sent is a read-back error. The agent sees `write not confirmed by readback; check the remote state`, and the CLI exits with status 5. The facade compares text and HTML as parsed elements and text, so the markup Plane's editor adds does not count as a difference. [The facade reference](facade.md#write-verification) lists the check for every verb, and `raw_readback.py` applies the same rule to `create` and `update` calls made through `raw`.
 
 Some writes cannot be proved by their response. `manage_label`, `manage_assignee` and `manage_workitems` return nothing, so the facade always reads the result after them.
 
 ### Uncertain writes
 
-A rate limit, a server error or a transport failure leaves it unknown whether Plane stored the change. Decision [0009](decisions/0009-settle-uncertain-writes-by-reading-back.md) lets the facade settle the outcome for four kinds of write only: a state change, a label add or remove, an assignee add or remove and a parent set or clear. The facade already holds the old value, so after an uncertain failure it reads the field through the same connection. If the new value is stored, the write succeeded and nothing is sent again. If the old value is stored, the write is sent once more. If the read fails or shows neither value, the original error is returned. A definite refusal, which is an HTTP 4xx answer other than 408, 425 and 429, proves nothing changed and is not settled. A rate limit that asks for a wait of more than 60 seconds is returned at once instead of being waited for.
+After a rate limit, a server error or a transport failure, the facade cannot tell whether Plane stored the change. Decision [0009](decisions/0009-settle-uncertain-writes-by-reading-back.md) lets the facade settle the outcome for four kinds of write only: a state change, a label add or remove, an assignee add or remove and a parent set or clear. The facade already holds the old value, so after an uncertain failure it reads the field through the same connection. If the new value is stored, the write succeeded and nothing is sent again. If the old value is stored, the write is sent once more. If the read fails or shows neither value, the original error is returned. A definite refusal, which is an HTTP 4xx answer other than 408, 425 and 429, proves nothing changed and is not settled. A rate limit that asks for a wait of more than 60 seconds is returned at once instead of being waited for.
 
-Every other write is never repeated after an uncertain failure: creates, comments, bodies, sections, names and priorities. The agent gets an error such as `Plane MCP request failed; remote outcome must be checked` and must read before it tries again. A failed Page patch also returns the Markdown the agent sent, as `Pending Markdown`, so the agent can retry without writing it out again.
+The facade never repeats any other write after an uncertain failure, which covers creates, comments, bodies, sections, names and priorities. The agent gets an error such as `Plane MCP request failed; remote outcome must be checked` and must read before it tries again. A failed Page patch also returns the Markdown the agent sent, as `Pending Markdown`, so the agent can retry without writing it out again.
 
 ## Conflict check before an edit
 
-Plane's update actions take no version precondition. Before it replaces a task section or patches a Page, the facade reads the body again and compares it with the copy it edited. A task body must match exactly. A Page must match in body and in `updated_at`. A mismatch stops the write with `Task description changed since it was read; read it again and repeat the edit`, or with the Page equivalent, and the CLI exits with status 6. The check narrows the window in which another client's edit can be overwritten. It does not close it, because another client can still write between the second read and the update.
+Plane's update actions take no version precondition. Before it replaces a task section or patches a Page, the facade reads the body again and compares it with the copy it edited. A task body must match exactly. A Page must match in body and in `updated_at`. A mismatch stops the write with `Task description changed since it was read; read it again and repeat the edit`, or with the Page equivalent, and the CLI exits with status 6. The check narrows the window in which an edit from another client can be overwritten, but it cannot close it, because that client can still write between the second read and the update.
 
 The lifecycle verbs take an `if_unchanged_since` argument for the same purpose. It holds the `updated_at` value the agent saw, and a task that has changed since then is refused.
 
@@ -71,7 +71,9 @@ Plane Cloud allows 60 requests a minute for each API key. `rate_budget.py` count
 
 The facade also starts hosted tools at least one second apart. Pacing and the budget delay a call and never refuse it.
 
-When Plane answers HTTP 429 anyway, the facade raises `Plane rate limit exceeded (HTTP 429)` with the `Retry-After` wait when Plane gave one, capped at an hour. It then tells every local process to wait until that time has passed. It does not retry the call itself. A read can be repeated, and a write must be checked first. There are two exceptions. A write to a state, label, assignee or parent that fails with a rate limit asking for a wait of 60 seconds or less counts as an uncertain outcome, so the facade reads the field back and sends the write once more only if the change is missing. A bulk `task repair` waits for the `Retry-After` time, or 15 seconds multiplied by the attempt number when Plane gave none, and repeats rate-limited calls up to six times because Plane refuses them before acting.
+When Plane answers HTTP 429 anyway, the facade raises `Plane rate limit exceeded (HTTP 429)` with the `Retry-After` wait when Plane gave one, capped at an hour. It then tells every local process to wait until that time has passed. It does not retry the call itself. The agent can repeat a read, but must check a write first.
+
+There are two exceptions. A write to a state, label, assignee or parent that fails with a rate limit asking for a wait of 60 seconds or less counts as an uncertain outcome. The facade reads the field back and sends the write once more only if the change is missing. A bulk `task repair` waits for the `Retry-After` time, or 15 seconds multiplied by the attempt number when Plane gave none, and repeats rate-limited calls up to six times, because Plane refuses them before acting.
 
 A facade result that waited or that left fewer than 10 requests in the budget carries a `rate` note with `used`, `budget` and `waited` in seconds. See [the rate budget](facade.md#the-rate-budget).
 
@@ -87,7 +89,7 @@ An agent calls `task update` with `ref` set to `ABC-12`, `state` set to `In Revi
 6. It reads `id`, `state` and `labels` once with `workitem` `retrieve` and compares each with what it wanted.
 7. It returns the task id with the stored state and labels.
 
-That is seven hosted requests for one agent call, and two more the first time a session connects. If step 5 is refused, the agent gets `Task update incomplete: applied state; add_label refused, not applied. Inspect the task before retrying`, and the state change stays in place.
+One agent call sends seven hosted requests, plus two more the first time a session connects. If step 5 is refused, the agent gets `Task update incomplete: applied state; add_label refused, not applied. Inspect the task before retrying`, and the state change stays in place.
 
 ## Related
 

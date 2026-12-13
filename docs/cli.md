@@ -1,8 +1,8 @@
 # Plane CLI
 
-`plane` is the command-line interface to Plane Cloud. This page is for people and scripts that run it, and it documents every command group, option, output shape and exit code. For the lookup tables see the [reference](reference.md). For the facade that agents use, see [facade tools](facade.md).
+`plane` is the command-line interface to Plane Cloud. This page documents every command group, option, output shape and exit code for the people and scripts that run it. For the lookup tables see the [reference](reference.md). For the facade that agents use, see [facade tools](facade.md).
 
-The CLI is a thin layer over the hosted Plane MCP server. Each command maps to existing MCP tools, and the CLI has no REST client of its own, so the server's permissions apply. It lists, counts, creates and updates tasks, moves them through their lifecycle and changes their labels, assignees and parents. It reads and writes comments, Pages, task relations, modules and Intake items, changes the project's states, labels and settings while the owner allows it, searches tasks, lists the workspace's projects and the project's states, labels and members, and measures payload sizes. Reads return Markdown and only the fields you ask for. Task bodies, task sections, comments and Pages can be written as Markdown.
+The CLI is a thin layer over the hosted Plane MCP server. Each command maps to existing MCP tools, and the CLI has no REST client of its own, so the server's permissions apply. You can list, count, create and update tasks, move them through their lifecycle and change their labels, assignees and parents. You can read and write comments, Pages, task relations, modules and Intake items, search tasks, and list the workspace's projects and the project's states, labels and members. While the owner allows it, you can change the project's states, labels and settings. The CLI also measures payload sizes. Reads return Markdown and only the fields you ask for, and you can write task bodies, task sections, comments and Pages as Markdown.
 
 ## Install and run
 
@@ -60,9 +60,9 @@ mise run plane:cli -- task me
 
 `task list` takes `--per-page` and `--cursor`, plus `--pql` and `--fields`. `--pql` is a server-side PQL filter such as `--pql 'priority = "high"'`, and UUID-backed fields need UUIDs. `--fields` is a comma-separated list such as `--fields id,sequence_id,name,state`. Reads default to `name,state,priority` and request expanded names for the selected state, labels and assignees. `task show` defaults to `id,name,state,priority`, accepts `--fields` too and resolves an identifier in one hosted call.
 
-`--fields description` returns the task body as Markdown in a `description` field. `--section acceptance` returns only that heading and its contents. The command refuses `--section` together with `--fields` instead of ignoring `--fields`.
+`--fields description` returns the task body as Markdown in a `description` field. `--section acceptance` returns only that heading and its contents. The command refuses `--section` together with `--fields`, so it never ignores `--fields` silently.
 
-Lists request at most 100 rows and return pagination metadata. Pass `--all` to follow every page. `--all` and `--cursor` cannot be combined. `task count` accepts `--pql` and `--group-by` without retrieving task bodies. When the count is zero, `task count` makes one minimal project-scoped list read, because the hosted count returns zero for a project the API key cannot see. An inaccessible project then fails with the access error below instead of a false zero.
+Lists request at most 100 rows and return pagination metadata. Pass `--all` to follow every page. `--all` and `--cursor` cannot be combined. `task count` accepts `--pql` and `--group-by` without retrieving task bodies. When the count is zero, `task count` makes one minimal project-scoped list read, because the hosted count returns zero for a project the API key cannot see. An inaccessible project then fails with the access error below, so you never see a false zero.
 
 When the hosted service rejects a PQL query, `task list` and `task count` print the error, the failed query and a short hint that names the hosted `get_pql_reference` tool. The hosted error carries the whole PQL reference, about 9,000 characters, and the CLI leaves it out.
 
@@ -84,7 +84,7 @@ mise run plane:cli -- task update PTC-12 --state "In Progress" --add-label backe
 ```
 `task update` needs at least one change. It takes `--name`, `--state` (a state name or a state UUID), `--priority` (`urgent`, `high`, `medium`, `low` or `none`) and a body from `--html` or `--file`. `--md` and `--md-file` work only together with `--section`, as described under [Markdown writes](#markdown-writes).
 
-When the call changes only fields (name, state, priority or a body), it prints the task's `id` and the fields it changed, with a body as Markdown, instead of the whole stored task. A state name is matched without regard to case against the states of the task's own project, which the command reads fresh before it writes. A UUID must belong to that project. An unknown name, an ambiguous name or a UUID from another project exits 2 before any write, and the message lists the project's states or the candidates. The lifecycle commands choose their state inside the matching state group first, so a state with the same name in another group is never used.
+When the call changes only fields (name, state, priority or a body), it prints the task's `id` and the fields it changed, with a body as Markdown. It does not print the whole stored task. A state name is matched without regard to case against the states of the task's own project, which the command reads fresh before it writes. A UUID must belong to that project. An unknown name, an ambiguous name or a UUID from another project exits 2 before any write, and the message lists the project's states or the candidates. The lifecycle commands choose their state inside the matching state group first, so a state with the same name in another group is never used.
 
 `--priority none` only clears a priority that is already set. Agents never use it to give a new task a priority, because every task needs one of `urgent`, `high`, `medium` or `low`.
 
@@ -112,7 +112,7 @@ The parent must be in the same project as the task. Before any write the command
 
 #### Combined changes
 
-One `task update` call can combine `--name`, `--state`, `--priority`, `--add-label`, `--remove-label`, `--assign`, `--unassign` and `--parent` or `--clear-parent`. An agent that moves a task, labels it and assigns it then needs one call instead of three.
+One `task update` call can combine `--name`, `--state`, `--priority`, `--add-label`, `--remove-label`, `--assign`, `--unassign` and `--parent` or `--clear-parent`. An agent that moves a task, labels it and assigns it needs one call, not three.
 
 The command resolves every name first: the state, each label, each member and the parent, including the parent's project and cycle checks. An unknown or ambiguous name exits 2 before anything is written. It then reads the task once and applies the changes in a fixed order. The first write is one hosted `update` that carries the name, state, priority and parent together. The second is one `manage_label` call that adds and removes the labels. The last are `manage_assignee` calls, first to assign and then to unassign. A change that is already in place is not written. Finally the command reads the task back once and compares every requested change with the stored value. It prints the task `id` and each changed field as stored, with assignees shown by id and display name only. A call that makes only one kind of change, such as a single label or a single assignee, prints the same result as it did before changes could be combined.
 
@@ -120,7 +120,7 @@ When a write fails part of the way through, the command exits 5 with a message t
 
 ### Uncertain outcomes of state, label, assignee and parent changes
 
-When a state, label, assignee or parent write ends with an uncertain outcome, such as a rate limit (HTTP 429), a server error or a transport failure, the command settles the outcome itself. It reads the changed field again through the same connection, so the read waits for the shared rate budget and for any rate limit Plane reported. The result depends on what the read shows.
+When a state, label, assignee or parent write ends with an uncertain outcome, such as a rate limit (HTTP 429), a server error or a transport failure, the command settles the outcome itself. It reads the changed field again through the same connection, so the read waits for the shared rate budget and for any rate limit Plane reported.
 
 - If the new value is stored, the command reports success and sends nothing again.
 - If the old value is still stored, the read proves the change was not applied, and the command sends the write once more. When that second write fails too, its error is returned.
@@ -151,7 +151,7 @@ The toolchain waits before Plane refuses a request, using a local budget of 45 r
 
 The toolchain never shows HTML. Every verb returns Markdown, and a body written through a verb is given as Markdown. `page show` returns `name` and the Page's Markdown `body`, the same name that `page create` takes, and accepts `--section`. `comment list` returns each comment as a row of `id`, Markdown `comment` (converted from `comment_html`), `created_at` and `author` (the commenter's display name), with `--all` available for a complete list.
 
-Task descriptions, Page bodies and comments share one converter. It preserves unknown HTML elements and adds an explicit notice. One exception: a body whose whole content is a single outer `<div>` without attributes is treated as having no wrapper, and the converter converts its children normally, so no HTML and no notice appear. A `<div>` with attributes, a `<div>` beside other top-level content, two or more top-level `<div>` elements, and a `<div>` nested inside the converted content are still preserved as HTML with the notice.
+Task descriptions, Page bodies and comments share one converter. It preserves unknown HTML elements and adds an explicit notice, with one exception. A body whose whole content is a single outer `<div>` without attributes is treated as having no wrapper, and the converter converts its children normally, so no HTML and no notice appear. A `<div>` with attributes, a `<div>` beside other top-level content, two or more top-level `<div>` elements, and a `<div>` nested inside the converted content are still preserved as HTML with the notice.
 
 Empty list items are left out of the Markdown. A notice gives their number and says that `task repair` removes them. The supported conversion subset is headings, nested and ordered lists, code spans and blocks, bold and italic text, links and tables. A shared `ReadSession(call)` keeps project state, label and member names cached for later verbs in the same hosted session.
 
@@ -228,7 +228,7 @@ States resolve by case-insensitive name first, then by the sole state in the mat
 
 Every lifecycle command accepts `--if-unchanged-since TIMESTAMP`. Read a snapshot with `task show REF --fields updated_at` and pass that exact timestamp to refuse a changed task before any write, with exit code 6. The check is best effort, because Plane has no conditional write and its editor may update the timestamp while it normalises HTML. Without the option the command reads the current item and applies the transition.
 
-Lifecycle create and update responses verify every field written, whether state, start date or target date. A hosted response can omit a written field or hold null for it, so a returned object is not proof by itself. When the response lacks any written field or holds null for it, the toolchain makes exactly one readback limited to the written fields and compares each value. It accepts a state as an id or a nested object and dates as date strings. A value that differs from what was written is refused as a failed readback. A response without an object also receives one readback. Label management receives a readback because it returns no object.
+The toolchain verifies every field a lifecycle create or update writes, whether state, start date or target date. A hosted response can omit a written field or hold null for it, so a returned object is not proof by itself. When the response lacks any written field or holds null for it, the toolchain makes exactly one readback limited to the written fields and compares each value. It accepts a state as an id or a nested object and dates as date strings. A value that differs from what was written is refused as a failed readback. A response without an object also receives one readback. Label management receives a readback because it returns no object.
 
 ### Paged lists
 
@@ -462,7 +462,7 @@ The [benchmark method](benchmark-method.md) describes both benchmarks for indepe
 ```sh
 mise run plane:measure -- --project 00000000-0000-0000-0000-000000000001 --task PTC-12
 ```
-`measure` reports how many result bytes typical reads return, wide (whole list filtered locally, whole work item) versus lean (`pql`, `fields`, `count`, `retrieve_by_identifier`). Each scenario row gives `wide_bytes`, `lean_bytes` and `saved_percent` (`null` when the wide read returned nothing). Bytes are each decoded result as compact UTF-8 JSON, summed over every page, and not wire bytes. The command needs an explicit `--project` (`PLANE_PROJECT` alone is refused) and a `--task` identifier in that project. It refuses any write action and prints no identifiers or names.
+`measure` reports how many result bytes typical reads return, wide (whole list filtered locally, whole work item) versus lean (`pql`, `fields`, `count`, `retrieve_by_identifier`). Each scenario row gives `wide_bytes`, `lean_bytes` and `saved_percent` (`null` when the wide read returned nothing). Bytes are each decoded result as compact UTF-8 JSON, summed over every page. They are not wire bytes. The command needs an explicit `--project` (`PLANE_PROJECT` alone is refused) and a `--task` identifier in that project. It refuses any write action and prints no identifiers or names.
 
 - `--page` adds Page read and hypothetical section-update request measurements.
 - `--child-page`, with `--page`, also adds a whole-Page versus child-Page comparison.
@@ -490,7 +490,7 @@ The skill baseline reads `templates/project/skills/plane-tasks/SKILL.md` from th
 
 The [benchmark method](benchmark-method.md) lists every request a run makes, the dataset and project it needs, how each reported figure is computed and how to rebuild a published report from its `.runs.json` file. This section is the option reference.
 
-`measure --write` compares what writes cost through the local facade with what the same writes cost when an agent sends them directly to the hosted Plane MCP server. Unlike the read-only measurement, it really writes: it creates tasks, Pages and modules in the project you name. It needs an explicit `--project` and refuses to run with `--task`, `--page`, `--child-page` or `--baseline-only`.
+`measure --write` compares what writes cost through the local facade with what the same writes cost when an agent sends them directly to the hosted Plane MCP server. Unlike the read-only measurement, it really writes. It creates tasks, Pages and modules in the project you name. It needs an explicit `--project` and refuses to run with `--task`, `--page`, `--child-page` or `--baseline-only`.
 
 ```sh
 mise run plane:measure -- --project 00000000-0000-0000-0000-000000000001 --write --repetitions 3
@@ -533,7 +533,7 @@ A scenario that depends on an object that failed to be created is skipped and co
 
 #### Workflow scenarios
 
-Three scenarios measure whole jobs rather than single verbs, so that combined calls show their savings. Every path runs them.
+Three scenarios measure whole jobs, so that combined calls show their savings. Every path runs them.
 
 - `workflow_task_setup` creates a task and sets it up with a label, the authenticated member as assignee and a start.
 - `workflow_task_finish` finishes a task with an evidence comment and checks that it finished. The harness creates a task of its own for it as unmeasured setup.
@@ -565,7 +565,7 @@ The report is Markdown. The scenario table and its neighbours use these columns 
 - `tokens` are the request plus the response of every call in the scenario, taken as the median over the repetitions, with the minimum and maximum beside it.
 - `calls` and `turns` are medians. A turn is one round in which the agent sends a call, and independent lookups issued together share a turn.
 - `extra-turn cost` is the number of turns after the first multiplied by `--context-tokens`, an estimate of the cost of re-sending the conversation with no prompt caching at all.
-- `extra-turn cost cached` prices the same turns with prompt caching. `--cache-share` of the re-sent conversation is billed as a cache read at `--cache-price` times the normal input price, and the rest at the full price. One extra turn therefore costs `--context-tokens` times (1 minus the share, plus the share times the price). With the defaults that is 20000 times (0.1 plus 0.9 times 0.1), or 3800 full-price tokens, instead of 20000. Both settings are assumptions and not measurements, and the report states them above the scenario table.
+- `extra-turn cost cached` prices the same turns with prompt caching. `--cache-share` of the re-sent conversation is billed as a cache read at `--cache-price` times the normal input price, and the rest at the full price. One extra turn therefore costs `--context-tokens` times (1 minus the share, plus the share times the price). With the defaults that is 20000 times (0.1 plus 0.9 times 0.1), or 3800 full-price tokens, instead of 20000. Both settings are assumptions, not measurements, and the report states them above the scenario table.
 - The totals table shows `total with turns` and `total with cached turns` side by side, and sums the scenario medians per path.
 - `latency p50 s` is the median time of one call. For the facade it includes the facade's own spacing between hosted requests.
 - `folding hid values` counts the identifiers or body text that a later step needed but that tokenade removed from the output. Each such value is charged as one more turn and call, plus the original response, because the agent would have to recover it with `tokenade expand-ref`.
@@ -585,7 +585,7 @@ Every object is named `[PTC-264 test] <run token> ...`. The ids and names are wr
 
 Beside the ledger, every run writes a private `.runs.json` file (the same name with the suffix `.runs.json`) holding every recorded call, before the report is built. The file also holds the run facts: the toolchain version and Git commit, the run date, the tokenade version, the counter, every option that changes a figure and the command line with the placeholder `PROJECT_UUID`. The report prints all of these at its top. If the report step fails, `measure --write --from-runs <file>` rebuilds the report from that file without sending any tool call to Plane, so a long run is never lost. The command still opens its normal hosted session, so the environment must be configured. The rebuild uses the options stored in the file and needs no other option. An option given on the command line overrides the stored value, and the report names both values. `--from-runs` and `--cleanup-ledger` each replace a normal run, and `--from-runs` still needs `--project` and `--write` on the command line.
 
-The report itself prints only fixed scenario names and numbers, never identifiers or names read from Plane. The facade and direct paths run one after another, never at the same time. Both paths are paced the same way. The harness waits `--pause` seconds before every call, and every hosted request, whether it comes from the facade or from a direct call, also passes through the shared local rate budget described in [the rate budget](facade.md#the-rate-budget). The facade makes several hosted requests for one verb, so its latency includes any wait for the budget, and a direct call's latency includes such a wait too.
+The report itself prints only fixed scenario names and numbers, never identifiers or names read from Plane. The facade and direct paths run one after another. Both paths are paced the same way. The harness waits `--pause` seconds before every call, and every hosted request, whether it comes from the facade or from a direct call, also passes through the shared local rate budget described in [the rate budget](facade.md#the-rate-budget). The facade makes several hosted requests for one verb, so its latency includes any wait for the budget, and a direct call's latency includes such a wait too.
 
 ## Output
 
@@ -614,7 +614,7 @@ Every write is confirmed before the command reports success. Decision [0007](dec
 Commands that check the write response:
 
 - `task create`, `task update --section`, `task repair`, `comment add`, `comment update`, `page create`, `page patch`, `module create` and the lifecycle verbs check what they sent in the object the server returns.
-- A `task update` that changes only fields, or fields and the parent, does the same, and prints the task's `id` and the fields it changed instead of the whole task.
+- A `task update` that changes only fields, or fields and the parent, does the same, and prints the task's `id` and the fields it changed, not the whole task.
 - `task state_create`, `task state_update`, `task label_create`, `task label_update`, `intake accept`, `intake decline`, `intake snooze` and `intake duplicate` accept a response that names every sent field, and read once, limited to those fields, only when it does not.
 - A lifecycle update whose response has no object gets one read.
 - `module update` accepts a response that carries the module id and every sent value. When the hosted server returns a module with a null id or missing values, it reads the module once with `retrieve` and compares the sent values with that.

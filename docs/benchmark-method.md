@@ -1,6 +1,6 @@
 # Benchmark method
 
-This page describes how the `measure` and `measure --write` benchmarks work, in enough detail that a third party can repeat a run, rebuild a published report from its recorded calls and check every figure in it. It describes the code as it is in the revision you check out, so when this page and a published result disagree, read the revision named with the result. The command options are listed in the [CLI guide](cli.md#measurement); this page explains what those options do to the numbers. The published figures are collected in [Benchmarks](benchmarks.md), which also gives the commands to reproduce a run.
+The `measure` and `measure --write` benchmarks are documented here in enough detail that a third party can repeat a run, rebuild a published report from its recorded calls and check every figure in it. The page describes the code as it is in the revision you check out. When it disagrees with a published result, read the revision named with the result. The [CLI guide](cli.md#measurement) lists the command options, and this page explains what those options do to the numbers. [Benchmarks](benchmarks.md) collects the published figures and gives the commands to reproduce a run.
 
 Nothing here needs a private project identifier, endpoint or key. Where a step needs one, this page names its role, such as "the benchmark project" or "the Plane API key", and never a value.
 
@@ -37,14 +37,14 @@ The read benchmark requests nothing from an LLM provider.
 
 ## The write benchmark in outline
 
-A run creates its own test objects, measures, deletes what it can and prints a Markdown report. Its parts are:
+A run creates its own test objects, measures, deletes what it can and prints a Markdown report. It goes through four steps.
 
 1. A preflight reads the project's states and labels and refuses to start unless the project has states in the groups `backlog`, `started` and `completed` and a label named `awaiting-decision`. The preflight is retried twice, after 20 seconds each, and its calls are not recorded.
 2. The harness estimates the number of calls by running every script against a dry in-memory backend, and prints `Estimated N hosted-bound calls, about M minutes.` to standard error, where M is `N * (pause + 1) / 60` rounded down.
 3. It opens one hosted MCP session (used by both direct profiles and by the cleanup) and starts the facade over stdio. For each repetition and in the order `facade`, `expert`, `typical`, it runs a fresh setup and every scenario, then deletes what that path created.
 4. It writes the private ledger and the `.runs.json` file, then builds the report. Building the report replays the direct responses through tokenade, counts tokens and renders the tables.
 
-The paths run one after another, never at the same time. The facade and the direct paths share one local rate budget, described under [Pacing and rate limits](#pacing-and-rate-limits).
+The paths run one after another. The facade and the direct paths share one local rate budget, described under [Pacing and rate limits](#pacing-and-rate-limits).
 
 ### Requirements for repeating a run
 
@@ -57,13 +57,13 @@ The paths run one after another, never at the same time. The facade and the dire
 - `tokenade` on the path for the `mcp-wrap` and `shell-wrap` variants. Without it the report lists them as unavailable.
 - `ANTHROPIC_API_KEY` in the environment for exact token counts. Without it the report uses an estimate and says so.
 
-The key, the workspace, the project and the endpoint stay in the environment. None of them is written to the report. The `.runs.json` file contains the recorded requests and responses, which include the project identifier and the object names, so treat it as private.
+The key, the workspace, the project and the endpoint stay in the environment, and the report never contains them. The `.runs.json` file contains the recorded requests and responses, which include the project identifier and the object names, so treat it as private.
 
 ## Every request a run makes
 
 ### Request envelope
 
-A recorded request is the JSON text `{"name": TOOL, "arguments": ARGUMENTS}` in compact form, with no spaces after separators and with non-ASCII characters escaped as `\uXXXX`, which is the default of `json.dumps`. This is the text that is counted as the request. It is not the full JSON-RPC message.
+A recorded request is the JSON text `{"name": TOOL, "arguments": ARGUMENTS}` in compact form, with no spaces after separators and with non-ASCII characters escaped as `\uXXXX`, which is the default of `json.dumps`. The counter counts this text as the request, not the full JSON-RPC message.
 
 The direct paths build hosted arguments as `{"action": ACTION, "project_id": PROJECT, ...}`. The `typical` profile removes any `fields` argument from every call it sends. A few calls have no `project_id` because the hosted action takes none: `member` with the action `me`, `project` with the action `list`, and `workitem` with the action `search`.
 
@@ -196,7 +196,7 @@ The dataset is what the scenarios create and read. Every object the harness crea
 2. Add a label named `awaiting-decision` and at least one other label, for example `benchmark`. The name of the other label becomes part of recorded requests, so use a short one when you compare token counts with a published result.
 3. Make the member that owns the API key a member of the project.
 4. Leave the project empty of other tasks if you want the `task_list_pql`, `task_count` and `search` figures to be comparable, because the responses of those scenarios depend on what the project contains. Before each repetition the benchmark's own objects are the only ones carrying the `[PTC-264 test]` prefix, and it deletes tasks and modules after each path, so the project returns to its earlier content apart from the Pages.
-5. Give the key access to the workspace and project, and set the connection settings in the environment as described in [configuration](configuration.md). The workspace slug and the key name the project's role only. Do not write them into the report.
+5. Give the key access to the workspace and project, and set the connection settings in the environment as described in [configuration](configuration.md). Keep the workspace slug and the API key out of the report.
 
 ## How each figure is computed
 
@@ -323,4 +323,4 @@ A published result should state what a reader needs to repeat it:
 5. The date of the run and the kind of Plane (Plane Cloud, or a self-hosted version).
 6. How the benchmark project was set up, if it differs from [the project described above](#building-an-equivalent-project).
 
-The report's opening lines give the first four of these and the date of the run: the toolchain version and Git commit, the command line with `PROJECT_UUID`, the counter, the tokenade version and the run date. A person publishing a result adds only the kind of Plane and any difference in how the benchmark project was set up. A run from a release archive records no Git commit, so give the release tag `vX.Y.Z` that matches the recorded version.
+The report's opening lines give the first four of these and the date of the run: the toolchain version and Git commit, the command line with `PROJECT_UUID`, the counter, the tokenade version and the run date. If you publish a result, add only the kind of Plane and any difference in how the benchmark project was set up. A run from a release archive records no Git commit, so give the release tag `vX.Y.Z` that matches the recorded version.

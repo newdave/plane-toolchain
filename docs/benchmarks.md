@@ -1,10 +1,10 @@
 # Benchmarks
 
-This chapter is for readers who want the published benchmark figures in one place, with the date, revision and build each one came from, and for anyone who wants to repeat a run. It lists numbers that other documents publish. It does not recompute them, and it does not reconcile two figures for the same thing when they were measured at different times. [Benchmark method](benchmark-method.md) explains how the harness produces the numbers.
+The published benchmark figures are collected here, each with the date, revision and build it came from, and the commands to repeat a run follow at the end. The numbers are the ones other documents publish. This chapter does not recompute them, and it does not reconcile two figures for the same thing when they were measured at different times. [Benchmark method](benchmark-method.md) explains how the harness produces the numbers.
 
 ## Per-call sizes
 
-The read-only measurement sizes a payload as compact JSON encoded as UTF-8. That is a byte count of the decoded result, not the size on the wire and not a token count.
+The read-only measurement sizes a payload as compact JSON encoded as UTF-8. It counts the bytes of the decoded result. It is neither the size on the wire nor a token count.
 
 ### Tool listing
 
@@ -22,7 +22,7 @@ The hosted figure in the `help` row is still the one measured at `fbe74d1`. The 
 
 Decision [0011](decisions/0011-progressive-disclosure-of-facade-arguments.md) records an earlier size of the facade listing, 5,889 bytes at revision `713f219`, which grew to 7,048 bytes at `fbe74d1`.
 
-The smaller listing has a cost. An agent that does not yet know an action's arguments makes one `help` call first, which is one more turn. The help for one action is between 118 and 564 bytes. The `help` result for every action of the `task` tool is 4,707 bytes.
+The smaller listing costs a turn. An agent that does not yet know an action's arguments makes one `help` call first. The help for one action is between 118 and 564 bytes. The `help` result for every action of the `task` tool is 4,707 bytes.
 
 ### Listing size while verbs were added
 
@@ -59,7 +59,7 @@ The expert profile is a direct agent that talks to the hosted Plane MCP server a
 
 The typical profile is a direct agent that behaves in an ordinary way. It asks for full results, looks up states or labels before every change that needs one, reads a task before changing it and reads the object again after every write.
 
-Both profiles are fixed scripts, not live agents. They show what two plausible call patterns cost.
+Both profiles are fixed scripts, so they show what two plausible call patterns cost.
 
 ### Individual scenarios
 
@@ -69,7 +69,7 @@ Editing a section of a roughly 6 KB Page used 81 estimated tokens through the fa
 
 Adding a task to a module is the case where the direct path was smaller. It cost the direct expert profile 53 estimated tokens and the facade 69.
 
-The harness today creates a large Page of 3,647 bytes of Markdown, which is smaller than the roughly 6 KB Page the published run edited. See [Dataset](benchmark-method.md#dataset). The harness has also grown since the published run: it now defines 49 scenarios, where the published run covered 22. A new run therefore gives different figures from the table above, and it is not a repeat of that table.
+The harness today creates a large Page of 3,647 bytes of Markdown, which is smaller than the roughly 6 KB Page the published run edited. See [Dataset](benchmark-method.md#dataset). The harness now defines 49 scenarios, where the published run covered 22. A new run therefore gives different figures from the table above and does not repeat it.
 
 ### Latency
 
@@ -79,7 +79,7 @@ Individual facade calls in the published run took roughly 2 to 12 seconds. Direc
 
 Every turn after the first sends the whole conversation to the model again. The harness models this as `max(turns - 1, 0) * --context-tokens`, with a default of 20,000 context tokens. A second figure prices the same turns with prompt caching, using a cache share of 0.9 and a cache price of 0.1. With those defaults one extra turn costs 3,800 full-price tokens. The method chapter derives both in [Extra-turn cost](benchmark-method.md#extra-turn-cost).
 
-These figures are assumptions about an agent's conversation. The harness never counts a real conversation. The published table above leaves them out and shows only request and response tokens, so apply the model to its turn counts yourself if you want the figure.
+These figures are assumptions about an agent's conversation, because the harness never counts a real one. The published table above leaves them out and shows only request and response tokens. Apply the model to its turn counts yourself if you want the figure.
 
 ## What the figures do not show
 
@@ -94,7 +94,7 @@ The full list of assumptions is in [Assumptions and limits](benchmark-method.md#
 
 ## Reproduce a run
 
-Run these commands from a checkout of this repository, with the Plane connection settings in the environment as described in [Configuration](configuration.md). The `plane:measure` task exists in `mise.toml` and runs `uv run --locked python -m plane_toolchain.cli measure`, so everything after `--` goes to `measure`.
+Run these commands from a checkout of this repository, with the Plane connection settings in the environment as described in [Configuration](configuration.md). The `plane:measure` task in `mise.toml` runs `uv run --locked python -m plane_toolchain.cli measure`, so everything after `--` goes to `measure`.
 
 The read-only measurement sends no write. It needs an explicit `--project`, because `PLANE_PROJECT` alone is refused, and a `--task` identifier in that project.
 
@@ -122,7 +122,7 @@ What it creates, names and removes:
 - It writes a private ledger file, `plane-measure-RUN.json` in the system temporary directory unless `--ledger` names another file, and a `.runs.json` file beside it. Both are mode 0600, and both hold identifiers and content from the project.
 - If a run stops part way, `--cleanup-ledger LEDGER_FILE` deletes what the ledger still lists as pending.
 
-The harness prints an estimate of its running time to standard error before it creates anything. Three repetitions take well over an hour, because every call is paced. To rebuild a report from a saved `.runs.json` file without sending any tool call to Plane, use `--from-runs`. [Rebuilding a report](benchmark-method.md#rebuilding-a-report) gives the command and its limits.
+Before it creates anything, the harness prints an estimate of its running time to standard error. Three repetitions take well over an hour, because every call is paced. To rebuild a report from a saved `.runs.json` file without sending any tool call to Plane, use `--from-runs`. [Rebuilding a report](benchmark-method.md#rebuilding-a-report) gives the command and its limits.
 
 Set `ANTHROPIC_API_KEY` for exact token counts. Without it the report uses bytes divided by four and says so.
 

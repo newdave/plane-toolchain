@@ -1,6 +1,6 @@
 # Plane data model
 
-This page is for people who read or write Plane through the toolchain and want to know which Plane objects exist, which fields the verbs return or accept, and how the toolchain converts and stores them. It covers tasks, states, labels, Pages, comments, relations, modules, Intake items, projects and members, then the description layout, the Markdown conversion, references and the files the toolchain keeps on disk. For the verbs themselves see [facade.md](facade.md) and [cli.md](cli.md).
+The toolchain reads and writes a fixed set of Plane objects, and each verb returns or accepts particular fields of them. This page describes tasks, states, labels, Pages, comments, relations, modules, Intake items, projects and members, then the description layout, the Markdown conversion, references and the files the toolchain keeps on disk. For the verbs themselves see [facade.md](facade.md) and [cli.md](cli.md).
 
 The toolchain works in one configured project. A verb resolves names, such as a state or a label, inside that project.
 
@@ -41,7 +41,7 @@ A state belongs to a group. The groups are `backlog`, `unstarted`, `started`, `c
 
 ## Pages
 
-A Page is a project document. Planning narratives live in Pages and not in task descriptions.
+A Page is a project document. Planning narratives belong in Pages, never in task descriptions.
 
 | Field | Meaning |
 | --- | --- |
@@ -68,7 +68,7 @@ A relation links two tasks. `relation list` groups related tasks by relation typ
 | `start_before`, `start_after` | Ordering of start dates. |
 | `finish_before`, `finish_after` | Ordering of finish dates. |
 
-A task cannot be related to itself. `relation plan` takes `pairs` of a blocked task and its blocker and shows the plan. It writes only with `apply true`, only adds `blocked_by` relations and refuses a cycle.
+A task cannot be related to itself. `relation plan` takes `pairs` of a blocked task and its blocker and shows the plan. It writes only with `apply true`, adds only `blocked_by` relations and refuses a cycle.
 
 ## Modules
 
@@ -108,7 +108,7 @@ Every task description uses these `##` headings in this order. Context, Scope an
 | `Dependencies` | No |
 | `Notes` | No |
 
-Scope and Acceptance must hold a list. The validator is `check_layout` in `markdown.py` with `task_body` in `write_commands.py`. It reports `Missing heading`, `Unknown heading`, `Duplicate heading`, `Headings are out of layout order` and `Scope requires a list` or `Acceptance requires a list` as a usage error before anything is sent. A section edit checks the headings that already exist but does not require the missing ones, and the new content may not hold a level-1 or level-2 heading. The toolchain prints a warning when a description is over 1,500 bytes, because longer text belongs in a Page.
+Scope and Acceptance must hold a list. The validator is `check_layout` in `markdown.py` with `task_body` in `write_commands.py`. It reports `Missing heading`, `Unknown heading`, `Duplicate heading`, `Headings are out of layout order` and `Scope requires a list` or `Acceptance requires a list` as a usage error before anything is sent. A section edit checks the headings that already exist but does not require the missing ones, and the new content may not hold a level-1 or level-2 heading. The toolchain warns when a description is over 1,500 bytes, because longer text belongs in a Page.
 
 ## Markdown conversion
 

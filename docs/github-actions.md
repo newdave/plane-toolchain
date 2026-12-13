@@ -1,6 +1,6 @@
 # GitHub Actions integration
 
-This chapter is for owners who want GitHub Actions to read from or write to Plane. It covers the example workflows in `examples/github/`, the two composite actions that gate pull requests and record CI evidence, and the variables and secret they need. The examples call the hosted Plane MCP server with the same authentication and permission checks as interactive clients. They are stored outside `.github/workflows/`, so nothing runs until you install them.
+The example workflows in `examples/github/` let GitHub Actions read from and write to Plane. This chapter covers them, the two composite actions that gate pull requests and record CI evidence, and the variables and secret they need. The examples call the hosted Plane MCP server with the same authentication and permission checks as interactive clients. They are stored outside `.github/workflows/`, so nothing runs until you install them.
 
 | Example | Trigger | Plane effect |
 | --- | --- | --- |
@@ -74,7 +74,7 @@ Always pass `REPO` explicitly. The tasks never use `gh repo set-default`, so a f
 
 Apply never overwrites your configuration. It refuses a name that already exists and was not set by an earlier apply, and it refuses an owned variable whose value you have edited since. It records the names it sets, with a hash of each variable value, in `.agent-state/plane-toolchain/github-config.json` in the checkout. That directory holds its own `.gitignore` (`*`) because the receipt names the repository. The same `.gitignore` covers the github-examples receipt, and revert leaves it in place. A symlinked `.gitignore` is refused.
 
-The receipt is written before anything is set, including the secret. That order is safe because apply refuses a secret it did not set, and it means you can finish an interrupted apply by running apply again or undo it with revert. Revert removes only what the receipt lists and refuses a variable whose value changed since apply. `check` prints which variables exist and whether the secret is `secret: set` or `secret: missing`. It never prints a value.
+The receipt is written before anything is set, including the secret. That order is safe because apply refuses a secret it did not set. It also lets you finish an interrupted apply by running apply again, or undo it with revert. Revert removes only what the receipt lists and refuses a variable whose value changed since apply. `check` prints which variables exist and whether the secret is `secret: set` or `secret: missing`. It never prints a value.
 
 The receipt also records the update time that GitHub reports for the secret (`gh secret list` shows it as `updatedAt`), never the value. If the owner rotates `PLANE_API_KEY` in GitHub after apply, a later apply and revert both see a different update time. They refuse and leave the secret alone, because they cannot tell your new key from the one apply set. A receipt with no recorded update time is refused in the same way, whether it comes from an apply interrupted after the secret was set or from an older version of the script. Pass `--force-secret` to apply or revert to overwrite or delete the secret anyway:
 

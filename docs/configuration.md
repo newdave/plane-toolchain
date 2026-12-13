@@ -1,6 +1,6 @@
 # Configuration and client integration
 
-This guide is for the person who configures Plane Toolchain for a checkout or an installed project. It covers where configuration files live, every environment variable the toolchain reads, how the API key is supplied, the enable switch, the owner's switch for agent writes, the hosted rate budget and the client registration files. For installing into a project, see [project install](project-install.md). For symptoms and fixes, see [troubleshooting](troubleshooting.md).
+Plane Toolchain reads its configuration from a few git-ignored files and from the environment. This guide covers where those files live, every environment variable the toolchain reads, how the API key is supplied, the enable switch, the owner's switch for agent writes, the hosted rate budget and the client registration files. For installing into a project, see [project install](project-install.md). For symptoms and fixes, see [troubleshooting](troubleshooting.md).
 
 All configuration applies to the checkout or project it sits in. The toolchain changes no global Codex, Claude or shell files.
 
@@ -44,9 +44,9 @@ The GitHub Actions evidence scripts read further `PLANE_` variables, such as `PL
 
 ### The endpoint
 
-The client needs the hosted MCP endpoint, not the Plane web address. HTTP is allowed only for loopback development. The URL may not carry credentials, a query or a fragment. The client never follows a redirect, because every request carries the API key. A 3xx answer fails the call with `Plane MCP endpoint answered with a redirect; check PLANE_MCP_URL` instead of sending the key to another address.
+Point `PLANE_MCP_URL` at the hosted MCP endpoint. The Plane web address is the wrong URL. HTTP is allowed only for loopback development. The URL may not carry credentials, a query or a fragment. The client never follows a redirect, because every request carries the API key. A 3xx answer fails the call with `Plane MCP endpoint answered with a redirect; check PLANE_MCP_URL`, so the key never goes to another address.
 
-The CLI and the facade apply different endpoint policies, on purpose. The CLI accepts any HTTPS `PLANE_MCP_URL` that comes from the environment or from the untracked `config/local.env`, because you run it yourself and chose that value, for example to reach a proxied endpoint. The facade accepts only the Plane Cloud endpoint, where an unset value means the same, or a loopback address such as `http://127.0.0.1:PORT/mcp` for development and tests. It refuses every other URL with `Facade requires the hosted Plane API-key endpoint`. An agent client starts the facade and controls part of its environment, so the facade does not let that environment direct the API key to an arbitrary host. Both entry points share the same URL validation in `Settings`, which requires HTTPS outside loopback and refuses credentials, queries and fragments.
+The CLI and the facade apply different endpoint policies on purpose. The CLI accepts any HTTPS `PLANE_MCP_URL` that comes from the environment or from the untracked `config/local.env`, because you run it yourself and chose that value, for example to reach a proxied endpoint. The facade accepts only the Plane Cloud endpoint, where an unset value means the same, or a loopback address such as `http://127.0.0.1:PORT/mcp` for development and tests. It refuses every other URL with `Facade requires the hosted Plane API-key endpoint`. An agent client starts the facade and controls part of its environment, so the facade refuses to let that environment send the API key to an arbitrary host. Both entry points share the same URL validation in `Settings`, which requires HTTPS outside loopback and refuses credentials, queries and fragments.
 
 ### PLANE_PROJECT and the facade
 

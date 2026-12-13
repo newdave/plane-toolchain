@@ -1,6 +1,6 @@
 # Combined verbs: fewer calls and turns
 
-This page is for agent authors who want to know which facade verbs do several hosted steps in one call, what each one replaces, in what order the steps run, and what the result says when a step fails. The verbs are `task show` with several refs, `task create` with its setup options, `task update` with several changes, `page create` with `task`, the lifecycle verbs `task start`, `unblock` and `finish` with `comment` and `release`, and `relation plan`.
+Some facade verbs do several hosted steps in one call. Agent authors can use this page to see what each one replaces, in what order its steps run and what the result says when a step fails. The verbs are `task show` with several refs, `task create` with its setup options, `task update` with several changes, `page create` with `task`, the lifecycle verbs `task start`, `unblock` and `finish` with `comment` and `release`, and `relation plan`.
 
 ## Why turns cost more than calls
 
@@ -16,11 +16,11 @@ The result is `{"tasks": [...]}`, with one entry per ref in the order given. Eac
 
 ## task create with setup options
 
-A plain create sends one request. With the setup options the same call also does the work an agent would otherwise do in later turns. These are the options: `state` or `start`, `labels`, `assignees`, `parent`, `module` and `dependencies`. `state` and `start` cannot be combined, because `start` sets In Progress. The label `awaiting-decision` is refused here, because it belongs to `task block` and `task unblock`.
+A plain create sends one request. The setup options are `state` or `start`, `labels`, `assignees`, `parent`, `module` and `dependencies`, and with them the same call also does the work an agent would otherwise do in later turns. You cannot combine `state` and `start`, because `start` sets In Progress. The label `awaiting-decision` is refused here, because it belongs to `task block` and `task unblock`.
 
-Everything that can be checked is checked before the create. The facade validates the body and its layout, resolves the parent chain, resolves each dependency identifier, retrieves the module, and resolves the state, labels and assignees to UUIDs. A bad name stops the call with nothing created.
+Before the create, the facade checks everything it can. It validates the body and its layout, resolves the parent chain and each dependency identifier, retrieves the module, and resolves the state, labels and assignees to UUIDs. A bad name stops the call with nothing created.
 
-Then it creates the task, and the create is verified from its response. The follow-up steps run once each, in this order: the parent check, adding the task to the module, the dependencies, the state, the labels, the assignees and the start. A step runs only if you asked for it. When the call set a state, labels, assignees or `start`, one read of the new task at the end checks the stored state, labels, assignees and start date.
+The facade then creates the task and verifies the create from its response. The follow-up steps run once each, in this order: the parent check, adding the task to the module, the dependencies, the state, the labels, the assignees and the start. A step runs only if you asked for it. When the call set a state, labels, assignees or `start`, one read of the new task at the end checks the stored state, labels, assignees and start date.
 
 If any step fails, the task already exists. The call fails with an error that names the task and the step:
 
@@ -56,7 +56,7 @@ If the attachment fails, the Page stays and the call still returns it, with `att
 
 The order is the same for each. The facade converts the comment to HTML first, so a bad comment fails before anything is written. It reads the task and, where needed, the state or label lists, writes the state, date or label change and verifies it, and posts the comment last.
 
-The comment is the one step whose failure does not fail the call, because the change is already stored. The result then carries `comment_posted` false and `comment_error`, and the agent must not repeat the change. A comment carries an `external_id` made from the task, the verb, the text and the task's `updated_at`, and the facade looks for it first, so a retry does not post the same comment twice. When the task already matched, the outcome is `unchanged` and no state is written.
+A failed comment is the one failure that does not fail the call, because the change is already stored. The result then carries `comment_posted` false and `comment_error`, and the agent must not repeat the change. A comment carries an `external_id` made from the task, the verb, the text and the task's `updated_at`, and the facade looks for it first, so a retry does not post the same comment twice. When the task already matched, the outcome is `unchanged` and no state is written.
 
 `task finish` also takes `release`, the identifier of the task for the next release, and `release` needs `done` set to true. The order is:
 
@@ -65,7 +65,7 @@ The comment is the one step whose failure does not fail the call, because the ch
 3. Write `target_date` and, with `done`, the Done state.
 4. Post the comment.
 
-The link goes first, so a task never reaches Done without its release link, and a rerun after a failed state write finds the link in place. If the link fails, nothing about the task has changed. If the state write fails after the link, the link stays and the error is the state write's. The result of a finish reports `target_date`, the `previous_target_date` when there was one, and `release` with the two identifiers.
+The link goes first. A task therefore never reaches Done without its release link, and a rerun after a failed state write finds the link in place. If the link fails, nothing about the task has changed. If the state write fails after the link, the link stays and the error is the state write's. The result of a finish reports `target_date`, the `previous_target_date` when there was one, and `release` with the two identifiers.
 
 ## relation plan
 
@@ -75,7 +75,7 @@ Without `apply` the call changes nothing. The facade validates the pairs offline
 
 With `apply` set to true it then adds the missing links, one `create` per blocked task followed by a read of that task's relations, with a pause of half a second between tasks. It never deletes a relation. The result adds `added`, the number of links written.
 
-If a write or its read-back fails, the call fails with that error. Links already written stay. The names of the links written and of the task that failed go to the facade's standard error, not to the agent. A rerun is the safe way to continue, because it plans only the links still missing. A plan of many pairs spends a request for each task it reads, so run it as a dry run first and check the `missing` count against the rate budget.
+If a write or its read-back fails, the call fails with that error. Links already written stay. The names of the links written and of the task that failed go to the facade's standard error, not to the agent. A rerun is the safe way to continue, because it plans only the links still missing. A plan of many pairs spends a request for each task it reads, so run it without `apply` first and check the `missing` count against the rate budget.
 
 ## Related
 
