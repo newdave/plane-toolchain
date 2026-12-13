@@ -33,7 +33,7 @@ You’ll need Python 3.12 or later, [uv](https://docs.astral.sh/uv/), a Plane Cl
 
 4. Ask the client to use the project’s `plane` MCP server to show the name and priority of an existing task. In an empty project, ask it to list the first page of tasks. A successful response confirms that the client can reach Plane. [Example MCP call](docs/facade.md)
 
-The installer puts the launcher `.plane/plane.sh` and its four helper files in `.plane/lib/` into your project. Commit them together, because the launcher stops with a clear message if a helper is missing, and run `update` to restore one.
+The installer puts the launcher `.plane/plane.sh` and its four helper files in `.plane/lib/` into your project. Commit them together, because the launcher stops with a clear message if a helper is missing, and run `update` to restore one. It also copies the toolchain into your user data directory and, when [mise](https://mise.jdx.dev/) is installed, runs `mise trust` there so that mise accepts the copy's `mise.toml`. [Toolchain location](docs/project-install.md#toolchain-location) explains both steps.
 
 Already connected? See how to [upgrade an existing install](docs/project-install.md#updating-an-existing-installation) or [migrate from hosted OAuth](docs/project-install.md#migrating-from-the-hosted-oauth-install). For [self-hosted Plane](docs/project-install.md#selecting-self-hosted-plane) or standalone stdio, use the corresponding release archive and its `INSTALL.md`.
 

@@ -260,3 +260,61 @@ def test_doctor_reports_which_toolchain_the_shim_resolves(tmp_path, capsys):
     capsys.readouterr()
     assert installer["doctor"](target, env=env, home=home) == 1
     assert "no toolchain is deployed" in capsys.readouterr().out
+
+
+def fake_mise(tmp_path, monkeypatch, status=0):
+    """Put a mise on PATH that records its arguments and directory, and return the record."""
+    record = tmp_path / "mise-calls"
+    directory = tmp_path / "fake-bin"
+    directory.mkdir()
+    script = directory / "mise"
+    script.write_text(
+        f"#!/bin/sh\nprintf '%s|%s\\n' \"$PWD\" \"$*\" >> '{record}'\n"
+        f"echo 'refused by policy' >&2\nexit {status}\n"
+    )
+    script.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{directory}{os.pathsep}{os.environ['PATH']}")
+    return record
+
+
+def test_apply_trusts_the_mise_configuration_of_a_new_copy(tmp_path, monkeypatch, capsys):
+    record = fake_mise(tmp_path, monkeypatch)
+    apply(project(tmp_path))
+    copy = (data_directory() / NAME).resolve()
+    assert record.read_text().splitlines() == [f"{copy}|trust --quiet {copy / 'mise.toml'}"]
+    assert "mise" not in capsys.readouterr().out
+
+
+def test_apply_and_update_trust_a_reused_copy(tmp_path, monkeypatch):
+    target = project(tmp_path, "one")
+    apply(target)
+    record = fake_mise(tmp_path, monkeypatch)
+    apply(project(tmp_path, "two"))
+    update(target)
+    copy = (data_directory() / NAME).resolve()
+    assert record.read_text().splitlines() == [f"{copy}|trust --quiet {copy / 'mise.toml'}"] * 2
+
+
+def test_a_toolchain_that_runs_from_its_deployed_directory_is_trusted(tmp_path, monkeypatch):
+    record = fake_mise(tmp_path, monkeypatch)
+    monkeypatch.setitem(installer["deploy"].__globals__, "place", lambda *a, **k: ROOT)
+    assert installer["deploy"]("cloud", project(tmp_path)) == ROOT
+    assert record.read_text().splitlines() == [f"{ROOT}|trust --quiet {ROOT / 'mise.toml'}"]
+
+
+def test_apply_succeeds_without_mise(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(installer["trust"].__globals__["shutil"], "which", lambda name: None)
+    target = project(tmp_path)
+    apply(target)
+    assert (data_directory() / NAME).is_dir()
+    assert (target / ".plane/plane.sh").is_file()
+    assert "mise" not in capsys.readouterr().out
+
+
+def test_a_failed_mise_trust_is_reported_and_does_not_stop_apply(tmp_path, monkeypatch, capsys):
+    fake_mise(tmp_path, monkeypatch, status=1)
+    target = project(tmp_path)
+    apply(target)
+    copy = data_directory() / NAME
+    assert (target / ".plane/plane.sh").is_file()
+    assert f"mise trust failed in {copy}: refused by policy" in capsys.readouterr().out

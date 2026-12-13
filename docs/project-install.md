@@ -28,7 +28,7 @@ The installed `plane` MCP entry runs `bash .plane/plane.sh mcp`. That launcher i
 
 The shim, `doctor`, `skills`, `apply.sh`, `update.sh` and the release build script also run the system `python3`, and they need Python 3.11 or newer for it (the toolchain itself runs under uv). With an older or missing `python3`, each of them prints one line saying that Python 3.11 or newer is needed and stops, instead of a traceback. The session hook reports it as `Plane: invalid (...)` and still exits cleanly.
 
-mise is not required. The skill's shell form is `bash .plane/plane.sh cli <group> <action>`.
+mise is not required. The skill's shell form is `bash .plane/plane.sh cli <group> <action>`. When mise is installed, apply and update trust the deployed toolchain's `mise.toml` for you, as [Toolchain location](#toolchain-location) describes.
 
 When `apply` runs with a terminal and no key resolves yet, it asks once for the key (hidden input, Enter to skip). With `sops` installed and an age key (it can create one with `age-keygen` after a y/N question, at `${XDG_CONFIG_HOME:-$HOME/.config}/sops/age/keys.txt`), it encrypts `PLANE_API_KEY` into `config/plane.enc.env` with mode 0600, verifies it decrypts, and prints only `Saved encrypted key to config/plane.enc.env`. The key never appears in a plaintext file, an argument or output. Without sops it says so and skips; it never falls back to plaintext. Without a terminal, or with `--no-key-prompt`, it never asks. Revert removes the file only if apply created it.
 
@@ -220,6 +220,7 @@ Apply and update copy the toolchain they run from into the user data directory, 
 - A copy with different content, for example a development clone with the same version number, is left unchanged and the installer stops with a message before it changes the project. Pass `--replace-toolchain` to apply or update to replace it.
 - The installer refuses a data directory that lies inside the target project. Set `XDG_DATA_HOME` to a directory outside it.
 - Revert never deletes the deployed copy, because other projects may use it. Remove old `plane-mcp-*` directories by hand when no project needs them.
+- When `mise` is on the path, apply and update finish the deployment by running `mise trust --quiet <copy>/mise.toml` inside the deployed copy. The copy ships a `mise.toml` that sets an environment and shell hooks, and mise refuses such a file until it is trusted, which otherwise shows as an untrusted-configuration error when the shim runs `uv` from that directory. The step runs for a new copy, for a copy that is reused, and when the running toolchain already is that directory, so a copy deployed by an earlier version is trusted on the next apply or update. Without mise the step is skipped silently. If `mise trust` fails, the installer prints one line with the reason and carries on, because the installation itself does not depend on mise. Trust applies to that one directory, so each new version's copy is trusted when it is deployed. Review `mise.toml` in the release first if you do not want its hooks to run; `mise trust --untrust` in the copy removes the trust again.
 
 A new install writes no `PLANE_TOOLCHAIN` line, so the shim searches for the deployed copy at run time, in the order below. `doctor` prints which toolchain the shim resolves and why.
 

@@ -8,6 +8,7 @@ alike (an extracted release has no .git)."""
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 import tomllib
 from pathlib import Path
@@ -68,7 +69,46 @@ def same_content(directory, files, root=SOURCE):
     return True
 
 
+def trust(directory):
+    """Mark the toolchain's mise.toml as trusted, by running `mise trust` inside directory.
+
+    The shim runs uv from the toolchain directory, and mise refuses a configuration with
+    templates, an environment and hooks until it is trusted. mise is optional, so nothing
+    happens without it, and a failure is reported without stopping the installer."""
+    mise = shutil.which("mise")
+    config = directory / "mise.toml"
+    if not mise or not config.is_file():
+        return
+    try:
+        done = subprocess.run(  # noqa: S603 - fixed argv
+            [mise, "trust", "--quiet", str(config)],
+            cwd=directory,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as error:
+        print(f"Could not run mise trust in {directory}: {error}")
+        return
+    if done.returncode != 0:
+        lines = (done.stderr or done.stdout).strip().splitlines()
+        reason = lines[-1] if lines else f"exit status {done.returncode}"
+        print(f"mise trust failed in {directory}: {reason}")
+
+
 def deploy(platform, target, replace=False, env=None, home=None):
+    """Deploy this toolchain into the data directory and trust its mise configuration.
+
+    Return the path of the copy. The trust step runs for a new copy, a reused copy and a
+    toolchain that already runs from that directory, so an earlier deployment gains it on the
+    next apply or update."""
+    destination = place(platform, target, replace, env, home)
+    trust(destination)
+    return destination
+
+
+def place(platform, target, replace=False, env=None, home=None):
     """Make sure the data directory holds this toolchain as plane-mcp-<platform>-v<version>.
 
     Return its path. It does nothing when the running toolchain already is that directory, and
