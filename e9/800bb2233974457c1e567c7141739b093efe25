@@ -1,0 +1,42 @@
+README.md
+  s_772edc9544730d::t_a7b0b74a043e7c 15
+docs/reference.md
+  s_772edc9544730d::t_de9588c118b421 208-211
+  s_772edc9544730d::t_a727f18a762d53 200-207,212
+  s_772edc9544730d::t_ba4d70d4d62d0e 168
+docs/agent-workflow.md
+  s_772edc9544730d::t_0dafb6f4016bca 68,124
+  s_772edc9544730d::t_e44f0f7ba9523a 69-70
+docs/project-install.md
+  s_772edc9544730d::t_cb629597b1b1ca 180
+docs/safety-model.md
+  s_772edc9544730d::t_a7b0b74a043e7c 43,55,97
+  s_772edc9544730d::t_35c9f2dddee3f4 7
+  s_772edc9544730d::t_499fb0ecde2125 31
+docs/technology-stack.md
+  s_772edc9544730d::t_cb629597b1b1ca 65
+docs/request-translation.md
+  s_772edc9544730d::t_35c9f2dddee3f4 74
+docs/usage.md
+  s_772edc9544730d::t_0dafb6f4016bca 171
+docs/data-model.md
+  s_772edc9544730d::t_35c9f2dddee3f4 93,111,136
+docs/troubleshooting.md
+  s_772edc9544730d::t_b6817b62fdc190 73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e9800bb2233974457c1e567c7141739b093efe25",
+  "prompts": {},
+  "sessions": {
+    "s_772edc9544730d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4bb9ac62-eac5-418f-a7d9-3512e7bd89c3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
