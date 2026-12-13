@@ -12,7 +12,33 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  # Push to main: skip the test jobs when this tree already passed ci.yml
+  # on its merged PR (scripts/ci-tree-tested.sh); release still runs.
+  tested:
+    name: tested
+    if: github.event_name == 'push'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    outputs:
+      tested: ${{ steps.tested.outputs.tested }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          WORKFLOW: .github/workflows/ci.yml
+        run: scripts/ci-tree-tested.sh
+
   check:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.tested != 'true' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -99,7 +125,10 @@ jobs:
           mise run test:partial -- "${files[@]}"
   release:
     needs: check
-    if: github.event_name == 'push'
+    # check is skipped (not failed) for a tree that already passed on its PR.
+    if: >-
+      !cancelled() && github.event_name == 'push' &&
+      (needs.check.result == 'success' || needs.check.result == 'skipped')
     permissions:
       contents: write
       pull-requests: write
