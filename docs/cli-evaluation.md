@@ -1,8 +1,8 @@
-# Live CLI evaluation and recommendation
+# CLI evaluation
 
-Historical record: this evaluation ran against the retired self-hosted CE instance. The toolchain now targets Plane Cloud only (decisions [0005](decisions/0005-plane-cloud-cutover.md) and [0006](decisions/0006-hard-cutover-to-plane-cloud-pro.md)), and the CLI described in [CLI](cli.md) is its own implementation, not one of the two tools compared here.
+The toolchain ships its own CLI because two existing Plane command-line tools did not fit. This page is the historical record of the live test of both tools and the decision that followed. The evaluation ran against the retired self-hosted Plane CE instance. The toolchain now targets Plane Cloud only (decisions [0005](decisions/0005-plane-cloud-cutover.md) and [0006](decisions/0006-hard-cutover-to-plane-cloud-pro.md)), and the CLI described in [CLI reference](cli.md) is the toolchain's own implementation. It is neither of the two tools compared here.
 
-Both CLIs were tested on 12 November 2026 against an authenticated Plane CE v1.4.3 deployment. Compatibility with custom endpoint names was not required: the comparison asked whether the CLIs could provide equivalent capabilities and let us remove the extensions.
+Both tools were tested on 12 November 2026 against an authenticated Plane CE v1.4.3 deployment. The test did not require compatibility with the custom endpoint names of the time. It asked whether either tool could provide equivalent capabilities, so that the custom CE extensions could be removed.
 
 | Capability | cpatrickalves/plane-cli 0.6.0 | plane-cli-requiem 0.3.3 |
 | --- | --- | --- |
@@ -16,19 +16,19 @@ Both CLIs were tested on 12 November 2026 against an authenticated Plane CE v1.4
 
 ## What was tested
 
-The Python release was `planecli` 0.6.0, release commit `ba300d49413176df0e9abcf507cdfcfe58adf3a2`, with `plane-sdk` 0.3.2 and Python 3.11 or newer. The harness relocated config/cache storage and paced requests; it did not change authentication or API routes.
+The Python tool was `planecli` 0.6.0, release commit `ba300d49413176df0e9abcf507cdfcfe58adf3a2`, with `plane-sdk` 0.3.2 and Python 3.11 or newer. The harness relocated the config and cache storage and paced the requests. It did not change authentication or API routes.
 
-Requiem 0.3.3 was installed from its published crate with a locked build. Stock operation stopped at the required global registry: global user configuration was outside the authorised scope. A diagnostic rebuild changed only configuration-directory selection to an isolated directory. Functional results above belong to that rebuild, not an unmodified installation. A dummy registry key and a real environment-only key demonstrated that tested requests used the environment credential. API and authentication code remained unchanged.
+The Rust tool, Requiem 0.3.3, was installed from its published crate with a locked build. Stock operation stopped at the required global registry, because global user configuration was outside the authorised scope. A diagnostic rebuild changed only the selection of the configuration directory, so that it used an isolated directory. The Requiem results in the table come from that rebuild. A dummy registry key and a real environment-only key showed that the tested requests used the environment credential. The API and authentication code stayed unchanged.
 
-The configured MCP server could read Pages and relations where the CLI requests failed with the same credentials. Persisted test comments were reread through that server. Write evidence remains in the original private Plane evaluation task; deployment identities and task contents are excluded from this public report.
+The configured MCP server could read Pages and relations where the CLI requests failed with the same credentials. The test reread the persisted test comments through that server. The write evidence stays in the original private Plane evaluation task. This public record leaves out the deployment identities and the task contents.
 
 ## Decision
 
-Neither CLI replaces the CE extensions. Python's CLI is the stronger optional standalone fallback for supported public API operations. Requiem's required global registry and unavailable CE relations make it a poorer fit for project-scoped operation.
+Neither CLI replaces the CE extensions. The Python CLI is the better optional standalone fallback for supported public API operations. Requiem requires a global registry and cannot reach CE relations, so it fits project-scoped operation poorly.
 
-For this toolchain, build a thin MCP client: translate command arguments into existing tools, preserve their permissions and reuse the bounded transport. Start with task list/show/update, comments, Pages list/read/create and relations list/add, with JSON output and predictable exit codes. Keep business logic in the MCP server and keep the CE extensions beneath it. Existing Page editing remains unsupported.
+For this toolchain the decision was to build a thin MCP client. It translates command arguments into the existing tools, keeps their permissions and reuses the bounded transport. The first commands were task list, show and update, comments, Pages list, read and create, and relations list and add, with JSON output and predictable exit codes. The business logic stays in the MCP server, and the CE extensions stayed beneath it. At the time of the evaluation, editing an existing Page remained unsupported.
 
-The general-purpose CLI is described in [CLI](cli.md). The GitHub automation driver demonstrates MCP calls but is separate from that CLI.
+The CLI that resulted is described in [CLI reference](cli.md). The GitHub automation driver calls MCP tools too, but it is separate from that CLI.
 
 ## Upstream sources
 
