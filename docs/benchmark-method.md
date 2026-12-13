@@ -1,6 +1,6 @@
 # Benchmark method
 
-This page describes how the `measure` and `measure --write` benchmarks work, in enough detail that a third party can repeat a run, rebuild a published report from its recorded calls and check every figure in it. It describes the code as it is in the revision you check out, so when this page and a published result disagree, read the revision named with the result. The command options are listed in the [CLI guide](cli.md#measurement); this page explains what those options do to the numbers.
+This page describes how the `measure` and `measure --write` benchmarks work, in enough detail that a third party can repeat a run, rebuild a published report from its recorded calls and check every figure in it. It describes the code as it is in the revision you check out, so when this page and a published result disagree, read the revision named with the result. The command options are listed in the [CLI guide](cli.md#measurement); this page explains what those options do to the numbers. The published figures are collected in [Benchmarks](benchmarks.md), which also gives the commands to reproduce a run.
 
 Nothing here needs a private project identifier, endpoint or key. Where a step needs one, this page names its role, such as "the benchmark project" or "the Plane API key", and never a value.
 
@@ -92,7 +92,7 @@ The scenarios are executed in this order. Each is described by the call or calls
 
 A scenario is skipped, and counted, when a key it needs is missing from the setup, for example when `task_create` failed and a scenario needs the task. A scenario whose script fails is counted as failed, and none of its figures enter the report.
 
-**Single verbs on a task**
+#### Single verbs on a task
 
 - `task_create`. Facade: `task create` with a name, the priority `low` and the Markdown task body. Direct: `workitem create` with the same name and priority and the body converted to HTML in the `description_html` argument. Typical only: a retrieve of the new task.
 - `task_edit`. Facade: `task update` with the `ref`, `section` set to `Scope` and the Markdown for that section. Direct: a retrieve of the task with `fields` set to `description_html` (the typical profile sends no `fields`), then a `workitem update` that sends the whole body as HTML with the Scope section replaced. Typical only: a retrieve after the update.
@@ -109,28 +109,28 @@ A scenario is skipped, and counted, when a key it needs is missing from the setu
 - `task_finish`. Facade: `task finish` with `done` set to true. Direct: a retrieve and a state list issued together (typical only), then a `workitem update` that sets `state` to the `completed` state and `target_date` to today, then a retrieve (typical only).
 - `relation_add`. Facade: `relation add` with the task, the related task and the type `blocked_by`. Direct: a retrieve of the related task (typical only), `workitem_relation create` with `workitem_ids` set to the related task and `relation_type` set to `blocked_by`, and `workitem_relation list` (typical only).
 
-**Pages**
+#### Pages
 
 - `page_create`. Facade: `page create` with a name and a Markdown body. Direct: `page create` with `access` set to 1 and the body as HTML. Typical only: a retrieve of the Page.
 - `page_edit` and `page_edit_large`. Facade: `page patch` with `section` set to `Findings` and a replacement list. Direct: a `page retrieve`, then a `page update` that sends the whole body as HTML with the Findings text replaced, then a retrieve (typical only). The first works on the small Page and the second on the large Page.
 
-**Modules**
+#### Modules
 
 - `module_create`. Facade and direct: `module create` with a name, a description and the status `planned`. Typical only: a retrieve.
 - `module_edit` and `module_status`. Facade: `module update` with a new description, or with the status `in-progress`. Direct: a module retrieve (typical only), `module update` and a retrieve afterwards (typical only).
 - `module_add_task`. Facade: `module add` with the module and a list holding the task. Direct: `module manage_workitems` with `add_ids` set to the task, then `module list_workitems` (typical only).
 
-**An expected error**
+#### An expected error
 
 - `invalid_pql`. The same list call as `task_list_pql`, but with the deliberately invalid query `this is ((not valid`. The call is expected to fail. Its error text is the thing measured, and it is never counted as a failure. The report counts it under `expected errors`.
 
-**Workflow scenarios**
+#### Workflow scenarios
 
 - `workflow_task_setup`. Facade: first `task create` with the labels, the assignee `me` and `start` set to true, in one call. If the running facade refuses those arguments before acting, the refused call is dropped from the figures and the same work is done with `task create`, a `task update` that adds the label and assigns, and `task start`. Direct: `workitem create`, then `workitem manage_label` to add the label, `workitem manage_assignee` with `add_user_id` set to the member, and a `workitem update` that sets the `started` state and today's `start_date`. The typical profile also retrieves the task before each change, looks up the label and the member, and retrieves again after each write.
 - `workflow_task_finish`. The harness first creates a task of its own, as unmeasured preparation. Facade: `task finish` with `done` and an evidence `comment` in one call, falling back to `comment add` followed by `task finish`, and followed by `task show` when the finish does not return the stored fields. Direct: a state list and retrieve (typical only), a `workitem_comment create` with the evidence as HTML, a `workitem update` with the `completed` state and `target_date`, and a final check, which is a retrieve with `fields` set to `id,state,target_date` for the expert, or a retrieve and a comment list for the typical profile.
 - `workflow_page_for_task`. Facade: `page create` with the Markdown body and a `task`, in one call, falling back to `page create` and `page link`. Direct: `page create`, a retrieve (typical only), `page attach_to_workitem` and `page list_workitem_pages` (typical only).
 
-**The newer verbs, each cold and then warm**
+#### The newer verbs, each cold and then warm
 
 Each of the following twelve is run as two scenarios named `<verb>_cold` and `<verb>_warm`. The warm scenario repeats the same work straight afterwards. Before the cold one, the harness stops the facade and starts it again, so that the facade's name cache of states, labels and members is empty. Direct paths have no cache and are not restarted.
 
@@ -149,12 +149,12 @@ Each of the following twelve is run as two scenarios named `<verb>_cold` and `<v
 
 Running the scenarios makes no request to an LLM provider. The only requests to one are the token-counting requests made when the report is built, and they are made only when `ANTHROPIC_API_KEY` is present in the environment.
 
-- **Endpoint.** `POST https://api.anthropic.com/v1/messages/count_tokens`.
-- **Headers.** `x-api-key` set to the key, `anthropic-version` set to `2023-06-01`, and a JSON body. The timeout is 60 seconds. A failed request is not retried and fails the report step, so the run can be repeated with `--from-runs`.
-- **Model.** The model named by `--count-model`. If that option is absent, the environment variable `ANTHROPIC_COUNT_MODEL`, and if that is absent too, `claude-sonnet-5-5`. The environment variable is read only for a live run. A `--from-runs` rebuild uses `--count-model` or the default, so pass `--count-model` explicitly when you rebuild a report that used another model.
-- **Body.** `{"model": MODEL, "messages": [{"role": "user", "content": TEXT}]}`. There is no system prompt and no tool definition. Every text is sent as the content of one user message.
-- **Baseline.** At the start the counter sends the one-character text `.` and remembers its token count. The count of every other text is its reported `input_tokens` minus that baseline, and never below zero. This removes the fixed cost of the message framing.
-- **Texts.** Each distinct text is counted once, and the answer is kept by the SHA-256 of the text. The texts are every recorded request (the compact JSON above), every recorded response exactly as the endpoint returned it, for the direct paths the `mcp-wrap` and `shell-wrap` versions of every response, the folding recovery command `tokenade expand-ref 0123456789ab --raw`, and for the fixed costs the compact JSON of the facade's and the hosted server's tool list, of the tools each path uses, the two servers' instructions text and the contents of `templates/project/skills/plane-tasks/SKILL.md` in the checkout used for the report.
+- Requests go to `POST https://api.anthropic.com/v1/messages/count_tokens`.
+- Each request sets `x-api-key` to the key and `anthropic-version` to `2023-06-01`, and carries a JSON body. The timeout is 60 seconds. A failed request is not retried and fails the report step, so the run can be repeated with `--from-runs`.
+- The model is the one named by `--count-model`. If you give no option, the toolchain reads `ANTHROPIC_COUNT_MODEL` from its environment, and if that is unset it uses `claude-sonnet-5-5`. A `--from-runs` rebuild takes the model from the run facts stored in the call record, and `--count-model` overrides it. A call record without run facts falls back to `ANTHROPIC_COUNT_MODEL` or the default.
+- The body is `{"model": MODEL, "messages": [{"role": "user", "content": TEXT}]}`. There is no system prompt and no tool definition. Every text is sent as the content of one user message.
+- At the start the counter sends the one-character text `.` and remembers its token count. The count of every other text is its reported `input_tokens` minus that baseline, and never below zero. This removes the fixed cost of the message framing.
+- Each distinct text is counted once, and the answer is kept by the SHA-256 of the text. The texts are every recorded request (the compact JSON above), every recorded response exactly as the endpoint returned it, for the direct paths the `mcp-wrap` and `shell-wrap` versions of every response, the folding recovery command `tokenade expand-ref 0123456789ab --raw`, and for the fixed costs the compact JSON of the facade's and the hosted server's tool list, of the tools each path uses, the two servers' instructions text and the contents of `templates/project/skills/plane-tasks/SKILL.md` in the checkout used for the report.
 
 Because the texts are real responses, they contain what the project returned for the scenarios, including the names and identifiers of the test objects, the project's state and label names, the list of the project's members when `members` runs, and the workspace's projects when `projects` runs. Count only with a key you are willing to send that content to, or leave `ANTHROPIC_API_KEY` unset.
 
@@ -164,7 +164,7 @@ Without the key, the counter is an estimate: the number of UTF-8 bytes of the te
 
 The dataset is what the scenarios create and read. Every object the harness creates has a name of the form `[PTC-264 test] RUN PROFILE REP KIND`, where RUN is a random six-character hexadecimal run token, PROFILE is `facade`, `expert` or `typical`, REP is the repetition number starting at 1, and KIND is a fixed word such as `task`, `related task`, `large page`, `module`, `child task`, `workflow task`, `workflow setup task` or `workflow page`. The run token is also the query of the `search` scenarios.
 
-- **Task body.** Every created task has the priority `low` and this Markdown description, which is converted to HTML for the direct paths. It is 336 bytes of Markdown and 394 bytes of HTML.
+- Every created task has the priority `low` and this Markdown description, which is converted to HTML for the direct paths. It is 336 bytes of Markdown and 394 bytes of HTML.
 
   ```markdown
   ## Context
@@ -182,13 +182,13 @@ The dataset is what the scenarios create and read. Every object the harness crea
   - The benchmark records request and response sizes for each call.
   ```
 
-- **Edited Scope section.** `task_edit` replaces the two-item Scope list with a three-item list that begins `- Create a task through one access path.` and ends `- Add a comment and move the task to a started state.`.
-- **Comments.** The comment of `task_comment` is a single sentence with one bold word. The evidence comment of `workflow_task_finish` is a sentence followed by a two-item list. The pause comment is a three-item HTML list, and the block comment is a bold question followed by a two-item list with the options `Option A` and `Option B`.
-- **Small Page.** Used by `page_create`, `page_edit`, `workflow_page_for_task`. It has the sections `Purpose`, `Method` (a two-item list) and `Findings`, whose text is `Not measured yet.`. It is 197 bytes of Markdown and 240 bytes of HTML.
-- **Large Page.** Created in setup and used by `page_edit_large` and `page_attached`. It has twelve sections named `Section 00` to `Section 11`. Each section holds the same sentence of planning prose, which is 226 bytes, and two list items that name the section. The last section is `Findings` with the text `Not measured yet.`. The body is 3,647 bytes of Markdown and 4,005 bytes of HTML, so it is about four kilobytes. The edit replaces the Findings text with a two-item list.
-- **Modules.** A module is created with the status `planned` and a one-sentence description, then edited with another one-sentence description, then given the status `in-progress`.
-- **Relations.** The task is made blocked by the related task, which is the second task created in setup.
-- **State and label data.** The project's own states, labels and members are read, not created. The scenarios `states`, `labels`, `members` and `projects` return whatever the project and workspace hold, so the size of those responses depends on them. Compare such figures only between runs on equivalent projects.
+- `task_edit` replaces the two-item Scope list with a three-item list that begins `- Create a task through one access path.` and ends `- Add a comment and move the task to a started state.`.
+- The comment of `task_comment` is a single sentence with one bold word. The evidence comment of `workflow_task_finish` is a sentence followed by a two-item list. The pause comment is a three-item HTML list, and the block comment is a bold question followed by a two-item list with the options `Option A` and `Option B`.
+- The small Page is used by `page_create`, `page_edit`, `workflow_page_for_task`. It has the sections `Purpose`, `Method` (a two-item list) and `Findings`, whose text is `Not measured yet.`. It is 197 bytes of Markdown and 240 bytes of HTML.
+- The large Page is created in setup and used by `page_edit_large` and `page_attached`. It has twelve sections named `Section 00` to `Section 11`. Each section holds the same sentence of planning prose, which is 226 bytes, and two list items that name the section. The last section is `Findings` with the text `Not measured yet.`. The body is 3,647 bytes of Markdown and 4,005 bytes of HTML, so it is about four kilobytes. The edit replaces the Findings text with a two-item list.
+- A module is created with the status `planned` and a one-sentence description, then edited with another one-sentence description, then given the status `in-progress`.
+- The task is made blocked by the related task, which is the second task created in setup.
+- The project's own states, labels and members are read, not created. The scenarios `states`, `labels`, `members` and `projects` return whatever the project and workspace hold, so the size of those responses depends on them. Compare such figures only between runs on equivalent projects.
 
 ### Building an equivalent project
 
@@ -206,9 +206,9 @@ All figures come from the recorded calls. A rebuilt report computes the same fig
 
 For every call the harness stores the scenario, the tool, the action, the request text, the response text, the seconds the call took, the turn number, whether it failed, whether the failure was expected, whether it was a write and the list of values that a later step needs from the response.
 
-- **Seconds** is the time from just before the call is sent to just after the response arrives, taken with a monotonic clock. It leaves out the pause before the call. For the facade it includes the facade's own waits and all its hosted requests. For the direct paths it includes any wait for the local rate budget.
-- **Turn.** A turn is one round in which the agent sends calls and reads their results. Each recorded call starts a new turn, except that calls issued together inside a batch share the turn of the first one. Turns restart from zero for every scenario. In the scripts, a batch is a lookup that independent calls share, such as a work-item retrieve and a state list issued before a status change.
-- **Values a later step needs.** Calls that return an identifier or a text a later step uses record those values, for example the identifier of a new object, the state identifier picked from a state list, or the sentence of the Scope section for `task_edit`. They are used for the folding charge below.
+- The seconds figure is the time from immediately before the call is sent to immediately after the response arrives, taken with a monotonic clock. It leaves out the pause before the call. For the facade it includes the facade's own waits and all its hosted requests. For the direct paths it includes any wait for the local rate budget.
+- A turn is one round in which the agent sends calls and reads their results. Each recorded call starts a new turn, except that calls issued together inside a batch share the turn of the first one. Turns restart from zero for every scenario. In the scripts, a batch is a lookup that independent calls share, such as a work-item retrieve and a state list issued before a status change.
+- Calls that return an identifier or a text a later step uses record those values, for example the identifier of a new object, the state identifier picked from a state list, or the sentence of the Scope section for `task_edit`. They are used for the folding charge below.
 
 ### Tokens
 
@@ -263,10 +263,10 @@ The cold and warm section and the "Facade workflow forms" section are built from
 
 ## Pacing and rate limits
 
-- **Pause.** The harness waits `--pause` seconds before every call except the first call of each path and repetition. The pause is at least 10 seconds and defaults to 12. The wait is not part of a call's latency. Cleanup calls are paced the same way.
-- **Shared rate budget.** Every hosted request passes a local sliding-window budget that is shared by all processes on the machine that use the same workspace. It allows 45 requests per 60 seconds unless `PLANE_RATE_BUDGET` sets a whole number from 1 to 60. The state is a file under the user's cache directory, keyed by a hash of the workspace. The facade's own hosted requests use the same budget, so a facade call that makes several requests may wait. Any HTTP 429 reported by the hosted server marks the budget as exhausted for a while. The budget counts only this machine, so other machines or clients using the same key are not counted. With the default pause the harness stays far below the limit by itself, and the budget matters when other processes use the key at the same time.
-- **Retries.** A failed read is tried up to three times in total. The pause before the second try is twice the pause, and before the third it is three times the pause. Only the successful or last attempt is recorded, and earlier failures are counted in the failures table. A failed write is never retried, because its outcome is unknown. It is recorded as an uncertain write, the scenario is counted as failed and the run carries on. Retries raise the time of a scenario but not its token figures.
-- **Order and caches.** Within a repetition, the scenarios run in the order given above, so a scenario can find the objects earlier ones left behind. Direct paths keep no cache between calls. The facade keeps a per-session name cache of states, labels and members. It is empty only at the start of the facade session and after the restart before each `_cold` scenario. The other facade scenarios therefore run with a cache that earlier scenarios may have filled.
+- The harness waits `--pause` seconds before every call except the first call of each path and repetition. The pause is at least 10 seconds and defaults to 12. The wait is not part of a call's latency. Cleanup calls are paced the same way.
+- Every hosted request passes a local sliding-window budget that is shared by all processes on the machine that use the same workspace. It allows 45 requests per 60 seconds unless `PLANE_RATE_BUDGET` sets a whole number from 1 to 60. The state is a file under the user's cache directory, keyed by a hash of the workspace. The facade's own hosted requests use the same budget, so a facade call that makes several requests may wait. Any HTTP 429 reported by the hosted server marks the budget as exhausted for a while. The budget counts only this machine, so other machines or clients using the same key are not counted. With the default pause the harness stays far below the limit by itself, and the budget matters when other processes use the key at the same time.
+- A failed read is tried up to three times in total. The pause before the second try is twice the pause, and before the third it is three times the pause. Only the successful or last attempt is recorded, and earlier failures are counted in the failures table. A failed write is never retried, because its outcome is unknown. It is recorded as an uncertain write, the scenario is counted as failed and the run carries on. Retries raise the time of a scenario but not its token figures.
+- Within a repetition, the scenarios run in the order given above, so a scenario can find the objects earlier ones left behind. Direct paths keep no cache between calls. The facade keeps a per-session name cache of states, labels and members. It is empty only at the start of the facade session and after the restart before each `_cold` scenario. The other facade scenarios therefore run with a cache that earlier scenarios may have filled.
 
 ## Assumptions and limits
 
@@ -285,9 +285,9 @@ The cold and warm section and the "Facade workflow forms" section are built from
 
 A run leaves two private files, both written with mode 0600 and both of which may contain object names and identifiers.
 
-- **The ledger** lists every object name the run generated and every task, module and Page it created, each with its identifier and whether it has been cleaned up. By default it is a file named `plane-measure-RUN.json` in the system's temporary directory. Choose the location with `--ledger`. It is written as each object appears, so an interrupted run still has it. `measure --write --cleanup-ledger FILE` deletes what the ledger still lists as pending and prints the same counts as a run's cleanup section: the tasks and modules deleted and verified, those still present and the deletes that were refused.
-- **The call record** is the file next to the ledger with the suffix `.runs.json`. It holds, for every path and repetition, every recorded call with its scenario, tool, action, request text, response text, seconds, turn, error flags, write flag and the values a later step needs, together with the failures, failed and skipped scenarios and which combined facade verbs were available. It also holds the facade's and the hosted server's tool listings and instructions, the cleanup counts, the number of Pages left and the run token. It is written before the report is built.
-- **The run facts** are stored in the call record under `facts`, and the report prints them at its top. They are the toolchain version (from the installed package, or from `pyproject.toml` when the package is not installed), the Git commit (recorded only when the toolchain runs from the top of a Git checkout, so a release archive records none), the run date in UTC, the tokenade version (or none), whether tokens were counted with the token counting API or with the estimate, the resolved value of every option that changes a figure (`--repetitions`, `--pause`, `--context-tokens`, `--cache-share`, `--cache-price` and `--count-model`), and the command line built from those values. The command line is built from the options, not copied from the shell, so it holds the placeholder `PROJECT_UUID` instead of the project and leaves out file paths such as `--ledger` and `--launcher`. The run facts hold no key, workspace, project or endpoint. The rest of the call record still holds the recorded requests and responses, which contain identifiers, so the call record as a whole stays private.
+- The ledger lists every object name the run generated and every task, module and Page it created, each with its identifier and whether it has been cleaned up. By default it is a file named `plane-measure-RUN.json` in the system's temporary directory. Choose the location with `--ledger`. It is written as each object appears, so an interrupted run still has it. `measure --write --cleanup-ledger FILE` deletes what the ledger still lists as pending and prints the same counts as a run's cleanup section: the tasks and modules deleted and verified, those still present and the deletes that were refused.
+- The call record is the file next to the ledger with the suffix `.runs.json`. It holds, for every path and repetition, every recorded call with its scenario, tool, action, request text, response text, seconds, turn, error flags, write flag and the values a later step needs, together with the failures, failed and skipped scenarios and which combined facade verbs were available. It also holds the facade's and the hosted server's tool listings and instructions, the cleanup counts, the number of Pages left and the run token. It is written before the report is built.
+- The run facts are stored in the call record under `facts`, and the report prints them at its top. They are the toolchain version (from the installed package, or from `pyproject.toml` when the package is not installed), the Git commit (recorded only when the toolchain runs from the top of a Git checkout, so a release archive records none), the run date in UTC, the tokenade version (or none), whether tokens were counted with the token counting API or with the estimate, the resolved value of every option that changes a figure (`--repetitions`, `--pause`, `--context-tokens`, `--cache-share`, `--cache-price` and `--count-model`), and the command line built from those values. The command line is built from the options, not copied from the shell, so it holds the placeholder `PROJECT_UUID` instead of the project and leaves out file paths such as `--ledger` and `--launcher`. The run facts hold no key, workspace, project or endpoint. The rest of the call record still holds the recorded requests and responses, which contain identifiers, so the call record as a whole stays private.
 
 The record does not hold the tokenade variants or the token counts, because both are recomputed when the report is built.
 
