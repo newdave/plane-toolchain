@@ -1,0 +1,21 @@
+.github/workflows/ci.yml
+  s_439690dc1d85a2::t_87b24eb762f466 15-38,40-41,128-131
+scripts/ci-tree-tested.sh
+  s_439690dc1d85a2::t_50aa791baddf68 1-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "476c700725694c3720c897ebe5d5deb9c99fd147",
+  "prompts": {},
+  "sessions": {
+    "s_439690dc1d85a2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eba8ec95-0ffd-416f-869c-9d2b41737912",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
