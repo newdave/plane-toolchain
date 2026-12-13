@@ -1,0 +1,27 @@
+docs/benchmarks.md
+  s_772edc9544730d::t_5aa903cc57d8d5 21,46,82
+  s_772edc9544730d::t_adbe81ae8348f3 1-20,22-45,47-81,83-133
+docs/cli-evaluation.md
+  s_772edc9544730d::t_c813cccef5ec5a 1,3,19,21,23,27,29,31
+  s_772edc9544730d::t_c0348f769fa156 5
+docs/benchmark-method.md
+  s_772edc9544730d::t_83c6daf521dd9f 3
+  s_772edc9544730d::t_a0337d3ff40745 95,112,117,123,127,133,152-157,167,185-191,210-211,266-269,288-290
+  s_772edc9544730d::t_b455fe25874dcf 209
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "13c504d4e1787316fe5efe775d7e17e5c559e79f",
+  "prompts": {},
+  "sessions": {
+    "s_772edc9544730d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4bb9ac62-eac5-418f-a7d9-3512e7bd89c3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
