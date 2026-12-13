@@ -318,3 +318,15 @@ def test_a_failed_mise_trust_is_reported_and_does_not_stop_apply(tmp_path, monke
     copy = data_directory() / NAME
     assert (target / ".plane/plane.sh").is_file()
     assert f"mise trust failed in {copy}: refused by policy" in capsys.readouterr().out
+
+
+def test_a_mise_trust_that_hangs_is_reported_and_does_not_stop_apply(tmp_path, monkeypatch, capsys):
+    record = fake_mise(tmp_path, monkeypatch)
+    script = tmp_path / "fake-bin/mise"
+    script.write_text(f"#!/bin/sh\necho started >> '{record}'\nexec sleep 30\n")
+    monkeypatch.setitem(installer["trust"].__globals__, "TRUST_TIMEOUT", 0.5)
+    target = project(tmp_path)
+    apply(target)
+    assert record.read_text() == "started\n"
+    assert (target / ".plane/plane.sh").is_file()
+    assert "mise trust did not finish" in capsys.readouterr().out

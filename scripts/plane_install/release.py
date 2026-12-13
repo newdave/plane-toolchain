@@ -20,6 +20,9 @@ MANIFEST = "scripts/release-files.txt"
 # The shim searches platforms in this order and uses the first that has a release.
 PLATFORMS = ("cloud", "selfhosted", "stdio")
 
+# Seconds to wait for `mise trust`, which takes a lock on mise's trust store.
+TRUST_TIMEOUT = 30
+
 
 def release_files(root=SOURCE):
     """Sorted relative paths of the runtime and installer files under root."""
@@ -87,7 +90,11 @@ def trust(directory):
             capture_output=True,
             text=True,
             check=False,
+            timeout=TRUST_TIMEOUT,
         )
+    except subprocess.TimeoutExpired:
+        print(f"mise trust did not finish in {directory} within {TRUST_TIMEOUT} seconds")
+        return
     except OSError as error:
         print(f"Could not run mise trust in {directory}: {error}")
         return
