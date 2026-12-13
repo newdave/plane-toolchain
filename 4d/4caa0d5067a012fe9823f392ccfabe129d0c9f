@@ -1,0 +1,32 @@
+docs/combined-verbs.md
+  s_772edc9544730d::t_4a61c52d0f28a7 13,23
+  s_772edc9544730d::t_6b054ae1f8d39b 1-12,14-22,24-85
+docs/tool-coverage.md
+  s_772edc9544730d::t_da18ea8bc834d0 69,79,100,108
+  s_772edc9544730d::t_f4731d65856ef4 1-68,70-78,80-99,101-107,109-124
+docs/request-translation.md
+  s_772edc9544730d::t_e9274aaa24e971 74
+  s_772edc9544730d::t_c1995585a2b564 1-73,75-97
+docs/safety-model.md
+  s_772edc9544730d::t_bb682bf01ac165 1-8,10-105
+  s_772edc9544730d::t_af344a63e036e7 9
+docs/data-model.md
+  s_772edc9544730d::t_4019221052455d 5,40
+  s_772edc9544730d::t_19adb6a9423712 1-4,6-39,41-140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4d4caa0d5067a012fe9823f392ccfabe129d0c9f",
+  "prompts": {},
+  "sessions": {
+    "s_772edc9544730d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4bb9ac62-eac5-418f-a7d9-3512e7bd89c3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
