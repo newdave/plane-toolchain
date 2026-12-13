@@ -1,0 +1,66 @@
+README.md
+  s_772edc9544730d::t_1fce38a602634f 11
+  s_772edc9544730d::t_6d72a7ffde9101 13,15,52
+docs/github-actions.md
+  s_772edc9544730d::t_e170a06664825d 3,77
+docs/benchmarks.md
+  s_772edc9544730d::t_2480f8ecad276b 3,7,25,62,72,82,97,125
+docs/configuration.md
+  s_772edc9544730d::t_1fce38a602634f 3,47,49
+docs/cli-evaluation.md
+  s_772edc9544730d::t_69f4b9299ea719 3,21
+docs/technology-stack.md
+  s_772edc9544730d::t_2759b088f50377 3,44
+docs/facade.md
+  s_772edc9544730d::t_1e4e3904ae77be 3,7,56,73,105,134,140,195,310,361,385,447
+docs/reference.md
+  s_772edc9544730d::t_952c5ea4715427 3
+docs/tool-coverage.md
+  s_772edc9544730d::t_28808b4c49e0da 3,9,11,75,79,94,96
+docs/safety-model.md
+  s_772edc9544730d::t_319a0989174fd4 3,29,59,87
+docs/request-translation.md
+  s_772edc9544730d::t_28808b4c49e0da 3,11,20,32,42,52,58,60,64,74-76,92
+docs/decisions/README.md
+  s_772edc9544730d::t_6d72a7ffde9101 3,5
+docs/cli.md
+  s_772edc9544730d::t_869b66c42ac0dc 465,493,536,568,588,617
+  s_772edc9544730d::t_dad809d79599e9 3,5,63,65,87,115,123,154,231
+docs/data-model.md
+  s_772edc9544730d::t_69f4b9299ea719 3,44,71,111
+docs/agent-workflow.md
+  s_772edc9544730d::t_85ee1917f89228 3,124
+docs/project-install.md
+  s_772edc9544730d::t_0232a5744ff7b5 3,5,163
+docs/README.md
+  s_772edc9544730d::t_6d72a7ffde9101 3,5
+docs/architecture.md
+  s_772edc9544730d::t_2759b088f50377 3,30,53,70
+docs/combined-verbs.md
+  s_772edc9544730d::t_28808b4c49e0da 3,19,21,23,59,68,78
+docs/troubleshooting.md
+  s_772edc9544730d::t_e170a06664825d 3
+docs/usage.md
+  s_772edc9544730d::t_85ee1917f89228 3
+docs/benchmark-method.md
+  s_772edc9544730d::t_5e2d80161843e8 199
+  s_772edc9544730d::t_2480f8ecad276b 3,40,47,60,66,326
+CONTRIBUTING.md
+  s_772edc9544730d::t_818f0d35b1b507 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e8027060e881eb21315cd6a0bfdeaa78dad64056",
+  "prompts": {},
+  "sessions": {
+    "s_772edc9544730d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4bb9ac62-eac5-418f-a7d9-3512e7bd89c3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
