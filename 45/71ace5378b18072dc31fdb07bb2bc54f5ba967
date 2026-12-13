@@ -1,0 +1,23 @@
+docs/architecture.md
+  s_772edc9544730d::t_9b7611b0b5a4c1 66
+  s_772edc9544730d::t_7ba3f46e744357 1-65,67-115
+docs/technology-stack.md
+  s_772edc9544730d::t_9aa04ff776e581 65
+  s_772edc9544730d::t_8470d1b1631302 1-64,66-88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4571ace5378b18072dc31fdb07bb2bc54f5ba967",
+  "prompts": {},
+  "sessions": {
+    "s_772edc9544730d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4bb9ac62-eac5-418f-a7d9-3512e7bd89c3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
