@@ -18,7 +18,7 @@ flowchart LR
 
 | Tool | Actions |
 | --- | --- |
-| `task` | `show`, `list`, `count`, `search`, `projects`, `states`, `labels`, `state_show`, `label_show`, `members`, `me`, `create`, `update`, `repair`, `archive`, `delete`, `start`, `pause`, `block`, `unblock`, `finish`, `state_create`, `state_update`, `state_delete`, `label_create`, `label_update`, `label_delete` |
+| `task` | `show`, `list`, `count`, `search`, `projects`, `states`, `labels`, `state_show`, `label_show`, `label_tasks`, `members`, `me`, `create`, `update`, `repair`, `archive`, `delete`, `start`, `pause`, `block`, `unblock`, `finish`, `state_create`, `state_update`, `state_delete`, `label_create`, `label_update`, `label_delete` |
 | `page` | `list`, `show`, `create`, `patch`, `link`, `attached`, `archive`, `delete`, `unlink` |
 | `comment` | `list`, `show`, `add`, `update`, `delete` |
 | `relation` | `list`, `add`, `delete`, `plan` |
@@ -53,7 +53,7 @@ This `task` call reads one task's name and priority. It changes nothing, so it i
 
 `task show` and `task list` return a task's Markdown body in a `description` field when `fields` names `description`. The older name `description_html` is still accepted as a deprecated alias for the same request, and it returns the same `description` field. A client that talks to the hosted server without the facade has to convert Markdown to compact HTML itself, because the hosted server accepts only HTML.
 
-Wherever a verb takes `fields` (`task show`, `task list`, `module tasks` and the `raw` hosted reads that support it), the value is a comma-separated string such as `name,priority` or a list of strings such as `["name", "priority"]`. The facade joins a list into the string form before it makes the hosted request. A list that contains anything other than strings is refused.
+Wherever a verb takes `fields` (`task show`, `task list`, `task label_tasks`, `module tasks` and the `raw` hosted reads that support it), the value is a comma-separated string such as `name,priority` or a list of strings such as `["name", "priority"]`. The facade joins a list into the string form before it makes the hosted request. A list that contains anything other than strings is refused.
 
 ### Edit a task section
 
@@ -113,7 +113,7 @@ When a write fails part of the way through, the error names the changes that wer
 
 ### Paged lists
 
-The paged list verbs `task list`, `comment list`, `module tasks` and `intake list` return the same shape.
+The paged list verbs `task list`, `task label_tasks`, `comment list`, `module tasks` and `intake list` return the same shape.
 
 - `results` holds the rows of the page.
 - `total_count` is the number of matching items as the hosted service reports it, or the number of rows when it reports none.
@@ -246,6 +246,8 @@ Building these results makes no extra request to Plane. The values come from the
 ### Project states and labels
 
 The read verbs `task state_show` and `task label_show` return one state or label. `state_show` takes `state`, a name (compared without regard to case) or a UUID of this project. `label_show` takes `label`, an exact name or a UUID. Each resolves the name through the session's name cache, reads the object with one hosted `retrieve`, and returns its `id` plus the `name`, `color`, `group`, `description` or `parent` that hold a value. An unknown or ambiguous name fails with a message that lists the project's candidates, before any `retrieve`. They are reads, so the owner's switch does not apply to them, and `raw` refuses the hosted `state` and `label` `retrieve` actions and names these verbs.
+
+`task label_tasks` lists the tasks that carry one label. It takes `label`, an exact name or a UUID, resolved as `label_show` resolves it, together with `fields`, `per_page`, `cursor` and `complete` as in `task list`. After the label is found it makes one hosted `workitem` `list` request whose PQL filter is `label = "<label UUID>"`, so a label that does not exist fails before any task is listed. The result has the same shape as `task list`. It is a read, so the owner's switch does not apply. For any other filter, use `task list` with `pql`.
 
 The configuration verbs `task state_create`, `task state_update`, `task label_create` and `task label_update` create and change the project's states and labels. `task state_delete` and `task label_delete` delete them. Everyone on the project shares these objects, and the lifecycle verbs depend on them. `start`, `pause` and `finish` look for the states In Progress, Backlog and Done inside their groups, and `block` uses the label `awaiting-decision`.
 

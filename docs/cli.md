@@ -232,7 +232,7 @@ The toolchain verifies every field a lifecycle create or update writes, whether 
 
 ### Paged lists
 
-Every paged list command (`task list`, `module tasks`, `comment list` and `intake list`) prints a JSON document with `results`, `total_count` and, only when another page exists, `next_cursor`. Pass that value as `--cursor` to read the next page. With `--all` the result is the plain list of every row.
+Every paged list command (`task list`, `task label_tasks`, `module tasks`, `comment list` and `intake list`) prints a JSON document with `results`, `total_count` and, only when another page exists, `next_cursor`. Pass that value as `--cursor` to read the next page. With `--all` the result is the plain list of every row.
 
 ### Comments
 
@@ -315,6 +315,7 @@ mise run plane:cli -- task states
 mise run plane:cli -- task labels
 mise run plane:cli -- task state_show "In Progress"
 mise run plane:cli -- task label_show awaiting-decision
+mise run plane:cli -- task label_tasks awaiting-decision --all
 mise run plane:cli -- task members
 mise run plane:cli -- module tasks MODULE_ID --all
 ```
@@ -326,6 +327,7 @@ mise run plane:cli -- module tasks MODULE_ID --all
 - `task members` prints each project member's `id`, `name` and `role` (such as `admin`) and never prints an email address.
 - `task projects`, `task states`, `task labels` and `task members` follow every page of results.
 - `task state_show STATE` and `task label_show LABEL` print one state or label, found by name or UUID, as its `id` plus the `name`, `color`, `group`, `description` or `parent` that hold a value. They are reads, so the owner's switch does not apply, and an unknown name exits 2 with a message that lists the project's states or labels. [The facade documentation](facade.md#project-states-and-labels) describes them.
+- `task label_tasks LABEL` lists the tasks that carry one label. It finds the label by exact name or UUID the way `task label_show` does, then lists the project's tasks with a hosted PQL filter on that label's UUID. The output has the same shape as `task list`, and the command takes the same `--fields`, `--per-page`, `--cursor` and `--all` options. It is a read, so the owner's switch does not apply, and an unknown label exits 2 with a message that lists the project's labels. For any other filter, use `task list --pql`.
 - `module tasks` takes a module UUID and prints the module's tasks the way `task list` does, with `--fields`, `--per-page`, `--cursor` and `--all`.
 
 ### Modules

@@ -72,7 +72,7 @@ A task cannot be related to itself. `relation plan` takes `pairs` of a blocked t
 
 ## Modules
 
-A module groups tasks. A module row has `id`, `name`, `description`, `status`, `start_date`, `target_date` and `lead`. `module create` and `module update` accept those fields and `members`, a list of member ids. `module tasks` lists a module's tasks with the same fields as `task list`. `module add` and `module remove` take `module_id` and `tasks`. A module is always addressed by UUID.
+A module groups tasks. A module row has `id`, `name`, `description`, `status`, `start_date`, `target_date` and `lead`. `module create` and `module update` accept those fields and `members`, a list of member ids. `task label_tasks` lists the tasks that carry one label in the same shape as `task list`. `module tasks` lists a module's tasks with the same fields as `task list`. `module add` and `module remove` take `module_id` and `tasks`. A module is always addressed by UUID.
 
 ## Intake
 

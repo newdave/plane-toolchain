@@ -26,6 +26,7 @@ Each verb may send more hosted requests than the one named here, for name resolu
 | `states`, `labels`, `members` | `state` `list`, `label` `list`, `member` `list_project` |
 | `me` | `member` `me` |
 | `state_show`, `label_show` | `state` `retrieve`, `label` `retrieve` |
+| `label_tasks` | `label` `list` to find the label, then `workitem` `list` with the PQL filter `label = "<label UUID>"` |
 | `create` | `workitem` `create`, and with its options `module`, `workitem_relation`, `workitem` `manage_label` and `manage_assignee` |
 | `update` | `workitem` `update`, `manage_label` and `manage_assignee`, or the section replacement path |
 | `repair` | `workitem` `list`, `retrieve` and `update`, and `project` `list` or `retrieve` for a bulk run |
