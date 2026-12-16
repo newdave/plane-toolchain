@@ -2,7 +2,7 @@
 Call `help` for each action's arguments; in the shell, `bash .plane/plane.sh cli <group> <action> --help` lists them. This file lists ordinary actions and the rules that argument lists leave out. Other actions are in `removal.md`, `config.md` and `maintenance.md`.
 
 ## Tools
-- `task`: show, list, count, search, projects, states, labels, members, me, create, update, start, pause, block, unblock, finish.
+- `task`: show, list, count, search, projects, states, labels, label_tasks, members, me, create, update, start, pause, block, unblock, finish.
 - `page`: list, show, create, patch, link, attached.
 - `comment`: list, show, add, update.
 - `relation`: list, add, plan.
@@ -11,10 +11,10 @@ Call `help` for each action's arguments; in the shell, `bash .plane/plane.sh cli
 
 ## Reads
 - Refs take a UUID or an identifier such as `ABC-12`. An optional `project` UUID selects another project.
-- `task show` takes one `ref` or a list of up to 10, so read several tasks in one call. A list returns `{"tasks": [...]}` in order, with `{"ref", "error"}` for a ref that is malformed or not found, without failing the others.
+- `task show` takes one `ref` or a list of up to 10, so read several tasks in one call. A list returns `{"tasks": [...]}` in order, with `{"ref", "error"}` for an invalid or missing ref, without failing the others.
 - `task list`, `module tasks`, `comment list` and `intake list` return `results`, `total_count` and, only when another page exists, `next_cursor`; pass it as `cursor`, or pass `complete` for every row.
 - Pass sparse `fields`, as a comma-separated string or a list. `description` returns the Markdown body, and `task show` with `section` returns one heading and its contents.
-- Use `task count` with PQL, such as `stateGroup IN openStates()`, instead of listing and filtering locally. `task search` matches names only and returns a few results.
+- Use `task count` with PQL, such as `stateGroup IN openStates()`, instead of listing and filtering. `task search` matches names only and returns a few results.
 - A Page's Markdown is `body` in every page verb.
 
 ## Writes

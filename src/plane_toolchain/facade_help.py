@@ -82,6 +82,11 @@ HELP = {
         "label_show(label) returns one label by exact name or UUID: id, name, color, description "
         "and parent where set."
     ),
+    ("task", "label_tasks"): (
+        "label_tasks(label, fields?, per_page?, cursor?, complete?) lists the tasks that carry "
+        "one label, found by exact name or UUID, in the same shape as list."
+        " fields is a comma-separated string or a list of strings."
+    ),
     ("task", "members"): "members() lists the project's members.",
     ("task", "me"): "me() returns the member that the API key belongs to.",
     ("task", "create"): (

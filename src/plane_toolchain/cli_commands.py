@@ -473,6 +473,17 @@ async def task_config_show(call: Call, project: str, namespace: argparse.Namespa
     return await session.label_show(project, namespace.label)
 
 
+async def task_label_tasks(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await reader(call, namespace).label_tasks(
+        project,
+        namespace.label,
+        fields=namespace.fields,
+        per_page=namespace.per_page,
+        cursor=namespace.cursor,
+        complete=namespace.complete,
+    )
+
+
 async def task_members(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     return await reader(call, namespace).members(project)
 
@@ -2524,6 +2535,7 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("task", "labels"): task_labels,
     ("task", "state_show"): task_config_show,
     ("task", "label_show"): task_config_show,
+    ("task", "label_tasks"): task_label_tasks,
     ("task", "members"): task_members,
     ("task", "show"): task_show,
     ("task", "update"): task_update,

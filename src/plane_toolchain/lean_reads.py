@@ -315,8 +315,8 @@ class ReadSession:
         )
         return sparse(stored, identity, ("name", "color", "group", "description"))
 
-    async def label_show(self, project: str, label: str) -> dict:
-        """Return one label, found by exact name or UUID, as its id plus the fields that hold a value."""
+    async def _label(self, project: str, label: str) -> dict:
+        """Find one label of the project by exact name or UUID; refuse unknown or ambiguous ones."""
         if is_uuid(label):
             found = await self.resolver.find(
                 project, "labels", lambda row: canonical(row["id"]) == canonical(label)
@@ -328,10 +328,36 @@ class ReadSession:
         if not found:
             names = ", ".join(row["name"] for row in await self.resolver.rows(project, "labels"))
             raise UsageError(f"Unknown label {label}; labels of this project: {names or '(none)'}")
+        return found[0]
+
+    async def label_show(self, project: str, label: str) -> dict:
+        """Return one label, found by exact name or UUID, as its id plus the fields that hold a value."""
+        found = await self._label(project, label)
         stored = await self.call(
-            "label", {"action": "retrieve", "project_id": project, "label_id": found[0]["id"]}
+            "label", {"action": "retrieve", "project_id": project, "label_id": found["id"]}
         )
-        return sparse(stored, found[0]["id"], ("name", "color", "description", "parent"))
+        return sparse(stored, found["id"], ("name", "color", "description", "parent"))
+
+    async def label_tasks(
+        self,
+        project: str,
+        label: str,
+        *,
+        fields=DEFAULT_FIELDS,
+        per_page=MAX_PAGE_SIZE,
+        cursor=None,
+        complete=False,
+    ):
+        """List the tasks that carry one label, found by exact name or UUID, as task list rows."""
+        found = await self._label(project, label)
+        return await self.task_list(
+            project,
+            fields=fields,
+            per_page=per_page,
+            cursor=cursor,
+            pql=f'label = "{canonical(found["id"])}"',
+            complete=complete,
+        )
 
     async def members(self, project: str) -> list[dict]:
         """List project members as id, name and role; no other member field is ever returned."""
