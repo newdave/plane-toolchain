@@ -1,0 +1,44 @@
+src/plane_toolchain/cli.py
+  s_bebadeca8ed908::t_4c52375334835f 122-131
+src/plane_toolchain/lean_reads.py
+  s_bebadeca8ed908::t_4c52375334835f 318-319,331-335,337-359
+src/plane_toolchain/facade_help.py
+  s_bebadeca8ed908::t_4c52375334835f 85-89
+src/plane_toolchain/verbs.py
+  s_bebadeca8ed908::t_4c52375334835f 279,845
+tests/test_read_verbs.py
+  s_bebadeca8ed908::t_8bf8ef1545add9 164-195,199-210,233
+  s_bebadeca8ed908::t_d8b3fca85ccc1d 196-198
+docs/facade.md
+  s_bebadeca8ed908::t_3c4b790cb154ad 21,56,116
+  s_bebadeca8ed908::t_11d9c3ef4a5d7a 250-251
+src/plane_toolchain/cli_commands.py
+  s_bebadeca8ed908::t_4c52375334835f 476-486,2538
+docs/reference.md
+  s_bebadeca8ed908::t_3c4b790cb154ad 220
+docs/tool-coverage.md
+  s_bebadeca8ed908::t_3c4b790cb154ad 29
+docs/cli.md
+  s_bebadeca8ed908::t_11d9c3ef4a5d7a 235
+  s_bebadeca8ed908::t_3c4b790cb154ad 318,330
+docs/data-model.md
+  s_bebadeca8ed908::t_3c4b790cb154ad 75
+templates/project/skills/plane-tasks/verbs.md
+  s_bebadeca8ed908::t_95052d6dd22a9c 5,14,17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9ff54a5b6a2ccc1c67e6f7751c13bc0723baa762",
+  "prompts": {},
+  "sessions": {
+    "s_bebadeca8ed908": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5c1e10d8-1d46-4bc6-9935-4a17d3a9dbf5",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
