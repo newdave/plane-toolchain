@@ -227,8 +227,41 @@ def test_members_never_include_emails(tmp_path):
     ]
 
 
+def test_project_members_matches_task_members_and_hides_emails(tmp_path):
+    fake = Fake([[MEMBER, HIDDEN]])
+    code, out, err = run(["project", "members"], fake, tmp_path)
+    assert code == 0, err
+    assert "@" not in out and "email" not in out
+    assert json.loads(out) == [
+        {"id": W1, "name": "dave", "role": "admin"},
+        {"id": W2, "name": "Eve", "role": "admin"},
+    ]
+    assert [name for name, _ in fake.calls] == ["member"]
+
+
+def test_project_features_returns_every_switch_the_host_reports(tmp_path):
+    reported = {"cycles": False, "modules": True, "intakes": True, "epics": True, "name": "x"}
+    fake = Fake([reported])
+    code, out, err = run(["project", "features"], fake, tmp_path)
+    assert code == 0, err
+    assert json.loads(out) == {
+        "project": json.loads(out)["project"],
+        "cycles": False,
+        "modules": True,
+        "intakes": True,
+        "epics": True,
+    }
+    assert fake.calls[0][1]["action"] == "get_features"
+
+
+def test_project_features_refuses_a_response_that_is_not_an_object(tmp_path):
+    code, _, err = run(["project", "features"], Fake([None]), tmp_path)
+    assert code != 0 and "features" in err
+
+
 def test_facade_routes_serve_every_new_verb():
     keys = {("task", name) for name in ("search", "projects", "states", "labels", "members")}
+    keys |= {("project", "features"), ("project", "members")}
     keys.add(("module", "tasks"))
     keys.add(("task", "label_tasks"))
     assert keys <= ARGUMENTS.keys()

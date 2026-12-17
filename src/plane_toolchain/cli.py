@@ -511,6 +511,12 @@ def parser() -> argparse.ArgumentParser:
         "unarchive", parents=[common], help="unarchive the project (owner switch required)"
     )
     project.add_parser("worklog_summary", parents=[common], help="show logged time totals")
+    project.add_parser(
+        "features", parents=[common], help="show which project features are turned on"
+    )
+    project.add_parser(
+        "members", parents=[common], help="list the project's members, without emails"
+    )
     features = project.add_parser(
         "update_features", parents=[common], help="turn project features on or off"
     )
