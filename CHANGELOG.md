@@ -85,6 +85,25 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.27.0](https://github.com/newdave/plane-toolchain/compare/v0.26.0...v0.27.0) (2026-12-17)
+
+
+### Added
+
+* **install:** trust the deployed toolchain's mise configuration during apply and update ([#346](https://github.com/newdave/plane-toolchain/issues/346)) ([123d210](https://github.com/newdave/plane-toolchain/commit/123d210c6f434ed6979affb2ca899e696297dcdb))
+* **task:** add label_tasks verb to list the tasks that carry a label ([#351](https://github.com/newdave/plane-toolchain/issues/351)) ([85ba270](https://github.com/newdave/plane-toolchain/commit/85ba270d693427ec6fb7727dbf5383b08b6517a3))
+
+
+### Fixed
+
+* **deps:** update minor and patch updates ([#349](https://github.com/newdave/plane-toolchain/issues/349)) ([4317778](https://github.com/newdave/plane-toolchain/commit/431777864755fe567c7867bc576a20d066edff1c))
+
+
+### Documentation
+
+* **project:** record the live project archive proof and cover it with a test (PTC-396) ([#344](https://github.com/newdave/plane-toolchain/issues/344)) ([bf64227](https://github.com/newdave/plane-toolchain/commit/bf64227c8785335e68b82c569ca1d1486be5bcd4))
+* write the full documentation set from the approved outline (PTC-397) ([#347](https://github.com/newdave/plane-toolchain/issues/347)) ([0c07ac5](https://github.com/newdave/plane-toolchain/commit/0c07ac55485b9ed05a557f2d5a834eeaff69842c))
+
 ## [0.26.0](https://github.com/newdave/plane-toolchain/compare/v0.25.0...v0.26.0) (2026-12-12)
 
 
