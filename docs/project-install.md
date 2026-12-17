@@ -51,7 +51,7 @@ The installed `plane` MCP entry runs `bash .plane/plane.sh mcp`. That launcher i
 
 The launcher, `doctor`, `skills`, `apply.sh`, `update.sh` and the release build script also run the system `python3`, which must be 3.11 or newer, because the installer reads TOML with `tomllib`. The toolchain itself runs under uv. With an older or missing `python3`, each of these prints one line saying that Python 3.11 or newer is needed and stops, without a traceback. The session hook reports the same problem as `Plane: invalid (...)` and still exits cleanly.
 
-mise is not required. The skill's shell form is `bash .plane/plane.sh cli <group> <action>`.
+mise is not required. The skill's shell form is `bash .plane/plane.sh cli <group> <action>`. When mise is installed, apply and update trust the deployed toolchain's `mise.toml` for you, as [Toolchain location](#toolchain-location) describes.
 
 ### Saving the key during apply
 
@@ -296,6 +296,7 @@ Apply and update copy the toolchain they run from into the user data directory, 
 - A copy with different content, for example a development clone with the same version number, is left unchanged, and the installer stops with a message before it changes the project. Pass `--replace-toolchain` to apply or update to replace it.
 - The installer refuses a data directory that lies inside the target project. Set `XDG_DATA_HOME` to a directory outside it.
 - Revert never deletes the deployed copy. Remove old `plane-mcp-*` directories by hand when no project needs them.
+- When `mise` is on the path, apply and update finish the deployment by running `mise trust --quiet <copy>/mise.toml` inside the deployed copy. The copy ships a `mise.toml` that sets an environment and shell hooks, and mise refuses such a file until it is trusted. Where mise shims or shell activation are in use, an untrusted copy makes mise print a `Trust them with mise trust` error when a tool such as `uv` starts in that directory. The step runs for a new copy, for a copy that is reused, and when the running toolchain already is that directory, so a copy deployed by an earlier version is trusted on the next apply or update. Without mise the step is skipped silently. If `mise trust` fails, or does not finish within 30 seconds, the installer prints one line with the reason and carries on, because the installation itself does not depend on mise. Trust applies to that one directory, so each new version's copy is trusted when it is deployed. Review `mise.toml` in the release first if you do not want its hooks to run. `mise trust --untrust` in the copy removes the trust, but the next apply or update trusts the copy again, and it also replaces an earlier `mise trust --ignore` for that file.
 
 A new install writes no `PLANE_TOOLCHAIN` line, so the launcher searches for the deployed copy at run time, in the order below. `doctor` prints which toolchain the launcher resolves and why.
 
