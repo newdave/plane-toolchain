@@ -119,6 +119,16 @@ def parser() -> argparse.ArgumentParser:
             f"{action}_show", parents=[common], help=f"show one project {action} by name or UUID"
         )
         lookup.add_argument(action, help=f"{action} name or UUID")
+    label_tasks = task.add_parser(
+        "label_tasks", parents=[common], help="list the tasks that carry one label"
+    )
+    label_tasks.add_argument("label", help="label name or UUID")
+    label_tasks.add_argument("--per-page", type=per_page, default=100)
+    label_tasks.add_argument("--cursor", default=None)
+    label_tasks.add_argument(
+        "--fields", default="name,state,priority", help="comma-separated fields to return"
+    )
+    label_tasks.add_argument("--all", dest="complete", action="store_true", help="follow all pages")
     for action, subject in (("state", "state"), ("label", "label")):
         for verb in ("create", "update"):
             command = task.add_parser(

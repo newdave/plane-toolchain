@@ -410,6 +410,12 @@ KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
     "c0fa9c447b721228a442e4a0d3411165a4404b2febf7a41adc35419953cff620",
 }
 
+# verbs.md released in v0.26.0, before the label_tasks verb, LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
+    "38d9f8a5579bd614a3ce6baa62e0cbb8e03fadda37223b6384122efa131d4ba0",
+    "7c1f67a2f6f18aa2aebcb8b3a6a954fd8aa5d865eaeb9ce8676e65c4f7cffb56",
+}
+
 # lifecycle.md released unchanged in v0.23.0 to v0.25.0, before comment show and update (PTC-393).
 KNOWN_SKILL_SECTION_SHA256["lifecycle.md"] |= {
     "37e7a8368a10277381a9732aeb05260079afb3cdfab118f0ef80ee2af6a0c3d7",

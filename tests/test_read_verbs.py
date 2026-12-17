@@ -161,6 +161,53 @@ def test_label_show_resolves_a_name_or_uuid_and_returns_a_sparse_row(tmp_path):
         )
 
 
+def test_label_tasks_resolves_the_label_and_filters_by_its_uuid(tmp_path):
+    labels = page({"id": W2, "name": "bug"})
+    rows = {
+        "results": [
+            {"id": W1, "name": "A", "state": {"id": W1, "name": "Todo"}, "priority": "high"}
+        ],
+        "next_page_results": True,
+        "next_cursor": "c2",
+    }
+    for ref in ("bug", W2.upper()):
+        fake = Fake([labels, rows])
+        code, out, err = run(["task", "label_tasks", ref, "--cursor", "c1"], fake, tmp_path)
+        assert code == 0, err
+        assert json.loads(out)["next_cursor"] == "c2"
+        assert fake.calls[-1] == (
+            "workitem",
+            {
+                "action": "list",
+                "project_id": PROJECT,
+                "fields": "name,state,priority",
+                "per_page": 100,
+                "expand": "state",
+                "cursor": "c1",
+                "pql": f'label = "{W2}"',
+            },
+        )
+
+
+def test_label_tasks_all_follows_cursors(tmp_path):
+    first = {"results": [{"id": W1, "name": "A"}], "next_page_results": True, "next_cursor": "c2"}
+    second = {"results": [{"id": W2, "name": "B"}], "next_page_results": False}
+    fake = Fake([page({"id": W2, "name": "bug"}), first, second])
+    code, out, err = run(
+        ["task", "label_tasks", "bug", "--all", "--fields", "name"], fake, tmp_path
+    )
+    assert code == 0, err
+    assert [row["name"] for row in json.loads(out)] == ["A", "B"]
+    assert fake.calls[-1][1]["cursor"] == "c2"
+
+
+def test_label_tasks_for_an_unknown_label_is_a_clear_error_without_a_list(tmp_path):
+    fake = Fake([page({"id": W1, "name": "bug"})])
+    code, _, err = run(["task", "label_tasks", "nothing"], fake, tmp_path)
+    assert code != 0 and "Unknown label" in err and "bug" in err
+    assert [name for name, _ in fake.calls] == ["label"]
+
+
 @pytest.mark.parametrize("verb", ["state_show", "label_show"])
 def test_an_unknown_state_or_label_is_a_clear_error_without_a_retrieve(tmp_path, verb):
     fake = Fake([page({"id": W1, "name": "Todo"})])
@@ -183,6 +230,7 @@ def test_members_never_include_emails(tmp_path):
 def test_facade_routes_serve_every_new_verb():
     keys = {("task", name) for name in ("search", "projects", "states", "labels", "members")}
     keys.add(("module", "tasks"))
+    keys.add(("task", "label_tasks"))
     assert keys <= ARGUMENTS.keys()
     routes = VerbSession(None).routes()
     assert keys <= routes.keys()
