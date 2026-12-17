@@ -1,0 +1,42 @@
+src/plane_toolchain/cli.py
+  s_44ad0e73732202::t_d74aafd926d655 514-515
+tests/test_facade.py
+  s_44ad0e73732202::t_34d60d39cd4450 48-49
+docs/tool-coverage.md
+  s_44ad0e73732202::t_3b27d3285fd3cc 60-61,74
+docs/facade.md
+  s_44ad0e73732202::t_3b27d3285fd3cc 25,162-163,173
+docs/reference.md
+  s_44ad0e73732202::t_3b27d3285fd3cc 224
+templates/project/skills/plane-tasks/config.md
+  s_44ad0e73732202::t_3b27d3285fd3cc 5
+src/plane_toolchain/cli_commands.py
+  s_44ad0e73732202::t_d74aafd926d655 536-543,2530-2531
+src/plane_toolchain/verbs.py
+  s_44ad0e73732202::t_d74aafd926d655 326-327,904-905
+src/plane_toolchain/facade_help.py
+  s_44ad0e73732202::t_d74aafd926d655 186-193
+tests/test_read_verbs.py
+  s_44ad0e73732202::t_34d60d39cd4450 251-258
+  s_44ad0e73732202::t_3b27d3285fd3cc 242-250,259-268,291
+docs/cli.md
+  s_44ad0e73732202::t_3b27d3285fd3cc 395-396,408-409
+src/plane_toolchain/lean_reads.py
+  s_44ad0e73732202::t_d74aafd926d655 362-366
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "747424bc1cac4127bb6cf7c9a99579d00dd876ad",
+  "prompts": {},
+  "sessions": {
+    "s_44ad0e73732202": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e3592ffe-0540-466d-a806-c14b357fb72a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
