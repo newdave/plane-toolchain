@@ -27,7 +27,7 @@ flowchart LR
 | `intake` | `list`, `show`, `add`, `accept`, `decline`, `snooze`, `duplicate`, `delete` |
 | `raw` | One supported hosted action |
 
-Each tool takes `action` and an `arguments` object. The descriptions that `tools/list` returns give each tool's purpose and the names of its actions, but not their arguments. Every tool also has a `help` action that returns the arguments and rules. With `arguments` set to `{"action": "create"}` it describes one action, and with `{}` it describes every action of the tool. `raw` with `action` set to `help` returns the rules for `raw`.
+Each tool takes `action` and an `arguments` object. The descriptions that `tools/list` returns give each tool's purpose and the names of its actions, but not their arguments. Every tool also has a `help` action that returns the arguments and rules. With `arguments` set to `{"action": "create"}` it describes one action, and with `{}` it describes every action of the tool. `raw` with `action` set to `help` returns the rules for `raw`. An action that a tool does not have fails with the tool's list of actions. When the name is a common guess for a verb the tool has, such as `get` or `retrieve` for `show`, the error also names that verb.
 
 The facade answers `help` itself, so it makes no request to Plane and works before any connection is open. An unknown action or an unsupported argument is refused with a message that ends with `see help`. [Decision 0011](decisions/0011-progressive-disclosure-of-facade-arguments.md) explains why the arguments live in `help` and not in the listing.
 

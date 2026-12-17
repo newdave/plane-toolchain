@@ -19,7 +19,7 @@ from plane_toolchain.lean_reads import ReadSession
 from plane_toolchain.lifecycle import LifecycleSession
 from plane_toolchain.names import NameResolver
 from plane_toolchain.markdown import request_html, result_markdown
-from plane_toolchain import owner_gate, raw_readback
+from plane_toolchain import facade_help, owner_gate, raw_readback
 from plane_toolchain.persistent import FAILED, PersistentSession
 from plane_toolchain.session import ROOT, connection as file_connection
 from plane_toolchain.settings import CLOUD_MCP_URL
@@ -346,13 +346,36 @@ def normalise_fields(value):
     return value
 
 
+# Verb names that agents guess from the hosted actions; the error names the verb that does it.
+VERB_SYNONYMS = {
+    "get": "show",
+    "retrieve": "show",
+    "read": "show",
+    "view": "show",
+    "fetch": "show",
+    "projects": "list",
+    "new": "create",
+    "edit": "update",
+}
+
+
+def unknown_verb(group, action):
+    """The error for an action the tool lacks: the tool's actions, and the verb a guess means."""
+    names = facade_help.actions(group)
+    near = VERB_SYNONYMS.get(action)
+    hint = f" Use {near}." if near in names else ""
+    return UsageError(
+        f"Unknown {group} action {str(action)[:40]}.{hint} Actions are: {', '.join(names)}"
+    )
+
+
 def validate_arguments(group, action, arguments):
     """Check a verb's arguments and normalise `fields` and `done` in place.
 
     `fields` may be a list of strings and `done` on `task finish` may be the string true or false."""
     allowed = ARGUMENTS.get((group, action))
     if allowed is None:
-        raise UsageError("Unknown verb; see help")
+        raise unknown_verb(group, action)
     if set(arguments) - (allowed | {"project"}):
         raise UsageError("Unsupported verb arguments; see help")
     if "fields" in arguments:
@@ -944,7 +967,7 @@ class VerbSession:
         validate_arguments(group, action, arguments)
         handler = self.routes().get((group, action))
         if handler is None:
-            raise UsageError("Unknown verb; see help")
+            raise unknown_verb(group, action)
         owner_gate.guard(group, action, self.intake.root)
         parameters = dict(arguments)
         explicit = parameters.pop("project", None)
