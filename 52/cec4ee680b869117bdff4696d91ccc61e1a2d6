@@ -1,0 +1,25 @@
+src/plane_toolchain/verbs.py
+  s_44ad0e73732202::t_eb4594776b8f8a 22,349-371,378,970
+tests/test_facade_help.py
+  s_44ad0e73732202::t_b7f0e2d24c490c 10-11,79-84,90,95-96,100
+  s_44ad0e73732202::t_eb4594776b8f8a 77-78,85-86,88-89,91-94,97-99
+  s_44ad0e73732202::t_28e81d422109c1 87
+docs/facade.md
+  s_44ad0e73732202::t_cce7c27f5dc5eb 30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "52cec4ee680b869117bdff4696d91ccc61e1a2d6",
+  "prompts": {},
+  "sessions": {
+    "s_44ad0e73732202": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e3592ffe-0540-466d-a806-c14b357fb72a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
