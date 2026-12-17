@@ -359,6 +359,11 @@ class ReadSession:
             complete=complete,
         )
 
+    async def project_show(self, project: str) -> dict:
+        """Return one project as its id plus the name, identifier, description and archive time it holds."""
+        stored = await self.call("project", {"action": "retrieve", "project_id": project})
+        return sparse(stored, project, ("name", "identifier", "description", "archived_at"))
+
     async def features(self, project: str) -> dict:
         """Return the project's feature switches, each as true or false; nothing else is kept."""
         stored = await self.call("project", {"action": "get_features", "project_id": project})

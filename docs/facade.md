@@ -22,7 +22,7 @@ flowchart LR
 | `page` | `list`, `show`, `create`, `patch`, `link`, `attached`, `archive`, `delete`, `unlink` |
 | `comment` | `list`, `show`, `add`, `update`, `delete` |
 | `relation` | `list`, `add`, `delete`, `plan` |
-| `project` | `features`, `members`, `create`, `update`, `archive`, `unarchive`, `worklog_summary`, `update_features` |
+| `project` | `list`, `show`, `features`, `members`, `create`, `update`, `archive`, `unarchive`, `worklog_summary`, `update_features` |
 | `module` | `list`, `show`, `tasks`, `create`, `update`, `add`, `remove`, `archive`, `delete` |
 | `intake` | `list`, `show`, `add`, `accept`, `decline`, `snooze`, `duplicate`, `delete` |
 | `raw` | One supported hosted action |
@@ -159,6 +159,8 @@ Pass `next_cursor` as `cursor` in the next call to read the following page, and 
 
 The `project` tool changes the project itself. Each `project` action takes the optional `project` argument, a project UUID, to act on a project other than the configured one.
 
+- `project list` is a read that lists the workspace's projects as `id`, `identifier` and `name`, the same rows as `task projects`. It takes no arguments.
+- `project show` is a read that returns the project's `id` with the `name`, `identifier`, `description` and `archived_at` that hold a value. `raw` `project` `retrieve` still returns the full object, with fields such as `timezone` and `network`.
 - `project features` is a read that returns the project and the state of each feature switch as `true` or `false`. It names every switch the hosted `get_features` action reports, including `cycles`, `modules`, `views`, `pages` and `intakes`, which `update_features` can change, and the others that only `raw` can change. It takes no arguments.
 - `project members` is a read that lists the project's members as `id`, `name` and `role`, without email addresses. It returns the same list as `task members`, through the same name cache, and takes no arguments.
 - `project create` takes `name` and `identifier` and the optional `description`.
@@ -168,7 +170,7 @@ The `project` tool changes the project itself. Each `project` action takes the o
 - `project archive` takes `destructive` set to the JSON boolean `true`, only when the owner asks.
 - `project worklog_summary` is a read that returns the project's logged time totals.
 
-`features` and `members` are reads, so the owner's switch does not apply to them. `create`, `update`, `unarchive` and `update_features` change shared configuration, so the facade refuses them unless the owner has set `PLANE_AGENT_CONFIG_WRITES=true` in `config/local.env`, in the same way as the state and label verbs. `archive` is not behind the owner's switch. Project `delete` has no verb and stays available only through `raw`.
+`list`, `show`, `features` and `members` are reads, so the owner's switch does not apply to them. `create`, `update`, `unarchive` and `update_features` change shared configuration, so the facade refuses them unless the owner has set `PLANE_AGENT_CONFIG_WRITES=true` in `config/local.env`, in the same way as the state and label verbs. `archive` is not behind the owner's switch. Project `delete` has no verb and stays available only through `raw`.
 
 Each write is verified from the stored response and read back only when the response cannot prove it. For archive and unarchive the proof is `archived_at`. For the others it is the sent values, and `get_features` is the read for features. The argument names match the hosted `project` schema as Plane Cloud listed it on 12 December 2026, and the contract check reports any later drift.
 
