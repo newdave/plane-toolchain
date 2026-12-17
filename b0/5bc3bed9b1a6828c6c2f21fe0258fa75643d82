@@ -1,0 +1,81 @@
+CONTRIBUTING.md
+  s_bebadeca8ed908::t_5f82d012005d89 3,5,7,9,11-29,37-39,41,43,45-49,53,57,59,61,73,79-81,83-96,102-104,106,110-112,114,116,118-122,128-130,135,140-142,144,146-148,152,158-160,172,174
+README.md
+  s_bebadeca8ed908::t_940a36cefe32cc 3,7,9,11-15,19,21,28,36,38,40,44,52,61-63,67-82,86,88
+docs/README.md
+  s_bebadeca8ed908::t_e74ecc56da7023 1-59
+docs/agent-workflow.md
+  s_bebadeca8ed908::t_9a2688942c7bc8 3,9-15,19,36-52,54,56-58,62,64,68,70,76-77,79-85,89,91-93,99,101,103-105,109,111-114,116,122,124,126,130,142,144
+docs/architecture.md
+  s_bebadeca8ed908::t_dade9ab7001964 1-115
+docs/benchmark-method.md
+  s_bebadeca8ed908::t_c6ac980559e8e2 3,40,47,60,66,95,112,117,123,127,133,152-157,167,185-191,199,209-211,266-269,288-290,326
+docs/benchmarks.md
+  s_bebadeca8ed908::t_802635ffc12661 1-133
+docs/cli-evaluation.md
+  s_bebadeca8ed908::t_3ceb17eb11be12 1,3,5,19,21,23,27,29,31
+docs/cli.md
+  s_bebadeca8ed908::t_78d8f5b91b1493 3-5,9,14,30,34,36,38,43,51,57-73,85,87,89,91,93,95,97,99,101,103,105,107,109,111,113,115,117,119,121,123,125-127,129,131,133,135,137-140,142,144,146,148,150,152,154,156,158,160,162-170,172-175,177,179,181,183,185,187,189,191,193-198,200,202-204,214-221,223,225,227,229,231,233,235-237,246-248,250,252,254,271,273,275,277,279,281,283,285,287,291,293,295,303,305,307,309,318,322-331,333,342-397,399-408,410,424,426,428,430,432,434,436,438-447,449-450,452,454,456,458,460,462,464-465,467-495,498,500-546,548,550,552-557,559-590,594-596,610-611,616-625,627-639,645,652-654
+docs/combined-verbs.md
+  s_bebadeca8ed908::t_dd50bf9a2a4528 1-85
+docs/configuration.md
+  s_bebadeca8ed908::t_e0d20e72900e35 3-5,13,16-20,22,26,30-57,59,61,63,65,67-69,71,81-89,91-95,99-103,105,107-109,115,119,123,127
+docs/data-model.md
+  s_bebadeca8ed908::t_bb929454a989dd 1-140
+docs/decisions/README.md
+  s_bebadeca8ed908::t_216261df060009 1-19
+docs/facade.md
+  s_bebadeca8ed908::t_65d86915a70ba5 3,5-7,15,21,23,26,30,32,34,36,52-57,73-142,146-152,154-175,179-185,187,189,191,193,195,197,199,201,203-207,209,211-232,235,242,244,247,250-282,284,286,288,290,292,294-314,328,345,347,349,351,353-355,357-361,363-367,371-372,375,385-387,391,399,401,405-409,411-413,417-421,423,429-433,435,437,441,449
+docs/github-actions.md
+  s_bebadeca8ed908::t_27fcb1856d90cd 3,7-10,12,16,27,29,33,35,39,41-43,47,54,56,60,69-73,75,77-85,89,105,107,111-113,115,117,124,128,130-134,136,138,142-144,158,167-175,180,191,195,197,202,207,209,213-214,216,220-222
+docs/project-install.md
+  s_bebadeca8ed908::t_f9cca2280d559f 3,5,7-21,31-40,42,46,49-50,52,56,58-62,65-66,68,72-74,78,84,86,88,101-130,141,144-150,152-155,157,159-167,171,180,182,184-186,192-199,203,205,207,209,211,213-217,224-228,230,232,234-247,258-260,264,268-270,283-285,291,293,296,298,301,309-317,319,322,328,330,332,336,340-342
+docs/reference.md
+  s_bebadeca8ed908::t_665e5532c41f88 1-234
+docs/request-translation.md
+  s_bebadeca8ed908::t_78e90131161aad 1-99
+docs/safety-model.md
+  s_bebadeca8ed908::t_d055ed722f0a0d 1-105
+docs/technology-stack.md
+  s_bebadeca8ed908::t_5b27ad8c454217 1-88
+docs/tool-coverage.md
+  s_bebadeca8ed908::t_c2bee6589b6427 1-125
+docs/troubleshooting.md
+  s_bebadeca8ed908::t_37d77acdfa5caf 1-149
+docs/usage.md
+  s_bebadeca8ed908::t_db903656045035 1-314
+scripts/plane_install/constants.py
+  s_bebadeca8ed908::t_d3c9769d96f016 413-418
+src/plane_toolchain/cli.py
+  s_bebadeca8ed908::t_5d09ee0a473deb 122-131
+src/plane_toolchain/cli_commands.py
+  s_bebadeca8ed908::t_e779b2c169b492 476-486,2538
+src/plane_toolchain/facade_help.py
+  s_bebadeca8ed908::t_6d861f9c9dad3a 85-89
+src/plane_toolchain/lean_reads.py
+  s_bebadeca8ed908::t_59f56566440b1e 318-319,331-335,337-359
+src/plane_toolchain/verbs.py
+  s_bebadeca8ed908::t_177fee2c71b280 279,845
+templates/project/skills/plane-tasks/verbs.md
+  s_bebadeca8ed908::t_fe191330888f59 5,14,17
+tests/test_read_verbs.py
+  s_bebadeca8ed908::t_51b4cd5e75e814 164-210,233
+uv.lock
+  s_bebadeca8ed908::t_098b1b7319840a 352,358,360,365,375,377,391,393,395,801,803,805-860,987,989,991-1007,1012,1014,1016,1021,1027,1029,1077,1083,1085
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b05bc3bed9b1a6828c6c2f21fe0258fa75643d82",
+  "prompts": {},
+  "sessions": {
+    "s_bebadeca8ed908": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5c1e10d8-1d46-4bc6-9935-4a17d3a9dbf5",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
