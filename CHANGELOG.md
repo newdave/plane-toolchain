@@ -85,6 +85,21 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.28.0](https://github.com/newdave/plane-toolchain/compare/v0.27.0...v0.28.0) (2026-12-18)
+
+
+### Added
+
+* **facade:** name the verb and list the actions when a tool lacks the action ([#354](https://github.com/newdave/plane-toolchain/issues/354)) ([47c2399](https://github.com/newdave/plane-toolchain/commit/47c2399238ef34b6f4e5be08f40a056450c7554b))
+* **project:** add features and members read verbs ([#352](https://github.com/newdave/plane-toolchain/issues/352)) ([0a239cf](https://github.com/newdave/plane-toolchain/commit/0a239cfaae8e7a6e43bb779fa6d96d9a37f9286e))
+* **project:** add list and show read verbs ([#353](https://github.com/newdave/plane-toolchain/issues/353)) ([955fdcf](https://github.com/newdave/plane-toolchain/commit/955fdcf9b558ae59a6870119117ef8fdd31ca5c0))
+
+
+### Fixed
+
+* **connection:** accept the hosted data envelope, offset paging and renamed fields (PTC-405) ([#356](https://github.com/newdave/plane-toolchain/issues/356)) ([8d25fb9](https://github.com/newdave/plane-toolchain/commit/8d25fb95ec5623b51930503768ee6c5936f55c8d))
+* **connection:** alias the hosted id fields back to state, labels and assignees (PTC-406) ([#357](https://github.com/newdave/plane-toolchain/issues/357)) ([dcd0796](https://github.com/newdave/plane-toolchain/commit/dcd079649e1ff78fe836cd70cf547dddd8d4254f))
+
 ## [0.27.0](https://github.com/newdave/plane-toolchain/compare/v0.26.0...v0.27.0) (2026-12-17)
 
 
