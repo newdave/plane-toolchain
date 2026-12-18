@@ -1,5 +1,6 @@
 # Maintenance and raw
 - `task`: repair removes the empty bullets and paragraphs that Plane's editor can add to a task description, and the whitespace between blocks that causes them. Run it when a read reports hidden empty list items. With `all` (project) or `every_project` (workspace) it lists every damaged task, and repairs them only when `apply` is true.
+- `task`: types lists the project's work item types, history lists one task's changes with the actor's name, and pql returns the PQL syntax reference (`detail` brief or full). They are reads, so use them, not `raw`.
 - `raw`: one hosted action that has no verb. It takes `tool`, `action` and `arguments`; for a hosted tool without actions, `action` is `read`. Pass sparse fields where the action supports them.
 
 ## Rules for raw

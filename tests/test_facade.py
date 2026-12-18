@@ -263,10 +263,10 @@ def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
             # The test host documents no per-action lists, so every action is a fallback.
             assert {k: checked[k] for k in ("status", "tools", "actions")} == {
                 "status": "ok",
-                "tools": 10,
-                "actions": 64,
+                "tools": 12,
+                "actions": 66,
             }
-            assert len(checked["fallback"]) == 64
+            assert len(checked["fallback"]) == 66
         assert len(opened) == 1
         assert any(c["arguments"].get("description_html") for c in host.calls)
 

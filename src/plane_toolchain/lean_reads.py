@@ -13,6 +13,10 @@ SHOW_FIELDS = "id,name,state,priority"
 ARCHIVED_FIELDS = "name,state,priority,archived_at"
 MAX_PAGE_SIZE = 100
 MAX_SHOW_REFS = 10
+MAX_TYPE_PAGES = 20
+TYPE_FIELDS = ("name", "description", "is_active")
+HISTORY_FIELDS = ("created_at", "verb", "field", "old_value", "new_value", "comment")
+PQL_DETAILS = ("brief", "full")
 
 
 def hosted_fields(fields: str) -> str:
@@ -35,6 +39,12 @@ def member_row(row: dict) -> dict:
         name = row.get("first_name") or None
     lean = {"id": row.get("id"), "name": name, "role": row.get("role_slug") or row.get("role")}
     return {key: value for key, value in lean.items() if value is not None}
+
+
+def type_row(row: dict) -> dict:
+    """Keep a work item type's id, name, description and active flag; an inactive type keeps false."""
+    lean = {"id": row.get("id")} | {name: row.get(name) for name in TYPE_FIELDS}
+    return {key: value for key, value in lean.items() if value is not None and value != ""}
 
 
 def list_result(hosted: Any, rows: list) -> Any:
@@ -400,3 +410,59 @@ class ReadSession:
         """List project members as id, name and role; no other member field is ever returned."""
         rows = await self.resolver.rows(project, "assignees", fresh=True)
         return [member_row(row) for row in rows]
+
+    async def task_types(self, project: str) -> list[dict]:
+        """List the project's work item types as id, name, description and whether each is active.
+
+        The hosted list takes a cursor but no page size, and a project holds few types, so every
+        page is followed here. The project is always sent, because omitting it lists the workspace."""
+        rows: list = []
+        seen: set = set()
+        cursor = None
+        for _ in range(MAX_TYPE_PAGES):
+            arguments = {"action": "list", "project_id": project}
+            if cursor:
+                arguments["cursor"] = cursor
+            page = await self.call("workitem_type", arguments)
+            if isinstance(page, list):
+                rows.extend(page)
+                break
+            rows.extend(page.get("results", []))
+            cursor = page.get("next_cursor")
+            if not page.get("next_page_results"):
+                break
+            if not cursor or cursor in seen:
+                raise UsageError("The hosted work item type list repeated a page")
+            seen.add(cursor)
+        else:
+            raise UsageError("The hosted work item type list has too many pages")
+        return [type_row(row) for row in rows]
+
+    async def history(
+        self, project: str, workitem_id: str, *, per_page=MAX_PAGE_SIZE, cursor=None, complete=False
+    ):
+        """List one task's change history, oldest first, as lean rows: see history_row."""
+        arguments = {
+            "action": "list",
+            "project_id": project,
+            "workitem_id": workitem_id,
+            "per_page": min(per_page, MAX_PAGE_SIZE),
+        }
+        if cursor:
+            arguments["cursor"] = cursor
+        result = await self._list("workitem_activity", arguments, complete)
+        rows = result.get("results", []) if isinstance(result, dict) else result
+        return list_result(result, [await self.history_row(project, row) for row in rows])
+
+    async def history_row(self, project: str, row: dict) -> dict:
+        """Keep an activity's id, time, verb, field, old and new values, summary and actor's name."""
+        lean = {"id": row.get("id")} | {name: row.get(name) for name in HISTORY_FIELDS}
+        if row.get("actor_id"):
+            lean["actor"] = await self._name(project, "assignees", row["actor_id"])
+        return {key: value for key, value in lean.items() if value is not None and value != ""}
+
+    async def pql_reference(self, project: str | None = None, *, detail: str = "brief") -> Any:
+        """Return the hosted PQL syntax reference; brief is the compact quick reference."""
+        if detail not in PQL_DETAILS:
+            raise UsageError("detail must be brief or full")
+        return await self.call("get_pql_reference", {"detail": detail})

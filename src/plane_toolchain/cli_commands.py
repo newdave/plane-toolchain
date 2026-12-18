@@ -500,6 +500,27 @@ async def task_members(call: Call, project: str, namespace: argparse.Namespace) 
     return await reader(call, namespace).members(project)
 
 
+async def task_types(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await reader(call, namespace).task_types(project)
+
+
+async def task_history(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    project_id, workitem_id = await resolve_task(
+        call, project, namespace.ref, getattr(namespace, "project", None)
+    )
+    return await reader(call, namespace).history(
+        project_id,
+        workitem_id,
+        per_page=namespace.per_page,
+        cursor=namespace.cursor,
+        complete=namespace.complete,
+    )
+
+
+async def task_pql(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await reader(call, namespace).pql_reference(project, detail=namespace.detail)
+
+
 async def module_task_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     return await reader(call, namespace).module_tasks(
         project,
@@ -2665,6 +2686,9 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("task", "archived"): task_archived_list,
     ("task", "unarchive"): task_unarchive,
     ("task", "members"): task_members,
+    ("task", "types"): task_types,
+    ("task", "history"): task_history,
+    ("task", "pql"): task_pql,
     ("task", "show"): task_show,
     ("task", "update"): task_update,
     ("task", "me"): task_me,

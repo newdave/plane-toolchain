@@ -18,7 +18,7 @@ flowchart LR
 
 | Tool | Actions |
 | --- | --- |
-| `task` | `show`, `list`, `count`, `search`, `projects`, `states`, `labels`, `state_show`, `label_show`, `label_tasks`, `members`, `me`, `create`, `update`, `repair`, `archive`, `unarchive`, `archived`, `delete`, `start`, `pause`, `block`, `unblock`, `finish`, `state_create`, `state_update`, `state_delete`, `label_create`, `label_update`, `label_delete` |
+| `task` | `show`, `list`, `count`, `search`, `projects`, `states`, `labels`, `state_show`, `label_show`, `label_tasks`, `members`, `types`, `history`, `pql`, `me`, `create`, `update`, `repair`, `archive`, `unarchive`, `archived`, `delete`, `start`, `pause`, `block`, `unblock`, `finish`, `state_create`, `state_update`, `state_delete`, `label_create`, `label_update`, `label_delete` |
 | `page` | `list`, `show`, `create`, `patch`, `link`, `attached`, `archive`, `delete`, `unlink` |
 | `comment` | `list`, `show`, `add`, `update`, `delete` |
 | `relation` | `list`, `add`, `delete`, `plan` |
@@ -117,7 +117,7 @@ When a write fails part of the way through, the error names the changes that wer
 
 ### Paged lists
 
-The paged list verbs `task list`, `task label_tasks`, `comment list`, `module tasks` and `intake list` return the same shape.
+The paged list verbs `task list`, `task label_tasks`, `task history`, `comment list`, `module tasks` and `intake list` return the same shape.
 
 - `results` holds the rows of the page.
 - `total_count` is the number of matching items as the hosted service reports it, or the number of rows when it reports none.
@@ -258,6 +258,8 @@ Building these results makes no extra request to Plane. The values come from the
 The read verbs `task state_show` and `task label_show` return one state or label. `state_show` takes `state`, a name (compared without regard to case) or a UUID of this project. `label_show` takes `label`, an exact name or a UUID. Each resolves the name through the session's name cache, reads the object with one hosted `retrieve`, and returns its `id` plus the `name`, `color`, `group`, `description` or `parent` that hold a value. An unknown or ambiguous name fails with a message that lists the project's candidates, before any `retrieve`. They are reads, so the owner's switch does not apply to them, and `raw` refuses the hosted `state` and `label` `retrieve` actions and names these verbs.
 
 `task label_tasks` lists the tasks that carry one label. It takes `label`, an exact name or a UUID, resolved as `label_show` resolves it, together with `fields`, `per_page`, `cursor` and `complete` as in `task list`. After the label is found it makes one hosted `workitem` `list` request whose PQL filter is `label = "<label UUID>"`, so a label that does not exist fails before any task is listed. The result has the same shape as `task list`. It is a read, so the owner's switch does not apply. For any other filter, use `task list` with `pql`.
+
+`task types` lists the project's work item types as `id`, `name`, `is_active` and, when one is set, `description`. It follows every page, so a project with no work item types returns an empty list. `task history` lists one task's change history. It takes `ref`, a task UUID or identifier such as `ABC-12`, together with `per_page`, `cursor` and `complete` as in `task list`, and returns the same paged shape. Each row has `id`, `created_at`, `verb` and `comment`, plus `field`, `old_value` and `new_value` when the change touched a field, and `actor`, which is the member's name when the project's members include them and their UUID otherwise. `task pql` returns the hosted PQL syntax reference as `detail` and `reference`. It takes `detail`, either `brief` for the quick reference, which is the default, or `full`. The reference is long, so ask for `full` only when the brief one is not enough. All three are reads, so the owner's switch does not apply. `raw` still serves the hosted `workitem_type` and `workitem_activity` actions for the fields these verbs leave out.
 
 The configuration verbs `task state_create`, `task state_update`, `task label_create` and `task label_update` create and change the project's states and labels. `task state_delete` and `task label_delete` delete them. Everyone on the project shares these objects, and the lifecycle verbs depend on them. `start`, `pause` and `finish` look for the states In Progress, Backlog and Done inside their groups, and `block` uses the label `awaiting-decision`.
 
