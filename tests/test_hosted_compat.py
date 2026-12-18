@@ -115,3 +115,20 @@ def test_an_existing_project_key_is_never_overwritten():
     row = {"id": "a", "project_id": "p", "project": {"id": "p"}}
 
     assert legacy_result("workitem", row) == row
+
+
+def test_a_work_item_row_also_carries_state_labels_and_assignees_under_their_old_names():
+    row = {"id": "a", "state_id": "s", "label_ids": ["l"], "assignee_ids": ["u"]}
+
+    assert legacy_result("workitem", row) == {
+        **row,
+        "state": "s",
+        "labels": ["l"],
+        "assignees": ["u"],
+    }
+
+
+def test_an_expanded_state_is_kept_beside_the_state_id():
+    row = {"id": "a", "state_id": "s", "state": {"id": "s", "name": "Done"}}
+
+    assert legacy_result("workitem", row) == row
