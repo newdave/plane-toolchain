@@ -264,6 +264,83 @@ def decode(result, *, page_write=False, delete=False) -> Any:
     return data
 
 
+# The hosted server pages in two styles and names some row fields differently from the facade.
+# These helpers translate at the one transport seam, so every reader keeps the shapes it was
+# written for: `results` rows, `next_page_results`, `next_cursor`, and the `state`, `labels`,
+# `assignees` and `project` field names. Both the older and the newer hosted shapes are accepted.
+FIELD_NAMES = {
+    "state": "state_id",
+    "labels": "label_ids",
+    "assignees": "assignee_ids",
+    "project": "project_id",
+}
+OFFSET_PREFIX = "offset:"
+
+
+def hosted_field_names(fields: str) -> str:
+    """Name each requested field the way the hosted server does."""
+    return ",".join(FIELD_NAMES.get(name, name) for name in (p.strip() for p in fields.split(",")))
+
+
+def hosted_arguments(arguments: dict) -> dict:
+    """Translate one request: hosted field names, and a paging cursor into its offset form.
+
+    An empty cursor is a first page, and some tools take no cursor at all, so it is left out.
+    A cursor written as `offset:N` is the offset style: it goes to the server as `offset`.
+    """
+    sent = dict(arguments)
+    if isinstance(sent.get("fields"), str):
+        sent["fields"] = hosted_field_names(sent["fields"])
+    cursor = sent.get("cursor")
+    if cursor == "":
+        del sent["cursor"]
+    elif isinstance(cursor, str) and cursor.startswith(OFFSET_PREFIX):
+        offset = cursor[len(OFFSET_PREFIX) :]
+        if not offset.isdigit():
+            raise ToolError("Invalid MCP pagination")
+        del sent["cursor"]
+        sent["offset"] = int(offset)
+    return sent
+
+
+def legacy_envelope(data: Any) -> Any:
+    """Give a hosted `data` page the `results` envelope the readers expect; pass anything else on.
+
+    The offset style carries `next` (the next offset, or null on the last page). The cursor style
+    carries `has_more` and `next_cursor`. Both become `next_page_results` and `next_cursor`.
+    """
+    if not (isinstance(data, dict) and isinstance(data.get("data"), list) and "pagination" in data):
+        return data
+    page: dict = {"results": data["data"]}
+    if "total_count" in data:
+        page["total_count"] = data["total_count"]
+    if "has_more" in data:
+        page["next_page_results"] = bool(data["has_more"])
+        page["next_cursor"] = data.get("next_cursor")
+    else:
+        following = data.get("next")
+        page["next_page_results"] = following is not None
+        page["next_cursor"] = None if following is None else f"{OFFSET_PREFIX}{following}"
+    return page
+
+
+def legacy_row(row: Any) -> Any:
+    """Name a work item's project `project`, as the facade reads it, beside the hosted `project_id`."""
+    if isinstance(row, dict) and "project_id" in row and "project" not in row:
+        return {**row, "project": row["project_id"]}
+    return row
+
+
+def legacy_result(tool: str, data: Any) -> Any:
+    """Translate one decoded hosted answer to the shapes the readers expect."""
+    data = legacy_envelope(data)
+    if tool != "workitem":
+        return data
+    if isinstance(data, dict) and isinstance(data.get("results"), list):
+        return {**data, "results": [legacy_row(row) for row in data["results"]]}
+    return legacy_row(data)
+
+
 async def refuse_redirect(response: httpx2.Response) -> None:
     """Fail a redirect instead of returning it: the request carried the bearer key, and a
     redirect could only send the next one somewhere the configured URL does not name."""
@@ -343,12 +420,17 @@ async def connection(env: Mapping[str, str] | None = None):
                 return listing.model_dump(mode="json", by_alias=True, exclude_none=True)
             if name not in names:
                 raise ToolError("Required MCP tool unavailable")
-            result = await counted(lambda: session.call_tool(name, arguments))
+            sent = hosted_arguments(arguments)
+            result = await counted(lambda: session.call_tool(name, sent))
             try:
-                return decode(
-                    result,
-                    page_write=name == "page" and arguments.get("action") in {"create", "update"},
-                    delete=arguments.get("action") == "delete",
+                return legacy_result(
+                    name,
+                    decode(
+                        result,
+                        page_write=name == "page"
+                        and arguments.get("action") in {"create", "update"},
+                        delete=arguments.get("action") == "delete",
+                    ),
                 )
             except RateLimited as limited:
                 budget.exhaust(limited.retry_after)

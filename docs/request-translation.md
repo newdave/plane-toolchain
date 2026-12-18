@@ -47,6 +47,17 @@ A list returns one page by default. The result holds `results`, `total_count` an
 
 Pass `complete` as `true` to read every page. The result is then a plain list of rows, with no `results` or `total_count`, and `complete` cannot be combined with `cursor`. The facade follows hosted cursors for at most 100 pages and fails on a repeated or missing cursor. Every page is a hosted request that spends from the rate budget.
 
+## Hosted response shapes
+
+The hosted Plane server answers a list with a `data` array and a `pagination` object, and it names some work item fields differently from the facade. The facade translates both at its single connection to the server, so every verb, the CLI and the `raw` tool see the same shapes whichever form the server uses. The older `results` envelope is still accepted unchanged.
+
+- A page whose `next` holds a number is offset paged. The facade turns that number into a `next_cursor` of the form `offset:N`, and a `cursor` of that form is sent back to the server as its `offset`. Treat the cursor as opaque and pass it back unchanged.
+- A page that carries `has_more` and `next_cursor` is cursor paged, and its cursor is passed through as it is.
+- An empty `cursor` is left out of the request, because the first page needs none and some hosted lists, such as the project's states, accept no cursor at all.
+- A field you request as `state`, `labels`, `assignees` or `project` is sent to the server as `state_id`, `label_ids`, `assignee_ids` or `project_id`. Names that the facade expands, such as the state name, still arrive as before. A work item row that carries `project_id` also gets a `project` key with the same value.
+
+Write requests are not changed, because the server still takes `state`, `labels` and `assignees` when you write.
+
 ## Write verification
 
 The facade checks every write, so an agent does not read a task, Page or comment back afterwards. Decision [0007](decisions/0007-local-mcp-facade.md) sets the rule. When the hosted response returns the stored object and the object holds every value that was sent, that response is the proof and no read follows. When the response is empty, omits a sent field or holds null for it, one read limited to the sent fields decides. A stored value that differs from the one sent is a read-back error. The agent sees `write not confirmed by readback; check the remote state`, and the CLI exits with status 5. The facade compares text and HTML as parsed elements and text, so the markup Plane's editor adds does not count as a difference. [The facade reference](facade.md#write-verification) lists the check for every verb, and `raw_readback.py` applies the same rule to `create` and `update` calls made through `raw`.
