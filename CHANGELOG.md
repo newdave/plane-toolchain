@@ -85,6 +85,19 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.29.0](https://github.com/newdave/plane-toolchain/compare/v0.28.0...v0.29.0) (2026-12-18)
+
+
+### Added
+
+* **archive:** add archived task and module reads and the unarchive verbs (PTC-401) ([#358](https://github.com/newdave/plane-toolchain/issues/358)) ([d608543](https://github.com/newdave/plane-toolchain/commit/d608543a2825bc87337573c0c35887161650aaa3))
+* **task:** add the types, history and pql reads (PTC-403) ([#361](https://github.com/newdave/plane-toolchain/issues/361)) ([cfa9db5](https://github.com/newdave/plane-toolchain/commit/cfa9db51d3dbb4409686befddd95462a6ca05780))
+
+
+### Fixed
+
+* **install:** record the v0.28.0 config.md digests (PTC-407) ([#359](https://github.com/newdave/plane-toolchain/issues/359)) ([98f3f8c](https://github.com/newdave/plane-toolchain/commit/98f3f8c82acf0bf1c048f13de2dba5ed101783d3))
+
 ## [0.28.0](https://github.com/newdave/plane-toolchain/compare/v0.27.0...v0.28.0) (2026-12-18)
 
 
