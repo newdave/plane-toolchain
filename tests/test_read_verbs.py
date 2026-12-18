@@ -227,8 +227,68 @@ def test_members_never_include_emails(tmp_path):
     ]
 
 
+def test_project_members_matches_task_members_and_hides_emails(tmp_path):
+    fake = Fake([[MEMBER, HIDDEN]])
+    code, out, err = run(["project", "members"], fake, tmp_path)
+    assert code == 0, err
+    assert "@" not in out and "email" not in out
+    assert json.loads(out) == [
+        {"id": W1, "name": "dave", "role": "admin"},
+        {"id": W2, "name": "Eve", "role": "admin"},
+    ]
+    assert [name for name, _ in fake.calls] == ["member"]
+
+
+def test_project_list_matches_task_projects(tmp_path):
+    rows = [{"id": W1, "identifier": "ABC", "name": "Example", "network": 2}]
+    fake = Fake([page(*rows)])
+    code, out, err = run(["project", "list"], fake, tmp_path)
+    assert code == 0, err
+    assert json.loads(out) == [{"id": W1, "identifier": "ABC", "name": "Example"}]
+
+
+def test_project_show_keeps_only_the_lean_fields_that_hold_a_value(tmp_path):
+    stored = {
+        "id": PROJECT,
+        "name": "Example",
+        "identifier": "ABC",
+        "description": "",
+        "timezone": "UTC",
+        "archived_at": None,
+    }
+    code, out, err = run(["project", "show"], Fake([stored]), tmp_path)
+    assert code == 0, err
+    assert json.loads(out) == {"id": PROJECT, "name": "Example", "identifier": "ABC"}
+
+
+def test_project_show_refuses_a_response_for_another_project(tmp_path):
+    code, _, err = run(["project", "show"], Fake([{"id": W1, "name": "Other"}]), tmp_path)
+    assert code != 0 and "requested object" in err
+
+
+def test_project_features_returns_every_switch_the_host_reports(tmp_path):
+    reported = {"cycles": False, "modules": True, "intakes": True, "epics": True, "name": "x"}
+    fake = Fake([reported])
+    code, out, err = run(["project", "features"], fake, tmp_path)
+    assert code == 0, err
+    assert json.loads(out) == {
+        "project": json.loads(out)["project"],
+        "cycles": False,
+        "modules": True,
+        "intakes": True,
+        "epics": True,
+    }
+    assert fake.calls[0][1]["action"] == "get_features"
+
+
+def test_project_features_refuses_a_response_that_is_not_an_object(tmp_path):
+    code, _, err = run(["project", "features"], Fake([None]), tmp_path)
+    assert code != 0 and "features" in err
+
+
 def test_facade_routes_serve_every_new_verb():
     keys = {("task", name) for name in ("search", "projects", "states", "labels", "members")}
+    keys |= {("project", name) for name in ("list", "show", "features", "members")}
     keys.add(("module", "tasks"))
     keys.add(("task", "label_tasks"))
     assert keys <= ARGUMENTS.keys()

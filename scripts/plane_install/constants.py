@@ -410,6 +410,18 @@ KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
     "c0fa9c447b721228a442e4a0d3411165a4404b2febf7a41adc35419953cff620",
 }
 
+# config.md released in v0.27.0, before the project features and members verbs, LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["config.md"] |= {
+    "4e3fabca26e4b6bde878f8214adf4de15cbfb190a0f53d874e69a0119ac9888d",
+    "1c40c99543e5b7f139a405433f83f53be89258f4378d39bb69ec1473370fd6b5",
+}
+
+# verbs.md released in v0.27.0, before the project features and members verbs, LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
+    "aad1840dde708b1af54017b4fefce2fd97a4a5758818764bd6f07638307117a6",
+    "de7339dc98759bba80c8f35104f7e7893b54e72dd6c9e4a4a18d79adcd52a189",
+}
+
 # verbs.md released in v0.26.0, before the label_tasks verb, LF and CRLF.
 KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
     "38d9f8a5579bd614a3ce6baa62e0cbb8e03fadda37223b6384122efa131d4ba0",

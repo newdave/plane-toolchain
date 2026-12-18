@@ -392,6 +392,10 @@ task label_update LABEL [--name NAME] [--color '#RRGGBB'] [--description TEXT] [
 mise run plane:cli -- project create --name "Platform" --identifier PLT --description "Platform work"
 mise run plane:cli -- project update --name "Platform team" --project YOUR_PROJECT_UUID
 mise run plane:cli -- project update_features --modules --no-cycles
+mise run plane:cli -- project list
+mise run plane:cli -- project show
+mise run plane:cli -- project features
+mise run plane:cli -- project members
 mise run plane:cli -- project worklog_summary
 mise run plane:cli -- project archive --destructive
 mise run plane:cli -- project unarchive
@@ -401,6 +405,10 @@ The `project` group changes the project itself. It acts on the project from `PLA
 - `project create` needs `--name` and `--identifier`, the short key such as `ABC`, and accepts `--description` as plain text. The identifier cannot be changed afterwards.
 - `project update` takes `--name` and `--description` and needs at least one. It has no `--identifier` option.
 - `project update_features` takes `--cycles`, `--modules`, `--views`, `--pages` and `--intakes`, each with a `--no-` form to turn the feature off, and needs at least one. It prints the project and each changed feature as stored.
+- `project list` is a read. It prints the workspace's projects as `id`, `identifier` and `name`, the same as `task projects`.
+- `project show` is a read. It prints the project's `id` with the `name`, `identifier`, `description` and `archived_at` that hold a value.
+- `project features` is a read. It prints the project and each feature switch the hosted `get_features` action reports as `true` or `false`.
+- `project members` is a read. It prints each member's `id`, `name` and `role` without email addresses, the same list as `task members`.
 - `project worklog_summary` is a read. It prints the project's logged time totals.
 - `project archive` needs `--destructive`, only when the owner asks, and exits 2 without it. It is not behind the owner's switch.
 - `project unarchive` is behind the owner's switch.
