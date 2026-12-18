@@ -325,10 +325,18 @@ def legacy_envelope(data: Any) -> Any:
 
 
 def legacy_row(row: Any) -> Any:
-    """Name a work item's project `project`, as the facade reads it, beside the hosted `project_id`."""
-    if isinstance(row, dict) and "project_id" in row and "project" not in row:
-        return {**row, "project": row["project_id"]}
-    return row
+    """Give a work item row the field names the facade reads, beside the hosted ones.
+
+    The hosted `project_id`, `state_id`, `label_ids` and `assignee_ids` also appear as `project`,
+    `state`, `labels` and `assignees`. A key the row already holds, such as an expanded state, is
+    never overwritten.
+    """
+    if not isinstance(row, dict):
+        return row
+    aliases = {
+        old: hosted for old, hosted in FIELD_NAMES.items() if hosted in row and old not in row
+    }
+    return {**row, **{old: row[hosted] for old, hosted in aliases.items()}} if aliases else row
 
 
 def legacy_result(tool: str, data: Any) -> Any:

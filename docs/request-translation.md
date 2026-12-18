@@ -54,7 +54,7 @@ The hosted Plane server answers a list with a `data` array and a `pagination` ob
 - A page whose `next` holds a number is offset paged. The facade turns that number into a `next_cursor` of the form `offset:N`, and a `cursor` of that form is sent back to the server as its `offset`. Treat the cursor as opaque and pass it back unchanged.
 - A page that carries `has_more` and `next_cursor` is cursor paged, and its cursor is passed through as it is.
 - An empty `cursor` is left out of the request, because the first page needs none and some hosted lists, such as the project's states, accept no cursor at all.
-- A field you request as `state`, `labels`, `assignees` or `project` is sent to the server as `state_id`, `label_ids`, `assignee_ids` or `project_id`. Names that the facade expands, such as the state name, still arrive as before. A work item row that carries `project_id` also gets a `project` key with the same value.
+- A field you request as `state`, `labels`, `assignees` or `project` is sent to the server as `state_id`, `label_ids`, `assignee_ids` or `project_id`. Names that the facade expands, such as the state name, still arrive as before. A work item row that carries `project_id`, `state_id`, `label_ids` or `assignee_ids` also gets `project`, `state`, `labels` or `assignees` with the same value, unless the row already holds that key, as it does for an expanded state.
 
 Write requests are not changed, because the server still takes `state`, `labels` and `assignees` when you write.
 
