@@ -1,0 +1,52 @@
+tests/test_history_verbs.py
+  s_7c4788c70df52f::t_d895aff855e5db 151
+  s_7c4788c70df52f::t_c4e938ef3310d0 1-150,152-175
+docs/facade.md
+  s_7c4788c70df52f::t_765fafcb262dc8 21,120,262
+  s_7c4788c70df52f::t_342a8383037a0d 263
+scripts/plane_install/constants.py
+  s_7c4788c70df52f::t_267226f82f76a8 454-459
+tests/fixtures/hosted_descriptions.json
+  s_7c4788c70df52f::t_bb4f31e6533773 7-9
+src/plane_toolchain/verbs.py
+  s_7c4788c70df52f::t_6e11383d6282a3 116-117,255-257,772-775,893-895
+docs/tool-coverage.md
+  s_7c4788c70df52f::t_765fafcb262dc8 29-31
+tests/test_facade.py
+  s_7c4788c70df52f::t_e652cf353c52cb 266-267,269
+docs/agent-workflow.md
+  s_7c4788c70df52f::t_765fafcb262dc8 64,70
+src/plane_toolchain/cli.py
+  s_7c4788c70df52f::t_6e11383d6282a3 107,110-118
+src/plane_toolchain/lean_reads.py
+  s_7c4788c70df52f::t_6e11383d6282a3 16-19,44-49,413-468
+tests/support_facade_host.py
+  s_7c4788c70df52f::t_e652cf353c52cb 25-26,267-269,273-277,284-320,476-477,489-494
+  s_7c4788c70df52f::t_dfd55757010f17 270-272,278-283
+templates/project/skills/plane-tasks/maintenance.md
+  s_7c4788c70df52f::t_765fafcb262dc8 3
+docs/cli.md
+  s_7c4788c70df52f::t_765fafcb262dc8 67,235,331-333
+src/plane_toolchain/facade_help.py
+  s_7c4788c70df52f::t_6e11383d6282a3 100-115
+docs/reference.md
+  s_7c4788c70df52f::t_765fafcb262dc8 220
+src/plane_toolchain/cli_commands.py
+  s_7c4788c70df52f::t_6e11383d6282a3 503-523,2689-2691
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1834c596f421207e44d0924df77f863930679c1e",
+  "prompts": {},
+  "sessions": {
+    "s_7c4788c70df52f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1a068f2-4ade-4c09-b36c-8a0bd306e42d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
