@@ -7,7 +7,8 @@ from mcp.server.mcpserver.exceptions import ToolError
 from plane_toolchain import measure
 from plane_toolchain.facade import INSTRUCTIONS, create_server
 from plane_toolchain.facade_help import HELP, RAW
-from plane_toolchain.verbs import ARGUMENTS
+from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.verbs import ARGUMENTS, validate_arguments
 
 # The listing every client may load at the start of a session. It was 7,048 bytes before the
 # argument detail moved behind each tool's help action.
@@ -73,3 +74,27 @@ def test_help_needs_no_arguments_and_refuses_a_non_string_action():
     assert HELP[("comment", "add")] in text
     with pytest.raises(ToolError, match="action as a string"):
         call("comment", {"action": "help", "arguments": {"action": ["add"]}})
+
+
+def unknown(tool, action):
+    with pytest.raises(UsageError) as raised:
+        validate_arguments(tool, action, {})
+    return str(raised.value)
+
+
+@pytest.mark.parametrize(
+    ("tool", "guess", "verb"),
+    [("task", "get", "show"), ("task", "retrieve", "show"), ("module", "get", "show")],
+)
+def test_a_guessed_action_names_the_verb_and_lists_the_actions(tool, guess, verb):
+    text = unknown(tool, guess)
+    assert f"Use {verb}." in text and "Actions are:" in text and f" {verb}," in text
+
+
+def test_an_unknown_action_with_no_close_verb_still_lists_the_actions():
+    text = unknown("task", "frobnicate")
+    assert "Use " not in text and "Actions are:" in text
+
+
+def test_an_unknown_action_name_is_cut_short_in_the_error():
+    assert "x" * 41 not in unknown("task", "x" * 500)
