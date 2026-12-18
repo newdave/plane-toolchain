@@ -334,15 +334,19 @@ mise run plane:cli -- module tasks MODULE_ID --all
 
 ```sh
 mise run plane:cli -- module list
+mise run plane:cli -- module list --archived
 mise run plane:cli -- module show MODULE_ID
 mise run plane:cli -- module create --name "Local facade" --status planned --start-date 2026-12-01
 mise run plane:cli -- module update MODULE_ID --status in-progress --lead MEMBER_ID --member MEMBER_ID
 mise run plane:cli -- module add MODULE_ID PTC-12 PTC-13
 mise run plane:cli -- module remove MODULE_ID PTC-13
 mise run plane:cli -- module archive MODULE_ID --destructive
+mise run plane:cli -- module unarchive MODULE_ID
 mise run plane:cli -- module delete MODULE_ID --destructive
 ```
 `module list` and `module show` print each module's `id`, `name`, `description`, `status`, `start_date`, `target_date` and `lead`. Fields that have no value are left out, so a module without a lead or dates has no such keys. `module create` needs `--name`, and `module update` needs at least one option. Both accept `--description` (plain text), `--status` (`backlog`, `planned`, `in-progress`, `paused`, `completed` or `cancelled`), `--start-date` and `--target-date` as `YYYY-MM-DD`, `--lead` with a member UUID, and `--member` once for each member UUID. An update changes only the options it is given. Invalid values exit 2 before any connection is opened.
+
+`module list --archived` lists the archived modules instead of the open ones, and each row also shows `archived_at`. `module show` reads an archived module too: Plane answers a retrieve of an archived module with HTTP 404, so the command then looks the module up in the archived list and prints it with `archived_at`. A module that is in neither list exits 2 with a message that it was found in neither the open nor the archived modules.
 
 `module add` and `module remove` take a module UUID and one or more task references, which must be distinct and in the module's project. They check that the module exists, read its work items, send one write for the tasks whose membership must change, and read the work items again. They print `module_id`, the number of tasks `changed` and the task UUIDs. Rerunning is safe, because tasks that already have the wanted membership are not written again.
 
@@ -350,7 +354,7 @@ mise run plane:cli -- module delete MODULE_ID --destructive
 
 - Plane archives only a module whose `status` is `completed` or `cancelled` and answers any other module with HTTP 400, changing nothing.
 - After a successful archive, Plane's `module retrieve` answers HTTP 404 although the module still exists. `module list` with `archived` set to true returns it with `archived_at` set, and the normal list does not.
-- Plane's `delete` of an archived module has not been tried, because the toolchain cannot read an archived module first. After `module unarchive`, which has no verb here and runs through `raw`, `delete` succeeded.
+- Plane's `delete` of an archived module has not been tried, because the toolchain cannot read an archived module first. After `module unarchive`, `delete` succeeded.
 
 `module archive` reads the module. If the read finds it with a `status` other than `completed` or `cancelled`, the command exits 2 with a message that says nothing changed, and it sends nothing. Otherwise it sends the hosted `archive` action once and then checks the archived list, not a retrieve, for the module with `archived_at` set. A hosted HTTP 400 is reported as exit 2 with the statement that nothing changed, never as success. The command prints the module id, its `name`, a `status` of `archived` or `already archived`, and a `verified` sentence that states the `archived_at` value. When the read answers 403 or 404, the command looks in the archived list. A module found there is `already archived` and nothing is sent. A module in neither list, including one in another project, exits 2 with `Module not found in project; nothing was changed`. If the archived list does not show `archived_at` afterwards, the command exits 5.
 
@@ -366,11 +370,17 @@ Plane's behaviour, verified live on 12 December 2026 with a scratch task, shapes
 - After a successful archive, Plane's `workitem retrieve` answers HTTP 404 although the task still exists. The archived list (`list_archived`) returns it with `archived_at` set.
 - Plane's `retrieve_by_identifier` also answers 404 for an archived task. `task archive` and `task delete` therefore accept 403 or 404 there and then look the identifier up in the archived list of the project that its prefix names.
 - A delete of an archived task is never sent, because the connection reads the task before every delete and that read answers 404. Whether Plane itself would delete an archived task is unknown.
-- To unarchive a task, which has no verb, call `raw` with tool `workitem`, action `archive` and arguments `project_id`, `workitem_id` and `archive` set to false. This was verified live and needs no `destructive` flag.
+- Plane unarchives a task through the same `archive` action with `archive` set to false. This was verified live, and the action needs no `destructive` flag, so `task unarchive` does not either.
 
 `task archive` reads the task and the state's group. A task whose state group is not `completed` or `cancelled` exits 2 with a message that says nothing changed, and nothing is sent. Otherwise the command sends the hosted `archive` action once and then checks the archived list, not a retrieve, for the task with `archived_at` set. A hosted HTTP 400 is reported as exit 2 with the statement that nothing changed, never as success. It prints the task identifier, its `id` and `name`, a `status` of `archived` or `already archived`, and a `verified` sentence that states the `archived_at` value. When the read answers 403 or 404, the command looks in the archived list. A task found there, by UUID or by identifier, is `already archived` and nothing is sent. A task in neither list exits 2 with `Task not found in project; nothing was changed`, and an identifier from another project than `--project` exits 2 because the task is not in the project given. If the archived list does not show `archived_at` afterwards, the command exits 5.
 
 `task delete` reads the task. When the read answers 403 or 404 it checks the archived list. A task that is archived is refused with exit 2 and a message that it must be unarchived first, and nothing is sent. A task in neither list is reported as `already absent` and nothing is sent. Otherwise the command sends the hosted `delete` action once, reads the task again and also checks the archived list. It prints the task identifier, its `id` and `name`, a `status` of `deleted` or `already absent`, and a `verified` sentence that says whether the follow-up read answered HTTP 404 or HTTP 403, which the connection already treats as confirmation of a delete. If the task is still found in either list, the command exits 5, and the connection's own confirming read fails the call earlier with exit code 4.
+
+`task archived` lists the archived tasks. It takes `--fields`, `--per-page`, `--cursor`, `--pql` and `--all`, and it prints the same shape as `task list`. Unless you pass `--fields`, each row shows the name, state, priority and `archived_at`.
+
+`task unarchive` takes a task UUID or an identifier such as `PTC-12`. Plane answers a retrieve of an archived task with HTTP 404, so the command looks the task up in the archived list first, using the project that the identifier prefix names. A task that is not in the archived list but can be read is reported as `already open`, and nothing is sent. A task in neither place exits 2 with a message that the task was not found. Otherwise the command sends the hosted `archive` action once with `archive` set to false, then checks that the task has left the archived list and can be read again. It prints the task identifier, its `id`, a `status` of `unarchived` or `already open`, and a `verified` sentence. If the follow-up reads contradict the change the command exits 5.
+
+`module unarchive` takes a module UUID and changes shared configuration, so it runs only while the owner has set `PLANE_AGENT_CONFIG_WRITES=true`. With the switch off it exits 2 before the CLI opens a connection. It looks the module up in the archived list. A module that is not archived but can be read is reported as `already open`, and a module found in neither place exits 2. Otherwise it sends the hosted `unarchive` action once and checks that the module has left the archived list and can be read again. It prints the module id, its `name`, a `status` of `unarchived` or `already open`, and a `verified` sentence. If the follow-up reads contradict the change the command exits 5.
 
 ### Project states and labels
 

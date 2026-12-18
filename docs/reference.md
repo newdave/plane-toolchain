@@ -217,12 +217,12 @@ The facade has eight tools. Each takes `action` and an `arguments` object, and e
 
 | Tool | Actions |
 | --- | --- |
-| `task` | `show`, `list`, `count`, `search`, `projects`, `states`, `labels`, `state_show`, `label_show`, `label_tasks`, `members`, `me`, `create`, `update`, `repair`, `archive`, `delete`, `start`, `pause`, `block`, `unblock`, `finish`, `state_create`, `state_update`, `state_delete`, `label_create`, `label_update`, `label_delete` |
+| `task` | `show`, `list`, `count`, `search`, `projects`, `states`, `labels`, `state_show`, `label_show`, `label_tasks`, `members`, `me`, `create`, `update`, `repair`, `archive`, `unarchive`, `archived`, `delete`, `start`, `pause`, `block`, `unblock`, `finish`, `state_create`, `state_update`, `state_delete`, `label_create`, `label_update`, `label_delete` |
 | `page` | `list`, `show`, `create`, `patch`, `link`, `attached`, `archive`, `delete`, `unlink` |
 | `comment` | `list`, `show`, `add`, `update`, `delete` |
 | `relation` | `list`, `add`, `delete`, `plan` |
 | `project` | `list`, `show`, `features`, `members`, `create`, `update`, `archive`, `unarchive`, `worklog_summary`, `update_features` |
-| `module` | `list`, `show`, `tasks`, `create`, `update`, `add`, `remove`, `archive`, `delete` |
+| `module` | `list`, `show`, `tasks`, `create`, `update`, `add`, `remove`, `archive`, `unarchive`, `delete` |
 | `intake` | `list`, `show`, `add`, `accept`, `decline`, `snooze`, `duplicate`, `delete` |
 | `raw` | One hosted action that has no verb: `tool`, `action` and `arguments`, with optional `project`, `destructive` and `full` |
 

@@ -87,6 +87,15 @@ HELP = {
         "one label, found by exact name or UUID, in the same shape as list."
         " fields is a comma-separated string or a list of strings."
     ),
+    ("task", "archived"): (
+        "archived(fields?, per_page?, cursor?, pql?, complete?) lists the archived tasks in the "
+        "same shape as list, with archived_at by default."
+        " fields is a comma-separated string or a list of strings."
+    ),
+    ("task", "unarchive"): (
+        "unarchive(ref) restores an archived task, found by identifier or UUID, and checks it "
+        "left the archived list. A task that is not archived is reported unchanged."
+    ),
     ("task", "members"): "members() lists the project's members.",
     ("task", "me"): "me() returns the member that the API key belongs to.",
     ("task", "create"): (
@@ -203,7 +212,9 @@ HELP = {
         "update_features(cycles?, modules?, views?, pages?, intakes?); each is true or false and "
         "you name at least one. Returns the stored values." + CONFIG
     ),
-    ("module", "list"): "list().",
+    ("module", "list"): (
+        "list(archived?) lists the open modules, or the archived ones with archived true."
+    ),
     ("module", "show"): "show(module_id).",
     ("module", "tasks"): (
         "tasks(module_id, fields?, per_page?, cursor?, complete?). fields is a comma-separated "
@@ -220,6 +231,10 @@ HELP = {
     ("module", "add"): "add(module_id, tasks).",
     ("module", "remove"): "remove(module_id, tasks).",
     ("module", "archive"): "archive(module_id, destructive true)." + ON_REQUEST,
+    ("module", "unarchive"): (
+        "unarchive(module_id) restores an archived module and checks it left the archived list. "
+        "It needs the owner's switch."
+    ),
     ("module", "delete"): "delete(module_id, destructive true)." + ON_REQUEST,
     ("intake", "list"): (
         "list(status?, per_page?, cursor?, complete?) gives lean rows with status words. status "

@@ -39,6 +39,7 @@ The `raw` tool applies the same rule to hosted actions that have no verb. Before
 | `intake` | `accept`, `decline`, `snooze`, `duplicate`, `delete` |
 | `task` | `state_create`, `state_update`, `state_delete`, `label_create`, `label_update`, `label_delete` |
 | `project` | `create`, `update`, `unarchive`, `update_features` |
+| `module` | `unarchive` |
 
 The list is the set `GATED` in `owner_gate.py`. A new verb joins it by being added there. `config_writes.py` and `intake.py` also call `owner_gate.require` inside their own sessions, so a gated verb cannot skip the check by reaching the session another way. A `raw` call that would create, update or delete a state or label, create a project or change Intake is refused with a pointer to the gated verb, and a `raw` project update or `update_features` call with fields the verbs do not cover is checked against the switch directly. The reads (`state_show`, `label_show`, `intake list`, `intake show`) and `project worklog_summary` are not gated, and `project archive` needs only the destructive flag.
 

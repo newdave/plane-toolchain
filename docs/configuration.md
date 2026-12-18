@@ -90,6 +90,7 @@ The switch guards these verbs:
 
 - The Intake verbs `intake accept`, `intake decline`, `intake snooze`, `intake duplicate` and `intake delete`.
 - The project verbs `project create`, `project update`, `project unarchive` and `project update_features`. `project archive` is not behind the switch but needs `destructive`.
+- The module verb `module unarchive`, which puts an archived module back among the open modules. `task unarchive` is not behind the switch.
 - The verbs that create, update and delete the project's states and labels: `task state_create`, `task state_update`, `task state_delete`, `task label_create`, `task label_update` and `task label_delete`.
 
 The CLI and the facade read the value from `config/local.env` only (`.plane/local.env` in an installed project that has not moved it yet), with the same worktree and main-checkout layering as the other values, and a later line wins. An exported variable of the same name, a tool argument, `config/defaults.env` and `.env` are all ignored, because the agent that the switch holds back could set any of them. A missing, unreadable or different value means the switch is off, and a guarded verb is then refused before any request reaches Plane. Keep the file out of the agent's write permissions where you can, because a file the agent may edit is a switch the agent may turn on.

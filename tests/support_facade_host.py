@@ -99,7 +99,7 @@ class Host:
                 )
             if action == "archive":
                 group = next(r["group"] for r in self.states if r["id"] == self.item["state"])
-                if group not in {"completed", "cancelled"}:
+                if args.get("archive") is not False and group not in {"completed", "cancelled"}:
                     return CallToolResult(
                         is_error=True,
                         content=[TextContent(type="text", text="HTTP 400: Bad Request")],
@@ -285,6 +285,9 @@ class Host:
                     )
                 self.module["archived_at"] = "2026-12-12T00:00:00Z"
                 return None
+            if action == "unarchive":
+                self.module["archived_at"] = None
+                return None
             if action == "delete":
                 self.module_gone = True
                 return None
@@ -372,6 +375,7 @@ def create_server(host, *, missing_field=False):
         lead: str | None = None,
         members: str | None = None,
         archived: bool | None = None,
+        archive: bool | None = None,
         workitem_ids: list[str] | None = None,
         assignees: list[str] | None = None,
         relation_type: str | None = None,

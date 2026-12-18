@@ -439,3 +439,9 @@ KNOWN_SKILL_SECTION_SHA256["removal.md"] |= {
     "6e3e428521446824f7454750df155730da9139d5b27b583bbcabebff917c1529",
     "06942487f8a1871a1c5f33f06ce141120cc6c87fd4607a171dd3daefd192090c",
 }
+
+# removal.md released in v0.26.0 and v0.27.0, before task unarchive, task archived and module unarchive, LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["removal.md"] |= {
+    "8a3bd652b50d2611b769a47f494c72a65f11ff26afe5fdcaa1fde563288d8752",
+    "9f84568e8beb6b6d7d393ada928af40977d1f5af8ccbfc0b9e1de98b14d7cca5",
+}

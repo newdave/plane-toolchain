@@ -18,6 +18,7 @@ from plane_toolchain.settings import AGENT_CONFIG_WRITES as SWITCH
 GATED = frozenset(
     {("intake", action) for action in ("accept", "decline", "snooze", "duplicate", "delete")}
     | {("project", action) for action in ("create", "update", "unarchive", "update_features")}
+    | {("module", "unarchive")}
     | {
         ("task", action)
         for action in (
