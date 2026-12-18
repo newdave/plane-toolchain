@@ -445,3 +445,9 @@ KNOWN_SKILL_SECTION_SHA256["removal.md"] |= {
     "8a3bd652b50d2611b769a47f494c72a65f11ff26afe5fdcaa1fde563288d8752",
     "9f84568e8beb6b6d7d393ada928af40977d1f5af8ccbfc0b9e1de98b14d7cca5",
 }
+
+# config.md released in v0.28.0, before the module unarchive verb, LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["config.md"] |= {
+    "0167319cebfac57a9268523f34314aa0cb3d11956a1e745459c7d4855c26e0db",
+    "3ecddd96bef1cddd3a25429eeed32f54a468a851096488be39d9d722076510f5",
+}
