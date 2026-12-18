@@ -1,0 +1,23 @@
+docs/request-translation.md
+  s_7c4788c70df52f::t_77cc98ed384283 50-60
+tests/test_hosted_compat.py
+  s_7c4788c70df52f::t_4cf5c9f9b1aac5 1-117
+src/plane_toolchain/connection.py
+  s_7c4788c70df52f::t_cf91fb36f5049c 267-343,423-424,426-433
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8cf4d1ddf8411219c38855836c1b5f45e7e11247",
+  "prompts": {},
+  "sessions": {
+    "s_7c4788c70df52f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1a068f2-4ade-4c09-b36c-8a0bd306e42d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
