@@ -323,6 +323,8 @@ ARGUMENTS = {
     ("project", "archive"): {"destructive"},
     ("project", "unarchive"): set(),
     ("project", "worklog_summary"): set(),
+    ("project", "features"): set(),
+    ("project", "members"): set(),
     ("project", "update_features"): set(cli_commands.PROJECT_FEATURES),
     ("module", "list"): set(),
     ("module", "show"): {"module_id"},
@@ -897,6 +899,8 @@ class VerbSession:
                 )
             }
         )
+        routes[("project", "features")] = self.reader.features
+        routes[("project", "members")] = self.reader.members
         routes.update(
             {
                 ("project", action): partial(self.project, action=action)

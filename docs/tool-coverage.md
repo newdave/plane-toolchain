@@ -57,6 +57,8 @@ Each verb may send more hosted requests than the one named here, for name resolu
 | `relation plan` | `workitem` `retrieve_by_identifier`, then `workitem_relation` `list` and `create` |
 | `project create`, `update` | `project` `create`, `update`, with `project` `retrieve` when the response does not prove the write |
 | `project archive`, `unarchive` | `project` `archive`, `unarchive` |
+| `project features` | `project` `get_features` |
+| `project members` | `member` `list_project` |
 | `project worklog_summary` | `project` `worklog_summary` |
 | `project update_features` | `project` `update_features`, with `get_features` when the response does not prove the write |
 | `module list`, `show` | `module` `list`, `retrieve` |
@@ -67,7 +69,7 @@ Each verb may send more hosted requests than the one named here, for name resolu
 | `intake list`, `show`, `add`, `delete` | `intake` `list`, `retrieve`, `create`, `delete` |
 | `intake accept`, `decline`, `snooze`, `duplicate` | `intake` `update` |
 
-`project` has no verb for `retrieve`, `list` or `get_features`. `task projects` covers the project list, and the other two are reachable through `raw`. The `intake add`, `accept`, `decline`, `snooze` and `duplicate` verbs first read the project's feature switches with `project` `get_features`, and refuse to continue when Intake is off.
+`project` has no verb for `retrieve` or `list`. `task projects` covers the project list, and `retrieve` is reachable through `raw`. `project features` reads `get_features`, and `project members` reads the same member list as `task members`. The `intake add`, `accept`, `decline`, `snooze` and `duplicate` verbs first read the project's feature switches with `project` `get_features`, and refuse to continue when Intake is off.
 
 ## What raw still reaches
 

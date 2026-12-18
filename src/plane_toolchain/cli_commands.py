@@ -533,6 +533,14 @@ async def task_create(call: Call, project: str, namespace: argparse.Namespace) -
     )
 
 
+async def project_features(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await reader(call, namespace).features(project)
+
+
+async def project_members(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await reader(call, namespace).members(project)
+
+
 async def task_repair(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     from plane_toolchain.write_commands import WriteSession
 
@@ -2511,6 +2519,8 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("project", "unarchive"): project_archiving,
     ("project", "worklog_summary"): project_worklog_summary,
     ("project", "update_features"): project_update_features,
+    ("project", "features"): project_features,
+    ("project", "members"): project_members,
     ("module", "archive"): module_archive,
     ("module", "delete"): module_delete,
     ("module", "list"): module_list,

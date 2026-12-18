@@ -359,6 +359,15 @@ class ReadSession:
             complete=complete,
         )
 
+    async def features(self, project: str) -> dict:
+        """Return the project's feature switches, each as true or false; nothing else is kept."""
+        stored = await self.call("project", {"action": "get_features", "project_id": project})
+        if not isinstance(stored, dict):
+            raise UsageError("The hosted response did not return the project's features")
+        return {"project": project} | {
+            name: value for name, value in stored.items() if isinstance(value, bool)
+        }
+
     async def members(self, project: str) -> list[dict]:
         """List project members as id, name and role; no other member field is ever returned."""
         rows = await self.resolver.rows(project, "assignees", fresh=True)

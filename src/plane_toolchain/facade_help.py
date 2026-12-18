@@ -183,6 +183,14 @@ HELP = {
     ("project", "archive"): "archive(destructive true). Returns archived_at." + ON_REQUEST,
     ("project", "unarchive"): "unarchive(). Returns the project with archived_at cleared." + CONFIG,
     ("project", "worklog_summary"): "worklog_summary(). Returns the project's logged time totals.",
+    ("project", "features"): (
+        "features(). Returns the project and each feature switch as true or false: cycles, "
+        "modules, views, pages and intakes, and any other switch the project reports."
+    ),
+    ("project", "members"): (
+        "members(). Lists the project's members as id, name and role, without email addresses; "
+        "the same list as task members."
+    ),
     ("project", "update_features"): (
         "update_features(cycles?, modules?, views?, pages?, intakes?); each is true or false and "
         "you name at least one. Returns the stored values." + CONFIG
