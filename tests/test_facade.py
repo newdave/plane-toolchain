@@ -45,6 +45,8 @@ CASES = [
     ("task", "states", {}),
     ("task", "labels", {}),
     ("task", "members", {}),
+    ("project", "list", {}),
+    ("project", "show", {}),
     ("project", "features", {}),
     ("project", "members", {}),
     (

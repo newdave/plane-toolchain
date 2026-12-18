@@ -183,6 +183,14 @@ HELP = {
     ("project", "archive"): "archive(destructive true). Returns archived_at." + ON_REQUEST,
     ("project", "unarchive"): "unarchive(). Returns the project with archived_at cleared." + CONFIG,
     ("project", "worklog_summary"): "worklog_summary(). Returns the project's logged time totals.",
+    ("project", "list"): (
+        "list(). Lists the workspace's projects as id, identifier and name, the same as task "
+        "projects."
+    ),
+    ("project", "show"): (
+        "show(). Returns the project's id with its name, identifier, description and archived_at "
+        "where they hold a value. Pass project to show another project."
+    ),
     ("project", "features"): (
         "features(). Returns the project and each feature switch as true or false: cycles, "
         "modules, views, pages and intakes, and any other switch the project reports."

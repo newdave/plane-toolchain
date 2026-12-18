@@ -323,6 +323,8 @@ ARGUMENTS = {
     ("project", "archive"): {"destructive"},
     ("project", "unarchive"): set(),
     ("project", "worklog_summary"): set(),
+    ("project", "list"): set(),
+    ("project", "show"): set(),
     ("project", "features"): set(),
     ("project", "members"): set(),
     ("project", "update_features"): set(cli_commands.PROJECT_FEATURES),
@@ -899,6 +901,8 @@ class VerbSession:
                 )
             }
         )
+        routes[("project", "list")] = self.reader.projects
+        routes[("project", "show")] = self.reader.project_show
         routes[("project", "features")] = self.reader.features
         routes[("project", "members")] = self.reader.members
         routes.update(

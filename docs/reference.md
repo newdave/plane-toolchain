@@ -221,7 +221,7 @@ The facade has eight tools. Each takes `action` and an `arguments` object, and e
 | `page` | `list`, `show`, `create`, `patch`, `link`, `attached`, `archive`, `delete`, `unlink` |
 | `comment` | `list`, `show`, `add`, `update`, `delete` |
 | `relation` | `list`, `add`, `delete`, `plan` |
-| `project` | `features`, `members`, `create`, `update`, `archive`, `unarchive`, `worklog_summary`, `update_features` |
+| `project` | `list`, `show`, `features`, `members`, `create`, `update`, `archive`, `unarchive`, `worklog_summary`, `update_features` |
 | `module` | `list`, `show`, `tasks`, `create`, `update`, `add`, `remove`, `archive`, `delete` |
 | `intake` | `list`, `show`, `add`, `accept`, `decline`, `snooze`, `duplicate`, `delete` |
 | `raw` | One hosted action that has no verb: `tool`, `action` and `arguments`, with optional `project`, `destructive` and `full` |

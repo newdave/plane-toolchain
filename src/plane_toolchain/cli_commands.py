@@ -533,6 +533,14 @@ async def task_create(call: Call, project: str, namespace: argparse.Namespace) -
     )
 
 
+async def project_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await reader(call, namespace).projects()
+
+
+async def project_show(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await reader(call, namespace).project_show(project)
+
+
 async def project_features(call: Call, project: str, namespace: argparse.Namespace) -> Any:
     return await reader(call, namespace).features(project)
 
@@ -2519,6 +2527,8 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("project", "unarchive"): project_archiving,
     ("project", "worklog_summary"): project_worklog_summary,
     ("project", "update_features"): project_update_features,
+    ("project", "list"): project_list,
+    ("project", "show"): project_show,
     ("project", "features"): project_features,
     ("project", "members"): project_members,
     ("module", "archive"): module_archive,
