@@ -64,7 +64,7 @@ mise run plane:cli -- task me
 
 Lists request at most 100 rows and return pagination metadata. Pass `--all` to follow every page. `--all` and `--cursor` cannot be combined. `task count` accepts `--pql` and `--group-by` without retrieving task bodies. When the count is zero, `task count` makes one minimal project-scoped list read, because the hosted count returns zero for a project the API key cannot see. An inaccessible project then fails with the access error below, so you never see a false zero.
 
-When the hosted service rejects a PQL query, `task list` and `task count` print the error, the failed query and a short hint that names the hosted `get_pql_reference` tool. The hosted error carries the whole PQL reference, about 9,000 characters, and the CLI leaves it out.
+When the hosted service rejects a PQL query, `task list` and `task count` print the error, the failed query and a short hint that names the hosted `get_pql_reference` tool. The hosted error carries the whole PQL reference, about 9,000 characters, and the CLI leaves it out. Run `task pql` to read the syntax reference on purpose.
 
 `task me` prints the authenticated member's `id` and `display_name` from the hosted `member me` action. It never prints the email address.
 
@@ -232,7 +232,7 @@ The toolchain verifies every field a lifecycle create or update writes, whether 
 
 ### Paged lists
 
-Every paged list command (`task list`, `task label_tasks`, `module tasks`, `comment list` and `intake list`) prints a JSON document with `results`, `total_count` and, only when another page exists, `next_cursor`. Pass that value as `--cursor` to read the next page. With `--all` the result is the plain list of every row.
+Every paged list command (`task list`, `task label_tasks`, `task history`, `module tasks`, `comment list` and `intake list`) prints a JSON document with `results`, `total_count` and, only when another page exists, `next_cursor`. Pass that value as `--cursor` to read the next page. With `--all` the result is the plain list of every row.
 
 ### Comments
 
@@ -328,6 +328,9 @@ mise run plane:cli -- module tasks MODULE_ID --all
 - `task projects`, `task states`, `task labels` and `task members` follow every page of results.
 - `task state_show STATE` and `task label_show LABEL` print one state or label, found by name or UUID, as its `id` plus the `name`, `color`, `group`, `description` or `parent` that hold a value. They are reads, so the owner's switch does not apply, and an unknown name exits 2 with a message that lists the project's states or labels. [The facade documentation](facade.md#project-states-and-labels) describes them.
 - `task label_tasks LABEL` lists the tasks that carry one label. It finds the label by exact name or UUID the way `task label_show` does, then lists the project's tasks with a hosted PQL filter on that label's UUID. The output has the same shape as `task list`, and the command takes the same `--fields`, `--per-page`, `--cursor` and `--all` options. It is a read, so the owner's switch does not apply, and an unknown label exits 2 with a message that lists the project's labels. For any other filter, use `task list --pql`.
+- `task types` prints the project's work item types as `id`, `name`, `is_active` and, when one is set, `description`, following every page. A project with none prints `[]`.
+- `task history REF` lists one task's change history, where `REF` is a UUID or an identifier such as `ABC-12`. It takes `--per-page`, `--cursor` and `--all`, and prints the same paged shape as `task list`. Each row has `id`, `created_at`, `verb` and `comment`, plus `field`, `old_value` and `new_value` when the change touched a field, and `actor`, which is the member's name or, when the project's members do not include them, their UUID.
+- `task pql` prints the hosted PQL syntax reference as `detail` and `reference`. `--detail brief`, the default, is the quick reference, and `--detail full` is the whole reference. These three commands are reads, so the owner's switch does not apply.
 - `module tasks` takes a module UUID and prints the module's tasks the way `task list` does, with `--fields`, `--per-page`, `--cursor` and `--all`.
 
 ### Modules

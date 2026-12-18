@@ -22,6 +22,8 @@ DONE = "00000000-0000-4000-8000-000000000007"
 LINK = "00000000-0000-4000-8000-00000000000a"
 LABEL = "00000000-0000-4000-8000-000000000008"
 USER = "00000000-0000-4000-8000-000000000009"
+TYPE_TASK = "00000000-0000-4000-8000-0000000000b1"
+TYPE_BUG = "00000000-0000-4000-8000-0000000000b2"
 BODY = "<h2>Context</h2><p>Example</p><h2>Scope</h2><ul><li>One</li></ul><h2>Acceptance</h2><ul><li>Check</li></ul>"
 MARKDOWN = "## Context\n\nExample\n\n## Scope\n\n- One\n\n## Acceptance\n\n- Check\n"
 
@@ -262,6 +264,60 @@ class Host:
                 row.update(fields if action == "update" else {})
                 return deepcopy(row)
             return {"results": deepcopy(rows), "next_page_results": False}
+        if tool == "workitem_type":
+            if args.get("cursor") == "page-two":
+                return {
+                    "results": [
+                        {"id": TYPE_BUG, "name": "Bug", "description": "", "is_active": False}
+                    ],
+                    "next_page_results": False,
+                    "next_cursor": None,
+                }
+            return {
+                "results": [
+                    {
+                        "id": TYPE_TASK,
+                        "name": "Task",
+                        "description": "Planned work",
+                        "is_active": True,
+                    }
+                ],
+                "next_page_results": True,
+                "next_cursor": "page-two",
+            }
+        if tool == "workitem_activity":
+            return {
+                "results": [
+                    {
+                        "id": "00000000-0000-4000-8000-0000000000a1",
+                        "created_at": "2026-12-18T19:22:28+11:00",
+                        "actor_id": USER,
+                        "verb": "created",
+                        "field": None,
+                        "old_value": "",
+                        "new_value": None,
+                        "comment": "created the work item",
+                        "created_via": {"kind": "api_token"},
+                        "attachments": [],
+                    },
+                    {
+                        "id": "00000000-0000-4000-8000-0000000000a2",
+                        "created_at": "2026-12-18T19:35:04+11:00",
+                        "actor_id": USER,
+                        "verb": "updated",
+                        "field": "state",
+                        "old_value": "Backlog",
+                        "new_value": "Done",
+                        "comment": "updated the state to",
+                        "created_via": {"kind": "api_token"},
+                        "attachments": [],
+                    },
+                ],
+                "next_page_results": False,
+                "next_cursor": None,
+            }
+        if tool == "get_pql_reference":
+            return {"detail": args["detail"], "reference": f"PQL reference ({args['detail']})"}
         if tool == "member":
             if action == "me":
                 return {"id": USER, "display_name": "Ada", "email": "ada@example.test"}
@@ -417,6 +473,8 @@ def create_server(host, *, missing_field=False):
         "page",
         "workitem_comment",
         "workitem_relation",
+        "workitem_type",
+        "workitem_activity",
         "state",
         "label",
         "member",
@@ -428,6 +486,12 @@ def create_server(host, *, missing_field=False):
         tool = partial(tool_call, name)
         tool.__name__ = name
         server.add_tool(tool, name=name, structured_output=False)
+
+    async def get_pql_reference(detail: str = "full"):
+        result = await host.call("get_pql_reference", {"detail": detail})
+        return CallToolResult(content=[TextContent(type="text", text=json.dumps(result))])
+
+    server.add_tool(get_pql_reference, name="get_pql_reference", structured_output=False)
     return server
 
 

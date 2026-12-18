@@ -113,6 +113,8 @@ CONTRACT = {
         "delete": {"project_id", "label_id"},
     },
     "member": {"list_project": {"project_id"}, "me": set()},
+    "workitem_type": {"list": {"project_id", "cursor"}},
+    "workitem_activity": {"list": {"project_id", "workitem_id", "cursor", "per_page"}},
     "module": {
         "list": {"project_id", "cursor", "per_page", "archived"},
         "retrieve": {"project_id", "module_id"},
@@ -250,6 +252,9 @@ ARGUMENTS = {
     ("task", "states"): set(),
     ("task", "labels"): set(),
     ("task", "members"): set(),
+    ("task", "types"): set(),
+    ("task", "history"): {"ref", "per_page", "cursor", "complete"},
+    ("task", "pql"): {"detail"},
     ("task", "create"): {
         "name",
         "priority",
@@ -764,6 +769,10 @@ class VerbSession:
         project, item = await cli_commands.resolve_task(self.call, project, ref, explicit)
         return await self.reader.comment_list(project, item, **options)
 
+    async def task_history(self, project, ref, *, explicit=None, **options):
+        project, item = await cli_commands.resolve_task(self.call, project, ref, explicit)
+        return await self.reader.history(project, item, **options)
+
     async def comment_show(self, project, ref, comment_id, *, explicit=None):
         return await cli_commands.comment_show(
             self.call, project, argparse.Namespace(ref=ref, comment_id=comment_id, project=explicit)
@@ -881,6 +890,9 @@ class VerbSession:
             ("task", "label_show"): self.reader.label_show,
             ("task", "label_tasks"): self.reader.label_tasks,
             ("task", "members"): self.reader.members,
+            ("task", "types"): self.reader.task_types,
+            ("task", "history"): self.task_history,
+            ("task", "pql"): self.reader.pql_reference,
             ("task", "create"): self.writer.task_create,
             ("task", "update"): self.task_update,
             ("task", "repair"): self.task_repair,

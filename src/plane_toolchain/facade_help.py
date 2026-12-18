@@ -97,6 +97,22 @@ HELP = {
         "left the archived list. A task that is not archived is reported unchanged."
     ),
     ("task", "members"): "members() lists the project's members.",
+    ("task", "types"): (
+        "types() lists the project's work item types as id, name, description and is_active. "
+        "A project that uses no custom types returns an empty list."
+    ),
+    ("task", "history"): (
+        "history(ref, per_page?, cursor?, complete?) lists one task's change history, oldest first. "
+        "Each row has id, created_at, actor (a display name), verb, field, old_value, new_value and "
+        "comment, a short summary such as updated the state to. Without complete true the result is "
+        "results, total_count, and next_cursor only when another page exists; with complete true it "
+        "is a plain list of rows."
+    ),
+    ("task", "pql"): (
+        "pql(detail?) returns the hosted PQL syntax reference as detail and reference. detail is "
+        "brief, the default compact field and operator list, or full, which adds functions, common "
+        "mistakes and worked examples. Read it before composing a pql filter for list or count."
+    ),
     ("task", "me"): "me() returns the member that the API key belongs to.",
     ("task", "create"): (
         "create(name, priority, markdown, module?, dependencies?, parent?, state?, labels?, "

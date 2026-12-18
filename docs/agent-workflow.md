@@ -61,13 +61,13 @@ The installer also writes a Plane block into the project's `AGENTS.md`. It state
 
 The target is Plane Cloud and its hosted MCP server, which serves the official tools. Discover the server's tool schemas first, and report an unavailable action instead of retrying. For a hosted action that has no verb, use the facade's `raw` tool (see `maintenance.md` in the skill).
 
-PQL works on Cloud. Pass a `pql` filter to `task list` or `task count`, for example `stateGroup IN openStates()`. A failed query returns its error with a hint to call the hosted `get_pql_reference` tool for the syntax.
+PQL works on Cloud. Pass a `pql` filter to `task list` or `task count`, for example `stateGroup IN openStates()`. A failed query returns its error with a hint to read the syntax with `task pql`, which wraps the hosted `get_pql_reference` tool.
 
 ## Epics and sub-issues
 
 Create a child task with `task create` and `parent`, naming a parent task in the same project by identifier or UUID. Nest an existing task with `task update` and `parent`, and remove the nesting with `clear_parent`. List a parent's children with a `pql` filter such as `childOf("ABC-12")` on `task list`, and follow pagination.
 
-An epic is a task of the `Epic` work item type, and Plane Cloud serves work item types through the hosted server. No verb covers them, so use the facade's `raw` tool. The project must have the work item types and epics features switched on. Read the hosted tool's schema first, because action names vary by version, then resolve the `Epic` type for the project and create the epic with that type. Create the children with `task create` and `parent` as above. Do not invent an endpoint, and do not stand in for a missing type with another resource.
+An epic is a task of the `Epic` work item type, and Plane Cloud serves work item types through the hosted server. `task types` lists the project's types, but no verb creates an epic, so use the facade's `raw` tool for that. The project must have the work item types and epics features switched on. Read the hosted tool's schema first, because action names vary by version, then resolve the `Epic` type for the project and create the epic with that type. Create the children with `task create` and `parent` as above. Do not invent an endpoint, and do not stand in for a missing type with another resource.
 
 ## Task lifecycle
 

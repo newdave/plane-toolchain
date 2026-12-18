@@ -104,8 +104,18 @@ def parser() -> argparse.ArgumentParser:
         ("states", "list the project's states"),
         ("labels", "list the project's labels"),
         ("members", "list the project's members, without emails"),
+        ("types", "list the project's work item types"),
     ):
         task.add_parser(name, parents=[common], help=text)
+    history = task.add_parser("history", parents=[common], help="list one task's change history")
+    history.add_argument("ref", help="task UUID or identifier such as PTC-12")
+    history.add_argument("--per-page", type=per_page, default=100)
+    history.add_argument("--cursor", default=None)
+    history.add_argument("--all", dest="complete", action="store_true", help="follow all pages")
+    pql = task.add_parser("pql", parents=[common], help="show the PQL syntax reference")
+    pql.add_argument(
+        "--detail", choices=("brief", "full"), default="brief", help="brief is the quick reference"
+    )
     for verb, text in (
         ("archive", "archive a completed or cancelled task"),
         ("delete", "delete a task"),

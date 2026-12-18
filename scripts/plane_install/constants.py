@@ -451,3 +451,9 @@ KNOWN_SKILL_SECTION_SHA256["config.md"] |= {
     "0167319cebfac57a9268523f34314aa0cb3d11956a1e745459c7d4855c26e0db",
     "3ecddd96bef1cddd3a25429eeed32f54a468a851096488be39d9d722076510f5",
 }
+
+# maintenance.md released in v0.25.0 to v0.28.0, before the task types, history and pql reads, LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["maintenance.md"] |= {
+    "8f809b4234a86cba714875a86529cb61aaf08cef4a7d5a6c91b5affea3d59b28",
+    "bf8d16037508736e71326de051387f9590029526f72bf228eccd896f443e3e09",
+}
