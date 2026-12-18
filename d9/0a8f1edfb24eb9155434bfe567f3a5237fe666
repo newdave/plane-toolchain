@@ -1,0 +1,64 @@
+docs/reference.md
+  s_7c4788c70df52f::t_e28bbffec13e2d 220,225
+src/plane_toolchain/cli_commands.py
+  s_7c4788c70df52f::t_24fe88b5b2a5e5 172,477-487,1797,1803-1812,1856-1857,1860-1861,1912-1918,1922-1925,1929-1938,2074-2104,2293-2327,2640,2665-2666
+src/plane_toolchain/owner_gate.py
+  s_7c4788c70df52f::t_081bee4e00566e 21
+docs/troubleshooting.md
+  s_7c4788c70df52f::t_e28bbffec13e2d 73
+docs/facade.md
+  s_7c4788c70df52f::t_02753aa7ec2035 21,26,104,108-111,226-228
+  s_7c4788c70df52f::t_e28bbffec13e2d 298
+tests/support_facade_host.py
+  s_7c4788c70df52f::t_9965a3b109e6ef 102
+  s_7c4788c70df52f::t_6c7290becd122e 288-290,378
+tests/test_facade.py
+  s_7c4788c70df52f::t_f1a6541dc24f06 267,269
+  s_7c4788c70df52f::t_671bdffa4aa8cc 407
+scripts/plane_install/constants.py
+  s_7c4788c70df52f::t_76f8dfccc2f027 442-447
+tests/test_archive_verbs.py
+  s_7c4788c70df52f::t_671bdffa4aa8cc 1-7,9-138,140-239,243-245
+  s_7c4788c70df52f::t_9965a3b109e6ef 240-242
+  s_7c4788c70df52f::t_35fbcbead107b3 8
+  s_7c4788c70df52f::t_2adce93250d6ec 139
+docs/configuration.md
+  s_7c4788c70df52f::t_e28bbffec13e2d 93
+src/plane_toolchain/facade_help.py
+  s_7c4788c70df52f::t_46ae644a57d6fe 90-98,215-217,234-237
+templates/project/skills/plane-tasks/config.md
+  s_7c4788c70df52f::t_e28bbffec13e2d 6
+docs/tool-coverage.md
+  s_7c4788c70df52f::t_e28bbffec13e2d 34-35,82
+templates/project/skills/plane-tasks/removal.md
+  s_7c4788c70df52f::t_76f8dfccc2f027 4,9
+docs/safety-model.md
+  s_7c4788c70df52f::t_e28bbffec13e2d 42
+src/plane_toolchain/verbs.py
+  s_7c4788c70df52f::t_081bee4e00566e 54-55,117,143,167,227,291-292,335,343,401,601-603,820-824,844,889-890,968
+src/plane_toolchain/cli.py
+  s_7c4788c70df52f::t_081bee4e00566e 38,118-127,542-545,578-581
+  s_7c4788c70df52f::t_46ae644a57d6fe 14
+docs/cli.md
+  s_7c4788c70df52f::t_02753aa7ec2035 337,344,349-350,357,373,379-383
+  s_7c4788c70df52f::t_1c8037f64b33f5 384
+src/plane_toolchain/lean_reads.py
+  s_7c4788c70df52f::t_24fe88b5b2a5e5 13,163,167,186-205
+  s_7c4788c70df52f::t_bc348d6a82f17b 206
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d90a8f1edfb24eb9155434bfe567f3a5237fe666",
+  "prompts": {},
+  "sessions": {
+    "s_7c4788c70df52f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1a068f2-4ade-4c09-b36c-8a0bd306e42d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
