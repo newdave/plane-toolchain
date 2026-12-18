@@ -18,12 +18,12 @@ flowchart LR
 
 | Tool | Actions |
 | --- | --- |
-| `task` | `show`, `list`, `count`, `search`, `projects`, `states`, `labels`, `state_show`, `label_show`, `label_tasks`, `members`, `me`, `create`, `update`, `repair`, `archive`, `delete`, `start`, `pause`, `block`, `unblock`, `finish`, `state_create`, `state_update`, `state_delete`, `label_create`, `label_update`, `label_delete` |
+| `task` | `show`, `list`, `count`, `search`, `projects`, `states`, `labels`, `state_show`, `label_show`, `label_tasks`, `members`, `me`, `create`, `update`, `repair`, `archive`, `unarchive`, `archived`, `delete`, `start`, `pause`, `block`, `unblock`, `finish`, `state_create`, `state_update`, `state_delete`, `label_create`, `label_update`, `label_delete` |
 | `page` | `list`, `show`, `create`, `patch`, `link`, `attached`, `archive`, `delete`, `unlink` |
 | `comment` | `list`, `show`, `add`, `update`, `delete` |
 | `relation` | `list`, `add`, `delete`, `plan` |
 | `project` | `list`, `show`, `features`, `members`, `create`, `update`, `archive`, `unarchive`, `worklog_summary`, `update_features` |
-| `module` | `list`, `show`, `tasks`, `create`, `update`, `add`, `remove`, `archive`, `delete` |
+| `module` | `list`, `show`, `tasks`, `create`, `update`, `add`, `remove`, `archive`, `unarchive`, `delete` |
 | `intake` | `list`, `show`, `add`, `accept`, `decline`, `snooze`, `duplicate`, `delete` |
 | `raw` | One supported hosted action |
 
@@ -101,9 +101,13 @@ When a write fails part of the way through, the error names the changes that wer
 `task archive` and `task delete` take `ref`, a UUID or an identifier such as `PTC-12`, and `destructive` set to the JSON boolean `true`. Use them only when the owner asks for that exact change, and prefer `archive`, which can be undone, to `delete`. Without `destructive` the call is refused before any request to Plane, with the same message `raw` gives.
 
 - `archive` accepts only a task whose state is in the `completed` or `cancelled` group. It refuses any other task with a message that nothing changed, because Plane answers HTTP 400 for it. It confirms the archive by reading the project's archived list, because Plane answers a retrieve of an archived task with HTTP 404.
-- `delete` refuses a task that is archived. Unarchive it first through `raw` (tool `workitem`, action `archive`, with `archive` set to `false`). It confirms the delete with a follow-up read.
+- `delete` refuses a task that is archived. Unarchive it first with `unarchive`. It confirms the delete with a follow-up read.
 - Both return the task identifier, `id` and `name`, a `status` of `archived`, `deleted`, `already archived` or `already absent`, and a `verified` sentence that says what the follow-up read showed. It says either that `archived_at` is set or that the read answered HTTP 404 or 403 for a task that is gone.
 - A task already in the wanted condition is left unchanged and nothing is sent. If the read afterwards contradicts the change, the verb fails.
+
+`task archived` lists the archived tasks in the shape of `task list`, with `fields`, `per_page`, `cursor`, `pql` and `complete`. Unless you pass `fields`, each row shows the name, state, priority and `archived_at`.
+
+`task unarchive` takes `ref`, a UUID or an identifier such as `PTC-12`, and needs no `destructive` flag, because Plane unarchives through the same `archive` action with `archive` set to false and the change can be undone by archiving again. It finds the task in the archived list, since Plane answers a retrieve of an archived task with HTTP 404. A task that is not archived is left unchanged and nothing is sent, with a `status` of `already open`. Otherwise it sends one unarchive and confirms that the task left the archived list and can be read again, and it returns the task identifier, `id`, a `status` of `unarchived` and a `verified` sentence. A task found in neither place is refused.
 
 ### Search and lookups
 
@@ -219,7 +223,9 @@ The result carries the item's `id`, `issue`, `sequence_id` and `name`, an `outco
 
 `module archive` therefore refuses an open module with a message that nothing changed, reports a hosted 400 as nothing changed, and confirms the archive from the archived list. It returns the `module` id, its `name`, a `status` of `archived` or `already archived`, and a `verified` sentence stating `archived_at`. A module that is already archived is left unchanged and nothing is sent. A module found in neither list is refused.
 
-`module delete` refuses an archived module with a message that it must be unarchived first (through `raw`), because the connection's own read before a delete would get HTTP 404 and refuse. It reports `already absent` only when the module is in neither the open nor the archived list, and it sends nothing in that case. Otherwise it sends one delete and confirms the module is in neither list. Deleting a module does not delete its work items, which stay in the project without the module link. If a follow-up read contradicts the change, the call fails and you must check the remote state.
+`module delete` refuses an archived module with a message that it must be unarchived first (with `module unarchive`), because the connection's own read before a delete would get HTTP 404 and refuse. It reports `already absent` only when the module is in neither the open nor the archived list, and it sends nothing in that case. Otherwise it sends one delete and confirms the module is in neither list. Deleting a module does not delete its work items, which stay in the project without the module link. If a follow-up read contradicts the change, the call fails and you must check the remote state.
+
+`module list` takes `archived`, the JSON boolean `true`, to list the archived modules with `archived_at`, and `module show` falls back to the archived list for an archived module. `module unarchive` takes `module_id`. It changes shared configuration, so the facade refuses it unless the owner has set `PLANE_AGENT_CONFIG_WRITES=true`. It behaves like `task unarchive`: `already open` when the module is not archived, a refusal when the module is in neither list, and otherwise one unarchive that is confirmed from both lists.
 
 ### Lifecycle verbs
 
@@ -289,7 +295,7 @@ The four write verbs are actions on the `task` tool, not new tools. The compact 
 
 `raw` takes separate `tool`, `action` and `arguments` values, and optionally `project`, `destructive` and `full`. For a hosted tool without an action parameter, use `action` equal to `read`. The hosted schema determines the available tools, actions and argument types.
 
-`raw` refuses updates that a verb covers and returns the corresponding verb name. It points a relation delete to `relation delete`, a comment read to `comment show`, a comment update to `comment update` and a comment delete to `comment delete`. Raw-only task, Page or module metadata updates and archived module lists remain available. A mixture of covered and raw-only changes needs separate calls. Sparse fields are required for supported work-item reads and for module and cycle `list_workitems`. Page and project reads use their own action contracts.
+`raw` refuses updates that a verb covers and returns the corresponding verb name. It points a relation delete to `relation delete`, a comment read to `comment show`, a comment update to `comment update` and a comment delete to `comment delete`. Raw-only task, Page or module metadata updates remain available. Archived task and module lists and unarchiving are covered by `task archived`, `module list` with `archived`, `task unarchive` and `module unarchive`. A mixture of covered and raw-only changes needs separate calls. Sparse fields are required for supported work-item reads and for module and cycle `list_workitems`. Page and project reads use their own action contracts.
 
 Like the verbs, `raw` works in the configured project. A `project_id` in `arguments` that names a different project is refused before any hosted call, unless the separate `project` value names that same project. When the hosted description of the action lists `project_id`, required or optional, and the call leaves it out, `raw` adds the configured project (or the project named by `project`) before it sends the call. Some actions otherwise look the object up in the workspace and answer with a 404 for a project Page. An action whose description does not list `project_id` is sent unchanged, so workspace-level calls stay possible through such actions.
 

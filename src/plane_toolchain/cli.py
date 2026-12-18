@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from plane_toolchain import cli_commands, owner_gate, session
+from plane_toolchain import cli_commands, lean_reads, owner_gate, session
 from plane_toolchain.cli_commands import ReadbackError, UsageError, PartialWriteError
 from plane_toolchain.connection import ACCESS_REFUSED, PendingWriteError, ToolError, connection
 from plane_toolchain.lifecycle import ConflictError
@@ -35,6 +35,7 @@ WRITES = {
     ("task", "update"),
     ("task", "repair"),
     ("task", "archive"),
+    ("task", "unarchive"),
     ("task", "delete"),
     ("task", "create"),
     ("comment", "add"),
@@ -114,6 +115,16 @@ def parser() -> argparse.ArgumentParser:
         removal.add_argument(
             "--destructive", action="store_true", help="confirm the owner asked for this removal"
         )
+    restore = task.add_parser("unarchive", parents=[common], help="restore an archived task")
+    restore.add_argument("ref", help="task UUID or identifier such as PTC-12")
+    archived = task.add_parser("archived", parents=[common], help="list the archived tasks")
+    archived.add_argument("--per-page", type=per_page, default=100)
+    archived.add_argument("--cursor", default=None)
+    archived.add_argument("--pql", default=None)
+    archived.add_argument(
+        "--fields", default=lean_reads.ARCHIVED_FIELDS, help="comma-separated fields to return"
+    )
+    archived.add_argument("--all", dest="complete", action="store_true", help="follow all pages")
     for action in ("state", "label"):
         lookup = task.add_parser(
             f"{action}_show", parents=[common], help=f"show one project {action} by name or UUID"
@@ -528,7 +539,10 @@ def parser() -> argparse.ArgumentParser:
     module = groups.add_parser("module", help="project modules").add_subparsers(
         dest="action", required=True
     )
-    module.add_parser("list", parents=[common], help="list modules")
+    module_list = module.add_parser("list", parents=[common], help="list modules")
+    module_list.add_argument(
+        "--archived", action="store_true", help="list the archived modules instead"
+    )
     module_show = module.add_parser("show", parents=[common], help="show one module")
     module_show.add_argument("module_id", help="module UUID")
     module_new = module.add_parser("create", parents=[common], help="create a module")
@@ -561,6 +575,10 @@ def parser() -> argparse.ArgumentParser:
         membership.add_argument(
             "tasks", nargs="+", metavar="task_ref", help="task UUIDs or identifiers"
         )
+    module_restore = module.add_parser(
+        "unarchive", parents=[common], help="restore an archived module (owner's switch)"
+    )
+    module_restore.add_argument("module_id", help="module UUID")
     for action, verb in (("archive", "archive"), ("delete", "delete")):
         removal = module.add_parser(
             action, parents=[common], help=f"{verb} a module (needs --destructive)"

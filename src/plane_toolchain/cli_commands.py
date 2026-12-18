@@ -169,6 +169,7 @@ def validate(namespace: argparse.Namespace) -> None:
         ("task", "show"),
         ("task", "update"),
         ("task", "archive"),
+        ("task", "unarchive"),
         ("task", "delete"),
         ("comment", "list"),
         ("comment", "add"),
@@ -471,6 +472,17 @@ async def task_config_show(call: Call, project: str, namespace: argparse.Namespa
     if namespace.action == "state_show":
         return await session.state_show(project, namespace.state)
     return await session.label_show(project, namespace.label)
+
+
+async def task_archived_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    return await reader(call, namespace).archived_tasks(
+        project,
+        fields=namespace.fields,
+        per_page=namespace.per_page,
+        cursor=namespace.cursor,
+        pql=namespace.pql,
+        complete=namespace.complete,
+    )
 
 
 async def task_label_tasks(call: Call, project: str, namespace: argparse.Namespace) -> Any:
@@ -1782,13 +1794,22 @@ MODULE_READ = ("id", "name", "description", "status", "start_date", "target_date
 
 def module_id(value: str) -> str:
     if not is_uuid(value):
-        raise UsageError("Module must be a UUID")
+        raise UsageError("Module must be a UUID; module list shows each module's id")
     return canonical(value)
 
 
 def validate_module(namespace: argparse.Namespace) -> None:
     """Check module arguments before any connection, so the hosted tool sees valid input."""
-    if namespace.action in {"show", "update", "add", "remove", "tasks", "archive", "delete"}:
+    if namespace.action in {
+        "show",
+        "update",
+        "add",
+        "remove",
+        "tasks",
+        "archive",
+        "unarchive",
+        "delete",
+    }:
         namespace.module_id = module_id(namespace.module_id)
     if namespace.action in {"archive", "delete"}:
         require_destructive(getattr(namespace, "destructive", None))
@@ -1832,10 +1853,12 @@ def validate_module(namespace: argparse.Namespace) -> None:
         raise UsageError("Nothing to update")
 
 
-def lean_module(module: Any) -> dict:
+def lean_module(module: Any, *, archived: bool = False) -> dict:
+    """The module's lean fields, plus archived_at when the module is archived."""
     if not isinstance(module, dict):
         raise ReadbackError
-    return {key: module[key] for key in MODULE_READ if module.get(key) is not None}
+    keys = (*MODULE_READ, "archived_at") if archived else MODULE_READ
+    return {key: module[key] for key in keys if module.get(key) is not None}
 
 
 def module_sent(namespace: argparse.Namespace) -> dict:
@@ -1886,17 +1909,33 @@ def module_stored(stored: Any, sent: dict) -> dict:
 
 
 async def module_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:
-    rows = await paginated(call, "module", {"action": "list", "project_id": project})
-    return [lean_module(row) for row in rows]
+    """List the open modules, or with archived the archived ones, each with its archived_at."""
+    arguments = {"action": "list", "project_id": project}
+    archived = getattr(namespace, "archived", None) is True
+    if archived:
+        arguments["archived"] = True
+    rows = await paginated(call, "module", arguments)
+    return [lean_module(row, archived=archived) for row in rows]
 
 
 async def module_show(call: Call, project: str, namespace: argparse.Namespace) -> Any:
-    return lean_module(
-        await call(
+    """Show one module. Plane answers a retrieve of an archived module with HTTP 404, so a
+    refused read falls back to the archived list before the module is called missing."""
+    try:
+        stored = await call(
             "module",
             {"action": "retrieve", "project_id": project, "module_id": namespace.module_id},
         )
-    )
+    except (AccessError, ClientRefused) as refused:
+        if isinstance(refused, ClientRefused) and refused.status not in {403, 404}:
+            raise
+        found = await module_archived(call, project, namespace.module_id)
+        if found is None:
+            raise UsageError(
+                "Module not found in this project, open or archived; module list shows the ids"
+            ) from None
+        return lean_module(found, archived=True)
+    return lean_module(stored, archived=bool(stored.get("archived_at")))
 
 
 async def module_create(call: Call, project: str, namespace: argparse.Namespace) -> Any:
@@ -2029,6 +2068,37 @@ async def module_archive(call: Call, project: str, namespace: argparse.Namespace
         "name": before.get("name"),
         "status": "archived",
         "verified": f"The archived list shows archived_at set to {after['archived_at']}",
+    }
+
+
+async def module_unarchive(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    """Restore one archived module, then check it left the archived list and reads as open.
+
+    Only the archived list shows an archived module, so that list decides whether there is
+    anything to restore. A module that is not archived is reported unchanged and nothing is sent."""
+    ids = {"project_id": project, "module_id": namespace.module_id}
+    before = await module_archived(call, project, ids["module_id"])
+    if before is None:
+        found = await module_look(call, ids)
+        if found is None:
+            raise UsageError("Module not found in project; nothing was changed")
+        return {
+            "module": ids["module_id"],
+            "name": found.get("name"),
+            "status": "already open",
+            "verified": "Nothing was sent: the archived list does not show the module",
+        }
+    await call("module", {"action": "unarchive", **ids})
+    if await module_archived(call, project, ids["module_id"]) is not None:
+        raise ReadbackError
+    after = await module_look(call, ids)
+    if after is None or after.get("archived_at"):
+        raise ReadbackError
+    return {
+        "module": ids["module_id"],
+        "name": before.get("name"),
+        "status": "unarchived",
+        "verified": "The archived list no longer shows the module and a read shows archived_at empty",
     }
 
 
@@ -2217,6 +2287,41 @@ async def task_archive(call: Call, project: str, namespace: argparse.Namespace) 
         **label,
         "status": "archived",
         "verified": f"The archived list shows archived_at set to {after['archived_at']}",
+    }
+
+
+async def task_unarchive(call: Call, project: str, namespace: argparse.Namespace) -> Any:
+    """Restore one archived task, then check it left the archived list and reads as open.
+
+    The hosted tool has no unarchive action; archive with archive false restores a task. Plane
+    answers a retrieve of an archived task with 404, so the archived list finds it first."""
+    target = await task_removal_target(call, project, namespace)
+    if target is None:
+        raise UsageError("Task not found; nothing was changed")
+    project_id, workitem_id, hidden = target
+    ids = {"project_id": project_id, "workitem_id": workitem_id}
+    if hidden is None:
+        hidden = await task_archived(call, project_id, workitem_id)
+    if hidden is None:
+        before, _ = await task_look(call, ids)
+        if before is None:
+            raise UsageError("Task not found in project; nothing was changed")
+        return {
+            **await task_label(call, project_id, namespace.ref, workitem_id, before),
+            "status": "already open",
+            "verified": "Nothing was sent: the archived list does not show the task",
+        }
+    label = await task_label(call, project_id, namespace.ref, workitem_id, hidden)
+    await call("workitem", {"action": "archive", **ids, "archive": False})
+    if await task_archived(call, project_id, workitem_id) is not None:
+        raise ReadbackError
+    after, _ = await task_look(call, ids)
+    if after is None or after.get("archived_at"):
+        raise ReadbackError
+    return {
+        **label,
+        "status": "unarchived",
+        "verified": "The archived list no longer shows the task and a read shows archived_at empty",
     }
 
 
@@ -2532,6 +2637,7 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("project", "features"): project_features,
     ("project", "members"): project_members,
     ("module", "archive"): module_archive,
+    ("module", "unarchive"): module_unarchive,
     ("module", "delete"): module_delete,
     ("module", "list"): module_list,
     ("module", "show"): module_show,
@@ -2556,6 +2662,8 @@ HANDLERS: dict[tuple[str, str], Callable[[Call, str, argparse.Namespace], Awaita
     ("task", "state_show"): task_config_show,
     ("task", "label_show"): task_config_show,
     ("task", "label_tasks"): task_label_tasks,
+    ("task", "archived"): task_archived_list,
+    ("task", "unarchive"): task_unarchive,
     ("task", "members"): task_members,
     ("task", "show"): task_show,
     ("task", "update"): task_update,

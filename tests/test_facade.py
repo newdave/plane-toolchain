@@ -264,9 +264,9 @@ def test_all_verbs_use_shared_core_and_one_owned_connection(tmp_path):
             assert {k: checked[k] for k in ("status", "tools", "actions")} == {
                 "status": "ok",
                 "tools": 10,
-                "actions": 63,
+                "actions": 64,
             }
-            assert len(checked["fallback"]) == 63
+            assert len(checked["fallback"]) == 64
         assert len(opened) == 1
         assert any(c["arguments"].get("description_html") for c in host.calls)
 
@@ -404,8 +404,7 @@ def test_raw_is_action_aware_and_cannot_bypass_verbs(tmp_path):
             await core.execute(
                 "raw", "list_workitems", dict(tool="cycle", arguments={"fields": "id"})
             )
-            await core.execute("raw", "list", dict(tool="module", arguments={"archived": True}))
-        assert [call["tool"] for call in host.calls] == ["project", "cycle", "module"]
+        assert [call["tool"] for call in host.calls] == ["project", "cycle"]
 
     asyncio.run(go())
 
@@ -625,7 +624,6 @@ def test_raw_refuses_removal_arguments_and_list_replacement(
         ("workitem", "manage_assignee", {"workitem_id": "w", "add_user_id": "u"}),
         ("workitem", "manage_label", {"workitem_id": "w", "add_label_id": "l"}),
         ("cycle", "manage_workitems", {"cycle_id": "c", "add_ids": ["w"], "remove_ids": []}),
-        ("module", "list", {"project_id": PROJECT, "archived": True}),
         ("project", "update", {"project_id": PROJECT, "archive_in": 6, "close_in": 3}),
         ("release_label", "attach", {"release_id": "r", "label_ids": ["l"]}),
         ("customer", "manage_workitems", {"customer_id": "c", "link_ids": ["w"]}),

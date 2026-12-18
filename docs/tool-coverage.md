@@ -31,6 +31,8 @@ Each verb may send more hosted requests than the one named here, for name resolu
 | `update` | `workitem` `update`, `manage_label` and `manage_assignee`, or the section replacement path |
 | `repair` | `workitem` `list`, `retrieve` and `update`, and `project` `list` or `retrieve` for a bulk run |
 | `archive`, `delete` | `workitem` `archive`, `workitem` `delete`, with `workitem` `list_archived` and `retrieve` to check the result |
+| `archived` | `workitem` `list_archived` |
+| `unarchive` | `workitem` `archive` with `archive` false, with `workitem` `list_archived` and `retrieve` to check the result |
 | `start`, `pause`, `block`, `unblock`, `finish` | `workitem` `retrieve` or `retrieve_by_identifier`, `update` and `manage_label`, `state` `list`, `label` `list`, and `workitem_comment` `list` and `create` |
 | `state_create`, `state_update`, `state_delete` | `state` `create`, `update`, `delete` |
 | `label_create`, `label_update`, `label_delete` | `label` `create`, `update`, `delete` |
@@ -77,7 +79,7 @@ Each verb may send more hosted requests than the one named here, for name resolu
 
 These hosted actions are in `CONTRACT` but have no entry in `COVERED`, so `raw` accepts them: `workitem` `manage_assignee`, `manage_label` and `search`, `project` `get_features`, `list` and `retrieve`, `page` `list_workitem_pages`, `state` `list`, `label` `list`, `member` `list_project` and `me`, and `module` `list_workitems`. Several of them have a verb that uses them internally, such as `task search`.
 
-`raw` also reaches hosted tools that `CONTRACT` does not name, such as the `cycle` tool. The hosted listing decides what exists. Some covered tools leave part of their actions to `raw`: archived task lists (`workitem` `list_archived`), unarchiving a task (`workitem` `archive` with `archive` false), a module list with `archived`, and any `workitem` `update` that sets only fields the verbs do not cover, such as `target_date` or `parent`. A `project` `update` or `update_features` call with fields the project verbs do not cover is accepted only when the owner's switch (`PLANE_AGENT_CONFIG_WRITES`) is on.
+`raw` also reaches hosted tools that `CONTRACT` does not name, such as the `cycle` tool. The hosted listing decides what exists. Some covered tools leave part of their actions to `raw`: any `workitem` `update` that sets only fields the verbs do not cover, such as `target_date` or `parent`. A `project` `update` or `update_features` call with fields the project verbs do not cover is accepted only when the owner's switch (`PLANE_AGENT_CONFIG_WRITES`) is on.
 
 ## How raw checks a call
 

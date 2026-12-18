@@ -10,6 +10,7 @@ from plane_toolchain.names import NameResolver
 
 DEFAULT_FIELDS = "name,state,priority"
 SHOW_FIELDS = "id,name,state,priority"
+ARCHIVED_FIELDS = "name,state,priority,archived_at"
 MAX_PAGE_SIZE = 100
 MAX_SHOW_REFS = 10
 
@@ -159,10 +160,11 @@ class ReadSession:
         cursor=None,
         pql=None,
         complete=False,
+        action="list",
     ):
         fields = hosted_fields(fields)
         arguments = {
-            "action": "list",
+            "action": action,
             "project_id": project,
             "fields": fields,
             "per_page": min(per_page, MAX_PAGE_SIZE),
@@ -180,6 +182,27 @@ class ReadSession:
         rows = result.get("results", []) if isinstance(result, dict) else result
         converted = [await self._task(project, row, fields) for row in rows]
         return list_result(result, converted)
+
+    async def archived_tasks(
+        self,
+        project: str,
+        *,
+        fields=ARCHIVED_FIELDS,
+        per_page=MAX_PAGE_SIZE,
+        cursor=None,
+        pql=None,
+        complete=False,
+    ):
+        """List the project's archived tasks as task list rows; archived_at shows when each left."""
+        return await self.task_list(
+            project,
+            fields=fields,
+            per_page=per_page,
+            cursor=cursor,
+            pql=pql,
+            complete=complete,
+            action="list_archived",
+        )
 
     async def task_count(self, project: str, *, pql=None, group_by=None):
         arguments = {"action": "count", "project_id": project}

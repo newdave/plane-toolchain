@@ -51,8 +51,8 @@ CONTRACT = {
             "parent",
         },
         "manage_label": {"project_id", "workitem_id", "add_label_id", "remove_label_id"},
-        "list_archived": {"project_id", "fields", "per_page", "cursor"},
-        "archive": {"project_id", "workitem_id"},
+        "list_archived": {"project_id", "fields", "per_page", "cursor", "pql", "expand"},
+        "archive": {"project_id", "workitem_id", "archive"},
         "delete": {"project_id", "workitem_id"},
         "search": {"query"},
         "manage_assignee": {"project_id", "workitem_id", "add_user_id", "remove_user_id"},
@@ -114,7 +114,7 @@ CONTRACT = {
     },
     "member": {"list_project": {"project_id"}, "me": set()},
     "module": {
-        "list": {"project_id", "cursor", "per_page"},
+        "list": {"project_id", "cursor", "per_page", "archived"},
         "retrieve": {"project_id", "module_id"},
         "create": {
             "project_id",
@@ -140,6 +140,7 @@ CONTRACT = {
         "manage_workitems": {"project_id", "module_id", "add_ids", "remove_ids"},
         "list_workitems": {"project_id", "module_id", "fields", "cursor", "per_page"},
         "archive": {"project_id", "module_id"},
+        "unarchive": {"project_id", "module_id"},
         "delete": {"project_id", "module_id"},
     },
 }
@@ -163,7 +164,7 @@ COVERED = {
         "retrieve_by_identifier": "task show",
         "create": "task create",
         "update": "task update",
-        "list_archived": "task archive or task delete",
+        "list_archived": "task archived",
         "archive": "task archive",
         "delete": "task delete",
     },
@@ -223,6 +224,7 @@ COVERED = {
         "update": "module update",
         "manage_workitems": "module add or module remove",
         "archive": "module archive",
+        "unarchive": "module unarchive",
         "delete": "module delete",
     },
 }
@@ -286,6 +288,8 @@ ARGUMENTS = {
     ("task", "me"): set(),
     ("task", "repair"): {"ref", "all", "every_project", "apply"},
     ("task", "archive"): {"ref", "destructive"},
+    ("task", "unarchive"): {"ref"},
+    ("task", "archived"): {"fields", "per_page", "cursor", "pql", "complete"},
     ("task", "delete"): {"ref", "destructive"},
     ("task", "start"): {"ref", "comment", "if_unchanged_since"},
     ("task", "pause"): {"ref", "done", "remaining", "next_step", "if_unchanged_since"},
@@ -328,7 +332,7 @@ ARGUMENTS = {
     ("project", "features"): set(),
     ("project", "members"): set(),
     ("project", "update_features"): set(cli_commands.PROJECT_FEATURES),
-    ("module", "list"): set(),
+    ("module", "list"): {"archived"},
     ("module", "show"): {"module_id"},
     ("module", "tasks"): {"module_id", "fields", "per_page", "cursor", "complete"},
     ("module", "create"): MODULE_VERB_FIELDS,
@@ -336,6 +340,7 @@ ARGUMENTS = {
     ("module", "add"): {"module_id", "tasks"},
     ("module", "remove"): {"module_id", "tasks"},
     ("module", "archive"): {"module_id", "destructive"},
+    ("module", "unarchive"): {"module_id"},
     ("module", "delete"): {"module_id", "destructive"},
 }
 
@@ -393,6 +398,7 @@ def validate_arguments(group, action, arguments):
         expected = str
         if name in {
             "complete",
+            "archived",
             "apply",
             "keep_active",
             "all",
@@ -592,11 +598,9 @@ class VerbSession:
                 owner_gate.require(self.intake.root, f"raw project {action}")
                 replacement = None
         if tool == "module" and action == "list" and arguments.get("archived"):
-            replacement = None
-        if tool == "workitem" and (
-            action == "list_archived" or (action == "archive" and arguments.get("archive") is False)
-        ):
-            replacement = None
+            replacement = "module list with archived true"
+        if tool == "workitem" and action == "archive" and arguments.get("archive") is False:
+            replacement = "task unarchive"
         if replacement:
             raise UsageError(f"Use {replacement}")
         schema = tool_index(await self.schemas()).get(tool)
@@ -813,6 +817,11 @@ class VerbSession:
             ),
         )
 
+    async def task_unarchive(self, project, ref, *, explicit=None):
+        namespace = argparse.Namespace(group="task", action="unarchive", ref=ref, project=explicit)
+        cli_commands.validate(namespace)
+        return await cli_commands.HANDLERS[("task", "unarchive")](self.call, project, namespace)
+
     async def task_removal(self, project, ref, *, action, destructive=False, explicit=None):
         cli_commands.require_destructive(destructive)
         namespace = argparse.Namespace(
@@ -832,6 +841,7 @@ class VerbSession:
             "add": {"module_id", "tasks"},
             "remove": {"module_id", "tasks"},
             "archive": {"module_id"},
+            "unarchive": {"module_id"},
             "delete": {"module_id"},
         }.get(action, set())
         if required - arguments.keys():
@@ -876,6 +886,8 @@ class VerbSession:
             ("task", "repair"): self.task_repair,
             ("task", "me"): self.task_me,
             ("task", "archive"): partial(self.task_removal, action="archive"),
+            ("task", "unarchive"): self.task_unarchive,
+            ("task", "archived"): self.reader.archived_tasks,
             ("task", "delete"): partial(self.task_removal, action="delete"),
             ("page", "list"): self.page_list,
             ("page", "show"): self.reader.page_show,
@@ -953,6 +965,7 @@ class VerbSession:
                     "add",
                     "remove",
                     "archive",
+                    "unarchive",
                     "delete",
                 )
             }
