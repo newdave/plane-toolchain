@@ -3,7 +3,7 @@
 from typing import Any
 
 from plane_toolchain.cli_commands import Call, UsageError, task_reference, trim_pql_error
-from plane_toolchain.connection import ToolError, paginated
+from plane_toolchain.connection import ToolError, TransportError, paginated
 from plane_toolchain.ids import canonical, is_uuid
 from plane_toolchain.markdown import to_markdown
 from plane_toolchain.names import NameResolver
@@ -148,6 +148,9 @@ class ReadSession:
                     project, ref, fields=fields, section=section, explicit=explicit
                 )
                 tasks.append({"ref": ref, **task})
+            except TransportError:
+                # The connection is gone, so the other tasks would fail too.
+                raise
             except (UsageError, ToolError) as error:
                 tasks.append({"ref": ref, "error": str(error)})
         return {"tasks": tasks}
