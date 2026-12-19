@@ -177,6 +177,10 @@ KNOWN_SELFHOSTED_SKILL_SHA256 = {
 }
 
 KNOWN_SKILL_SHA256 = {
+    # Skill released in v0.26.0 to v0.29.0, before the HTML rule was corrected (PTC-410), LF.
+    "3c4c1698327fd67dbd52dfcec6131544eb539ec2d7c661f7fc4ee5dd9c607a03",
+    # Same skill, CRLF.
+    "1db0baaf89b2a84fe2295adb7177e7e733df5ad8f403f0178a3b8c7ff3c427e4",
     # Skill released in v0.25.0, before the project tool (PTC-392), LF.
     "620778ffd3b2ec3b555a5474c7bdd726f74341330c9e86ad1d884e69dfdd1168",
     # Same skill, CRLF.
@@ -456,4 +460,10 @@ KNOWN_SKILL_SECTION_SHA256["config.md"] |= {
 KNOWN_SKILL_SECTION_SHA256["maintenance.md"] |= {
     "8f809b4234a86cba714875a86529cb61aaf08cef4a7d5a6c91b5affea3d59b28",
     "bf8d16037508736e71326de051387f9590029526f72bf228eccd896f443e3e09",
+}
+
+# verbs.md released in v0.28.0 and v0.29.0, before the conflict rule was corrected (PTC-410), LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
+    "cf0e20bf5f93a9d0a97b929ff2db82a940063936b6256ddede3de55d223de195",
+    "de0fbcfbf06874919cca16e398a9cff53d49d608995f7c71eac94183aba9c5c1",
 }
