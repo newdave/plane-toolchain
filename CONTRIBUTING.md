@@ -65,13 +65,14 @@ Each module covers one concern:
 - `kinds.py` holds the file kinds: how each artefact is inserted into a project file and removed again.
 - `receipt.py` reads and writes project files, guards paths, records the install receipt and plans what to install.
 - `localenv.py` builds `config/local.env` and records the toolchain path. It also loads the session module for the shared env-file parser.
+- `release.py` finds the installed toolchain releases and deploys the files of this release into the user's data directory.
 - `apply.py`, `update.py`, `revert.py` and `label.py` implement the commands of those names.
 - `skills.py` implements `skills-install`, `skills-uninstall` and `skills-update`.
 - `doctor.py` implements the read-only doctor and its `--fix` repairs.
 - `key.py` creates, saves and checks the encrypted API key file.
 - `cli.py` parses the command line and holds `main`.
 
-Imports run in one direction. The shared modules (`constants`, `kinds`, `receipt` and `localenv`) import none of the command modules. `apply`, `label` and `skills` use `update`. `doctor` uses `update` and `skills`, `key` uses `doctor`, `revert` uses `key`, and `cli` uses every command. Do not add an import that makes two modules depend on each other. The installer tests load the package through `tests/support_installer.py`, which gathers every module's names into one dictionary. To replace a function such as `write` in a test, patch it in the module that calls it, for example `apply.__globals__`. When you add a module, add it to `MODULES` in that helper and give it a rule in `scripts/select-checks.py`.
+Imports run in one direction. The shared modules (`constants`, `kinds`, `receipt`, `localenv` and `release`) import none of the command modules. `apply`, `label` and `skills` use `update`. `doctor` uses `update` and `skills`, `key` uses `doctor`, `revert` uses `key`, and `cli` uses every command. Do not add an import that makes two modules depend on each other. The installer tests load the package through `tests/support_installer.py`, which gathers every module's names into one dictionary. To replace a function such as `write` in a test, patch it in the module that calls it, for example `apply.__globals__`. When you add a module, add it to `MODULES` in that helper and give it a rule in `scripts/select-checks.py`.
 
 ## Agent skills
 
@@ -146,7 +147,7 @@ The `check` job in `ci.yml` always runs and always reports a result, because the
 
 The selection step writes its result straight to `$GITHUB_OUTPUT` and not through a pipe, so a failing selector fails the step and therefore the required `check`. The next step, `Validate the selection`, runs `scripts/select-checks.py --validate`. It fails the job when the `pytest`, `lint_ci` or `tests` output is missing or invalid, or when `partial` names no test files. A missing output can therefore never be mistaken for a lint-only run.
 
-The ruff lint always runs. Documentation-only changes run nothing else. Documentation means Markdown files at the top level, under `docs/` or directly in `.github/`, plus `LICENSE` and `.github/ISSUE_TEMPLATE/`. Three exceptions read documentation from tests:
+The ruff lint always runs. Documentation-only changes run nothing else. Documentation means Markdown files at the top level, under `docs/` or directly in `.github/`, plus `LICENSE` and `.github/ISSUE_TEMPLATE/`. Tests read some of these files, so changing one of them runs the test that reads it:
 
 - `CHANGELOG.md` is read by `tests/test_version.py`, which compares the released version with `pyproject.toml`, so that file runs alone.
 - `docs/github-actions.md` and the `docs/decisions/0002-*` record are read by `tests/test_github_actions.py`, so changing either runs that file.
