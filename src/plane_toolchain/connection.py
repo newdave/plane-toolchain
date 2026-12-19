@@ -7,6 +7,7 @@ import re
 import time
 from collections.abc import Mapping
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from typing import Any
 
 import httpx2
@@ -86,6 +87,41 @@ class ToolError(ValueError):
     """The code's own MCP tool failure; its message is fixed text, safe to print."""
 
 
+READ_ACTION = re.compile(r"(?:list|retrieve|search|count|get)(?:_|$)|me$")
+# Whether the current operation has sent a write. One operation runs in one task, so a context
+# variable follows it; ``PersistentSession`` clears it before each operation it runs.
+write_sent: ContextVar[bool] = ContextVar("plane_write_sent", default=False)
+
+
+def is_read(name: str, arguments: Mapping[str, Any]) -> bool:
+    """Whether a hosted call only reads; an action this does not recognise counts as a write."""
+    action = arguments.get("action")
+    if action is None:
+        return name in {"tools/list", "get_pql_reference"}
+    return bool(READ_ACTION.match(str(action)))
+
+
+def failure_text(what: str, *, read: bool) -> str:
+    """The fixed message for a failure whose outcome Plane did not settle.
+
+    A failed read changed nothing, so it says only that it can be repeated. A read that follows a
+    write in the same operation was usually confirming that write, so it keeps the warning.
+    """
+    if not read:
+        return f"{what}; remote outcome must be checked"
+    if write_sent.get():
+        return f"{what} on a read that followed a write; check the remote state before repeating the write"
+    return f"{what} on a read; it can be repeated"
+
+
+class TransportError(ToolError):
+    """The request or its answer was lost: a timeout, a broken connection or an SDK error.
+
+    The message is fixed text. The original error is kept as ``__cause__`` for callers that tell
+    one kind of failure from another, and it is never printed.
+    """
+
+
 class PendingWriteError(Exception):
     """A failed write that hands the caller's own unsent text back.
 
@@ -133,8 +169,8 @@ class StatusError(ToolError):
 
     status: int
 
-    def __init__(self, status: int):
-        super().__init__(f"Plane MCP tool failed (HTTP {status}); remote outcome must be checked")
+    def __init__(self, status: int, *, read: bool = False):
+        super().__init__(failure_text(f"Plane MCP tool failed (HTTP {status})", read=read))
         self.status = status
 
 
@@ -225,11 +261,12 @@ def _text_retry_after(result) -> int | None:
 AMBIGUOUS_CLIENT_STATUSES = frozenset({408, 425})
 
 
-def decode(result, *, page_write=False, delete=False) -> Any:
+def decode(result, *, page_write=False, delete=False, read=False) -> Any:
     """Unwrap FastMCP union results without mistaking an API error for data.
 
     ``delete`` marks a delete action: Plane answers a successful delete with an empty body,
-    which is then a success carrying no data (None) rather than an unexpected result.
+    which is then a success carrying no data (None) rather than an unexpected result. ``read``
+    marks a call that only reads, whose failure leaves no remote outcome to check.
     """
     if result.is_error:
         if page_write and any(
@@ -245,10 +282,10 @@ def decode(result, *, page_write=False, delete=False) -> Any:
         if status == 429:
             raise RateLimited(_text_retry_after(result))
         if status is not None and 500 <= status <= 599:
-            raise ServerError(status)
+            raise ServerError(status, read=read)
         if status is not None and 400 <= status <= 499 and status not in AMBIGUOUS_CLIENT_STATUSES:
             raise ClientRefused(status, feature_disabled=_feature_disabled(result))
-        raise ToolError("Plane MCP tool failed; remote outcome must be checked")
+        raise ToolError(failure_text("Plane MCP tool failed", read=read))
     data = result.structured_content
     if data is None:
         if delete and not result.content:
@@ -256,7 +293,10 @@ def decode(result, *, page_write=False, delete=False) -> Any:
         blocks = [block.text for block in result.content if block.type == "text"]
         if len(blocks) != 1:
             raise ToolError("Unexpected MCP result")
-        data = json.loads(blocks[0])
+        try:
+            data = json.loads(blocks[0])
+        except ValueError:
+            raise ToolError("Unexpected MCP result") from None
     elif isinstance(data, dict) and set(data) == {"result"}:
         data = data["result"]
     if not isinstance(data, (dict, list)) and data is not None:
@@ -385,6 +425,20 @@ class Throttle:
             raise
 
 
+# The SDK reports a closed stream or an unusable answer as MCPError; TimeoutError is an OSError.
+TRANSPORT_FAILURES = (MCPError, httpx2.HTTPError, httpx2.StreamError, OSError)
+
+
+async def transported(request, what: str, *, read: bool):
+    """Await one hosted request, giving every transport failure the project's own error type."""
+    try:
+        return await request
+    except TRANSPORT_FAILURES as error:
+        if getattr(getattr(error, "response", None), "status_code", None) == 403:
+            raise AccessError(ACCESS_REFUSED) from None
+        raise TransportError(failure_text(what, read=read)) from error
+
+
 @asynccontextmanager
 async def connection(env: Mapping[str, str] | None = None):
     """Yield an MCP tool caller; never log transport bodies or authentication."""
@@ -419,8 +473,9 @@ async def connection(env: Mapping[str, str] | None = None):
         ) as streams,
         ClientSession(streams[0], streams[1]) as session,
     ):
-        await counted(session.initialize)
-        listing = await counted(session.list_tools)
+        opening = "Plane MCP connection failed"
+        await transported(counted(session.initialize), opening, read=True)
+        listing = await transported(counted(session.list_tools), opening, read=True)
         names = {tool.name for tool in listing.tools}
 
         async def call(name: str, arguments: dict) -> Any:
@@ -429,7 +484,14 @@ async def connection(env: Mapping[str, str] | None = None):
             if name not in names:
                 raise ToolError("Required MCP tool unavailable")
             sent = hosted_arguments(arguments)
-            result = await counted(lambda: session.call_tool(name, sent))
+            read = is_read(name, arguments)
+            if not read:
+                write_sent.set(True)
+            result = await transported(
+                counted(lambda: session.call_tool(name, sent)),
+                "Plane MCP request failed",
+                read=read,
+            )
             try:
                 return legacy_result(
                     name,
@@ -438,6 +500,7 @@ async def connection(env: Mapping[str, str] | None = None):
                         page_write=name == "page"
                         and arguments.get("action") in {"create", "update"},
                         delete=arguments.get("action") == "delete",
+                        read=read,
                     ),
                 )
             except RateLimited as limited:

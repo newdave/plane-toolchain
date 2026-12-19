@@ -134,8 +134,9 @@ A hosted `HTTP 403: Forbidden` on any verb exits 4 with `Plane refused access (H
 
 Other remote errors keep fixed messages, and the CLI never echoes remote text.
 
-- A general failure prints `Plane MCP request failed; remote outcome must be checked`, or `Plane MCP tool failed; remote outcome must be checked` when a hosted tool call failed.
-- A tool error that begins with an `HTTP 5xx` status prints `Plane MCP tool failed (HTTP <status>); remote outcome must be checked`. The status stays in the message so the GitHub evidence driver can recognise a server error and retry its reads.
+- A write that fails without a clear answer prints `Plane MCP request failed; remote outcome must be checked` when the request or its answer was lost, for example after a timeout, or `Plane MCP tool failed; remote outcome must be checked` when the hosted tool reported the failure.
+- A read that fails in the same way ends with `on a read; it can be repeated`, because a read changes nothing. If the same command had already sent a write, the message says `on a read that followed a write; check the remote state before repeating the write` instead.
+- A tool error that begins with an `HTTP 5xx` status prints `Plane MCP tool failed (HTTP <status>)`, followed by one of the endings above. The status stays in the message so the GitHub evidence driver can recognise a server error and retry its reads.
 - A definite client refusal is a tool error that begins with an `HTTP 4xx` status other than 403, 408, 425 and 429, optionally after Plane's `Error calling tool '<name>':` prefix. It exits 4 with `Plane refused the request (HTTP <status>); nothing was changed on the remote`, because Plane rejected the request before it changed anything.
 - A tool error whose text says a feature `is not enabled for this project` prints `Plane refused the request (HTTP <status>): this feature is not enabled for the project; nothing was changed on the remote`.
 
@@ -179,6 +180,8 @@ The label `awaiting-decision` is refused at creation, because it belongs to `tas
 A new task requires level-two `Context`, `Scope` and `Acceptance` headings, in that order. Optional sections follow the shared layout definition: `Files` after Context, `Preconditions` after Scope, then `Dependencies` and `Notes` after Acceptance. Scope and Acceptance require lists. Unknown, duplicate or out-of-order section headings are refused. Priority must be urgent, high, medium or low. A description with more than 1,500 UTF-8 bytes of stripped text emits a warning.
 
 The Markdown subset supports headings, nested and ordered lists, code spans and blocks, bold and italic text, links and tables. A bare address that starts with a scheme, such as `https://example.com` or `mailto:a@example.com`, becomes a link. Inside a code span or code block it stays plain text. Text without a scheme, such as `README.md`, `www.example.com` or `git@github.com`, is not turned into a link, so write those as `[text](https://...)` when you want a link. Raw HTML is escaped. Other Markdown constructs are refused, and the message names the unsupported tag.
+
+When the CLI or the facade reads a body as Markdown, it puts a backslash before literal text that Markdown would otherwise treat as a marker, such as a paragraph that starts with `#`, `-` or `1.`, or a `|` inside a table cell. Keep those backslashes when you write the body back, so that the text keeps its meaning. A fenced code block keeps its language.
 
 Creation validates the body before opening a connection, returns `id` and `sequence_id`, and confirms its stored fields from the create response. Module assignment is verified by listing module work items. Dependencies become blocked-by relations through the existing relation planner. A failed verification or follow-up reports the created task ID for recovery and makes no automatic retry.
 

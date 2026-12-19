@@ -37,9 +37,31 @@ SUPPORTED_TAGS = frozenset(
 )
 
 
+# Literal text that Markdown would read as a block marker when it starts a line: a heading, a
+# bullet, an ordered item, a quote, a rule, a heading underline or a code fence. Asterisks are
+# already escaped everywhere.
+_MARKER = re.compile(
+    r"^([ \t]*)(?:(\d{1,9})(?=[.)](?:\s|$))"
+    r"|(?=#{1,6}(?:\s|$)|[-+](?:\s|$)|>|(?:-{2,}|_{3,}|=+)[ \t]*$|`{3}|~{3}))",
+    re.MULTILINE,
+)
+
+
+def _code_language(pre) -> str | None:
+    """The language of a fenced block, which to_html stores as a class on its code element."""
+    code = pre.find("code")
+    classes = (code.get("class") or []) if code else []
+    return next((c.removeprefix("language-") for c in classes if c.startswith("language-")), None)
+
+
 class _Converter(MarkdownConverter):
     def __init__(self):
-        super().__init__(heading_style="ATX", bullets="*", escape_underscores=False)
+        super().__init__(
+            heading_style="ATX",
+            bullets="*",
+            escape_underscores=False,
+            code_language_callback=_code_language,
+        )
         self.preserved = set()
 
     def process_tag(self, node, parent_tags=None):
@@ -47,6 +69,24 @@ class _Converter(MarkdownConverter):
             self.preserved.add(node.name)
             return str(node)
         return super().process_tag(node, parent_tags)
+
+    def process_text(self, el, parent_tags=None):
+        """Escape a literal block marker where the text starts a line of a paragraph or item."""
+        text = super().process_text(el, parent_tags)
+        if el.parent.name not in {"p", "li", "div", "[document]"}:
+            return text
+        before = el.previous_sibling
+        if before is None or before.name in BLOCKS | {"br"}:
+            return _MARKER.sub(r"\g<0>\\", text)
+        # Text after an inline element continues that line, so only its later lines can start one.
+        first, newline, rest = text.partition("\n")
+        return first + newline + _MARKER.sub(r"\g<0>\\", rest)
+
+    def convert_td(self, el, text, parent_tags):
+        return super().convert_td(el, text.replace("|", "\\|"), parent_tags)
+
+    def convert_th(self, el, text, parent_tags):
+        return super().convert_th(el, text.replace("|", "\\|"), parent_tags)
 
 
 def to_markdown(html: str, section: str | None = None) -> str:

@@ -567,6 +567,18 @@ def test_raw_write_skips_project_id_and_write_only_arguments_after_a_read():
     assert "project_id" not in host.calls[1][1]["fields"]
 
 
+def test_raw_write_is_not_confirmed_when_the_read_omits_a_sent_field():
+    class Sparse(RawHost):
+        async def __call__(self, tool, arguments):
+            await super().__call__(tool, arguments)
+            return {"id": OTHER}
+
+    with pytest.raises(ReadbackError) as caught:
+        raw(Sparse(), "workitem", "update", {**UPDATE, "notify": True})
+    assert OTHER in str(caught.value) and "start_date not confirmed" in str(caught.value)
+    assert "notify" not in str(caught.value)
+
+
 def test_intake_triage_accepts_a_nested_or_uppercase_issue_id(tmp_path):
     class Nested(IntakeHosted):
         async def __call__(self, name, arguments):

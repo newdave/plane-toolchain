@@ -102,6 +102,29 @@ def test_a_symlinked_or_missing_local_env_is_refused(repo, tmp_path):
         assert done.returncode == 1
 
 
+@pytest.mark.parametrize("rel", ["config", ".plane"])
+@pytest.mark.parametrize("inside", [True, False])
+def test_a_local_env_behind_a_linked_directory_is_refused(repo, tmp_path, rel, inside):
+    target = (repo if inside else tmp_path) / "elsewhere"
+    target.mkdir()
+    (target / "local.env").write_text("PLANE_TOOLCHAIN=/x\n")
+    if rel == "config":
+        (repo / rel).rmdir()
+    (repo / rel).symlink_to(target)
+    script = f'root="{repo}" toolchain=""; plane_find_local_env; plane_read_toolchain; echo "[$toolchain]"'
+    done = bash(sourced("localenv") + script, repo)
+    assert done.stdout == "[]\n", done.stderr
+
+
+def test_a_checkout_reached_through_a_link_may_name_the_toolchain(repo, tmp_path):
+    (repo / "config/local.env").write_text("PLANE_TOOLCHAIN=/x\n")
+    link = tmp_path / "link"
+    link.symlink_to(repo)
+    script = f'root="{link}" toolchain=""; plane_find_local_env; plane_read_toolchain; echo "[$toolchain]"'
+    done = bash(sourced("localenv") + script, link)
+    assert done.stdout == "[/x]\n", done.stderr
+
+
 def test_a_git_failure_counts_as_tracked_inside_a_checkout(repo, tmp_path):
     file = repo / "config/local.env"
     file.write_text("PLANE_TOOLCHAIN=/x\n")
