@@ -16,7 +16,7 @@ from plane_toolchain.cli_commands import UsageError
 from plane_toolchain.connection import PendingWriteError, ToolError
 from plane_toolchain.facade_help import actions, help_text
 from plane_toolchain.settings import Settings
-from plane_toolchain.rate_budget import USAGE
+from plane_toolchain.rate_budget import USAGE, Usage
 from plane_toolchain.verbs import FacadeCore
 
 INSTRUCTIONS = """Plane owns scope, acceptance and status. Read the task before writing. Start only active work. For a human decision, post the exact question and options, add awaiting-decision, and pause unless other work continues. Remove the label when answered. Finish with done once acceptance is met and the change is merged; hand delivery to the next release's task with release, never by keeping the task open. Preserve unrelated work and planned dates under project policy. Use Markdown task sections Context, Scope and Acceptance, with lists for Scope and Acceptance. New tasks need urgent, high, medium or low priority. Put planning narratives in project Pages. Bodies are Markdown both ways: the facade converts to and from Plane's HTML, so never send HTML. Existing Page edits use patch with a heading or append_section. A stored write response verifies a write. Uncertain outcomes require a read before retry. Credentials remain in the environment. raw serves hosted actions without a verb and requires sparse fields where supported. Each tool lists its actions; call it with action help and arguments {"action":name} for that action's arguments and rules before first use. Archive, delete, unlink and raw removals need destructive true, only on the owner's request. Configuration writes and intake triage are refused unless the owner set PLANE_AGENT_CONFIG_WRITES=true. Read local AGENTS.md for the project's decisions and exact lifecycle conventions."""
@@ -86,13 +86,14 @@ def create_server(core):
                 return help_text(group, name)
             except UsageError as error:
                 raise MCPToolError(str(error)) from None
-        USAGE.reset()
+        usage = Usage()
+        USAGE.set(usage)
         try:
             result = await core.execute(group, action, arguments)
         except (ToolError, PendingWriteError) as error:
             raise MCPToolError(str(error)) from None
         # Only a dict result can carry the note without changing its shape.
-        if isinstance(result, dict) and (note := USAGE.note()):
+        if isinstance(result, dict) and (note := usage.note()):
             result = {**result, "rate": note}
         # Compact JSON: the SDK would otherwise indent every result, and indentation costs tokens.
         return (
