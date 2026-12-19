@@ -117,7 +117,7 @@ Releases come from [release-please](https://github.com/googleapis/release-please
 
 Merging the release pull request declares a draft release and tags the release commit with `vX.Y.Z` at once. The tag has to exist so that release-please can find the previous release when it builds the next release pull request. Without it, the changelog lists the whole history. The draft stays invisible to users until it is published.
 
-The `publish` job runs next. It requires the release commit to be on the default branch and to match the `pyproject.toml` version, and it requires a successful `check` run from GitHub Actions on that commit. It resolves the release tag (following an annotated tag to its commit) and requires the tag to point at that same commit before it builds the archives. Then it attaches the archives, adds the `Pin:` line and publishes the release. Only the release and publish jobs hold write permissions. A failure in any step up to and including `Publish release` leaves an unpublished draft, so fix the cause and re-run the job.
+The `publish` job runs next. It requires the release commit to be on the default branch and to match the `pyproject.toml` version, and it requires a successful `check` run from GitHub Actions on that commit. It resolves the release tag (following an annotated tag to its commit) and requires the tag to point at that same commit before it builds the archives. It then signs a build provenance attestation for each archive with `actions/attest` and verifies it with the command that the [installation guide](docs/project-install.md#check-the-download) gives to users. Then it attaches the archives, adds the `Pin:` line and publishes the release. Only the release and publish jobs hold write permissions. A failure in any step up to and including `Publish release` leaves an unpublished draft, so fix the cause and re-run the job.
 
 The last step, `Verify the published release`, runs when the release is already public. It checks that the release is not a draft, has its three archives and has a tag that still points at the release commit, which it resolves in the same way as the earlier check. If this step fails, re-running the job cannot repair the release, because the job only looks for a draft. Compare the release with the `Pin:` line in its notes. If the tag has moved or an archive is missing, turn the release back into a draft with `gh release edit vX.Y.Z --draft`, correct the tag, and re-run the job, which then attaches the archives and publishes the release again.
 
@@ -139,7 +139,7 @@ Run the dry run on a scratch fork, never on the real repository:
 
 1. Fork, enable Actions and allow Actions to create pull requests. Merge a `fix:` commit to the fork's default branch.
 2. Expect a release pull request with the next patch version, a generated changelog section and a green `check`. Merge it.
-3. Expect a published release with three ZIP files, a `Pin:` line and a tag on the merge commit.
+3. Expect a published release with three ZIP files, each with an attestation that `gh attestation verify` accepts, a `Pin:` line and a tag on the merge commit.
 4. Negative test: remove the `check` job's success (for example, fail a test on the release branch) and merge anyway. Expect `publish` to fail with "no successful 'check' run" and the release to stay an unpublished draft.
 5. Negative test: move or delete the draft's tag before the publish job runs. Expect `publish` to fail with a message naming the tag, before any archive is built, and the release to stay an unpublished draft.
 
