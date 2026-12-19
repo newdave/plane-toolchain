@@ -206,3 +206,10 @@ def test_the_facade_core_accepts_the_new_arguments_in_one_call():
     assert result["state"] == DOING and result["labels"] == [BETA]
     assert [m["id"] for m in result["assignees"]] == [GRACE]
     assert to_html(BODY)  # the body converts as before
+
+
+def test_create_trims_the_name_it_sends_and_compares():
+    host = Host()
+    created = asyncio.run(WriteSession(host.call).task_create(PROJECT, "  Ship it ", "high", BODY))
+    sent = next(args for _, args in host.calls if args.get("action") == "create")
+    assert sent["name"] == "Ship it" and created
