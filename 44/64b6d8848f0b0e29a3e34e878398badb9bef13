@@ -1,0 +1,38 @@
+tests/test_ci_config.py
+  s_4fc0200901fb6b::t_5fc31c50e0dd8a 4,70-92
+CONTRIBUTING.md
+  s_4fc0200901fb6b::t_cfd7c6d7ef660d 183
+tests/test_docs_facts.py
+  s_4fc0200901fb6b::t_5fc31c50e0dd8a 40-49
+.pre-commit-config.yaml
+  s_4fc0200901fb6b::t_5fc31c50e0dd8a 27,32,37
+mise.toml
+  s_4fc0200901fb6b::t_5fc31c50e0dd8a 32-35,46-50
+.github/workflows/ci.yml
+  s_4fc0200901fb6b::t_5fc31c50e0dd8a 74,80-81,89-93
+docs/technology-stack.md
+  s_4fc0200901fb6b::t_cfd7c6d7ef660d 47
+  s_4fc0200901fb6b::t_5fc31c50e0dd8a 80,82-84
+docs/reference.md
+  s_4fc0200901fb6b::t_5fc31c50e0dd8a 34,37
+scripts/select-checks.py
+  s_4fc0200901fb6b::t_5fc31c50e0dd8a 212
+examples/github/uv-requirements.txt
+  s_4fc0200901fb6b::t_5fc31c50e0dd8a 3-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4464b6d8848f0b0e29a3e34e878398badb9bef13",
+  "prompts": {},
+  "sessions": {
+    "s_4fc0200901fb6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fb321e28-6a63-49b6-b201-381a4cb2b63f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
