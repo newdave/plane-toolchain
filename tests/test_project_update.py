@@ -14,13 +14,7 @@ BLOCK = installer["BLOCK"]
 RECEIPT = ".plane/install.json"
 SKILL_PATHS = (".claude/skills/plane-tasks/SKILL.md", ".agents/skills/plane-tasks/SKILL.md")
 SKILL_FIXTURES = [ROOT / f"tests/fixtures/plane-tasks-SKILL.md.v{n}" for n in range(20)]
-EARLIER_BLOCKS = (
-    "LEGACY_BLOCK",
-    "PRE_CONFIG_BLOCK",
-    "HOSTED_BLOCK",
-    "MERGE_NOT_DONE_BLOCK",
-    "BATCHING_BLOCK",
-)
+EARLIER_BLOCKS = [earlier for earlier, _ in installer["EARLIER_BLOCKS"]]
 SERVER = {"command": "bash", "args": [".plane/plane.sh", "mcp"]}
 USER = {
     "AGENTS.md": "# Rules\n\nKeep tests green.\n",
@@ -207,12 +201,17 @@ def test_skills_uninstall_and_install_cover_every_skill_file(tmp_path):
         assert rel in receipt["entries"], rel
 
 
-@pytest.mark.parametrize("name", EARLIER_BLOCKS)
-def test_update_replaces_each_earlier_block_and_revert_restores_the_original(tmp_path, name):
+def test_every_earlier_block_saved_beside_the_template_is_listed():
+    saved = [p.read_text() for p in (ROOT / "templates/project").glob("AGENTS.md.*")]
+    assert saved and set(saved) | {installer["LEGACY_BLOCK"]} == set(EARLIER_BLOCKS)
+
+
+@pytest.mark.parametrize("earlier", EARLIER_BLOCKS)
+def test_update_replaces_each_earlier_block_and_revert_restores_the_original(tmp_path, earlier):
     project, original = project_with(tmp_path)
     apply(project)
     agents = project / "AGENTS.md"
-    agents.write_text(agents.read_text().replace(BLOCK, installer[name]))
+    agents.write_text(agents.read_text().replace(BLOCK, earlier))
     update(project)
     assert agents.read_text() == original["AGENTS.md"] + "\n" + BLOCK
     revert(project)

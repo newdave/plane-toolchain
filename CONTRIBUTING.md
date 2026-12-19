@@ -65,13 +65,14 @@ Each module covers one concern:
 - `kinds.py` holds the file kinds: how each artefact is inserted into a project file and removed again.
 - `receipt.py` reads and writes project files, guards paths, records the install receipt and plans what to install.
 - `localenv.py` builds `config/local.env` and records the toolchain path. It also loads the session module for the shared env-file parser.
+- `release.py` finds the installed toolchain releases and deploys the files of this release into the user's data directory.
 - `apply.py`, `update.py`, `revert.py` and `label.py` implement the commands of those names.
 - `skills.py` implements `skills-install`, `skills-uninstall` and `skills-update`.
 - `doctor.py` implements the read-only doctor and its `--fix` repairs.
 - `key.py` creates, saves and checks the encrypted API key file.
 - `cli.py` parses the command line and holds `main`.
 
-Imports run in one direction. The shared modules (`constants`, `kinds`, `receipt` and `localenv`) import none of the command modules. `apply`, `label` and `skills` use `update`. `doctor` uses `update` and `skills`, `key` uses `doctor`, `revert` uses `key`, and `cli` uses every command. Do not add an import that makes two modules depend on each other. The installer tests load the package through `tests/support_installer.py`, which gathers every module's names into one dictionary. To replace a function such as `write` in a test, patch it in the module that calls it, for example `apply.__globals__`. When you add a module, add it to `MODULES` in that helper and give it a rule in `scripts/select-checks.py`.
+Imports run in one direction. The shared modules (`constants`, `kinds`, `receipt`, `localenv` and `release`) import none of the command modules. `apply`, `label` and `skills` use `update`. `doctor` uses `update` and `skills`, `key` uses `doctor`, `revert` uses `key`, and `cli` uses every command. Do not add an import that makes two modules depend on each other. The installer tests load the package through `tests/support_installer.py`, which gathers every module's names into one dictionary. To replace a function such as `write` in a test, patch it in the module that calls it, for example `apply.__globals__`. When you add a module, add it to `MODULES` in that helper and give it a rule in `scripts/select-checks.py`.
 
 ## Agent skills
 
@@ -96,7 +97,9 @@ The section files beside `SKILL.md` are tracked separately. When you change a re
 
 The self-hosted skill `skills/plane-tasks-selfhosted/SKILL.md` is recognised the same way, through `KNOWN_SELFHOSTED_SKILL_SHA256`, the fixtures named `plane-tasks-selfhosted-SKILL.md.v<N>` and the manifest `tests/fixtures/plane-tasks-selfhosted-skill-releases.json`. Unlike the cloud list, the self-hosted list holds only digests that differ from the current template, because the current text is recognised by comparison. When you change the self-hosted skill, add the outgoing text as a new fixture, add its LF and CRLF digests to the list and add a manifest entry. `tests/test_skill_release_manifest.py` compares the self-hosted skill in every release tag with its manifest in the same way.
 
-The launcher `templates/project/plane.sh` and its helpers in `templates/project/lib/` follow a shorter rule. When you change `plane.sh`, record the outgoing template's `shim_digest` in `KNOWN_SHIM_SHA256` with a comment that names the version. That needs no fixture file. A digest is safe to record only when `shim_is_line_safe` is true for that template, so run `test_current_shim_is_line_safe` and the whitespace-guard tests on it first. Each helper has its own set in `KNOWN_HELPER_SHA256`, keyed by file name, which you extend the same way. The installed block of `templates/project/AGENTS.md` keeps each earlier text beside it as `AGENTS.md.v<N>` and loads it in `constants.py` under a named constant such as `BATCHING_BLOCK`, so that `update` and `revert` recognise it.
+The launcher `templates/project/plane.sh` and its helpers in `templates/project/lib/` follow a shorter rule. When you change `plane.sh`, record the outgoing template's `shim_digest` in `KNOWN_SHIM_SHA256` with a comment that names the version. That needs no fixture file. A digest is safe to record only when `shim_is_line_safe` is true for that template, so run `test_current_shim_is_line_safe` and the whitespace-guard tests on it first. Each helper has its own set in `KNOWN_HELPER_SHA256`, keyed by file name, which you extend the same way. The installed block of `templates/project/AGENTS.md` keeps each earlier text beside it as `AGENTS.md.v<N>`. Save the outgoing text there, name the file in `scripts/release-files.txt`, and add one entry to `EARLIER_BLOCKS` in `constants.py` with a note that says what the block lacks. `update`, `revert` and the outdated notice all read that table.
+
+`tests/test_skill_release_manifest.py` also checks these three against every release tag. It fails when `update` or `revert` does not recognise a launcher, a helper or a block that a release shipped, and when `constants.py` lists a digest twice.
 
 ## Landing a branch
 
@@ -146,7 +149,7 @@ The `check` job in `ci.yml` always runs and always reports a result, because the
 
 The selection step writes its result straight to `$GITHUB_OUTPUT` and not through a pipe, so a failing selector fails the step and therefore the required `check`. The next step, `Validate the selection`, runs `scripts/select-checks.py --validate`. It fails the job when the `pytest`, `lint_ci` or `tests` output is missing or invalid, or when `partial` names no test files. A missing output can therefore never be mistaken for a lint-only run.
 
-The ruff lint always runs. Documentation-only changes run nothing else. Documentation means Markdown files at the top level, under `docs/` or directly in `.github/`, plus `LICENSE` and `.github/ISSUE_TEMPLATE/`. Three exceptions read documentation from tests:
+The ruff lint always runs. Documentation-only changes run nothing else. Documentation means Markdown files at the top level, under `docs/` or directly in `.github/`, plus `LICENSE` and `.github/ISSUE_TEMPLATE/`. Tests read some of these files, so changing one of them runs the test that reads it:
 
 - `CHANGELOG.md` is read by `tests/test_version.py`, which compares the released version with `pyproject.toml`, so that file runs alone.
 - `docs/github-actions.md` and the `docs/decisions/0002-*` record are read by `tests/test_github_actions.py`, so changing either runs that file.
@@ -178,3 +181,5 @@ The tests are chosen by the same rules that CI uses, described above, with one a
 The local check runs the whole suite, still without the coverage floor, when the change includes a path that no rule covers, `src/plane_toolchain/__init__.py`, a removed module, a module that no test reaches or a module that an unmapped file runs, and when `origin/main` cannot be found. When nothing has changed, or only documentation has changed, it runs the linters and no tests.
 
 Run a subset of tests with `mise run test:partial -- tests/test_x.py`. `mise run test` (and so `mise run check:full`) enforces the 96% coverage floor over the whole suite, so a subset run through it fails the floor. Run `mise run check:full` to lint everything and run the whole suite with the 96% floor, exactly as CI does for a push to `main`.
+
+Both test tasks run the tests in parallel with `pytest-xdist`. They start one worker process per processor, up to six, and combine the coverage of all workers before the floor is checked. A test must therefore not depend on the order of the tests or write to a path that another test uses; write to `tmp_path` instead. To run in one process, for example to use a debugger or to see whether a failure comes from running in parallel, add `-n 0`: `mise run test:partial -- -n 0 tests/test_x.py`.

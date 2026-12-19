@@ -35,7 +35,7 @@ Without mise, run `python3 /path/to/plane-toolchain/scripts/install_project.py a
 - `--no-preapprove` leaves `enabledMcpjsonServers` alone, as described in [Trust](#trust-committed-pre-approval-runs-repo-controlled-shell).
 - `--no-key-prompt` stops apply from ever asking for the API key.
 - `--replace-toolchain` replaces a deployed toolchain copy whose content differs, as described in [Toolchain location](#toolchain-location).
-- `--force` overwrites one existing, unrecorded skill copy or example workflow and records the new copy.
+- `--force` overwrites an existing, unrecorded skill copy or example workflow and records the new copy. The earlier content is kept, and `revert` restores it.
 
 Apply never accepts the API key as an argument. When it finishes, it lists the `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` values that are still missing from `config/local.env`, then points at `.plane/plane.sh enable`. On Plane Cloud you can leave `PLANE_MCP_URL` unset, because the default is `https://mcp.plane.so/http/api-key/mcp`. Only a self-hosted setup needs its own endpoint. The installer and the owner tasks run `uv` with `VIRTUAL_ENV` cleared, so an active unrelated virtualenv gives no uv warning.
 
@@ -59,7 +59,7 @@ Open the project in the Plane web app and read both values from the address. It 
 
 ### Saving the key during apply
 
-When `apply` runs with a terminal and no key resolves yet, it asks once for the key. The input is hidden and Enter skips the prompt. If `sops` is installed and an age key exists, apply encrypts `PLANE_API_KEY` into `config/plane.enc.env` with mode 0600, checks that the file decrypts and prints only `Saved encrypted key to config/plane.enc.env`. If no age key exists, apply can create one with `age-keygen` after a y/N question, at `${XDG_CONFIG_HOME:-$HOME/.config}/sops/age/keys.txt`. The key never appears in a plaintext file, an argument or output. Without sops, apply says so and skips the step. It never falls back to plaintext. Without a terminal, or with `--no-key-prompt`, it never asks. Revert removes the encrypted file only if apply created it.
+When `apply` runs with a terminal and no key resolves yet, it asks once for the key. The input is hidden and Enter skips the prompt. If `sops` is installed and an age key exists, apply encrypts `PLANE_API_KEY` into `config/plane.enc.env` with mode 0600, checks that the file decrypts and prints only `Saved encrypted key to config/plane.enc.env`. If no age key exists, apply can create one with `age-keygen` after a y/N question, at `${XDG_CONFIG_HOME:-$HOME/.config}/sops/age/keys.txt`. The key never appears in a plaintext file, an argument or output. Without sops, apply says so and skips the step. It never falls back to plaintext. Without a terminal, or with `--no-key-prompt`, it never asks. Revert removes the encrypted file only if apply created it and it has not changed since. If you replaced the key later, or if the installation predates the recorded digest, revert keeps the file and names it.
 
 ### How the launcher finds the key
 
@@ -185,7 +185,7 @@ The skill follows the platform recorded in `.plane/install.json`: `plane-tasks` 
 
 Each command records what it does in the receipt, so `revert` still restores the project exactly. Every command is safe to repeat. All three stop without writing when there is no receipt or an apply or revert was interrupted. Restart the client after a change so that it loads the new skill list.
 
-- `install` refuses to overwrite a skill file that the receipt does not record and names it. Pass `--force` to overwrite and record it. Running `install` again also clears a choice recorded by `uninstall`.
+- `install` refuses to overwrite a skill file that the receipt does not record and names it. Pass `--force` to overwrite and record it. The earlier text is kept in the receipt, and `uninstall` and `revert` restore it. Running `install` again also clears a choice recorded by `uninstall`.
 - `uninstall` deletes only copies that still match a version the installer wrote. It names any copy you edited and leaves it in place. It records the choice, so a later `update` does not add the skill back.
 - `update` refreshes copies that match an earlier version and names any copy you edited. It also adds and records the skill files that the current version has and the installation lacks, such as the section files beside a `SKILL.md` from a release before they existed. It leaves an unrecorded file at such a path alone and names it.
 
@@ -214,7 +214,7 @@ Text files are read and written as UTF-8 with their line endings untouched. A CR
 
 The skill is installed byte for byte, with no placeholders, so revert can verify it. Revert also accepts it with CRLF line endings. An installation from a release before the section files existed has only `SKILL.md`. `update` replaces it, adds the section files and records each one so that revert removes it. A project records its own naming and organisation choices in its `AGENTS.md`, which the skill tells the agent to follow. Installs made before the skill existed do not get it from a repeat apply. Revert, then apply again.
 
-Apply refuses to overwrite an existing `plane-tasks` skill at either path, and an existing example workflow of the same name, unless you pass `--force`. With `--force` it overwrites that one file and records the new copy. When `.claude/skills` is a symlink to the target's own real `.agents/skills` directory, or the reverse, apply writes and records one copy at the real path, which both clients read. The link may dangle, as in a fresh clone where the linked directory is git-ignored. A skills link to anywhere else is refused.
+Apply refuses to overwrite an existing `plane-tasks` skill at either path, and an existing example workflow of the same name, unless you pass `--force`. With `--force` it overwrites the file and records the new copy. The earlier content of a skill file is kept in `.plane/install.json`, and that of a workflow in `.agent-state/plane-toolchain/replaced/`, so that revert can restore it. Commit both with the rest. Versions before this change kept no copy, so a file they overwrote can only be recovered from your Git history. When `.claude/skills` is a symlink to the target's own real `.agents/skills` directory, or the reverse, apply writes and records one copy at the real path, which both clients read. The link may dangle, as in a fresh clone where the linked directory is git-ignored. A skills link to anywhere else is refused.
 
 Apply refuses, without writing anything, when a target already has a `plane` MCP server, a Plane block, a `.plane/plane.sh`, a symlinked path or a file it cannot parse. It also refuses when `.claude/settings.json` is not valid JSON or its `enabledMcpjsonServers` is not a list. Repeating apply on an intact installation changes no files. It only names an outdated launcher or a missing `plane` pre-approval (receipts from before PTC-55). To upgrade an existing installation, run [`update`](#updating-an-existing-installation).
 
@@ -238,7 +238,7 @@ Revert removes what apply and update installed and restores the files apply chan
 Revert removes only files that are still as installed. If anything was edited, it refuses and changes nothing, so reconcile the file by hand first.
 
 - JSON files (`.mcp.json`, hook files, the receipt) are parsed and only the installed entries are removed, so a prettier reformat does not block revert.
-- The launcher is accepted byte for byte. It is also accepted as shfmt v3.14.1 formats it with `-i 0` (tabs, the defaults), `-i 2`, `-i 2 -ci` or `-i 4`, for the current launcher and every earlier version. Any other shfmt style, and any other edit, is refused. Run `git checkout` on `.plane/plane.sh`, or reconcile it by hand, before revert.
+- The launcher is accepted byte for byte. It is also accepted as shfmt indents it, with tabs, with any `-i` width or with `-ci`, for the current launcher and every earlier version. A shfmt option that changes more than the indentation, and any other edit, is refused. Run `git checkout` on `.plane/plane.sh`, or reconcile it by hand, before revert.
 - Revert keeps ignored local files under `.plane/`, together with the `.gitignore` that protects them, and lists them.
 - Revert never deletes the deployed toolchain copy, because other projects may use it, and it never deletes the `awaiting-decision` label in Plane.
 
@@ -246,7 +246,7 @@ Revert removes only files that are still as installed. If anything was edited, i
 
 To remove Plane Toolchain from a project completely, run `revert` for that project, then review and commit the result. Apply and revert leave three kinds of files in place, and you remove them if you want a clean machine.
 
-- Ignored local files that revert lists, such as `config/local.env` and `config/plane.enc.env` when you created them yourself.
+- Ignored local files that revert lists, such as `config/local.env`, and `config/plane.enc.env` when you created it yourself or replaced the key after installation.
 - Deployed toolchain copies in `${XDG_DATA_HOME:-$HOME/.local/share}`, named `plane-mcp-<platform>-v<version>`. Delete the old ones when no project needs them.
 - User-level registrations that the installer never touches. The `doctor` command names them and prints the command that removes each one.
 
@@ -314,7 +314,7 @@ To use a particular checkout on purpose, for example while developing plane-tool
 
 - A line is `NAME=value`, optionally indented and optionally written as `export NAME=value`, with no spaces around the equals sign.
 - The reader drops a trailing ` # comment`, trims spaces around the value and removes one matching pair of single or double quotes, so a doubled pair keeps the inner one.
-- A `PLANE_` line in any other form, such as `PLANE_PROJECT = value` or a value with an unpaired quote, is not read, and doctor reports it with its line number.
+- A `PLANE_` line in any other form, such as `PLANE_PROJECT = value` or a value with an unpaired quote, is not read, so it never replaces an earlier valid line, and doctor reports it with its line number.
 - The launcher and doctor resolve a relative value against the checkout whose `local.env` holds it, so a linked worktree that reads the main checkout's file still finds the toolchain. An exported relative value is resolved against the project.
 - Installs made before the deployment step wrote a relative or absolute path there, and it still works. When `PLANE_TOOLCHAIN` names an extracted release directory (`plane-mcp-<platform>-v<version>`), `update` removes it and says so, so the project does not keep running an older release. Doctor warns when the value names a release directory and a newer extracted release sits beside it.
 

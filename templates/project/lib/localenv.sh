@@ -10,8 +10,9 @@
 
 # Succeeds when $2 is a regular file, not a symlink, that git (run in checkout $1) does not
 # track. Its directory (config or .plane) must not be a symlink either: git would not track the
-# file behind a committed link, so the repository could choose where the file is read from. A value read from a file the repository controls could run the repository's own code
-# with the API key, so only such a file may name the toolchain.
+# file behind a committed link, so the repository could choose where the file is read from. A
+# value read from a file the repository controls could run the repository's own code with the API
+# key, so only such a file may name the toolchain.
 # Only git exit status 1 means the file is not tracked. Any other failure (a missing git, or
 # status 128 for "dubious ownership" or a damaged repository) counts as tracked, so the file is
 # ignored. Outside a git checkout nothing can be committed, so the file is untracked there.
@@ -54,13 +55,29 @@ plane_find_local_env() {
   return 0
 }
 
-# Sets toolchain from the last PLANE_TOOLCHAIN line of the files when none is exported, then
+# Sets value to the raw value $1, normalised as the session reader does it: drop a trailing
+# " # comment", trim spaces, then strip one pair of quotes. Fails when a quote is unpaired.
+plane_normalise() {
+  value="${1%% #*}"
+  value="${value#"${value%%[![:space:]]*}"}"
+  value="${value%"${value##*[![:space:]]}"}"
+  case "$value" in
+  \"*\") value="${value#\"}" value="${value%\"}" ;;
+  \'*\') value="${value#\'}" value="${value%\'}" ;;
+  \"* | \'*) return 1 ;;
+  esac
+}
+
+# Sets toolchain from the last valid PLANE_TOOLCHAIN line of the files when none is exported, then
 # normalises it. A relative value is relative to the checkout whose local.env holds it (both
 # files sit two levels down), so a linked worktree resolves the main checkout's value from main.
 plane_read_toolchain() {
-  local file line source_file=""
+  local file line value source_file=""
   base="$root"
-  if [[ -z "$toolchain" ]]; then
+  if [[ -n "$toolchain" ]]; then
+    plane_normalise "$toolchain" || true
+    toolchain="$value"
+  else
     for file in ${files[@]+"${files[@]}"}; do
       while IFS= read -r line || [[ -n "$line" ]]; do
         # An indented line and a leading "export " are accepted, as in the session reader.
@@ -69,8 +86,8 @@ plane_read_toolchain() {
           line="${line#export}"
           line="${line#"${line%%[![:space:]]*}"}"
         fi
-        if [[ "$line" == PLANE_TOOLCHAIN=* ]]; then
-          toolchain="${line#PLANE_TOOLCHAIN=}"
+        if [[ "$line" == PLANE_TOOLCHAIN=* ]] && plane_normalise "${line#PLANE_TOOLCHAIN=}"; then
+          toolchain="$value"
           source_file="$file"
         fi
       done <"$file"
@@ -79,14 +96,6 @@ plane_read_toolchain() {
   if [[ -n "$source_file" ]]; then
     base="$(cd "$(dirname "$source_file")/.." && pwd)"
   fi
-  # Same normalising as the session reader: drop a trailing " # comment", trim spaces, then one pair of quotes.
-  toolchain="${toolchain%% #*}"
-  toolchain="${toolchain#"${toolchain%%[![:space:]]*}"}"
-  toolchain="${toolchain%"${toolchain##*[![:space:]]}"}"
-  case "$toolchain" in
-  \"*\") toolchain="${toolchain#\"}" toolchain="${toolchain%\"}" ;;
-  \'*\') toolchain="${toolchain#\'}" toolchain="${toolchain%\'}" ;;
-  esac
   if [[ -n "$toolchain" && "$toolchain" != /* ]]; then
     toolchain="$base/$toolchain"
   fi

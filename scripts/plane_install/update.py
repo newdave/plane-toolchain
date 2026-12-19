@@ -8,8 +8,8 @@ from pathlib import Path
 from .constants import (
     BLOCK,
     CODEX_BLOCK,
+    EARLIER_BLOCKS,
     DIRECTORIES,
-    HOSTED_BLOCK,
     HOSTED_CODEX_BLOCK,
     HELPER_PATHS,
     HELPERS,
@@ -19,12 +19,8 @@ from .constants import (
     KNOWN_SELFHOSTED_SKILL_SHA256,
     KNOWN_SKILL_SECTION_SHA256,
     KNOWN_SKILL_SHA256,
-    LEGACY_BLOCK,
-    BATCHING_BLOCK,
-    MERGE_NOT_DONE_BLOCK,
     LEGACY_CODEX_BLOCK,
     MCP_ENTRY,
-    PRE_CONFIG_BLOCK,
     RECEIPT,
     SELFHOSTED_SKILL,
     SELFHOSTED_SKILL_PATHS,
@@ -86,31 +82,12 @@ def outdated(target, receipt):
         text = read(target / rel)
         if text is None:
             continue
-        if entry["kind"] == "block" and BLOCK not in text and LEGACY_BLOCK in text:
-            notes.append(
-                f"{rel}: Plane block predates the awaiting-decision rule. Run update "
-                "to get the current block."
-            )
-        elif entry["kind"] == "block" and BLOCK not in text and HOSTED_BLOCK in text:
-            notes.append(
-                f"{rel}: Plane block predates the local facade and its write-verification rule. "
-                "Run update to get the current block."
-            )
-        elif entry["kind"] == "block" and BLOCK not in text and MERGE_NOT_DONE_BLOCK in text:
-            notes.append(
-                f"{rel}: Plane block keeps merged work open until a release. Run update "
-                "to get the current block."
-            )
-        elif entry["kind"] == "block" and BLOCK not in text and BATCHING_BLOCK in text:
-            notes.append(
-                f"{rel}: Plane block does not yet tell agents to batch independent calls. "
-                "Run update to get the current block."
-            )
-        elif entry["kind"] == "block" and BLOCK not in text and PRE_CONFIG_BLOCK in text:
-            notes.append(
-                f"{rel}: Plane block still names .plane/ for local values (now config/). "
-                "Run update to get the current block."
-            )
+        if entry["kind"] == "block" and BLOCK not in text:
+            notes += [
+                f"{rel}: {note} Run update to get the current block."
+                for earlier, note in EARLIER_BLOCKS
+                if earlier in text
+            ][:1]
         if (
             entry["kind"] in KNOWN_SKILLS
             and hashlib.sha256(text.encode()).hexdigest() in KNOWN_SKILLS[entry["kind"]]
@@ -172,69 +149,67 @@ def swapped(text, old, new):
     return None
 
 
+def refreshed_script(text, current, known):
+    digest = shim_digest(text)
+    if text == current or (digest is not None and digest == shim_digest(current)):
+        return text
+    return current if digest in known else None
+
+
+def refreshed_skill(text, current, known):
+    if text in variants(current):
+        return text
+    return current.replace("\n", eol(text)) if sha256_text(text) in known else None
+
+
+def refreshed_block(text, current, earlier):
+    if any(found in text for found in variants(current)):
+        return text
+    return next((new for old in earlier if (new := swapped(text, old, current))), None)
+
+
+def refreshed_server(text):
+    data = load(text)
+    servers = data.get("mcpServers")
+    entry = servers.get("plane") if isinstance(servers, dict) else None
+    if entry == MCP_ENTRY:
+        return text
+    if entry != HOSTED_MCP_ENTRY:
+        return None
+    servers["plane"] = MCP_ENTRY
+    return dump(data)
+
+
+# For each kind that update can replace: how to refresh it, its current text, and the earlier
+# versions as digests or, for a block inside a larger file, as texts.
+REFRESHES = {
+    "shim": (refreshed_script, SHIM, KNOWN_SHIM_SHA256),
+    **{
+        f"helper/{name}": (refreshed_script, current, KNOWN_HELPER_SHA256[name])
+        for name, current in HELPERS.items()
+    },
+    "skill": (refreshed_skill, SKILL, KNOWN_SKILL_SHA256),
+    **{
+        f"skill/{name}": (refreshed_skill, current, KNOWN_SKILL_SECTION_SHA256[name])
+        for name, current in SKILL_SECTIONS.items()
+    },
+    "skill-selfhosted": (refreshed_skill, SELFHOSTED_SKILL, KNOWN_SELFHOSTED_SKILL_SHA256),
+    "block": (refreshed_block, BLOCK, tuple(earlier for earlier, _ in EARLIER_BLOCKS)),
+    "codex-toml": (refreshed_block, CODEX_BLOCK, (LEGACY_CODEX_BLOCK, HOSTED_CODEX_BLOCK)),
+    "mcp-json": (refreshed_server,),
+    "hooks-json": (refresh_hook,),
+    "settings-json": (refresh_hook,),
+}
+
+
 def refreshed(kind, text, created, kinds):
     """The current version of an installed file's text; text itself when already current.
     Raise Changed when the text matches no version this installer ever wrote."""
-    result = None
-    if kind == "shim":
-        digest = shim_digest(text)
-        if text == SHIM or (digest is not None and digest == shim_digest(SHIM)):
-            return text
-        if digest in KNOWN_SHIM_SHA256:
-            result = SHIM
-    elif kind.startswith("helper/") and kind.removeprefix("helper/") in HELPERS:
-        name = kind.removeprefix("helper/")
-        digest = shim_digest(text)
-        if text == HELPERS[name] or (digest is not None and digest == shim_digest(HELPERS[name])):
-            return text
-        if digest in KNOWN_HELPER_SHA256[name]:
-            result = HELPERS[name]
-    elif kind == "skill":
-        if text in (SKILL, SKILL.replace("\n", "\r\n")):
-            return text
-        if sha256_text(text) in KNOWN_SKILL_SHA256:
-            result = SKILL.replace("\n", eol(text))
-    elif kind.startswith("skill/") and kind.removeprefix("skill/") in SKILL_SECTIONS:
-        content = SKILL_SECTIONS[kind.removeprefix("skill/")]
-        if text in (content, content.replace("\n", "\r\n")):
-            return text
-        if sha256_text(text) in KNOWN_SKILL_SECTION_SHA256[kind.removeprefix("skill/")]:
-            result = content.replace("\n", eol(text))
-    elif kind == "skill-selfhosted":
-        if text in (SELFHOSTED_SKILL, SELFHOSTED_SKILL.replace("\n", "\r\n")):
-            return text
-        if sha256_text(text) in KNOWN_SELFHOSTED_SKILL_SHA256:
-            result = SELFHOSTED_SKILL.replace("\n", eol(text))
-    elif kind == "block":
-        if any(found in text for found in variants(BLOCK)):
-            return text
-        for old in (
-            BATCHING_BLOCK,
-            MERGE_NOT_DONE_BLOCK,
-            HOSTED_BLOCK,
-            PRE_CONFIG_BLOCK,
-            LEGACY_BLOCK,
-        ):
-            result = swapped(text, old, BLOCK) or result
-    elif kind == "codex-toml":
-        if any(found in text for found in variants(CODEX_BLOCK)):
-            return text
-        for old in (HOSTED_CODEX_BLOCK, LEGACY_CODEX_BLOCK):
-            result = swapped(text, old, CODEX_BLOCK) or result
-    elif kind == "mcp-json":
-        data = load(text)
-        servers = data.get("mcpServers")
-        entry = servers.get("plane") if isinstance(servers, dict) else None
-        if entry == MCP_ENTRY:
-            return text
-        if entry == HOSTED_MCP_ENTRY:
-            servers["plane"] = MCP_ENTRY
-            result = dump(data)
-    elif kind in ("hooks-json", "settings-json"):
-        result = refresh_hook(text)
-    else:
+    if kind not in REFRESHES:
         kinds[kind][1](text, created)  # raises when edited; nothing known to upgrade
         return text
+    refresh, *versions = REFRESHES[kind]
+    result = refresh(text, *versions)
     if result is None:
         raise Changed("matches no version this installer wrote")
     return result

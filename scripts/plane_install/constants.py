@@ -16,21 +16,7 @@ MARKER = "<!-- plane-toolchain:begin"
 
 BLOCK = (TEMPLATES / "AGENTS.md").read_text()
 
-# Block as installed before the values moved from .plane/ to config/. Revert accepts it, and
-# apply reports it as outdated without rewriting it.
-PRE_CONFIG_BLOCK = (TEMPLATES / "AGENTS.md.pre-config").read_text()
-
-# Block as installed before the verification rule of decision 0007 (PTC-199).
-HOSTED_BLOCK = (TEMPLATES / "AGENTS.md.v7").read_text()
-
-# Block as installed up to v0.22.0, which kept merged work open until a release (PTC-367).
-MERGE_NOT_DONE_BLOCK = (TEMPLATES / "AGENTS.md.v8").read_text()
-
-# Block as installed in v0.23.0, before it told agents to batch independent calls (PTC-364).
-BATCHING_BLOCK = (TEMPLATES / "AGENTS.md.v9").read_text()
-
-# Plane block as installed by PTC-48, before the awaiting-decision rule. Installs made then
-# still carry it: revert accepts it, and apply reports it as outdated without rewriting it.
+# Plane block as installed by PTC-48, before the awaiting-decision rule.
 LEGACY_BLOCK = (
     "<!-- plane-toolchain:begin (managed by scripts/install_project.py; edit outside this block) -->\n"
     "## Task management: Plane\n"
@@ -46,6 +32,38 @@ LEGACY_BLOCK = (
     "- Keep Plane endpoints, project IDs and credentials out of committed files. Non-secret values go in ignored `.plane/local.env`. The API key comes from the environment or SOPS-encrypted `.plane/plane.enc.env`.\n"
     "- Check the local switch with `.plane/plane.sh status`. Change it with `.plane/plane.sh enable` or `disable`.\n"
     "<!-- plane-toolchain:end -->\n"
+)
+
+# Every earlier Plane block, newest first, with what doctor and a repeated apply say about it.
+# Update replaces these blocks and revert removes them. To support another one, save its text
+# beside the template and add an entry here.
+EARLIER_BLOCKS = (
+    # v0.23.0 (PTC-364).
+    (
+        (TEMPLATES / "AGENTS.md.v9").read_text(),
+        "Plane block does not yet tell agents to batch independent calls.",
+    ),
+    # Up to v0.22.0 (PTC-367).
+    (
+        (TEMPLATES / "AGENTS.md.v8").read_text(),
+        "Plane block keeps merged work open until a release.",
+    ),
+    # Before the verification rule of decision 0007 (PTC-199).
+    (
+        (TEMPLATES / "AGENTS.md.v7").read_text(),
+        "Plane block predates the local facade and its write-verification rule.",
+    ),
+    # Before the values moved from .plane/ to config/.
+    (
+        (TEMPLATES / "AGENTS.md.pre-config").read_text(),
+        "Plane block still names .plane/ for local values (now config/).",
+    ),
+    # v0.2.0 to v0.5.1, for a self-hosted Plane (PTC-432).
+    (
+        (TEMPLATES / "AGENTS.md.v6").read_text(),
+        "Plane block is from a release before v0.6.0.",
+    ),
+    (LEGACY_BLOCK, "Plane block predates the awaiting-decision rule."),
 )
 
 SHIM = (TEMPLATES / "plane.sh").read_text()
@@ -117,17 +135,13 @@ KNOWN_SKILL_SECTION_SHA256["planning.md"] |= {
     "5de57fdaaf3c096c182ae40a4264cce67d939a492a451b0492b7d52279db5312",
 }
 # verbs.md released in v0.22.0, before page create could attach to a task (PTC-361), LF and CRLF.
-# verbs.md released in v0.23.0, before the fewer-turns guidance (PTC-364), LF and CRLF.
-KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
-    "93f8cf8c3670d2f0eaf35d9f09f3719d8a011b7ea3047caa860cf158e7b8f100",
-    "b8251faeffebccbe48ae055891ff7f0ae81814a47af59c7bb51f6d04fa184fc6",
-}
 KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
     "6caeaba5cfcdd39186d01d9e39fcaaa7ed30df3132bf16beaea76b337b387a2d",
     "7738b4fb0a32598d4e89816d4e05cee08f3e4b885702f0c159f7efd3d43d6183",
 }
 
-# verbs.md released in v0.23.0, before relation delete (PTC-370), LF and CRLF.
+# verbs.md released in v0.23.0, before the fewer-turns guidance (PTC-364) and relation delete
+# (PTC-370), LF and CRLF.
 KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
     "93f8cf8c3670d2f0eaf35d9f09f3719d8a011b7ea3047caa860cf158e7b8f100",
     "b8251faeffebccbe48ae055891ff7f0ae81814a47af59c7bb51f6d04fa184fc6",
@@ -230,10 +244,6 @@ KNOWN_SKILL_SHA256 = {
     "b910099920b991f750649e55658c938facb1e4af926911f383db58e6457a101c",
     # Skill released in v0.14.0, CRLF.
     "d4d60645073680ca901e1b7834281d17c3fc581c4c52c1904883fe4065c917f1",
-    # Skill released in v0.15.0 (before repair gained whitespace and bulk modes, PTC-307), LF.
-    "0c0b85219e4b71e8042f32cba29fa2df3df8fc10d35485b1706bc08d061eb9a7",
-    # Skill released in v0.15.0, CRLF.
-    "b27db162a102b0905e0510444558902927a7f162b9cb10438069bdd8825e70ac",
     # Long hosted-MCP skill (PTC-198), LF.
     "83fa94ade7f0665f8d849179a9b823c173e69a38cdda475529c2658b93c089ac",
     # Long hosted-MCP skill, CRLF.
@@ -266,10 +276,6 @@ KNOWN_SKILL_SHA256 = {
     "99d85ad66741ab203e914781c8f8cdbff905574489d923d066234669f8e827d4",
     # Earlier released skill, CRLF.
     "9714c20986a5d2ec4c91772619dae8cfbf91ef9df2ceed3bf15e314ee8389e0b",
-    # First Cloud skill (ad8644d), LF.
-    "248a0feff78a70394e99b6f6da1fefb8fdae833f1f41ab5bf3fe03692050e181",
-    # First Cloud skill, CRLF.
-    "7131abc289f8668a908d0c2db068b412ecd40d8577103d9c0d6c924f2df7ef8e",
 }
 
 # SHA-256 of `shim_digest` (shim text with line endings, indentation and trailing blanks
@@ -289,6 +295,10 @@ KNOWN_SHIM_SHA256 = {
     "a6efd5fcf9424532e9e07aca99bb1ce8181f8e12e6c574733a54d7d46643eaba",
     # Shim before a relative PLANE_TOOLCHAIN was resolved against its local.env (PTC-220).
     "f2c82108546e283659d8648ae7e44903a93e324db78ac3583509c71a8141658e",
+    # Shim released in v0.12.0 and v0.12.1 (PTC-432).
+    "9caf87cb58e9d2c1266c92819aaedc9f7ec8550af2b8c2ccdcc308c1fc58b086",
+    # Shim released in v0.11.0 (PTC-432).
+    "3a78cfed00ab61072c62ef7b0b27abe72005b65489212e61153eaaa3259e9865",
     # Shim before it kept the age key variables from the toolchain (PTC-225).
     "6051b24ed9fb52f628e2fcfe8e69e5012f0ae6d23bce669319e197ec4ac72420",
     # Shim before it searched the usual deployment locations (PTC-231).

@@ -20,6 +20,8 @@ from pathlib import Path
 # The installer lives in the plane_install package beside this script. Put that directory
 # first so a release extracted anywhere runs the package it shipped with.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+# The installer shares the toolchain's stdlib-only modules, also where nothing is installed.
+sys.path.insert(1, str(Path(__file__).resolve().parents[1] / "src"))
 
 from plane_install.cli import main  # noqa: E402 - needs the path set above
 

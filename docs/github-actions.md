@@ -40,6 +40,8 @@ The two write examples, `plane-comment.yml` and `plane-complete.yml`, start with
 
 The allowed events are `workflow_dispatch`, `push` and `schedule`. Everything else is refused, including `release` (its runs use a tag ref, so the default-branch check can never pass), `pull_request`, `pull_request_target`, `issue_comment`, `workflow_run` and `pull_request_review`. In a reusable workflow `github.event_name` is the event of the calling workflow, so the allow-list checks the caller. `examples/github/plane_event.py` repeats the allow-list from `GITHUB_EVENT_NAME` and fails closed when that variable is missing.
 
+Before it writes, the script reads the task's comments to find one that already links the same workflow run, so running a workflow again does not post the evidence twice. If it cannot read the comments to the end, it stops with an error and creates no comment.
+
 Jobs that hold `PLANE_API_KEY` install with `uv sync --locked --no-dev`. The workflows bootstrap uv itself with `pip install --require-hashes` from `examples/github/uv-requirements.txt`. When you bump uv, regenerate the hashes from the PyPI release files.
 
 ## Install or remove the examples
@@ -51,7 +53,7 @@ mise run owner:github-examples:apply -- /path/to/your/checkout
 mise run owner:github-examples:revert -- /path/to/your/checkout
 ```
 
-Apply refuses to overwrite an existing workflow file and refuses any symlink under `.github` or `.agent-state`. Pass `--force` to overwrite files that already exist. Apply writes every file name to the receipt `.agent-state/plane-toolchain/workflows.json` before it places any file, so you can finish an interrupted apply by running apply again or undo it with revert. If this checkout ships different examples from the ones the receipt records, apply stops and asks you to revert and apply again. Revert removes only files that still match the receipt and refuses to remove a file you have changed. Review the installed workflow files and commit them in the consuming repository. Setup does not install any example.
+Apply refuses to overwrite an existing workflow file and refuses any symlink under `.github` or `.agent-state`. Pass `--force` to overwrite files that already exist. The earlier content is kept in `.agent-state/plane-toolchain/replaced/`, and revert restores it. Apply writes every file name to the receipt `.agent-state/plane-toolchain/workflows.json` before it places any file, so you can finish an interrupted apply by running apply again or undo it with revert. If this checkout ships different examples from the ones the receipt records, apply stops and asks you to revert and apply again. Revert removes only files that still match the receipt and refuses to remove a file you have changed. Review the installed workflow files and commit them in the consuming repository. Setup does not install any example.
 
 After installing, run **Check Plane MCP** from the Actions tab. Then run **Record Plane evidence** from the default branch with the UUID of a work item in the configured project. Each new workflow run appends a comment. Running the same workflow run again finds its own comment (and, for completion, the state it already set) and repeats neither. The workflows do not retry a failed write, so check Plane before you run one again.
 

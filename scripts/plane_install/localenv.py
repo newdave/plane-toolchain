@@ -9,14 +9,25 @@ from .constants import SETTING_NAMES, SOURCE
 from .receipt import guard
 
 
+def toolchain_line(toolchain):
+    """The PLANE_TOOLCHAIN line for a path; ValueError when a reader would see another path."""
+    line = f"PLANE_TOOLCHAIN={toolchain}"
+    if any(ord(c) < 32 or ord(c) == 127 for c in str(toolchain)):
+        raise ValueError("toolchain: control characters are not allowed")
+    if env_values(line) != {"PLANE_TOOLCHAIN": str(toolchain)}:
+        raise ValueError(
+            f"toolchain: {toolchain} cannot be read back from local.env. Use a path without "
+            'surrounding spaces or quotes and without a space followed by "#"'
+        )
+    return line
+
+
 def local_env(toolchain, values):
     """New local.env text. A toolchain of None writes no PLANE_TOOLCHAIN line, so the shim finds
     the toolchain deployed in the user data directory at run time."""
     lines = ["PLANE_ENABLED=false"]
     if toolchain is not None:
-        if any(ord(c) < 32 or ord(c) == 127 for c in str(toolchain)):
-            raise ValueError("toolchain: control characters are not allowed")
-        lines.insert(0, f"PLANE_TOOLCHAIN={toolchain}")
+        lines.insert(0, toolchain_line(toolchain))
     for name, value in values.items():
         if value is not None:
             if not value or any(c.isspace() or c in "\"'#$`\\" for c in value):
@@ -34,13 +45,26 @@ def relative_toolchain(toolchain, target):
     return os.path.relpath(Path(toolchain).resolve(), target)
 
 
-RELEASE_DIRECTORY = re.compile(r"plane-mcp-[a-z]+-v(\d+(?:\.\d+)*)")
+RELEASE_DIRECTORY = re.compile(r"plane-mcp-[a-z]+-v\d+(?:\.\d+)*")
+
+
+def release_key(path):
+    """Sort key of a release directory's version, so 0.10.0 sorts after 0.9.0.
+
+    It orders versions as plane_newer does in templates/project/lib/release.sh, which must work
+    before Python is available: non-digits inside a part are ignored, and a missing part counts
+    as 0. tests/test_shared_rules.py runs both against the same cases."""
+    version = Path(str(path)).name.rpartition("-v")[2]
+    key = [int(re.sub(r"[^0-9]", "", part) or 0) for part in version.split(".")]
+    while key and key[-1] == 0:
+        key.pop()
+    return tuple(key)
 
 
 def release_version(path):
     """The numeric version of a plane-mcp-<platform>-v<version> directory name, else None."""
     found = RELEASE_DIRECTORY.fullmatch(Path(str(path)).name)
-    return tuple(int(part) for part in found[1].split(".")) if found else None
+    return release_key(path) if found else None
 
 
 def with_relative_toolchain(text, target, notes=None):
@@ -67,7 +91,10 @@ def with_relative_toolchain(text, target, notes=None):
         resolved = Path(value) if os.path.isabs(value) else target / value
         if os.path.isabs(value) and resolved.resolve() == SOURCE:
             ending = line[len(line.rstrip("\r\n")) :]
-            line = f"PLANE_TOOLCHAIN={relative_toolchain(SOURCE, target)}{ending}"
+            try:
+                line = toolchain_line(relative_toolchain(SOURCE, target)) + ending
+            except ValueError:
+                pass  # The absolute value works, and the relative one could not be read back.
         kept.append(line)
     return "".join(kept)
 

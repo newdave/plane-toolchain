@@ -444,6 +444,46 @@ def test_ledger_file_is_private_and_lists_names_and_ids(tmp_path):
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
+def test_a_new_run_refuses_an_existing_ledger_or_call_record(tmp_path):
+    path = tmp_path / "ledger.json"
+    path.write_text("earlier run")
+    with pytest.raises(ToolError, match="may list objects that still need cleaning up"):
+        mw.Ledger.create(path)
+    assert path.read_text() == "earlier run"
+    other = tmp_path / "other.json"
+    (tmp_path / "other.runs.json").write_text("earlier record")
+    with pytest.raises(ToolError, match="call record"):
+        mw.Ledger.create(other)
+    assert not other.exists()
+
+
+def test_an_interrupted_save_keeps_the_previous_ledger(tmp_path, monkeypatch):
+    path = tmp_path / "ledger.json"
+    ledger = mw.Ledger.create(path)
+    ledger.add("task", "t1")
+    before = path.read_text()
+
+    def interrupted(descriptor):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("plane_toolchain.atomic.os.fsync", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        ledger.add("task", "t2")
+    assert path.read_text() == before
+    assert [entry.name for entry in tmp_path.iterdir()] == ["ledger.json"]
+
+
+def test_every_save_restores_the_private_mode(tmp_path):
+    path, record = tmp_path / "ledger.json", tmp_path / "ledger.runs.json"
+    ledger = mw.Ledger.create(path)
+    record.write_text("{}")
+    for file in (path, record):
+        file.chmod(0o644)
+    ledger.add("task", "t1")
+    mw.save_runs([], record)
+    assert {stat.S_IMODE(file.stat().st_mode) for file in (path, record)} == {0o600}
+
+
 def test_replay_cat_prints_the_recorded_response(tmp_path, capsys):
     path = tmp_path / "r.txt"
     path.write_text("recorded", encoding="utf-8")
@@ -592,7 +632,8 @@ def test_run_benchmark_runs_every_path_cleans_up_and_reports(monkeypatch, tmp_pa
             sleep=no_sleep,
         )
     )
-    assert len(messages) == 4 and messages[0].startswith("Estimated ")
+    assert len(messages) == 5 and messages[0].startswith("Estimated ")
+    assert str(tmp_path / "ledger.json") in messages[1] and str(tmp_path) not in text
     assert len(deleted) == 20 and "private Pages left for the owner: 9" in text
     assert "tasks deleted and verified: 17" in text and "modules deleted and verified: 3" in text
     assert len(starts) == 1 + len(NEW_VERBS), "one start, plus a fresh start per cold scenario"
@@ -600,7 +641,7 @@ def test_run_benchmark_runs_every_path_cleans_up_and_reports(monkeypatch, tmp_pa
     assert "Unavailable variants" in text and "direct native typical" in text
     assert (tmp_path / "ledger.json").exists() and not UUID.search(text)
     _, extra = mw.load_runs(tmp_path / "ledger.runs.json")
-    assert set(extra) >= {"listings", "instructions", "cleanup", "pages", "ledger", "run_id"}
+    assert set(extra) >= {"listings", "instructions", "cleanup", "pages", "run_id"}
 
 
 def test_add_counts_sums_by_key():

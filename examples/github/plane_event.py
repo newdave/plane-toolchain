@@ -16,6 +16,16 @@ MAX_PAGES = 50
 TRUSTED_EVENTS = {"workflow_dispatch", "push", "schedule"}
 
 
+class IncompleteSearch(ValueError):
+    """The comment list could not be read to its end, so a missing comment proves nothing."""
+
+    def __init__(self):
+        super().__init__(
+            "Plane example stopped: the search for an earlier evidence comment did not finish, "
+            "so no comment was created. Run the workflow again."
+        )
+
+
 def inputs(env):
     action = env.get("PLANE_EXAMPLE_ACTION", "check")
     if action not in {"check", "comment", "complete"}:
@@ -78,29 +88,33 @@ async def publish(call, values):
 
 
 async def has_comment(call, arguments, evidence):
-    """Return True if a comment on the task already links this workflow run."""
+    """Say whether a comment on the task already links this workflow run.
+
+    False means that the whole list was read. A search that cannot finish raises instead,
+    because creating a comment after it could post the same evidence twice."""
     # Same containment test as the readback below, plus "not followed by a digit" so
     # run 12 never matches run 123. Independent of how the server quotes attributes.
     needle = re.compile(re.escape(evidence) + r"(?!\d)")
-    cursor = None
+    cursor, seen = None, set()
     for _ in range(MAX_PAGES):
         request = dict(arguments, action="list", per_page=100)
         if cursor:
             request["cursor"] = cursor
         listing = await call("workitem_comment", request)
-        rows = listing.get("results", []) if isinstance(listing, dict) else listing
+        rows = listing.get("results") if isinstance(listing, dict) else listing
+        if not isinstance(rows, list):
+            raise IncompleteSearch
         if any(
-            needle.search(str(row.get("comment_html", "")))
-            for row in rows or []
-            if isinstance(row, dict)
+            needle.search(str(row.get("comment_html", ""))) for row in rows if isinstance(row, dict)
         ):
             return True
         if not (isinstance(listing, dict) and listing.get("next_page_results")):
             return False
         cursor = listing.get("next_cursor")
-        if not cursor:
-            return False
-    return False
+        if not cursor or cursor in seen:
+            raise IncompleteSearch
+        seen.add(cursor)
+    raise IncompleteSearch
 
 
 async def main():
@@ -113,6 +127,8 @@ async def main():
 if __name__ == "__main__":
     try:
         asyncio.run(main())
+    except IncompleteSearch as error:
+        sys.exit(str(error))
     except Exception:
         # Do not print server response bodies, environment values or authentication.
         sys.exit("Plane example failed; inspect remote state before retrying a write.")
