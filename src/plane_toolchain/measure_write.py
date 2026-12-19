@@ -14,12 +14,12 @@ import math
 import os
 import re
 import statistics
-import tempfile
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from plane_toolchain.atomic import write_atomic
 from plane_toolchain.connection import ToolError
 from plane_toolchain.measure_scenarios import (
     COMBINED,
@@ -107,18 +107,8 @@ def parse(text: str):
 
 
 def save_private(path: Path, data, **options) -> None:
-    """Replace a private JSON file in one step, so an interrupted save keeps the previous file.
-
-    mkstemp creates the temporary file with mode 0600, whatever mode an older file had."""
-    descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=".plane-measure-")
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, **options)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(name, path)
-    finally:
-        Path(name).unlink(missing_ok=True)
+    """Replace a JSON file with a private one, whatever mode an older file had."""
+    write_atomic(path, json.dumps(data, **options).encode("utf-8"), 0o600)
 
 
 def runs_path(ledger_path: Path) -> Path:
