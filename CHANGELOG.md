@@ -85,6 +85,56 @@ generated v0.6.0 section below covers the same commits, so these notes can be de
 
 - Self-hosted Plane CE support (PTC-75): the CE MCP extensions (`ce_tools.py`), the Pages backend and its deploy, the MCP compat deploy, the workspace rename tooling, `legacy.py`, the `scripts/plane-mcp.sh` bridge, `tools/mcp-remote`, the `owner:plane-mcp-compat:*`, `owner:plane-pages:*`, `owner:plane-workspace-rename:*` and `owner:plane-mcp-mounts:check` tasks, Node and the `plane-sdk` dev dependency, with their docs (`extensions.md`, `mcp-support.md`, `workspace-rename.md`).
 
+## [0.30.0](https://github.com/newdave/plane-toolchain/compare/v0.29.0...v0.30.0) (2026-12-19)
+
+
+### Added
+
+* **skill:** set a task to Done once its code change is committed (PTC-459) ([#394](https://github.com/newdave/plane-toolchain/issues/394)) ([f5b7f4f](https://github.com/newdave/plane-toolchain/commit/f5b7f4f1acffe3f83d211c0b933b289a4a7fa6a6))
+
+
+### Fixed
+
+* **ci:** reject AI attribution for any model name and trailer (PTC-435) ([#384](https://github.com/newdave/plane-toolchain/issues/384)) ([2e10084](https://github.com/newdave/plane-toolchain/commit/2e1008488de019673e57a8f551f3783d7c97a474))
+* **cli:** list and check the group_by values of task count (PTC-429) ([#386](https://github.com/newdave/plane-toolchain/issues/386)) ([9b03582](https://github.com/newdave/plane-toolchain/commit/9b0358297a99ac7579545fc9c19fdf2391a1f987))
+* correct the documentation and the code it disagreed with (PTC-410) ([#362](https://github.com/newdave/plane-toolchain/issues/362)) ([d0d4f3c](https://github.com/newdave/plane-toolchain/commit/d0d4f3c56773788da4b8bd26afcd346403560e50))
+* **dev:** keep commits added after the merge when git:land-pr cleans up (PTC-414) ([#366](https://github.com/newdave/plane-toolchain/issues/366)) ([7c541e5](https://github.com/newdave/plane-toolchain/commit/7c541e52c24a6139d3f7d1582e517cd5d94f4307))
+* **dev:** run the tests a change needs and trust the recorded CI result (PTC-426, PTC-434, PTC-456) ([#393](https://github.com/newdave/plane-toolchain/issues/393)) ([b08717f](https://github.com/newdave/plane-toolchain/commit/b08717fe5b5df08497d0a6e4634c6bcb31dc1686))
+* **facade:** keep rate notes per request and the connection after access refusals (PTC-427, PTC-430) ([#381](https://github.com/newdave/plane-toolchain/issues/381)) ([6188d5d](https://github.com/newdave/plane-toolchain/commit/6188d5debbccabed35f7fe5f92fde1a257e8b736))
+* **github:** evaluate the gate again when the title, base or draft state changes (PTC-415) ([#368](https://github.com/newdave/plane-toolchain/issues/368)) ([00511e8](https://github.com/newdave/plane-toolchain/commit/00511e816e1b3264a245bc40027e094ceeec49b1))
+* **install:** keep user files when an installation is reverted (PTC-433) ([#377](https://github.com/newdave/plane-toolchain/issues/377)) ([08bcd3e](https://github.com/newdave/plane-toolchain/commit/08bcd3e64ab7516452ffb77758bf176aa49fe417))
+* **install:** recognise the launcher and AGENTS.md block of every release (PTC-432) ([#376](https://github.com/newdave/plane-toolchain/issues/376)) ([149507d](https://github.com/newdave/plane-toolchain/commit/149507df024ad0ed8dde9332e6203e2c68bbf9c5))
+* **install:** run the session hook for an installation in a subdirectory (PTC-436) ([#372](https://github.com/newdave/plane-toolchain/issues/372)) ([f82dcec](https://github.com/newdave/plane-toolchain/commit/f82dcecf69c53db6ef0e64e7171a2d0be45674e1))
+* **install:** skip malformed local.env lines and refuse unreadable toolchain paths (PTC-425, PTC-437) ([#374](https://github.com/newdave/plane-toolchain/issues/374)) ([35d65d3](https://github.com/newdave/plane-toolchain/commit/35d65d320a2b3bec0ccc276f10f23b159d146d33))
+* **markdown:** keep table pipes, literal markers and code languages when reading bodies (PTC-416) ([#370](https://github.com/newdave/plane-toolchain/issues/370)) ([b2a84ec](https://github.com/newdave/plane-toolchain/commit/b2a84ec36aaf5b18d92fa396ccd1147a37172021))
+* read nested member rows and correct three write verb defects (PTC-409, PTC-423) ([#373](https://github.com/newdave/plane-toolchain/issues/373)) ([18c0f0c](https://github.com/newdave/plane-toolchain/commit/18c0f0c0c4857e00d32b178b3450ec84a2392a09))
+* **release:** resolve the release tag the same way before and after publication (PTC-422) ([#385](https://github.com/newdave/plane-toolchain/issues/385)) ([b2f5576](https://github.com/newdave/plane-toolchain/commit/b2f5576ffadadc52c388deb1e577ffa66287f0b9))
+* **release:** ship complete documentation and a Plane-only stdio archive (PTC-428, PTC-449) ([#395](https://github.com/newdave/plane-toolchain/issues/395)) ([431dc74](https://github.com/newdave/plane-toolchain/commit/431dc7456dc3e2192b6bbac894de46f151d23db0))
+* **session:** refuse local settings a commit can control (PTC-431, PTC-419) ([#369](https://github.com/newdave/plane-toolchain/issues/369)) ([ee240a2](https://github.com/newdave/plane-toolchain/commit/ee240a272af39f0c83fcb334d2222f782a45ad08))
+* settle lost writes by reading back and name unconfirmed raw fields (PTC-417, PTC-418) ([#371](https://github.com/newdave/plane-toolchain/issues/371)) ([7c41b40](https://github.com/newdave/plane-toolchain/commit/7c41b409c18259aa2d3e7c7f08da0d04a773b412))
+* stop duplicate evidence comments and protect the benchmark ledger (PTC-420, PTC-421) ([#375](https://github.com/newdave/plane-toolchain/issues/375)) ([35b8d74](https://github.com/newdave/plane-toolchain/commit/35b8d74a8af32f1ef16ab1b5ea8baa9278b2e3b8))
+
+
+### Changed
+
+* decide every write outcome by one set of rules (PTC-441) ([#391](https://github.com/newdave/plane-toolchain/issues/391)) ([86d8776](https://github.com/newdave/plane-toolchain/commit/86d8776587c3e7b40782db38e6f0857228039522))
+* enable the bugbear, simplify and pyupgrade rules in Ruff (PTC-446) ([#399](https://github.com/newdave/plane-toolchain/issues/399)) ([605fb28](https://github.com/newdave/plane-toolchain/commit/605fb28c148db58e8135b0d3b88bf193e25b09fb))
+* **github:** separate eligibility, status and comments in the gate (PTC-442) ([#389](https://github.com/newdave/plane-toolchain/issues/389)) ([3e4f959](https://github.com/newdave/plane-toolchain/commit/3e4f9599250c171a91d55c3a7e00a5214e04a1c2))
+* give each verb group its own handler module (PTC-439) ([#397](https://github.com/newdave/plane-toolchain/issues/397)) ([896471b](https://github.com/newdave/plane-toolchain/commit/896471b000ceab9aef70fb042ce93aa90f1e71d1))
+* **install:** keep one Python copy of the version and worktree rules (PTC-444) ([#378](https://github.com/newdave/plane-toolchain/issues/378)) ([be8320e](https://github.com/newdave/plane-toolchain/commit/be8320efdb9198e0e7c2ab49f9116e1a5a9f6bb7))
+* **install:** list the earlier AGENTS.md blocks in one table (PTC-445) ([#380](https://github.com/newdave/plane-toolchain/issues/380)) ([18d2346](https://github.com/newdave/plane-toolchain/commit/18d2346ab035193981340c4b9b73316f472a7124))
+* **install:** share one atomic file writer (PTC-443) ([#382](https://github.com/newdave/plane-toolchain/issues/382)) ([30cb5c4](https://github.com/newdave/plane-toolchain/commit/30cb5c4cc72bd0b3511c33b69b18d453f592d123))
+* move the shared errors and command helpers out of cli_commands (PTC-439) ([#396](https://github.com/newdave/plane-toolchain/issues/396)) ([21bb669](https://github.com/newdave/plane-toolchain/commit/21bb6693d66f88ae60f743a743a3a546304b571e))
+* **skills:** keep shipped skills in the root skills folder (PTC-413) ([#365](https://github.com/newdave/plane-toolchain/issues/365)) ([bc0772c](https://github.com/newdave/plane-toolchain/commit/bc0772ccfc7347f7b398a5b5eb3a8c532d660699))
+
+
+### Documentation
+
+* correct small errors and test the hosted action lists (PTC-457) ([#383](https://github.com/newdave/plane-toolchain/issues/383)) ([7f50665](https://github.com/newdave/plane-toolchain/commit/7f5066551f1b9cc103803b5744002a179f658c9f))
+* fill documentation gaps and give each fact one home (PTC-411) ([#363](https://github.com/newdave/plane-toolchain/issues/363)) ([1ecf710](https://github.com/newdave/plane-toolchain/commit/1ecf71031fae12dc935dbafc4e9ad582c077db0b))
+* **skills:** state the origin of the GitHub workflow skill correctly (PTC-451) ([#387](https://github.com/newdave/plane-toolchain/issues/387)) ([82e48e3](https://github.com/newdave/plane-toolchain/commit/82e48e35f10b88727f05583cd92e8209c9b02a19))
+* state each verb rule once and test the references (PTC-458) ([#388](https://github.com/newdave/plane-toolchain/issues/388)) ([a449cc8](https://github.com/newdave/plane-toolchain/commit/a449cc86cffa1f67de3d48c28dab18cc3c03f4bc))
+
 ## [0.29.0](https://github.com/newdave/plane-toolchain/compare/v0.28.0...v0.29.0) (2026-12-18)
 
 
