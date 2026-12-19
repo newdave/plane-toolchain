@@ -1,0 +1,39 @@
+docs/github-actions.md
+  s_ddc29e9c115a7a::t_ed45b34f0da970 54
+docs/project-install.md
+  s_ddc29e9c115a7a::t_eed709a97be09e 38,62,188,217,249
+docs/reference.md
+  s_ddc29e9c115a7a::t_aef9c3b5002291 92
+scripts/github_examples.py
+  s_ddc29e9c115a7a::t_32f46b217ccb13 11-12,83,114-121,135-136,141-142,146-151,153-154,157-163
+scripts/plane_install/apply.py
+  s_ddc29e9c115a7a::t_f18ef33c0fbc17 14,80-81,110-111
+scripts/plane_install/key.py
+  s_ddc29e9c115a7a::t_e8fcd885a3310b 13,192-196,200-212
+scripts/plane_install/receipt.py
+  s_ddc29e9c115a7a::t_9db3f0544532c3 281-283
+scripts/plane_install/skills.py
+  s_ddc29e9c115a7a::t_1e9cb298e1bc30 26-27,38,42-43,50,58-60,73-74,80-84
+tests/test_github_examples.py
+  s_ddc29e9c115a7a::t_33906a5f01905e 330-368
+tests/test_project_key_prompt.py
+  s_ddc29e9c115a7a::t_f9db14dfa2064c 90-112
+tests/test_project_skill.py
+  s_ddc29e9c115a7a::t_3aba1523cc4905 3,86-92,95-145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c1075d71661182ad0323685c3291d2e8fa2992a7",
+  "prompts": {},
+  "sessions": {
+    "s_ddc29e9c115a7a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6e1541cf-34cb-4eaf-aba8-9ccab37b8c48",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
