@@ -1,0 +1,58 @@
+src/plane_toolchain/project_verbs.py
+  s_4fc0200901fb6b::t_666d9467add2fc 1-123
+src/plane_toolchain/task_reads.py
+  s_4fc0200901fb6b::t_666d9467add2fc 1-138
+src/plane_toolchain/page_verbs.py
+  s_4fc0200901fb6b::t_666d9467add2fc 1-306
+src/plane_toolchain/module_verbs.py
+  s_4fc0200901fb6b::t_666d9467add2fc 1-399
+tests/test_trim_passthroughs.py
+  s_4fc0200901fb6b::t_666d9467add2fc 8-9
+tests/test_write_readback.py
+  s_4fc0200901fb6b::t_666d9467add2fc 357,501
+src/plane_toolchain/cli_commands.py
+  s_4fc0200901fb6b::t_666d9467add2fc 16,24,33,45,55-101
+  s_4fc0200901fb6b::t_bab3f1aae4327b 8,15,17-23,25-32,34-44,46-54
+src/plane_toolchain/intake_verbs.py
+  s_4fc0200901fb6b::t_666d9467add2fc 1-75
+src/plane_toolchain/verbs.py
+  s_4fc0200901fb6b::t_666d9467add2fc 10-21,80,245,350,426,672,723,732,735,740,747,783-784,795,801,810,817,829,839,876,891
+src/plane_toolchain/cli.py
+  s_4fc0200901fb6b::t_666d9467add2fc 14-22,602,621
+tests/test_measure_facts.py
+  s_4fc0200901fb6b::t_666d9467add2fc 164,166
+src/plane_toolchain/measure_verbs.py
+  s_4fc0200901fb6b::t_666d9467add2fc 1-100
+src/plane_toolchain/task_removal.py
+  s_4fc0200901fb6b::t_666d9467add2fc 1-251
+src/plane_toolchain/config_verbs.py
+  s_4fc0200901fb6b::t_666d9467add2fc 1-44
+src/plane_toolchain/task_writes.py
+  s_4fc0200901fb6b::t_666d9467add2fc 1-534
+src/plane_toolchain/relation_verbs.py
+  s_4fc0200901fb6b::t_666d9467add2fc 1-188
+src/plane_toolchain/write_commands.py
+  s_4fc0200901fb6b::t_666d9467add2fc 90,109,166
+src/plane_toolchain/comment_verbs.py
+  s_4fc0200901fb6b::t_666d9467add2fc 1-114
+docs/architecture.md
+  s_4fc0200901fb6b::t_b0cc62c0e050c8 92-94
+docs/safety-model.md
+  s_4fc0200901fb6b::t_6d827912a404fe 99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a8b30f99ff860c5c28b79c1d0d7b36fca4e03681",
+  "prompts": {},
+  "sessions": {
+    "s_4fc0200901fb6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fb321e28-6a63-49b6-b201-381a4cb2b63f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
