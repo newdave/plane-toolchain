@@ -9,13 +9,14 @@
 # reading order), toolchain (normalised, made absolute), base (the checkout that names it).
 
 # Succeeds when $2 is a regular file, not a symlink, that git (run in checkout $1) does not
-# track. A value read from a file the repository controls could run the repository's own code
+# track. Its directory (config or .plane) must not be a symlink either: git would not track the
+# file behind a committed link, so the repository could choose where the file is read from. A value read from a file the repository controls could run the repository's own code
 # with the API key, so only such a file may name the toolchain.
 # Only git exit status 1 means the file is not tracked. Any other failure (a missing git, or
 # status 128 for "dubious ownership" or a damaged repository) counts as tracked, so the file is
 # ignored. Outside a git checkout nothing can be committed, so the file is untracked there.
 plane_untracked() {
-  [[ -f "$2" && ! -L "$2" ]] || return 1
+  [[ -f "$2" && ! -L "$2" && ! -L "$(dirname "$2")" ]] || return 1
   local status=0 dir
   git -C "$1" ls-files --error-unmatch -- "$2" >/dev/null 2>&1 || status=$?
   [[ "$status" -eq 1 ]] && return 0
@@ -32,7 +33,7 @@ plane_untracked() {
 # never copied); the worktree's own file overrides it. Symlinks and a non-".git" common dir get
 # no fallback.
 plane_find_local_env() {
-  local dirs gitdir common rel shared real
+  local dirs gitdir common rel
   files=()
   main=""
   if dirs="$(git -C "$root" rev-parse --absolute-git-dir --path-format=absolute --git-common-dir 2>/dev/null)"; then
@@ -43,12 +44,8 @@ plane_find_local_env() {
     fi
   fi
   for rel in .plane/local.env config/local.env; do
-    shared="$main/$rel"
-    if [[ -n "$main" ]] && plane_untracked "$main" "$shared"; then
-      real="$(cd -P "$(dirname "$shared")" && pwd)"
-      if [[ "$real" == "$(cd -P "$main" && pwd)/$(dirname "$rel")" ]]; then
-        files+=("$shared")
-      fi
+    if [[ -n "$main" ]] && plane_untracked "$main" "$main/$rel"; then
+      files+=("$main/$rel")
     fi
     if plane_untracked "$root" "$root/$rel"; then
       files+=("$root/$rel")

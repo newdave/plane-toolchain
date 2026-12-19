@@ -5,7 +5,8 @@ verification of that write, and decision 0009 settles an uncertain outcome by re
 applies the same rule to every create and update action whose hosted tool also documents a
 ``retrieve`` action: the response is used when it carries every field that was sent, one
 retrieve limited to those fields decides otherwise, and a write the stored object does not
-confirm is a read-back error, never a success. The tool's own ``Actions:`` description names
+confirm is a read-back error, never a success. A field the retrieve leaves out is not confirmed
+either; only the request controls in ``REQUEST_CONTROLS`` are exempt. The tool's own ``Actions:`` description names
 the arguments of each action, so the identity of the object is read from there and no table of
 tools is kept. A tool whose description documents no retrieve, and every other action (such as
 ``manage_label``), has no counterpart, so its answer is returned as the hosted tool gave it and
@@ -21,6 +22,9 @@ from plane_toolchain.markdown import structure
 WRITES = {"create", "update"}
 # Arguments that shape a request rather than name a stored field.
 REQUEST_ONLY = {"action", "fields", "expand"}
+# Write arguments that steer the request and are never stored, so no read can confirm them. Add
+# one only when the hosted tool documents it as a control; any other argument must be confirmed.
+REQUEST_CONTROLS = {"notify"}
 
 
 def identity(value: Any) -> Any:
@@ -110,30 +114,28 @@ async def confirm(
     sent = {
         k: v
         for k, v in arguments.items()
-        if k not in REQUEST_ONLY and k not in identities and k != "project_id"
+        if k not in REQUEST_ONLY | REQUEST_CONTROLS and k not in identities and k != "project_id"
     }
 
-    def decided(stored: Any, *, final: bool) -> bool:
+    def unconfirmed(stored: Any) -> list[str]:
+        """The sent fields, or the id, that a stored object does not prove."""
         if not (
             isinstance(stored, dict)
             and is_uuid(str(stored.get("id")))
             and canonical(str(stored["id"])) == target
         ):
-            return False
-        # A sent argument that the full stored object does not carry at all is write-only (it
-        # shapes the request, such as a notify flag), so only the retrieve may skip it.
-        return all(
-            (final and field not in stored)
-            or (field in stored and same(field, stored[field], value))
-            for field, value in sent.items()
-        )
+            return ["id", *sent]
+        return [f for f, value in sent.items() if f not in stored or not same(f, stored[f], value)]
 
     stored = result
-    if not decided(stored, final=False):
+    if unconfirmed(stored):
         retrieve = {"action": "retrieve", **identities}
         if "fields" in documented["retrieve"] and sent:
             retrieve["fields"] = ",".join(["id", *sent])
         stored = await call(tool, retrieve)
-        if not decided(stored, final=True):
-            raise ReadbackError
+        if missing := unconfirmed(stored):
+            raise ReadbackError(
+                f"Plane {tool} {target}: {', '.join(missing)} not confirmed by readback; "
+                "check the remote state before repeating the write"
+            )
     return {"id": stored["id"], **{field: stored[field] for field in sent if field in stored}}

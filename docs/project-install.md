@@ -118,7 +118,7 @@ A problem makes Plane work fail or behave unpredictably in this project. The doc
 - `PLANE_TOOLCHAIN` is not set and no toolchain is deployed in any of the searched locations.
 - `config/local.env`, `.plane/local.env` or `.env` holds a plaintext `PLANE_API_KEY`.
 - `PLANE_TOOLCHAIN` does not name a plane-toolchain checkout, or resolves inside the project, which the launcher refuses.
-- `config/local.env` or `.plane/local.env` is a symlink or is tracked by git, so the launcher ignores it. The launcher also ignores the file when git cannot say whether it is tracked, for example when git is missing or refuses the repository with "dubious ownership", because it fails closed.
+- `config/local.env` or `.plane/local.env` is a symlink, sits in a `config` or `.plane` directory that is a symlink, or is tracked by git, so the launcher ignores it. The launcher also ignores the file when git cannot say whether it is tracked, for example when git is missing or refuses the repository with "dubious ownership", because it fails closed.
 - A project MCP file (`.mcp.json`, `.codex/config.toml`, `.grok/config.toml` or `.agents/mcp_config.json`) registers a second Plane server beside `plane`, so agents see two sets of Plane tools.
 - `.claude/settings.json` or `.claude/settings.local.json` lists `plane` in `disabledMcpjsonServers`.
 - Claude Code has a local-scope `plane` server for this project, which replaces the `.mcp.json` entry, or has recorded a choice to turn the project's `plane` server off.
@@ -259,7 +259,7 @@ Apply never calls Plane. The label is a separate, explicit owner step:
 sops exec-env config/plane.enc.env 'mise run owner:project:label -- /path/to/project'
 ```
 
-The step uses the same hosted MCP connection and key handling as the Plane facade and the CLI. It reads `PLANE_ENABLED`, `PLANE_WORKSPACE`, `PLANE_PROJECT` and the optional `PLANE_MCP_URL` from the target's `config/local.env`, and exported values take precedence. When `PLANE_MCP_URL` is unset it connects to Plane Cloud. A `PLANE_MCP_URL` that comes from a tracked or symlinked `config/local.env` is ignored, because a commit could otherwise name a host that receives the key.
+The step uses the same hosted MCP connection and key handling as the Plane facade and the CLI. It reads `PLANE_ENABLED`, `PLANE_WORKSPACE`, `PLANE_PROJECT` and the optional `PLANE_MCP_URL` from the target's `config/local.env`, and exported values take precedence. When `PLANE_MCP_URL` is unset it connects to Plane Cloud. A `PLANE_MCP_URL` that comes from a tracked or symlinked `config/local.env`, or from a symlinked `config` directory, is ignored, because a commit could otherwise name a host that receives the key.
 
 The step refuses, before any network call, when the installation receipt is missing, Plane is disabled, a value is missing or invalid, or `PLANE_API_KEY` is not exported. The key is sent only as the bearer credential of that connection and is never printed or written. The connection refuses redirects. The installer has no `PLANE_API_URL` setting and makes no direct REST request.
 
@@ -279,7 +279,7 @@ Before it starts the facade, `.plane/plane.sh mcp` exports `PLANE_PROJECT` from 
 
 | Helper | Purpose |
 | --- | --- |
-| `localenv.sh` | Finds the project's ignored `local.env` files, refuses one that git tracks or that is a symlink, and reads the `PLANE_TOOLCHAIN` line as plain text. The file is never sourced. |
+| `localenv.sh` | Finds the project's ignored `local.env` files, refuses one that git tracks, that is a symlink or whose directory is a symlink, and reads the `PLANE_TOOLCHAIN` line as plain text. The file is never sourced. |
 | `release.sh` | Compares dotted versions and picks the newest extracted `plane-mcp-<platform>-v<version>` release. |
 | `toolchain.sh` | Searches the usual deployment locations and refuses a toolchain that resolves inside the project or its main checkout. |
 | `key.sh` | Finds `PLANE_API_KEY` in the environment, or else through sops. The key stays in a shell variable and is never printed, written or passed as an argument. |
@@ -318,7 +318,7 @@ To use a particular checkout on purpose, for example while developing plane-tool
 - The launcher and doctor resolve a relative value against the checkout whose `local.env` holds it, so a linked worktree that reads the main checkout's file still finds the toolchain. An exported relative value is resolved against the project.
 - Installs made before the deployment step wrote a relative or absolute path there, and it still works. When `PLANE_TOOLCHAIN` names an extracted release directory (`plane-mcp-<platform>-v<version>`), `update` removes it and says so, so the project does not keep running an older release. Doctor warns when the value names a release directory and a newer extracted release sits beside it.
 
-The launcher reads `PLANE_TOOLCHAIN` only from a regular `local.env` that git does not track, so a symlinked or committed `local.env` is ignored. It refuses a toolchain whose real path lies inside the project or its main checkout, whether the value came from `local.env` or the environment, and it says so. A pull request therefore cannot point the launcher, which may decrypt your API key, at code inside the repository. The one exception is the plane-toolchain checkout itself, which runs `templates/project/plane.sh` in place as its own launcher.
+The launcher reads `PLANE_TOOLCHAIN` only from a regular `local.env` that git does not track, so a symlinked or committed `local.env` is ignored, and so is one inside a symlinked `config` or `.plane` directory. It refuses a toolchain whose real path lies inside the project or its main checkout, whether the value came from `local.env` or the environment, and it says so. A pull request therefore cannot point the launcher, which may decrypt your API key, at code inside the repository. The one exception is the plane-toolchain checkout itself, which runs `templates/project/plane.sh` in place as its own launcher.
 
 When `PLANE_TOOLCHAIN` is neither exported nor set in an untracked `local.env`, the launcher searches the usual deployment locations in this order and uses the first that holds a toolchain:
 

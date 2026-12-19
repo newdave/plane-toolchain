@@ -9,6 +9,7 @@ import httpx2
 import pytest
 from plane_toolchain import github_evidence as ge
 from plane_toolchain import github_evidence_cli as cli
+from plane_toolchain.connection import TransportError
 
 SHA = "a" * 40
 
@@ -352,6 +353,22 @@ def test_retrying_connection_error_on_create_is_single_shot():
     assert (calls, sleeps) == (["workitem_comment"], [])
 
 
+def test_a_wrapped_connection_error_is_still_retried_on_reads():
+    calls = []
+
+    async def call(name, arguments):
+        calls.append(arguments)
+        if len(calls) == 1:
+            raise TransportError("lost") from httpx2.ConnectError("x")
+        return {"ok": True}
+
+    async def sleep(_):
+        pass
+
+    assert asyncio.run(cli.retrying(call, sleep=sleep)("workitem", {"action": "list"}))
+    assert len(calls) == 2
+
+
 def test_preflight_connection_error_named():
     async def down(name, arguments):
         raise httpx2.ConnectError("x")
@@ -664,15 +681,18 @@ def test_gate_status_failure_is_named_too(tmp_path, capsys):
     assert "GitHub status failed (HTTP 403)" in capsys.readouterr().out
 
 
+MAINTENANCE = {
+    "PLANE_MAINTENANCE_FIELD": "Plane-Maintenance",
+    "PLANE_MAINTENANCE_AUTHOR": "bot",
+    "PLANE_MAINTENANCE_TITLE_PREFIX": "chore(deps)",
+    "PLANE_MAINTENANCE_BRANCH_PREFIX": "dep/",
+    "PLANE_MAINTENANCE_BASE": "main",
+    "PLANE_MAINTENANCE_ALLOWED_FILES": "uv.lock",
+}
+
+
 def test_gate_fetches_files_only_for_maintenance_marker(tmp_path):
-    changes = {
-        "PLANE_MAINTENANCE_FIELD": "Plane-Maintenance",
-        "PLANE_MAINTENANCE_AUTHOR": "bot",
-        "PLANE_MAINTENANCE_TITLE_PREFIX": "chore(deps)",
-        "PLANE_MAINTENANCE_BRANCH_PREFIX": "dep/",
-        "PLANE_MAINTENANCE_BASE": "main",
-        "PLANE_MAINTENANCE_ALLOWED_FILES": "uv.lock",
-    }
+    changes = MAINTENANCE
     api = FakeGitHub()
     gate(tmp_path, gate_event(), api, Server(), **changes)
     assert "files" not in api.calls
@@ -699,10 +719,43 @@ def test_gate_fetches_files_only_for_maintenance_marker(tmp_path):
     assert (ready_code, ready_api.states, ready_server.creates) == (0, ["pending", "success"], 1)
 
 
-def test_edited_title_only_exits_before_status(tmp_path):
+@pytest.mark.parametrize(
+    "event",
+    [
+        {"action": "edited", "changes": {"title": {"from": "old"}}},
+        {"action": "edited", "changes": {"base": {"ref": {"from": "old"}}}},
+        {"action": "converted_to_draft"},
+    ],
+)
+def test_a_title_base_or_draft_change_reposts_status_without_a_comment(tmp_path, event):
     api, server = FakeGitHub(), Server()
-    code, _ = gate(tmp_path, gate_event("edited", changes={"title": {"from": "old"}}), api, server)
-    assert (code, api.statuses, server.connects) == (0, [], 0)
+    code, _ = gate(tmp_path, gate_event(**event), api, server)
+    assert (code, api.states, server.creates) == (0, ["pending", "success"], 0)
+
+
+@pytest.mark.parametrize(
+    ("event", "change"),
+    [
+        ({"action": "edited", "changes": {"title": {"from": "x"}}}, {"title": "feat: not bounded"}),
+        (
+            {"action": "edited", "changes": {"base": {"ref": {"from": "main"}}}},
+            {"base": {"ref": "release", "repo": {"full_name": REPO}}},
+        ),
+        ({"action": "converted_to_draft"}, {"draft": True}),
+    ],
+)
+def test_a_change_that_ends_the_exemption_replaces_the_success_status(tmp_path, event, change):
+    pr = pull_request(
+        body="Plane-Maintenance: dependency-update",
+        title="chore(deps): bump",
+        user={"login": "bot"},
+    )
+    pr["head"]["ref"] = "dep/x"
+    api = FakeGitHub(pr=pr, files=["uv.lock"])
+    assert gate(tmp_path, gate_event(), api, Server(), **MAINTENANCE)[0] == 0
+    api.pr = {**pr, **change}
+    assert gate(tmp_path, gate_event(**event), api, Server(), **MAINTENANCE)[0] == 1
+    assert api.states == ["pending", "success", "pending", "failure"]
 
 
 def test_edited_body_without_field_change_reposts_status_only(tmp_path):

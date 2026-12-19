@@ -18,7 +18,13 @@ from urllib.parse import urlsplit
 
 import httpx2
 from plane_toolchain import github_evidence as ge
-from plane_toolchain.connection import RateLimited, StatusError, ToolError, connection
+from plane_toolchain.connection import (
+    RateLimited,
+    StatusError,
+    ToolError,
+    TransportError,
+    connection,
+)
 
 
 class Failure(Exception):
@@ -288,6 +294,9 @@ def inputs(env: Mapping[str, str], mode: Literal["gate", "evidence", "commits"])
 def _leaf(error: BaseException) -> BaseException:
     while isinstance(error, BaseExceptionGroup) and error.exceptions:
         error = error.exceptions[0]
+    # The connection wraps a lost request; the retry rules need the failure behind it.
+    if isinstance(error, TransportError) and error.__cause__ is not None:
+        return error.__cause__
     return error
 
 
@@ -558,10 +567,6 @@ async def run_gate(
             )
             return 0
         pr = github.pull(int(event["number"]))
-        before = ((event.get("changes") or {}).get("body") or {}).get("from")
-        if action == "edited" and before is None:
-            annotate("notice", "Plane gate skipped: the edit left the body alone", title=GATE_TITLE)
-            return 0
         sha = pr["head"]["sha"]
         text = ge.description(pr)
         github.post_status(sha, "pending", text)
@@ -575,11 +580,7 @@ async def run_gate(
             async with _connected(connect) as raw:
                 call = retrying(raw)
                 resolved = await _resolve(config, call, [(update, ids)])
-                # An edit that kept the gate fields already has its comment.
-                unchanged = action == "edited" and not ge.gate_fields_changed(
-                    before, body, config.refs, config.maintenance
-                )
-                if not unchanged:
+                if ge.needs_comment(event, body, config.refs, config.maintenance):
                     await _publish(config, call, resolved)
         github.post_status(sha, "success", text)
         summarise(f"Plane task references: passed for PR #{pr['number']}", env)
