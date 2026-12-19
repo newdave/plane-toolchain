@@ -6,7 +6,8 @@
 # optionally runs local gates, pushes, opens or reuses the pull request, waits for the ci
 # workflow run on the pushed commit, and squash-merges the pull request pinned to that
 # commit. After the merge it removes the branch's worktree and the local branch, deletes the
-# remote branch if GitHub kept it, and fast-forwards the main checkout when that is safe.
+# remote branch if GitHub kept it, and fast-forwards the main checkout when that is safe. It
+# keeps all three when either branch has gained a commit that was not merged.
 #
 # Usage: git-land-pr.sh [--gates '<task> ...' | --no-gates] [branch]
 set -euo pipefail
@@ -141,15 +142,44 @@ done
     die "pull request #${pr} is not merged; ${branch} and its worktree are kept"
 log "pull request #${pr} merged at ${sha}"
 
-# Clean up. The squash commit on main holds the branch's changes, so the branch can go.
-if [ -n "$branch_wt" ] && [ "$branch_wt" != "$main_root" ]; then
-    git worktree remove "$branch_wt" || log "could not remove ${branch_wt}; remove it by hand"
+# Clean up. The squash commit on main holds the branch's changes up to $sha and nothing later, so
+# the branch can go only while both copies still point there. Each deletion below names $sha as
+# the expected old value, so a commit that arrives after this check is kept as well.
+kept=""
+local_sha="$(git rev-parse -q --verify "refs/heads/${branch}" || true)"
+if [ -n "$local_sha" ] && [ "$local_sha" != "$sha" ]; then
+    kept="the local branch ${branch} has moved to ${local_sha} since the merge of ${sha}"
 fi
-if [ "$(git symbolic-ref -q --short HEAD || true)" != "$branch" ]; then
-    git branch -q -D "$branch" || log "could not delete the local branch ${branch}"
+if remote_line="$(git ls-remote -q --heads origin "refs/heads/${branch}")"; then
+    remote_sha="${remote_line%%[[:space:]]*}"
+    if [ -n "$remote_sha" ] && [ "$remote_sha" != "$sha" ]; then
+        kept="${kept:+${kept}, and }origin/${branch} has moved to ${remote_sha} since the merge of ${sha}"
+    fi
+else
+    kept="${kept:+${kept}, and }origin/${branch} could not be checked"
 fi
-if git ls-remote --exit-code -q --heads origin "$branch" >/dev/null 2>&1; then
-    git push -q origin --delete "$branch" || log "could not delete origin/${branch}"
+
+if [ -n "$kept" ]; then
+    log "${kept}; ${branch}, origin/${branch} and the worktree are kept"
+else
+    removed=1
+    if [ -n "$branch_wt" ] && [ "$branch_wt" != "$main_root" ]; then
+        git worktree remove "$branch_wt" || {
+            removed=""
+            log "could not remove ${branch_wt}; it and the local branch ${branch} are kept"
+        }
+    fi
+    if [ -n "$removed" ] && [ "$(git symbolic-ref -q --short HEAD || true)" != "$branch" ]; then
+        if git update-ref -d "refs/heads/${branch}" "$sha"; then
+            git config --remove-section "branch.${branch}" 2>/dev/null || true
+        else
+            log "the local branch ${branch} no longer points at ${sha}; it is kept"
+        fi
+    fi
+    if [ -n "$remote_sha" ]; then
+        git push -q --force-with-lease="refs/heads/${branch}:${sha}" origin ":refs/heads/${branch}" ||
+            log "could not delete origin/${branch} at ${sha}; it is kept"
+    fi
 fi
 git fetch -q --prune origin
 if [ "$(git symbolic-ref -q --short HEAD || true)" = main ]; then
