@@ -195,6 +195,22 @@ def gate_fields_changed(
     return fields(before) != fields(after)
 
 
+def needs_comment(
+    event: dict, body: str, refs: ReferenceRules, maintenance: MaintenanceRules
+) -> bool:
+    """Whether an event deserves an evidence comment; it never decides the status.
+
+    An edit records one only when it changed a gate field in the body, because the earlier
+    comment already covers the rest. A conversion to draft delivers nothing to record.
+    """
+    if event["action"] == "converted_to_draft":
+        return False
+    if event["action"] != "edited":
+        return True
+    before = ((event.get("changes") or {}).get("body") or {}).get("from")
+    return before is not None and gate_fields_changed(before, body, refs, maintenance)
+
+
 def optional_references(
     pr: dict,
     files: list[str],
@@ -214,7 +230,15 @@ def optional_references(
 
 STATUS_CONTEXT = "Plane task references"
 PR_ACTIONS = frozenset(
-    {"opened", "edited", "synchronize", "reopened", "ready_for_review", "closed"}
+    {
+        "opened",
+        "edited",
+        "synchronize",
+        "reopened",
+        "ready_for_review",
+        "converted_to_draft",
+        "closed",
+    }
 )
 
 
