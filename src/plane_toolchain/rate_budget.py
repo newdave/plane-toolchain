@@ -13,6 +13,7 @@ import os
 import sys
 import time
 from collections.abc import Mapping
+from contextvars import ContextVar
 from pathlib import Path
 
 try:
@@ -45,12 +46,9 @@ def state_path(env: Mapping[str, str], workspace: str) -> Path:
 
 
 class Usage:
-    """What the current facade operation spent, read back by the facade for its ``rate`` note."""
+    """What one facade request spent, read back by the facade for its ``rate`` note."""
 
     def __init__(self):
-        self.reset()
-
-    def reset(self):
         self.waited = 0.0
         self.used = 0
         self.budget = 0
@@ -64,7 +62,9 @@ class Usage:
         return {"used": self.used, "budget": self.budget, "waited": round(self.waited)}
 
 
-USAGE = Usage()
+# The usage of the request being served. Each request has its own object, so that requests which
+# overlap never share counters; the connection worker makes the right one current.
+USAGE: ContextVar[Usage | None] = ContextVar("plane_rate_usage", default=None)
 _warned = False
 
 
@@ -85,7 +85,7 @@ class RateBudget:
         *,
         clock=time.time,
         sleep=asyncio.sleep,
-        usage=USAGE,
+        usage: Usage | None = None,
         window: float = WINDOW_SECONDS,
     ):
         self.path, self.budget, self.window = path, budget, window
@@ -142,9 +142,11 @@ class RateBudget:
             delay = max(outcome, 0.01)
             await self.sleep(delay)
             waited += delay
-        self.usage.waited += waited
-        self.usage.used = outcome[0]
-        self.usage.budget = self.budget
+        usage = self.usage if self.usage is not None else USAGE.get()
+        if usage is not None:
+            usage.waited += waited
+            usage.used = outcome[0]
+            usage.budget = self.budget
         return outcome[1]
 
     def exhaust(self, seconds: int | None) -> None:
