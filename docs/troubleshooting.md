@@ -92,7 +92,7 @@ write not confirmed by readback; check the remote state
 
 The request left the machine but the toolchain could not prove what happened. The CLI exits with code 4 for a failed request and 5 when the readback did not confirm the write. Read the object before you repeat the command, because a blind retry can duplicate a task or a comment. Where one task update or create changes several fields, the message lists what was applied and what was not attempted. The toolchain settles some uncertain writes itself by reading the field back, as [decision 0009](decisions/0009-settle-uncertain-writes-by-reading-back.md) describes. [Request translation and verification](request-translation.md) explains how each write is checked. A failed Page update also prints `Pending Markdown:` followed by your unsent text, so you can repeat it without retyping.
 
-`plane: interrupted; remote outcome must be checked` (exit code 130) means you stopped a write with Ctrl-C. Check the remote state the same way.
+`plane: interrupted; remote outcome must be checked` (exit code 130) means you stopped a command that writes with Ctrl-C. Every such command prints it, including the Page and module commands. Check the remote state the same way.
 
 ## A conflict on a section edit
 

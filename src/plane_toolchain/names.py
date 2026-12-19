@@ -13,6 +13,22 @@ def row_name(row: dict) -> str:
     return row.get("name") or row.get("display_name") or row.get("first_name") or row["id"]
 
 
+def member_person(row: dict) -> dict:
+    """Flatten one hosted member row to the person, keeping the membership's role.
+
+    The hosted server nests the person under ``member`` and gives the row the id of the
+    membership; older rows are the person already. A display name that looks like an email
+    address becomes the first name, so no message or lookup can print an address.
+    """
+    nested = row.get("member")
+    if isinstance(nested, dict):
+        role = {key: row[key] for key in ("role", "role_slug") if key in row}
+        row = {**nested, **role, "id": row.get("member_id") or nested.get("id")}
+    if "@" in (row.get("display_name") or ""):
+        row = {**row, "display_name": row.get("first_name")}
+    return row
+
+
 def same_id(value: str) -> str:
     """A UUID in canonical form, or any other id unchanged, for comparing ids."""
     return canonical(value) if is_uuid(value) else value
@@ -39,6 +55,7 @@ class NameResolver:
                 )
                 if isinstance(rows, dict):
                     rows = rows.get("results", [])
+                rows = [member_person(row) for row in rows]
             else:
                 rows = await paginated(
                     self.call, TOOLS[kind], {"action": "list", "project_id": key[0]}
