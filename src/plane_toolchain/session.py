@@ -29,22 +29,29 @@ def unquote(raw: str) -> str:
     return value
 
 
+def unpaired(raw: str) -> bool:
+    """True when a raw value opens with a quote that its end does not close."""
+    value = raw.split(" #", 1)[0].strip()
+    return value[:1] in ("'", '"') and unquote(value) == value
+
+
 def assignments(text: str, names: tuple[str, ...]) -> list[tuple[str, str]]:
     """Return (name, value) for each literal KEY=value line, in file order.
 
-    A line may be indented and may start with "export ". Nothing else is accepted.
+    A line may be indented and may start with "export ". Nothing else is accepted, and a value
+    with an unpaired quote is skipped, so it cannot replace an earlier valid line.
     """
     pattern = re.compile(r"\s*(?:export\s+)?(" + "|".join(names) + r")=(.*?)\s*")
     found = []
     for line in text.splitlines():
         match = pattern.fullmatch(line)
-        if match:
+        if match and not unpaired(match[2]):
             found.append((match[1], unquote(match[2])))
     return found
 
 
 def unread_lines(text: str) -> list[tuple[int, str]]:
-    """Return (line number, name) for PLANE_ lines the readers skip or would misread.
+    """Return (line number, name) for PLANE_ lines the readers skip.
 
     That is a PLANE_ name that is not followed directly by "=" (for example "PLANE_X = 1"),
     or a value whose opening and closing quote do not pair up.
@@ -57,11 +64,7 @@ def unread_lines(text: str) -> list[tuple[int, str]]:
         if not match:
             continue
         rest = good.fullmatch(match[2])
-        if rest is None:
-            found.append((number, match[1]))
-            continue
-        value = rest[1].split(" #", 1)[0].strip()
-        if value[:1] in ("'", '"') and unquote(value) == value:
+        if rest is None or unpaired(rest[1]):
             found.append((number, match[1]))
     return found
 
