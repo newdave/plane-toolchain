@@ -18,7 +18,7 @@ A task is a Plane work item. Plane Cloud's own word is work item, and the toolch
 | `labels` | A list of label names. |
 | `assignees` | A list of member display names. |
 | `parent` | The parent task. Set with `parent`, clear with `clear_parent true` on `task update`. |
-| `start_date`, `target_date` | Planned dates. The lifecycle verbs read and preserve them. |
+| `start_date`, `target_date` | Planned dates. `task start` sets a missing or future start date to today and keeps an earlier one. `task finish` sets the target date to today and returns the old one as `previous_target_date`. The other lifecycle verbs leave both dates alone. |
 | `description` | The body as Markdown. Plane stores it as `description_html`, and the toolchain accepts `description` as the name. |
 | `updated_at` | The last change. It is the value you pass to `if_unchanged_since`. |
 
@@ -112,7 +112,7 @@ Scope and Acceptance must hold a list. The validator is `check_layout` in `markd
 
 ## Markdown conversion
 
-Plane stores bodies as HTML and the toolchain converts both ways, so you never send or receive HTML.
+Plane stores bodies as HTML and the toolchain converts both ways, so you send Markdown and receive Markdown. The one exception on a read is an element that Markdown cannot represent, which stays as HTML with a notice that names it.
 
 On the way out, the facade renders CommonMark with tables and links for addresses that carry a scheme. Raw HTML is escaped, and a Markdown argument that contains HTML tags outside code is refused with `A *_html argument must be Markdown, not HTML; the facade converts it for Plane`. A construct that has no supported HTML form is refused with `Unsupported Markdown construct`.
 

@@ -64,7 +64,7 @@ mise run plane:cli -- task me
 
 Lists request at most 100 rows and return pagination metadata. Pass `--all` to follow every page. `--all` and `--cursor` cannot be combined. `task count` accepts `--pql` and `--group-by` without retrieving task bodies. When the count is zero, `task count` makes one minimal project-scoped list read, because the hosted count returns zero for a project the API key cannot see. An inaccessible project then fails with the access error below, so you never see a false zero.
 
-When the hosted service rejects a PQL query, `task list` and `task count` print the error, the failed query and a short hint that names the hosted `get_pql_reference` tool. The hosted error carries the whole PQL reference, about 9,000 characters, and the CLI leaves it out. Run `task pql` to read the syntax reference on purpose.
+When the hosted service rejects a PQL query, `task list` and `task count` print the error, the failed query and a short hint that names `task pql`. The hosted error carries the whole PQL reference, about 9,000 characters, and the CLI leaves it out. Run `task pql` to read the syntax reference on purpose.
 
 `task me` prints the authenticated member's `id` and `display_name` from the hosted `member me` action. It never prints the email address.
 
@@ -149,7 +149,7 @@ The toolchain waits before Plane refuses a request, using a local budget of 45 r
 
 ### Output of reads
 
-The toolchain never shows HTML. Every verb returns Markdown, and a body written through a verb is given as Markdown. `page show` returns `name` and the Page's Markdown `body`, the same name that `page create` takes, and accepts `--section`. `comment list` returns each comment as a row of `id`, Markdown `comment` (converted from `comment_html`), `created_at` and `author` (the commenter's display name), with `--all` available for a complete list.
+Every verb returns Markdown. An element that Markdown cannot represent stays as HTML, and a notice at the end of the text names it. Give a body as Markdown with `--md` or `--md-file`. Some CLI commands also accept ready-made HTML through `--html` or `--file`, which the facade does not offer. `page show` returns `name` and the Page's Markdown `body`, the same name that `page create` takes, and accepts `--section`. `comment list` returns each comment as a row of `id`, Markdown `comment` (converted from `comment_html`), `created_at` and `author` (the commenter's display name), with `--all` available for a complete list.
 
 Task descriptions, Page bodies and comments share one converter. It preserves unknown HTML elements and adds an explicit notice, with one exception. A body whose whole content is a single outer `<div>` without attributes is treated as having no wrapper, and the converter converts its children normally, so no HTML and no notice appear. A `<div>` with attributes, a `<div>` beside other top-level content, two or more top-level `<div>` elements, and a `<div>` nested inside the converted content are still preserved as HTML with the notice.
 

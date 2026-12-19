@@ -41,12 +41,12 @@ If you are already connected, see how to [upgrade an existing install](docs/proj
 
 ## Measured impact
 
-The tool listing is 96% smaller. The hosted listing was 73,679 bytes, measured with `plane measure` on 12 December 2026 at revision `fbe74d1` (release 0.24.0). The seven-tool facade listing is 3,188 bytes, measured offline with the same compact JSON count after its tool descriptions were shortened to the action names (PTC-388). Each tool's `help` action returns the arguments of an action when an agent first needs them, which costs one extra call. Context use depends on which schemas your client loads.
+The tool listing is 95% smaller. On 19 December 2026, at revision `9f70f00` (release 0.29.0), `plane measure` counted 77,852 bytes for the hosted listing and 3,735 bytes for the eight-tool facade listing. The facade's tool descriptions hold only the action names. Each tool's `help` action returns the arguments of an action when an agent first needs them, which costs one extra call. Context use depends on which schemas your client loads.
 
 ```text
 Tool listing size (% of the hosted listing)
 Hosted  ████████████████████  100%
-Facade  ▊                       4%
+Facade  █                       5%
 ```
 
 A 22-scenario benchmark used 95% to 97% fewer estimated request and response tokens. One Plane Cloud run on 12 December 2026 compared an earlier facade build with two direct-access profiles. The expert profile requested sparse fields and reused identifiers. The typical profile fetched full results and ran its own lookups and verification reads in each scenario.

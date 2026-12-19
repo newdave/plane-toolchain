@@ -7,8 +7,15 @@ The published benchmark figures are collected here, each with the date, revision
 The read-only measurement sizes a payload as compact JSON encoded as UTF-8. It counts the bytes of the decoded result. It is neither the size on the wire nor a token count.
 
 ### Tool listing
+On 19 December 2026, at revision `9f70f00` (release 0.29.0), `plane measure --baseline-only --project PROJECT_UUID --task ABC-12` compared the live `tools/list` result from Plane Cloud with the eight-tool facade listing. The front page [README](../README.md#measured-impact) publishes this comparison.
 
-On 12 December 2026, at revision `fbe74d1` (release 0.24.0), `plane measure` compared the live `tools/list` result from Plane Cloud with the same listing from the seven-tool facade built locally.
+| Tool listing at release 0.29.0 | Compact JSON bytes |
+| --- | ---: |
+| Direct Plane Cloud MCP | 77,852 |
+| Local facade | 3,735 |
+| Reduction | 95.2% |
+
+The earlier measurement below is kept for comparison. On 12 December 2026, at revision `fbe74d1` (release 0.24.0), `plane measure` compared the live `tools/list` result from Plane Cloud with the same listing from the seven-tool facade built locally.
 
 | Tool listing | Compact JSON bytes | Source |
 | --- | ---: | --- |
@@ -18,7 +25,7 @@ On 12 December 2026, at revision `fbe74d1` (release 0.24.0), `plane measure` com
 | Reduction at `fbe74d1` | 90.4% | As published |
 | Reduction with the `help` action | 95.7% | As published |
 
-The hosted figure in the `help` row is still the one measured at `fbe74d1`. The front page [README](../README.md#measured-impact) rounds the same comparison to "96% smaller" and draws the facade bar at 4% of the hosted listing. The facade reference gives 95.7% for the same listing.
+The hosted figure in the `help` row is still the one measured at `fbe74d1`. The facade reference gives 95.7% for the same listing.
 
 Decision [0011](decisions/0011-progressive-disclosure-of-facade-arguments.md) records an earlier size of the facade listing, 5,889 bytes at revision `713f219`, which grew to 7,048 bytes at `fbe74d1`.
 

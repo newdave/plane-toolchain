@@ -146,7 +146,7 @@ bash .plane/plane.sh cli task block ABC-12 --question "Keep the cookie format?" 
 
 ### Unblock it
 
-When the owner has answered, unblock removes the label and resumes the work. The optional `comment` records the answer.
+When the owner has answered, `unblock` removes the label. The optional `comment` records the answer. It does not change the state, so run `task start` when work resumes, unless the task stayed In Progress through `keep_active`.
 
 ```sh
 bash .plane/plane.sh cli task unblock ABC-12 --comment "Owner chose to keep the cookie format."

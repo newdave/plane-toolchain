@@ -54,9 +54,11 @@ If the attachment fails, the Page stays and the call still returns it, with `att
 
 `task start`, `unblock` and `finish` take an optional `comment`, a Markdown note posted as evidence. `pause` and `block` post their own comment, built from `done`, `remaining` and `next_step` or from `question` and `options`, and they take no `comment`. All five take `if_unchanged_since`, which refuses the call when the task's `updated_at` differs.
 
-The order is the same for each. The facade converts the comment to HTML first, so a bad comment fails before anything is written. It reads the task and, where needed, the state or label lists, writes the state, date or label change and verifies it, and posts the comment last.
+`start`, `unblock` and `finish` share one order. The facade converts the comment to HTML first, so a bad comment fails before anything is written. It reads the task and, where needed, the state or label lists, writes the state, date or label change and verifies it, and posts the comment last.
 
-A failed comment is the one failure that does not fail the call, because the change is already stored. The result then carries `comment_posted` false and `comment_error`, and the agent must not repeat the change. A comment carries an `external_id` made from the task, the verb, the text and the task's `updated_at`, and the facade looks for it first, so a retry does not post the same comment twice. When the task already matched, the outcome is `unchanged` and no state is written.
+`pause` and `block` post their comment before they change the task, so the reason is stored before the task leaves In Progress. If the later state or label change fails, the call fails and the comment stays. Read the task, then run the same verb again. The repeat reuses the stored comment when the task has not changed since the first attempt, and posts it again when it has.
+
+For `start`, `unblock` and `finish`, a failed comment is the one failure that does not fail the call, because the change is already stored. The result then carries `comment_posted` false and `comment_error`, and the agent must not repeat the change. A comment carries an `external_id` made from the task, the verb, the text and the task's `updated_at`, and the facade looks for it first, so a retry does not post the same comment twice. When the task already matched, the outcome is `unchanged` and no state is written.
 
 `task finish` also takes `release`, the identifier of the task for the next release, and `release` needs `done` set to true. The order is:
 

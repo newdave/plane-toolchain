@@ -23,8 +23,8 @@ These are the entries in `dependencies` in `pyproject.toml`.
 | `jsonschema` | `>=4.26,<5` | Checks arguments and hosted tool schemas. |
 | `markdownify` | `==1.2.4` | Converts the HTML that Plane stores into Markdown. |
 | `beautifulsoup4` | `==4.15.0` | Parses HTML for the conversion to Markdown. |
-| `markdown-it-py` | `==4.3.0` | Parses Markdown for the conversion to the HTML that Plane stores. |
-| `linkify-it-py` | `==2.2.0` | Link detection for `markdown-it-py`. |
+| `markdown-it-py` | `==4.4.0` | Parses Markdown for the conversion to the HTML that Plane stores. |
+| `linkify-it-py` | `==2.2.1` | Link detection for `markdown-it-py`. |
 
 `uv.lock` fixes the resolved versions of these and of everything beneath them.
 
@@ -51,8 +51,8 @@ mise installs the tools and runs the tasks. `mise.toml` pins these tools:
 
 | Tool | Version |
 | --- | --- |
-| python | 3.14.10 |
-| uv | 0.13.13 |
+| python | 3.14.11 |
+| uv | 0.13.17 |
 | actionlint | 1.7.12 |
 | shellcheck | 0.12.0 |
 | shfmt | 3.15.0 |

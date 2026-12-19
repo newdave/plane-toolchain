@@ -219,4 +219,4 @@ If your repository squash-merges, set the default commit message to "Pull reques
 
 Never pass Plane secrets to code from fork pull requests. Do not add a pull request head checkout, untrusted artefacts or shell interpolation of pull request titles to these workflows. The write examples reject pull request event contexts and require the default branch. If you add richer pull request evidence, read the GitHub metadata from trusted code and keep the acceptance and status policy explicit. Preserve active work that another chat or person owns.
 
-The two composite actions are the one exception to the `pull_request_target` refusal, under the rules in `docs/decisions/0002-github-pr-gate-and-evidence-events.md`.
+The pull request gate is the one exception to the `pull_request_target` refusal. It runs only on that event and checks out nothing. The evidence action refuses the event. The rules for both are in `docs/decisions/0002-github-pr-gate-and-evidence-events.md`.

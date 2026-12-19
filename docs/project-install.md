@@ -138,7 +138,7 @@ Run `update` to bring an installation made by an earlier version up to date with
 Upgrade in this order:
 
 1. Download and extract the new release archive into the data directory, beside the earlier one.
-2. Keep working. Every installed project's `.plane/plane.sh` finds the newest extracted release on its own, so its facade and CLI start from the new release straight away, even though the launcher is still the earlier version's text.
+2. Keep working. Every installed project's `.plane/plane.sh` finds the newest extracted release on its own, so its facade and CLI start from the new release straight away, even though the launcher is still the earlier version's text. Two things take precedence: a `PLANE_TOOLCHAIN` value in `config/local.env` or the environment, and an unversioned `plane-toolchain` directory in the data directory. A project that uses either stays on that copy until you change it.
 3. Run `.plane/plane.sh doctor` in a project when convenient. It reports `shim is not the current version. Run update` as a problem until that project is updated.
 4. Run the new release's `update.sh` against each project, one at a time and at a moment that suits it. Update rewrites tracked files in the project, so review and commit its changes there.
 5. Run `.plane/plane.sh doctor` again. The launcher problem is gone.
@@ -160,7 +160,7 @@ In `config/local.env`, update changes `PLANE_TOOLCHAIN` only. A value that names
 
 Running update a second time changes nothing and says so. It stops without writing when there is no receipt or an apply or revert was interrupted. When update adds files, it records them in a pending receipt first. If update itself is interrupted, run `update` again. It keeps the added files it had already written, adds the rest and finishes the upgrade. Until then `apply`, `skills` and `doctor` say that an update was interrupted, and `revert` still restores the project exactly.
 
-Update leaves three things alone:
+Update restores a deleted launcher helper, because the launcher cannot start without it. It names any other installed file that is missing and leaves it missing. It also leaves three things alone:
 
 - It does not add a missing `plane` pre-approval to `.claude/settings.json`. The report names it, and revert followed by apply adds it.
 - It does not bring the skill back after `skills uninstall`, described in the next section.
@@ -192,7 +192,7 @@ Each command records what it does in the receipt, so `revert` still restores the
 | `.plane/plane.sh` | The launcher, with `mcp`, `cli`, `session`, `status`, `prompt`, `enable`, `disable`, `doctor` and `skills` commands. `mcp` starts the local MCP server and `cli` runs the Plane CLI, both with the API key resolved as described above. `doctor` (optionally `--fix`) reports conflicting Plane configuration, and `skills install`, `skills uninstall` and `skills update` manage the installed skill |
 | `.plane/lib/localenv.sh`, `.plane/lib/release.sh`, `.plane/lib/toolchain.sh`, `.plane/lib/key.sh` | The helpers the launcher sources, described in [The launcher and its helpers](#the-launcher-and-its-helpers). The receipt records them, update refreshes them and revert removes them with the `.plane/lib` directory |
 | `config/.gitignore` | Appends a marked block that ignores local values, encrypted keys and switch state. Created if absent |
-| `config/local.env` | Created if absent, with the toolchain path, `PLANE_ENABLED=false` and any seeded values. Mode 0600 and git-ignored. An existing file is left as it is |
+| `config/local.env` | Created if absent, with `PLANE_ENABLED=false` and any seeded values. It holds no toolchain path, because the launcher finds the deployed copy. Mode 0600 and git-ignored. An existing file is left as it is |
 | `.plane/install.json` | The receipt that revert uses. Commit it with the rest |
 | `AGENTS.md` | Appends a marked block that makes Plane authoritative for tasks, status and planning Pages |
 | `CLAUDE.md` | Created as `@AGENTS.md` if absent. Gets the same block if it exists without that include |
@@ -282,7 +282,7 @@ Before it starts the facade, `.plane/plane.sh mcp` exports `PLANE_PROJECT` from 
 
 The launcher finds its helpers from its own location, not from the current directory. When one is missing it prints `<path>/lib/<name>.sh is missing; run the installer's update command to restore it (see docs/project-install.md).`, exits with status 1 and starts nothing. To restore it, run `update` for the project. Commit the helpers together with the launcher, because the launcher stops when one is missing.
 
-Apply, update, revert and `doctor` treat each helper like the launcher. The receipt records it. Update replaces an unmodified older copy and adds the helpers to an install that predates them, as it does for the launcher of v0.23.0. Revert removes them and the empty `.plane/lib` directory. `doctor` reports a helper that is missing, modified or not yet installed. A helper that you edited is left in place and named, as an edited launcher is.
+Apply, update, revert and `doctor` treat each helper like the launcher. The receipt records it. Update replaces an unmodified older copy, restores a helper that was deleted and adds the helpers to an install that predates them, as it does for the launcher of v0.23.0. Revert removes them and the empty `.plane/lib` directory. `doctor` reports a helper that is missing, modified or not yet installed. A helper that you edited is left in place and named, as an edited launcher is.
 
 ## Toolchain location
 

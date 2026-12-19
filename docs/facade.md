@@ -219,7 +219,7 @@ The result carries the item's `id`, `issue`, `sequence_id` and `name`, an `outco
 `module archive` and `module delete` take `module_id` and `destructive`, which must be the JSON boolean `true`. Use them only when the owner asks for that exact change. Without `destructive: true` each is refused before any hosted request. These Plane facts were verified live on 12 December 2026.
 
 - Plane archives only a `completed` or `cancelled` module and answers any other with HTTP 400.
-- After an archive, `module show` answers HTTP 404. Only `module list` with `archived` set to `true` shows the module, with `archived_at` set.
+- After an archive, the hosted `module` `retrieve` action answers HTTP 404. `module show` then finds the module in the archived list, and `module list` with `archived` set to `true` lists it with `archived_at` set.
 
 `module archive` therefore refuses an open module with a message that nothing changed, reports a hosted 400 as nothing changed, and confirms the archive from the archived list. It returns the `module` id, its `name`, a `status` of `archived` or `already archived`, and a `verified` sentence stating `archived_at`. A module that is already archived is left unchanged and nothing is sent. A module found in neither list is refused.
 
@@ -313,7 +313,7 @@ In addition, `raw` refuses actions whose names contain `transfer`, such as `tran
 Two `raw` results are trimmed, and `full` set to `true` turns both off.
 
 - A Page `create` or `update` returns the Page's `id`, `name`, `access` and `updated_at`, plus `body_length` (the length of the stored `description_html`) and `body_sha256` (the first 16 hexadecimal characters of its SHA-256 digest) as a short check that the body was stored. It does not return the body in five encodings, which is about 4,700 characters for a small Page.
-- A hosted result that carries a `pql_reference`, which is how a rejected PQL query answers, comes back with its `error` and `failed_pql` values and a `hint` that names the hosted `get_pql_reference` tool, without the reference itself. `task list` and `task count` apply the same trimming.
+- A hosted result that carries a `pql_reference`, which is how a rejected PQL query answers, comes back with its `error` and `failed_pql` values and a `hint` that names `task pql`, without the reference itself. `task list` and `task count` apply the same trimming.
 
 The facade sends every result as compact JSON without indentation, which saves tokens. `raw` returns the hosted object otherwise.
 
@@ -370,13 +370,13 @@ Prefer a verb where one exists, because a verb always verifies.
 
 ## Markdown at the boundary
 
-The facade never shows an agent HTML. The hosted Plane server stores and returns every body as HTML, so the facade converts at its edge in both directions, and the rule includes `raw`. Bodies are Markdown both ways.
+The facade shows an agent Markdown, not HTML. The one exception is an element that Markdown cannot represent: it stays as HTML, and a notice at the end of the text names it. The hosted Plane server stores and returns every body as HTML, so the facade converts at its edge in both directions, and the rule includes `raw`. Bodies are Markdown both ways.
 
 For a request, `raw` treats every argument whose name ends in `_html`, at any depth, as Markdown. It converts the value to compact HTML with the same converter that the task, Page and comment verbs use, and it sends the result. A value that already looks like HTML is refused before any hosted write, so nothing is converted twice. A value looks like HTML when it contains a tag such as `<p>`, `<div>` or `<br>` outside a code span or code fence. The fixed message is `A *_html argument must be Markdown, not HTML; the facade converts it for Plane`. Markdown constructs outside the shared subset are refused as they are for the verbs. Updates and creations that a verb covers are still refused in favour of the verb, so the `*_html` conversion matters for hosted tools without a verb.
 
 For a result, `raw` recursively replaces every `*_html` field with a Markdown field of the same base name, so `description_html` becomes `description` and `comment_html` becomes `comment`. A hosted field that already had the base name, such as the legacy document copy of a Page body, is replaced by the Markdown. Unless `full` is `true`, `raw` leaves out the redundant copies of the same body (`description_stripped`, `description_binary`, `description_json` and the matching `comment` copies). A Page `create` or `update` keeps the lean shape with `body_length` and `body_sha256` and carries no body at all.
 
-With `full` set to `true`, `raw` still converts the HTML fields, because the owner's rule is that agents never see HTML. It keeps every other hosted field unchanged, including those body copies and a Page write's complete result. The facade verbs read the hosted HTML internally to check what they wrote and return only Markdown. A test runs recorded hosted results for work items, comments, Pages and Intake items through the verbs and `raw`, and asserts that no result contains an `_html` field or a tag.
+With `full` set to `true`, `raw` still converts the HTML fields, because the owner's rule is that agents work in Markdown. It keeps every other hosted field unchanged, including those body copies and a Page write's complete result. The facade verbs read the hosted HTML internally to check what they wrote and return only Markdown. A test runs recorded hosted results for work items, comments, Pages and Intake items through the verbs and `raw`, and asserts that no result contains an `_html` field or a tag.
 
 ## Benchmark results
 
@@ -420,7 +420,7 @@ One shared name resolver serves both the read and the lifecycle verbs for that c
 
 A failed operation closes the connection and the next request creates another. The exception is a refusal that is a settled answer and not a transport problem: a usage error, a task-changed conflict, a failed readback, a definite HTTP 4xx refusal or a Plane rate limit. These keep the connection, so the next request skips the handshake and the one-second pacing wait. Keeping the connection after a rate limit also avoids spending more requests on a new handshake while the limit is still in force. A write's uncertain outcome requires checking the remote state before you retry it.
 
-A rate limit reaches the agent as a tool error that says `Plane rate limit exceeded (HTTP 429)`, how many seconds to wait when Plane gives that number, and that a read can be repeated but a write needs a check of the remote state first. The facade does not retry a rate-limited request itself.
+A rate limit reaches the agent as a tool error that says `Plane rate limit exceeded (HTTP 429)`, how many seconds to wait when Plane gives that number, and that a read can be repeated but a write needs a check of the remote state first. The facade does not retry a rate-limited request itself, apart from the two exceptions that [Pacing and rate limits](request-translation.md#pacing-and-rate-limits) describes.
 
 A hosted delete answers with an empty body, so the facade confirms it with a read. For every tool that has a `retrieve` action, the facade first reads the object once, to prove that this key could read it, and only then sends the delete. If that first read is refused with HTTP 403 or 404, the delete is not sent, nothing changes on the remote, and the error says so. After an empty delete, Plane answers the confirming read with HTTP 404 or, for deleted work items, Intake items and Pages, often with HTTP 403 ("You don't have permission to view this page"). The facade accepts either as proof and returns `{"deleted": true}`. When the tool has no `retrieve` action, no confirming read is possible, and the result is `{"deleted": true, "confirmed": false}`. A confirming read that still returns the object is reported as "delete not confirmed", and any other failure stays uncertain. A 403 alone is never proof, because Plane also uses it for objects the key may not read, which is why the first read is required. The extra read costs one request from the shared budget.
 

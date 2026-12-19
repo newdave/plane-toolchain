@@ -14,6 +14,6 @@ This project has a single maintainer. Help is best effort, with no guaranteed re
 
 ## Before you open an issue
 
-- Run `mise run check` and `mise run plane:status`, and include what they print.
+- In a project that uses Plane, run `bash .plane/plane.sh status` and `bash .plane/plane.sh doctor`, and include what they print. In a checkout of this repository, run `mise run plane:status` and `mise run check`.
 - Give the release or commit you use.
 - Remove API keys, workspace and project identifiers, private endpoints and task contents. Use placeholder values.
