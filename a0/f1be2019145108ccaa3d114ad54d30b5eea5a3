@@ -1,0 +1,31 @@
+.github/workflows/ci.yml
+  s_ddc29e9c115a7a::t_7e93574b8402ad 109-110
+.github/workflows/release.yml
+  s_ddc29e9c115a7a::t_e1b60e8213262b 67-69,146-163
+CONTRIBUTING.md
+  s_ddc29e9c115a7a::t_3f723fca632018 120,142
+README.md
+  s_ddc29e9c115a7a::t_418137da970e23 21
+SECURITY.md
+  s_ddc29e9c115a7a::t_220d75d389528c 8-11
+docs/project-install.md
+  s_ddc29e9c115a7a::t_854ad70a5f0046 13-28,154
+tests/test_release_config.py
+  s_ddc29e9c115a7a::t_943920d4e1f2a3 110-137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a0f1be2019145108ccaa3d114ad54d30b5eea5a3",
+  "prompts": {},
+  "sessions": {
+    "s_ddc29e9c115a7a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6e1541cf-34cb-4eaf-aba8-9ccab37b8c48",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
