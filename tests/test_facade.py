@@ -1253,6 +1253,83 @@ def test_a_rate_limit_reaches_the_agent_with_its_wait_and_keeps_the_connection(t
     asyncio.run(go())
 
 
+def test_overlapping_requests_each_report_their_own_wait(tmp_path):
+    from plane_toolchain.rate_budget import RateBudget
+
+    async def go():
+        waiting, release = asyncio.Event(), asyncio.Event()
+
+        async def sleep(seconds):
+            waiting.set()
+            await release.wait()
+            clock[0] += seconds
+
+        clock = [100.0]
+        budget = RateBudget(tmp_path / "rate.json", 20, clock=lambda: clock[0], sleep=sleep)
+        budget.exhaust(7)
+
+        @asynccontextmanager
+        async def connect(env):
+            async def call(tool, arguments):
+                await budget.acquire()
+                return {}
+
+            yield call
+
+        class Core:
+            async def execute(self, group, action, arguments):
+                async def operation(call, project):
+                    await call("workitem", {})
+                    return {"ref": arguments["ref"]}
+
+                return await owner.run(operation)
+
+        async def ask(ref):
+            reply = await server.call_tool("task", dict(action="show", arguments={"ref": ref}))
+            return json.loads(reply.content[0].text)
+
+        server = create_server(Core())
+        async with PersistentSession(lambda: ENV, connect=connect) as owner:
+            first = asyncio.create_task(ask("first"))
+            await waiting.wait()
+            second = asyncio.create_task(ask("second"))
+            while owner.queue.empty():
+                await asyncio.sleep(0)
+            release.set()
+            assert await first == {
+                "ref": "first",
+                "rate": {"used": 1, "budget": 20, "waited": 7},
+            }
+            assert await second == {"ref": "second"}
+
+    asyncio.run(asyncio.wait_for(go(), 10))
+
+
+def test_access_refusals_keep_the_connection_and_endpoint_refusals_replace_it():
+    from plane_toolchain.connection import ACCESS_REFUSED, AccessError, EndpointRefused
+
+    async def connections(error):
+        opened = []
+
+        @asynccontextmanager
+        async def connect(env):
+            opened.append(1)
+            yield None
+
+        async def refused(call, project):
+            raise error
+
+        async with PersistentSession(lambda: ENV, connect=connect) as owner:
+            for _ in range(3):
+                with pytest.raises(type(error)):
+                    await owner.run(refused)
+        return len(opened)
+
+    assert asyncio.run(connections(AccessError(ACCESS_REFUSED))) == 1
+    assert asyncio.run(connections(EndpointRefused(ACCESS_REFUSED))) == 3
+    assert asyncio.run(connections(ToolError("transport"))) == 3
+
+
 def test_a_throttled_handshake_never_leaves_the_closed_connection_in_use():
     from plane_toolchain.connection import RateLimited
 
@@ -1395,7 +1472,8 @@ def test_rate_note_is_added_only_to_dict_results_when_delayed_or_low(tmp_path):
             self.result, self.used, self.waited = result, used, waited
 
         async def execute(self, group, action, arguments):
-            USAGE.budget, USAGE.used, USAGE.waited = 45, self.used, self.waited
+            usage = USAGE.get()
+            usage.budget, usage.used, usage.waited = 45, self.used, self.waited
             return self.result
 
     async def go(result, used, waited):
