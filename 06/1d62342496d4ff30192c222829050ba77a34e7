@@ -1,0 +1,23 @@
+docs/cli.md
+  s_ddc29e9c115a7a::t_000d519e62a06c 183-184
+src/plane_toolchain/markdown.py
+  s_ddc29e9c115a7a::t_8140e1b0dcd80e 40-56,59-64,73-90
+tests/test_markdown_writes.py
+  s_ddc29e9c115a7a::t_a3beda651a5dc8 32-82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "061d62342496d4ff30192c222829050ba77a34e7",
+  "prompts": {},
+  "sessions": {
+    "s_ddc29e9c115a7a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6e1541cf-34cb-4eaf-aba8-9ccab37b8c48",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
