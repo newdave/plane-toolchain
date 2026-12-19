@@ -19,7 +19,7 @@ In a linked worktree of either, the main checkout's git-ignored file is the fall
 
 `.deploy/env` is a legacy fallback that is read only when `config/local.env` is absent. It is read in place of `config/local.env`, with no main-checkout fallback. `plane:enable` and `plane:disable` refuse to create `config/local.env` beside a legacy `.deploy/env`. Migrate it to `config/local.env` first.
 
-The reader treats every `local.env` as literal text and never runs it as shell. A line is `NAME=value`, optionally written as `export NAME=value`. The reader drops a trailing ` # comment` and removes one matching pair of quotes. A line in any other form, for example `PLANE_PROJECT = value`, is not read. Keep these values in git-ignored files. The reader ignores `PLANE_MCP_URL` when it comes from `config/defaults.env` or from any file that git tracks or that is a symlink, because the API key is sent to that address.
+The reader treats every `local.env` as literal text and never runs it as shell. A line is `NAME=value`, optionally written as `export NAME=value`. The reader drops a trailing ` # comment` and removes one matching pair of quotes. A line in any other form, for example `PLANE_PROJECT = value`, is not read. Keep these values in git-ignored files. The reader ignores `PLANE_MCP_URL` when it comes from `config/defaults.env` or from any file that git tracks, that is a symlink or that sits in a symlinked `config` or `.plane` directory, because the API key is sent to that address.
 
 ## Connection values
 
@@ -69,7 +69,7 @@ In an installed project, use `bash .plane/plane.sh enable`, `status` and `disabl
 
 ## The owner's switch for agent writes
 
-`PLANE_AGENT_CONFIG_WRITES` is a project value that only the owner sets. It is not a connection value, and the toolchain never reads it from the environment. Add the line `PLANE_AGENT_CONFIG_WRITES=true` to the git-ignored `config/local.env` to let agents make the changes it guards. Remove the line, or set any other value, to stop them.
+`PLANE_AGENT_CONFIG_WRITES` is a project value that only the owner sets. It is not a connection value, and the toolchain never reads it from the environment. Add the line `PLANE_AGENT_CONFIG_WRITES=true` to the git-ignored `config/local.env` to let agents make the changes it guards. Remove the line, or set any other value, to stop them. The switch stays off when git tracks the file, or when the file or its `config` or `.plane` directory is a symlink.
 
 The switch guards these verbs:
 

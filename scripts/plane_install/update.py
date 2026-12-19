@@ -26,6 +26,7 @@ from .constants import (
     MCP_ENTRY,
     PRE_CONFIG_BLOCK,
     RECEIPT,
+    SELFHOSTED_BLOCK,
     SELFHOSTED_SKILL,
     SELFHOSTED_SKILL_PATHS,
     SHIM,
@@ -40,6 +41,7 @@ from .kinds import (
     dump,
     eol,
     load,
+    refresh_hook,
     sha256_text,
     shim_digest,
     variants,
@@ -110,6 +112,11 @@ def outdated(target, receipt):
                 f"{rel}: Plane block still names .plane/ for local values (now config/). "
                 "Run update to get the current block."
             )
+        elif entry["kind"] == "block" and BLOCK not in text and SELFHOSTED_BLOCK in text:
+            notes.append(
+                f"{rel}: Plane block is from a release before v0.6.0. Run update "
+                "to get the current block."
+            )
         if (
             entry["kind"] in KNOWN_SKILLS
             and hashlib.sha256(text.encode()).hexdigest() in KNOWN_SKILLS[entry["kind"]]
@@ -122,6 +129,16 @@ def outdated(target, receipt):
                 f"{rel}: plane entry is the hosted OAuth server, not the local facade. "
                 "Run update to update this installation."
             )
+        if entry["kind"] in ("hooks-json", "settings-json"):
+            try:
+                stale = refresh_hook(text) not in (None, text)
+            except ValueError:
+                stale = False  # an unreadable file is reported below or by doctor
+            if stale:
+                notes.append(
+                    f"{rel}: SessionStart hook does not find an installation in a subdirectory. "
+                    "Run update to update this installation."
+                )
         if entry["kind"] == "shim" and text != SHIM:
             if shim_digest(text) in SHIM_DIGESTS:
                 notes.append(
@@ -202,6 +219,7 @@ def refreshed(kind, text, created, kinds):
             MERGE_NOT_DONE_BLOCK,
             HOSTED_BLOCK,
             PRE_CONFIG_BLOCK,
+            SELFHOSTED_BLOCK,
             LEGACY_BLOCK,
         ):
             result = swapped(text, old, BLOCK) or result
@@ -219,6 +237,8 @@ def refreshed(kind, text, created, kinds):
         if entry == HOSTED_MCP_ENTRY:
             servers["plane"] = MCP_ENTRY
             result = dump(data)
+    elif kind in ("hooks-json", "settings-json"):
+        result = refresh_hook(text)
     else:
         kinds[kind][1](text, created)  # raises when edited; nothing known to upgrade
         return text

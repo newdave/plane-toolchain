@@ -100,6 +100,8 @@ def test_readback_failure_prevents_state_update_and_write_is_not_retried():
             return {"group": "completed"}
         if name == "workitem_comment" and args["action"] == "create":
             return {"id": "comment"}
+        if args["action"] == "list":
+            return {"results": []}
         return {}
 
     with pytest.raises(ValueError, match="readback"):
@@ -450,7 +452,7 @@ def fake_plane(*, saved_state):
                 return {"id": "c"}
             if args["action"] == "retrieve":
                 return {"comment_html": inputs(ENV)[4]}
-            return {}
+            return {"results": []}
         return {"state": saved_state}
 
     return call, calls
@@ -479,27 +481,45 @@ def test_comment_search_follows_pages_and_accepts_a_bare_list():
     assert requests == [None, "2"]
 
 
-@pytest.mark.parametrize(
-    "listing",
-    [{"results": [], "next_page_results": False}, {"next_page_results": True}, None],
-)
-def test_comment_search_stops_without_a_next_cursor(listing):
+@pytest.mark.parametrize("listing", [{"results": [], "next_page_results": False}, []])
+def test_a_complete_comment_search_without_a_match_is_false(listing):
     async def call(name, args):
-        return listing or {}
+        return listing
 
     assert asyncio.run(module["has_comment"](call, {}, "https://example/runs/1")) is False
 
 
-def test_comment_search_gives_up_after_the_page_cap(monkeypatch):
-    seen = []
+def more(cursor):
+    return {"results": [], "next_page_results": True, "next_cursor": cursor}
 
-    async def call(name, args):
-        seen.append(args)
-        return {"results": [], "next_page_results": True, "next_cursor": "again"}
+
+@pytest.mark.parametrize(
+    "listing,reads",
+    [
+        (lambda n: more(None), 1),
+        (lambda n: more("again"), 2),
+        (lambda n: more(str(n)), 3),
+        (lambda n: {"next_page_results": False}, 1),
+        (lambda n: None, 1),
+    ],
+    ids=["missing cursor", "repeated cursor", "page limit", "no results", "null"],
+)
+def test_an_incomplete_comment_search_stops_before_any_write(monkeypatch, listing, reads):
+    call, _ = fake_plane(saved_state=None)
+    searches, writes = [], []
+
+    async def incomplete(name, args):
+        if name == "workitem_comment" and args["action"] == "list":
+            searches.append(args)
+            return listing(len(searches))
+        if args["action"] in ("create", "update"):
+            writes.append(args)
+        return await call(name, args)
 
     monkeypatch.setitem(module["has_comment"].__globals__, "MAX_PAGES", 3)
-    assert asyncio.run(module["has_comment"](call, {}, "https://example/runs/1")) is False
-    assert len(seen) == 3
+    with pytest.raises(module["IncompleteSearch"], match="no comment was created"):
+        asyncio.run(module["publish"](incomplete, inputs(ENV)))
+    assert len(searches) == reads and writes == []
 
 
 def test_main_publishes_through_the_connection(monkeypatch, capsys):

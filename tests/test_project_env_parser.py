@@ -16,7 +16,7 @@ installer = load_installer()
 
 from plane_toolchain.session import assignments, unread_lines  # noqa: E402
 
-# (line, value every reader must get). The toolchain value is a path that exists in the test.
+# (line, value every reader must get, or None when no reader may read the line). The toolchain value is a path that exists in the test.
 CASES = [
     ("PLANE_TOOLCHAIN=../tc", "../tc"),
     ("PLANE_TOOLCHAIN='../tc'", "../tc"),
@@ -29,7 +29,14 @@ CASES = [
     ("PLANE_TOOLCHAIN=../tc   ", "../tc"),
     # One pair only: a doubled pair keeps the inner one, so the path does not exist.
     ("PLANE_TOOLCHAIN=\"'../tc'\"", "'../tc'"),
-    ('PLANE_TOOLCHAIN="../tc', '"../tc'),
+    ('PLANE_TOOLCHAIN="../tc', None),
+    ("PLANE_TOOLCHAIN='../tc", None),
+    ("PLANE_TOOLCHAIN=\"../tc'", None),
+    ('PLANE_TOOLCHAIN="../tc #1"', None),
+    ('PLANE_TOOLCHAIN="', None),
+    # A malformed line does not replace an earlier valid one.
+    ('PLANE_TOOLCHAIN=../tc\nPLANE_TOOLCHAIN="../other', "../tc"),
+    ("PLANE_TOOLCHAIN=../other\nPLANE_TOOLCHAIN=../tc", "../tc"),
 ]
 
 
@@ -38,8 +45,9 @@ def test_every_parser_reads_the_line_the_same_way(line, value, tmp_path):
     bash = shutil.which("bash")
     if not bash:
         pytest.skip("bash unavailable")
-    assert assignments(line + "\n", ("PLANE_TOOLCHAIN",)) == [("PLANE_TOOLCHAIN", value)]
-    assert installer["env_values"](line + "\n") == {"PLANE_TOOLCHAIN": value}
+    expected = {} if value is None else {"PLANE_TOOLCHAIN": value}
+    assert dict(assignments(line + "\n", ("PLANE_TOOLCHAIN",))) == expected
+    assert installer["env_values"](line + "\n") == expected
 
     project = tmp_path / "project"
     (project / "config").mkdir(parents=True)
@@ -50,7 +58,8 @@ def test_every_parser_reads_the_line_the_same_way(line, value, tmp_path):
     toolchain.mkdir(parents=True)
     shutil.copy(ROOT / "src/plane_toolchain/session.py", toolchain / "session.py")
     (project / "config/local.env").write_text(line + "\nPLANE_ENABLED=false\n")
-    env = {k: v for k, v in os.environ.items() if not k.startswith("PLANE_")}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("PLANE_", "XDG_"))}
+    env["HOME"] = str(tmp_path / "home")  # no deployed release to fall back to
     done = subprocess.run(  # noqa: S603 - fixed local shim
         [bash, str(project / ".plane/plane.sh"), "session"],
         env=env,
@@ -61,6 +70,18 @@ def test_every_parser_reads_the_line_the_same_way(line, value, tmp_path):
     )
     message = json.loads(done.stdout)["systemMessage"]
     assert ("invalid" not in message) == (value == "../tc"), message
+
+
+@pytest.mark.parametrize("path", ["../My #1/tc", '"../tc', "'../tc'", "../tc ", " ../tc"])
+def test_a_toolchain_path_the_readers_would_change_is_refused(path):
+    with pytest.raises(ValueError, match="toolchain: .* cannot be read back"):
+        installer["local_env"](path, {})
+
+
+@pytest.mark.parametrize("path", ["../tc", "../my tc", "../My#1/tc", "../it's/tc"])
+def test_a_written_toolchain_path_is_read_back_unchanged(path):
+    text = installer["local_env"](path, {})
+    assert installer["env_values"](text)["PLANE_TOOLCHAIN"] == path
 
 
 def test_doctor_helper_flags_lines_the_readers_do_not_read():

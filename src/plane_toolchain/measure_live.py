@@ -35,6 +35,7 @@ from plane_toolchain.measure_write import (
     fixed_costs,
     render,
     run_scenarios,
+    runs_path,
     summarise,
 )
 from plane_toolchain.rate_budget import RateBudget, budget_size, state_path
@@ -529,10 +530,11 @@ async def run_benchmark(
     each = sum(counts.values()) * repetitions
     progress(f"Estimated {each} hosted-bound calls, about {int(each * (pause + 1) / 60)} minutes.")
     run_id = uuid.uuid4().hex[:6]
-    ledger = Ledger(
+    ledger = Ledger.create(
         Path(ledger_path or Path(tempfile.gettempdir()) / f"plane-measure-{run_id}.json")
     )
-    ledger._save()
+    # The path can hold a user name, so it goes to the terminal and never into the report.
+    progress(f"Ledger of created objects (private, kept local): {ledger.path}")
     launcher = Path(launcher or root / "templates/project/plane.sh")
     runs, cleaned, finished = [], {}, False
     try:
@@ -574,13 +576,11 @@ async def run_benchmark(
         "instructions": {"facade": facade.instructions, "direct": hosted.instructions},
         "cleanup": cleaned,
         "pages": sum(1 for item in ledger.items if item["kind"] == "page"),
-        "ledger": str(ledger.path),
         "run_id": run_id,
     }
     if facts is not None:
         extra["facts"] = facts
-    runs_file = ledger.path.with_suffix(".runs.json")
-    mw_save_runs(runs, runs_file, extra)
+    mw_save_runs(runs, runs_path(ledger.path), extra)
     return await build_report(
         runs,
         extra,
@@ -632,7 +632,6 @@ async def build_report(
     cleaned.update(
         {
             "private Pages left for the owner": extra["pages"],
-            "ledger file (names and identifiers, kept local)": extra["ledger"],
             "run token in every object name": extra["run_id"],
         }
     )

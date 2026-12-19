@@ -30,6 +30,57 @@ def test_subset_round_trip(sample):
 
 
 @pytest.mark.parametrize(
+    "html, markdown",
+    [
+        ("<p># x</p>", "\\# x"),
+        ("<p>1. x</p>", "1\\. x"),
+        ("<p>2) x</p>", "2\\) x"),
+        ("<p>- x</p>", "\\- x"),
+        ("<p>+ x</p>", "\\+ x"),
+        ("<p>&gt; x</p>", "\\> x"),
+        ("<p>---</p>", "\\---"),
+        ("<p>a\n===</p>", "a\n\\==="),
+        ("<p>~~~</p>", "\\~~~"),
+        ("<p>a<br/>- b</p>", "a  \n\\- b"),
+        ("<p>a\n- b</p>", "a\n\\- b"),
+        ("<ul><li># x</li><li><p>1. y</p></li></ul>", "* \\# x\n* 1\\. y"),
+        ("<ul><li>a<ul><li>- b</li></ul></li></ul>", "* a\n  * \\- b"),
+        (
+            "<table><thead><tr><th>a|b</th><th>c</th></tr></thead>"
+            "<tbody><tr><td>x | y</td><td><code>p|q</code></td></tr></tbody></table>",
+            "| a\\|b | c |\n| --- | --- |\n| x \\| y | `p\\|q` |",
+        ),
+    ],
+)
+def test_literal_markers_survive_a_round_trip(html, markdown):
+    assert to_markdown(html) == markdown
+    assert structure(to_html(markdown)) == structure(html)
+
+
+@pytest.mark.parametrize("language", ["py", "c++", "shell-session"])
+def test_code_language_survives_a_round_trip(language):
+    """structure() ignores classes, so the stored HTML itself is compared."""
+    html = f'<pre><code class="language-{language}"># x\n- y | z\n</code></pre>'
+    assert to_markdown(html) == f"```{language}\n# x\n- y | z\n```"
+    assert to_html(to_markdown(html)) == html
+
+
+@pytest.mark.parametrize(
+    "html, markdown",
+    [
+        ("<p>#tag, -5, 1.5, C# and a - b | c</p>", "#tag, -5, 1.5, C# and a - b | c"),
+        ("<p>a <em>b</em> - c</p>", "a *b* - c"),
+        ("<p><strong>1. x</strong></p>", "**1. x**"),
+        ("<h2>1. Intro</h2>", "## 1. Intro"),
+        ("<p><code># x</code></p>", "`# x`"),
+        ("<pre><code>x\n</code></pre>", "```\nx\n```"),
+    ],
+)
+def test_text_that_is_not_a_marker_gains_no_escape(html, markdown):
+    assert to_markdown(html) == markdown
+
+
+@pytest.mark.parametrize(
     ("sample", "construct"),
     [
         ("> quote", "blockquote"),

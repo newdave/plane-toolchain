@@ -19,6 +19,7 @@ installer templates/project/plane.sh
 installer templates/project/lib/*.sh
 installer templates/project/AGENTS.md
 installer templates/project/AGENTS.md.pre-config
+installer templates/project/AGENTS.md.v6
 installer templates/project/AGENTS.md.v7
 installer templates/project/AGENTS.md.v8
 installer templates/project/AGENTS.md.v9
