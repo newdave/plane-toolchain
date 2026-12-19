@@ -149,6 +149,50 @@ def test_maintenance_requires_bot_title_branch_base_and_paths():
             required(renovate_pr(**changes), files)
 
 
+def gate_decision(pr, files=FILES):
+    return ge.gate_references(pr, files, REPO, ge.ReferenceRules(), MAINTENANCE)
+
+
+def test_gate_eligibility_needs_only_the_pull_request():
+    assert gate_decision(renovate_pr(body="Plane-Tasks: ABC-1, ABC-2"), []) == ["ABC-1", "ABC-2"]
+    assert gate_decision(renovate_pr()) == []
+    other = {"ref": "main", "repo": {"full_name": "other/demo"}}
+    for changes, message in [
+        ({"body": "Plane-Tasks: ABC-1", "base": other}, "Unexpected PR base repository"),
+        ({"body": None}, "Missing standalone Plane-Tasks field"),
+        ({"draft": True}, "Maintenance exemption requires"),
+    ]:
+        with pytest.raises(ValueError, match=message):
+            gate_decision(renovate_pr(**changes))
+
+
+@pytest.mark.parametrize(
+    ("action", "before", "recorded"),
+    [
+        ("opened", None, True),
+        ("synchronize", None, True),
+        ("closed", None, True),
+        ("converted_to_draft", None, False),
+        ("edited", None, False),
+        ("edited", "Plane-Tasks: ABC-1\n\nold prose", False),
+        ("edited", "Plane-Tasks: ABC-2", True),
+    ],
+)
+def test_gate_comment_decision(action, before, recorded):
+    event = {
+        "action": action,
+        "number": 7,
+        "pull_request": {"updated_at": "2026-01-01T00:00:00Z"},
+        "changes": {"body": {"from": before}} if before else {},
+    }
+    url = "https://github.com/example/demo/pull/7"
+    pr = renovate_pr(body="Plane-Tasks: ABC-1", merged=False, html_url=url)
+    update = ge.gate_comment(event, pr, REPO, ge.ReferenceRules(), MAINTENANCE)
+    assert (update is not None) == recorded
+    if update:
+        assert update == ge.pr_update(event, pr, REPO)
+
+
 def test_allowed_path_semantics():
     assert not ge.allowed_path(".github/actions/a/b/action.yml", ["github/actions/**/action.yml"])
     assert ge.allowed_path(".github/actions/a/b/action.yml", [".github/actions/**/action.yml"])

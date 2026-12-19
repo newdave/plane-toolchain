@@ -171,6 +171,23 @@ def required_references(
     return ids
 
 
+def gate_references(
+    pr: dict,
+    files: list[str],
+    repo: str,
+    refs: ReferenceRules,
+    maintenance: MaintenanceRules,
+) -> list[str]:
+    """The gate's eligibility decision: the tasks that must exist, or none when exempt.
+
+    It raises when the PR may not pass. It reads only the PR and its changed files, so neither
+    the event nor any earlier comment can change the answer.
+    """
+    if pr["base"]["repo"]["full_name"] != repo:
+        raise ValueError("Unexpected PR base repository")
+    return required_references(pr, files, repo, refs, maintenance)
+
+
 def description(pr: dict) -> str:
     """Status text binding the gate to this exact head and body.
 
@@ -302,6 +319,15 @@ def pr_update(event: dict, pr: dict, repo: str) -> Update | None:
         f"{repo}:pr:{number}:{outcome}:{version}",
         _paragraph(text, pr["html_url"], "Pull request"),
     )
+
+
+def gate_comment(
+    event: dict, pr: dict, repo: str, refs: ReferenceRules, maintenance: MaintenanceRules
+) -> Update | None:
+    """The gate's comment decision: the evidence to record, or None when there is none."""
+    if not needs_comment(event, pr.get("body") or "", refs, maintenance):
+        return None
+    return pr_update(event, pr, repo)
 
 
 def matching_prs(candidates: list[dict], repo: str, sha: str) -> list[dict]:
