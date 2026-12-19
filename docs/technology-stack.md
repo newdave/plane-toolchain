@@ -36,6 +36,7 @@ These are in the `dev` group of `pyproject.toml`.
 | --- | --- | --- |
 | `pytest` | `>=8,<10` | The test runner. `filterwarnings = ["error"]` turns any warning into a failure. |
 | `pytest-cov` | `>=6,<8` | Coverage. The report fails below 96 per cent (`fail_under`), and the comment in `pyproject.toml` says to raise the floor and never lower it. |
+| `pytest-xdist` | `>=3.8,<4` | Runs the tests in several worker processes. The mise test tasks start one worker per processor, up to six. |
 | `ruff` | `>=0.14,<1` | Linting and format checking, with a line length of 100. The enabled rule sets are `E4`, `E7`, `E9`, `F` and `S`. |
 | `pyyaml` | `>=6,<7` | Reads workflow and configuration files in tests. |
 
@@ -75,7 +76,7 @@ The API key is never stored in plain text in a project. `key.sh` takes it from t
 | Check | Tool | What it covers |
 | --- | --- | --- |
 | Python lint and format | ruff | `ruff check .` and `ruff format --check .` |
-| Tests and coverage | pytest and pytest-cov | The whole suite with the 96 per cent floor |
+| Tests and coverage | pytest, pytest-xdist and pytest-cov | The whole suite in parallel, with the 96 per cent floor over the combined coverage |
 | Workflow syntax | actionlint | `.github/workflows/*.yml` and `examples/github/*.yml` |
 | Workflow security | zizmor | The same workflows and `.github/actions`, run offline |
 | Shell | shellcheck | The launcher, its helpers and `scripts/git-land-pr.sh` |
