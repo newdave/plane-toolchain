@@ -96,7 +96,7 @@ The request left the machine but the toolchain could not prove what happened. Th
 
 A message that ends with `on a read; it can be repeated` is not an uncertain write. Only a read failed, nothing was changed, and you can repeat the command.
 
-`plane: interrupted; remote outcome must be checked` (exit code 130) means you stopped a write with Ctrl-C. Check the remote state the same way.
+`plane: interrupted; remote outcome must be checked` (exit code 130) means you stopped a command that writes with Ctrl-C. Every such command prints it, including the Page and module commands. Check the remote state the same way.
 
 ## A conflict on a section edit
 

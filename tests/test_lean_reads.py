@@ -512,3 +512,47 @@ def test_complete_list_is_still_a_plain_list_of_rows():
     call = Hosted(page([{"id": "1"}], more=True, cursor="a"), page([{"id": "2"}]))
     result = asyncio.run(ReadSession(call).task_list(PROJECT, fields="id", complete=True))
     assert result == [{"id": "1"}, {"id": "2"}]
+
+
+def membership(identity, person, **member):
+    """One row of the hosted member list, with the person nested under the membership."""
+    return {
+        "id": identity,
+        "member_id": person,
+        "role": "admin",
+        "member": {"id": person, "email": "private@example.com", **member},
+    }
+
+
+NESTED = {
+    "results": [
+        membership("row-1", "p-1", display_name="Alex", first_name="Alexandra"),
+        membership("row-2", "p-2", display_name="sam@example.com", first_name="Sam"),
+        membership("row-3", "p-3", display_name="lee@example.com", first_name=""),
+    ]
+}
+
+
+def test_members_reads_nested_and_flat_rows():
+    expected = [
+        {"id": "p-1", "name": "Alex", "role": "admin"},
+        {"id": "p-2", "name": "Sam", "role": "admin"},
+        {"id": "p-3", "role": "admin"},
+    ]
+    assert asyncio.run(ReadSession(Hosted(NESTED)).members(PROJECT)) == expected
+    flat = [{"id": "p-1", "display_name": "Alex", "role": 20, "email": "private@example.com"}]
+    assert asyncio.run(ReadSession(Hosted(flat)).members(PROJECT)) == [
+        {"id": "p-1", "name": "Alex", "role": 20}
+    ]
+
+
+def test_a_nested_member_resolves_by_person_in_both_directions():
+    async def run():
+        names = ReadSession(Hosted(NESTED, NESTED, NESTED, NESTED)).resolver
+        assert await names.display(PROJECT, "assignees", "p-2") == "Sam"
+        assert await names.member_id(PROJECT, "alex") == "p-1"
+        with pytest.raises(UsageError) as caught:
+            await names.member_id(PROJECT, "Nobody")
+        assert "@" not in str(caught.value) and "Alex, Sam, p-3" in str(caught.value)
+
+    asyncio.run(run())
