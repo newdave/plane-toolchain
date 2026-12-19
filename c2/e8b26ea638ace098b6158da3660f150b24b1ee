@@ -1,0 +1,27 @@
+docs/project-install.md
+  s_ddc29e9c115a7a::t_f24c8938efa2e8 206
+scripts/plane_install/constants.py
+  s_ddc29e9c115a7a::t_9060175b0b78e6 343-364
+scripts/plane_install/kinds.py
+  s_ddc29e9c115a7a::t_6e37eadc440db4 14,250,256-271,276-281,283
+scripts/plane_install/update.py
+  s_ddc29e9c115a7a::t_011e808f362b30 43,126-135,233-234
+tests/test_project_session_hook.py
+  s_ddc29e9c115a7a::t_ebde826a86940a 1-125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c2e8b26ea638ace098b6158da3660f150b24b1ee",
+  "prompts": {},
+  "sessions": {
+    "s_ddc29e9c115a7a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6e1541cf-34cb-4eaf-aba8-9ccab37b8c48",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
