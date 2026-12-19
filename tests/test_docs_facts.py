@@ -37,6 +37,16 @@ def test_tool_table_matches_mise():
     assert documented == tools
 
 
+def test_every_uv_pin_matches_mise():
+    uv = tomllib.loads((ROOT / "mise.toml").read_text())["tools"]["uv"]
+    example = (ROOT / "examples/github/uv-requirements.txt").read_text()
+    assert re.findall(r"^uv==(\S+)", example, re.MULTILINE) == [uv]
+    assert f"pins `uv=={uv}`" in STACK
+    for action in ("plane-evidence", "plane-pr-gate"):
+        text = (ROOT / f".github/actions/{action}/action.yml").read_text()
+        assert re.findall(r"^\s+version: ([\d.]+)$", text, re.MULTILINE) == [uv], action
+
+
 def test_contract_counts_match_the_code():
     text = (ROOT / "docs/tool-coverage.md").read_text()
     actions = sum(len(entry) for entry in CONTRACT.values())

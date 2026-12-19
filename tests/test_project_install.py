@@ -625,6 +625,19 @@ def test_repeat_apply_on_legacy_install_reports_outdated_without_rewriting(tmp_p
     assert "already installed" in out and "predates the awaiting-decision rule" in out
 
 
+def test_update_replaces_a_block_that_waits_for_the_merge(tmp_path, capsys):
+    apply(tmp_path)
+    agents = tmp_path / "AGENTS.md"
+    old = (ROOT / "templates/project/AGENTS.md.v10").read_text()
+    assert "its change is merged" in old and "is committed" in installer["BLOCK"]
+    agents.write_text(agents.read_text().replace(installer["BLOCK"], old, 1))
+    capsys.readouterr()
+    apply(tmp_path)
+    assert "open until its change is merged" in capsys.readouterr().out
+    installer["update"](tmp_path)
+    assert installer["BLOCK"] in agents.read_text() and old not in agents.read_text()
+
+
 def test_repeat_apply_reports_a_block_without_the_batching_rule(tmp_path, capsys):
     apply(tmp_path)
     agents = tmp_path / "AGENTS.md"

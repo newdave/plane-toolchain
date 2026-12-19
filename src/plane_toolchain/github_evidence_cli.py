@@ -513,8 +513,8 @@ async def _lookup(config: Inputs, call, identity: str) -> dict | None:
     return found
 
 
-async def _resolve(config: Inputs, call, selected: list[tuple[ge.Update, list[str]]]):
-    """Preflight, then resolve every reference before anything is written.
+async def _tasks(config: Inputs, call, identities: list[str]) -> dict[str, dict]:
+    """Preflight, then find every referenced task; a missing one raises.
 
     Each distinct reference costs one retrieve by identifier, so the cost follows the number of
     references and not the size of the project.
@@ -524,19 +524,28 @@ async def _resolve(config: Inputs, call, selected: list[tuple[ge.Update, list[st
     if not isinstance(identifier, str) or not identifier:
         raise ValueError("Plane project has no identifier")
     tasks: dict[str, dict] = {}
-    for _, identities in selected:
-        for identity in identities:
-            if identity in tasks:
-                continue
-            # A reference with another project's prefix is never looked up.
-            found = (
-                await _lookup(config, call, identity)
-                if identity.rsplit("-", 1)[0] == identifier
-                else None
-            )
+    for identity in dict.fromkeys(identities):
+        # A reference with another project's prefix is never looked up.
+        if identity.rsplit("-", 1)[0] == identifier:
+            found = await _lookup(config, call, identity)
             if found is not None:
                 tasks[identity] = found
+    for identity in identities:
+        if identity not in tasks:
+            raise ValueError("Referenced Plane task missing: " + identity)
+    return tasks
+
+
+async def _resolve(config: Inputs, call, selected: list[tuple[ge.Update, list[str]]]):
+    """Resolve every reference of every update before anything is written."""
+    tasks = await _tasks(config, call, [ref for _, refs in selected for ref in refs])
     return ge.resolved_updates(selected, tasks)
+
+
+def _changed_files(config: Inputs, github: GitHub, pr: dict) -> list[str]:
+    """The PR's changed files, listed only when it asks for the maintenance exemption."""
+    asks = ge.needs_files(pr.get("body") or "", config.maintenance)
+    return github.files(pr["number"]) if asks else []
 
 
 async def _publish(config: Inputs, call, resolved) -> int:
@@ -568,18 +577,17 @@ async def run_gate(
         sha = pr["head"]["sha"]
         text = ge.description(pr)
         github.post_status(sha, "pending", text)
-        update = ge.pr_update(event, pr, config.repository)
-        body = pr.get("body") or ""
-        files = github.files(pr["number"]) if ge.needs_files(body, config.maintenance) else []
-        ids = ge.required_references(pr, files, config.repository, config.refs, config.maintenance)
+        rules = (config.repository, config.refs, config.maintenance)
+        ids = ge.gate_references(pr, _changed_files(config, github, pr), *rules)
         if ids:
             if not config.key:
                 raise Failure("PLANE_API_KEY unavailable")
             async with _connected(connect) as raw:
                 call = retrying(raw)
-                resolved = await _resolve(config, call, [(update, ids)])
-                if ge.needs_comment(event, body, config.refs, config.maintenance):
-                    await _publish(config, call, resolved)
+                tasks = await _tasks(config, call, ids)
+                update = ge.gate_comment(event, pr, *rules)
+                if update:
+                    await _publish(config, call, ge.resolved_updates([(update, ids)], tasks))
         github.post_status(sha, "success", text)
         summarise(f"Plane task references: passed for PR #{pr['number']}", env)
         return 0
@@ -623,8 +631,7 @@ async def run_evidence(
         wanted = []
         ids_by_number = {}
         for pr in prs:
-            body = pr.get("body") or ""
-            files = github.files(pr["number"]) if ge.needs_files(body, config.maintenance) else []
+            files = _changed_files(config, github, pr)
             ids = ge.optional_references(
                 pr, files, config.repository, config.refs, config.maintenance
             )

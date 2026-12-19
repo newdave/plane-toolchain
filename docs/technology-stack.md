@@ -44,7 +44,7 @@ These are in the `dev` group of `pyproject.toml`.
 
 The build backend is `hatchling` (`>=1.27,<2`). The package is `plane-toolchain`, licensed under MIT. uv installs it and its locked dependencies with `uv sync --locked`. Every mise task runs Python through `uv run --locked` with `VIRTUAL_ENV` cleared, so an unrelated active virtualenv cannot interfere.
 
-The example GitHub workflows bootstrap uv from `examples/github/uv-requirements.txt`, which pins `uv==0.13.4` with hashes and is installed with `pip install --require-hashes`. The pin in `mise.toml` is a different one, for development and CI of this repository.
+The example GitHub workflows bootstrap uv from `examples/github/uv-requirements.txt`, which pins `uv==0.13.17` with hashes and is installed with `pip install --require-hashes`. `mise.toml` and both composite actions pin the same version, and a test fails when any of them differs. When you update uv, replace the hashes with those of the wheels that PyPI lists for the new version.
 
 ## mise and the pinned tools
 
@@ -77,9 +77,11 @@ The API key is never stored in plain text in a project. `key.sh` takes it from t
 | --- | --- | --- |
 | Python lint and format | ruff | `ruff check .` and `ruff format --check .` |
 | Tests and coverage | pytest, pytest-xdist and pytest-cov | The whole suite in parallel, with the 96 per cent floor over the combined coverage |
-| Workflow syntax | actionlint | `.github/workflows/*.yml` and `examples/github/*.yml` |
+| Workflow syntax | actionlint | `.github/workflows/*.yml`, `examples/github/*.yml` and the example workflows in `.agents/skills` |
 | Workflow security | zizmor | The same workflows and `.github/actions`, run offline |
-| Shell | shellcheck | The launcher, its helpers, `scripts/git-land-pr.sh` and `scripts/release-tag-commit.sh` |
+| Shell | shellcheck | Every tracked `.sh` file |
+| Prompt script | `zsh -n` | The syntax of `scripts/plane-prompt.zsh` |
+| Oldest Python | pytest | The whole suite again on Python 3.12, when the full suite is selected |
 
 Releases use release-please, configured by `release-please-config.json` and `.release-please-manifest.json`. After `check` passes on a push to the default branch, `ci.yml` calls `.github/workflows/release.yml`. It keeps one release pull request open and, when that is merged, declares a draft release, tags it and attaches the archives built by `scripts/build-release-archives.sh`. The procedure is in [../CONTRIBUTING.md](../CONTRIBUTING.md).
 

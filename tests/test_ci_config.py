@@ -1,6 +1,7 @@
 """Repository CI config the ruleset and release gate depend on."""
 
 import json
+import tomllib
 from pathlib import Path
 
 import yaml
@@ -64,8 +65,28 @@ def test_renovate_actions_digests_do_not_automerge():
 
 
 def test_lint_ci_covers_actions():
-    import tomllib
-
     mise = tomllib.loads((ROOT / "mise.toml").read_text())
     runs = mise["tasks"]["lint:ci"]["run"]
-    assert "zizmor --offline .github/workflows .github/actions examples/github/*.yml" in runs
+    assert any(
+        run.startswith("zizmor --offline .github/workflows .github/actions ") for run in runs
+    )
+    assert "shellcheck $(git ls-files '*.sh')" in runs
+
+
+def test_ci_installs_every_pinned_tool():
+    """A tool that CI does not install makes the tests that need it skip there."""
+    mise = tomllib.loads((ROOT / "mise.toml").read_text())
+    ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+    step = next(s for s in ci["jobs"]["check"]["steps"] if "mise-action" in s.get("uses", ""))
+    assert set(step["with"]["install_args"].split()) == set(mise["tools"])
+
+
+def test_the_required_check_tests_the_oldest_supported_python():
+    ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+    step = next(s for s in ci["jobs"]["check"]["steps"] if s.get("run") == "mise run test:oldest")
+    assert step["if"] == "steps.select.outputs.pytest == 'full'"
+    assert "continue-on-error" not in step
+    mise = tomllib.loads((ROOT / "mise.toml").read_text())
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    oldest = mise["tasks"]["test:oldest"]["env"]["UV_PYTHON"]
+    assert project["requires-python"] == f">={oldest}"

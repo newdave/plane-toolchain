@@ -34,6 +34,19 @@
         "v0.21.1",
         "v0.22.0"
       ]
+    },
+    {
+      "fixture": "plane-tasks-selfhosted-SKILL.md.v2",
+      "sha256": "2acce137587dffbfa5a384466844a030d8fa8787adab14a3b84c97d3294db3ad",
+      "tags": [
+        "v0.23.0",
+        "v0.24.0",
+        "v0.25.0",
+        "v0.26.0",
+        "v0.27.0",
+        "v0.28.0",
+        "v0.29.0"
+      ]
     }
   ]
 }

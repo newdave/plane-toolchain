@@ -24,17 +24,17 @@ repos:
         name: actionlint
         entry: mise exec -- actionlint
         language: system
-        files: ^(\.github/workflows|examples/github)/.*\.ya?ml$
+        files: ^(\.github/workflows|examples/github|\.agents/skills/[^/]+/examples)/.*\.ya?ml$
       - id: shellcheck
         name: shellcheck
         entry: mise exec -- shellcheck
         language: system
-        files: ^(scripts|templates/project)/.*\.sh$
+        files: \.sh$
       - id: zizmor
         name: zizmor
         entry: mise exec -- zizmor --offline
         language: system
-        files: ^(\.github/workflows|\.github/actions|examples/github)/.*\.ya?ml$
+        files: ^(\.github/workflows|\.github/actions|examples/github|\.agents/skills/[^/]+/examples)/.*\.ya?ml$
       - id: zsh-syntax
         name: zsh -n
         entry: zsh -n

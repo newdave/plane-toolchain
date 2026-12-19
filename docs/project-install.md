@@ -8,7 +8,23 @@ For a first install, follow the [Cloud quickstart](../README.md#quickstart). For
 
 ## Install from a release archive
 
-Release archives are published on the [GitHub releases page](https://github.com/newdave/plane-toolchain/releases). The build script `scripts/build-release-archives.sh` makes three archives for each version: `plane-mcp-cloud-v<version>.zip`, `plane-mcp-selfhosted-v<version>.zip` and `plane-mcp-stdio-v<version>.zip`. The Cloud and self-hosted archives hold the toolchain and the installer. The stdio archive holds only the toolchain, for running the facade from the extracted directory without installing it into a project.
+Release archives are published on the [GitHub releases page](https://github.com/newdave/plane-toolchain/releases). The build script `scripts/build-release-archives.sh` makes three archives for each version: `plane-mcp-cloud-v<version>.zip`, `plane-mcp-selfhosted-v<version>.zip` and `plane-mcp-stdio-v<version>.zip`. The Cloud and self-hosted archives hold the toolchain and the installer. The stdio archive holds only the toolchain, for running the facade from the extracted directory without installing it into a project. It registers only the `plane` server, and its `mise.toml` installs only Python and uv. Every archive contains the complete documentation, so you can read it without a network connection.
+
+### Check the download
+
+Check the archive before you extract it, because the toolchain later runs with your Plane API key. This command needs the [GitHub CLI](https://cli.github.com/), signed in to any GitHub account. It confirms that this repository's release workflow built the exact file you downloaded, and it fails for a file that was changed afterwards or built anywhere else.
+
+```sh
+gh attestation verify plane-mcp-cloud-vX.Y.Z.zip \
+  --repo newdave/plane-toolchain \
+  --signer-workflow newdave/plane-toolchain/.github/workflows/release.yml
+```
+
+Releases up to and including v0.29.0 have no attestation, so the command fails for their archives.
+
+Without the GitHub CLI, compare digests. GitHub shows the SHA-256 digest of each archive beside its name on the release page. Run `shasum -a 256 plane-mcp-cloud-vX.Y.Z.zip` on macOS or `sha256sum plane-mcp-cloud-vX.Y.Z.zip` on Linux, and continue only if the two values are the same. This shows that the download is the file GitHub holds, but not who built it.
+
+### Run the installer
 
 Extract the archive into the data directory, `${XDG_DATA_HOME:-$HOME/.local/share}`, then run the installer from the extracted directory.
 
@@ -135,7 +151,7 @@ A server counts as a Plane server when its name contains `plane`, or when it poi
 
 ## Updating an existing installation
 
-Run `update` to bring an installation made by an earlier version up to date without reverting it. With the release archive, run `sh update.sh /path/to/project` from the extracted directory. From a checkout, run `mise run owner:project:update -- /path/to/project` or `python3 scripts/install_project.py update /path/to/project`.
+Run `update` to bring an installation made by an earlier version up to date without reverting it. With the release archive, [check the download](#check-the-download) first, then run `sh update.sh /path/to/project` from the extracted directory. From a checkout, run `mise run owner:project:update -- /path/to/project` or `python3 scripts/install_project.py update /path/to/project`.
 
 ### Upgrade order
 
