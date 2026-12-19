@@ -26,6 +26,7 @@ from .constants import (
     MCP_ENTRY,
     PRE_CONFIG_BLOCK,
     RECEIPT,
+    SELFHOSTED_BLOCK,
     SELFHOSTED_SKILL,
     SELFHOSTED_SKILL_PATHS,
     SHIM,
@@ -109,6 +110,11 @@ def outdated(target, receipt):
             notes.append(
                 f"{rel}: Plane block still names .plane/ for local values (now config/). "
                 "Run update to get the current block."
+            )
+        elif entry["kind"] == "block" and BLOCK not in text and SELFHOSTED_BLOCK in text:
+            notes.append(
+                f"{rel}: Plane block is from a release before v0.6.0. Run update "
+                "to get the current block."
             )
         if (
             entry["kind"] in KNOWN_SKILLS
@@ -202,6 +208,7 @@ def refreshed(kind, text, created, kinds):
             MERGE_NOT_DONE_BLOCK,
             HOSTED_BLOCK,
             PRE_CONFIG_BLOCK,
+            SELFHOSTED_BLOCK,
             LEGACY_BLOCK,
         ):
             result = swapped(text, old, BLOCK) or result
