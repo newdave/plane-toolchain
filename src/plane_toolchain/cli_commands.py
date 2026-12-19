@@ -1390,16 +1390,30 @@ async def page_patch(call: Call, project: str, namespace: argparse.Namespace) ->
     )
 
 
+async def page_links(call: Call, ids: dict) -> list[dict]:
+    """Return the links between a work item and its Pages that name a Page.
+
+    A reply that is not a list proves nothing about what is attached, so it is an error rather
+    than an empty list.
+    """
+    rows = await call("page", {"action": "list_workitem_pages", **ids})
+    if not isinstance(rows, list):
+        raise ReadbackError(
+            "Plane did not return the list of Pages attached to the task, so nothing is "
+            "confirmed; check the task's Pages before repeating a write"
+        )
+    return [
+        row
+        for row in rows
+        if isinstance(row, dict) and isinstance(row.get("page"), dict) and row["page"].get("id")
+    ]
+
+
 async def attached_pages(call: Call, ids: dict) -> list[dict]:
     """Return the Pages attached to a work item as lean rows with the Page id and name."""
-    rows = await call("page", {"action": "list_workitem_pages", **ids})
-    pages = (
-        [row.get("page") for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
-    )
     return [
-        {"id": page["id"], "name": str(page.get("name") or "").strip()}
-        for page in pages
-        if isinstance(page, dict) and page.get("id")
+        {"id": row["page"]["id"], "name": str(row["page"].get("name") or "").strip()}
+        for row in await page_links(call, ids)
     ]
 
 
@@ -1535,18 +1549,8 @@ async def page_unlink(call: Call, project: str, namespace: argparse.Namespace) -
         call, project, namespace.task, getattr(namespace, "project", None)
     )
     ids = {"project_id": project_id, "workitem_id": workitem_id}
-    rows = await call("page", {"action": "list_workitem_pages", **ids})
-    link = next(
-        (
-            row
-            for row in rows
-            if isinstance(rows, list)
-            if isinstance(row, dict)
-            and isinstance(row.get("page"), dict)
-            and canonical(str(row["page"].get("id"))) == page_id
-        ),
-        None,
-    )
+    rows = await page_links(call, ids)
+    link = next((row for row in rows if str(row["page"]["id"]).lower() == page_id), None)
     if link is None:
         return {
             "task": workitem_id,

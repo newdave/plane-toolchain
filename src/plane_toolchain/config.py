@@ -4,9 +4,9 @@ import json
 import os
 import re
 import sys
-import tempfile
 from pathlib import Path
 
+from plane_toolchain.atomic import write_atomic
 from plane_toolchain.session import assignments
 
 
@@ -29,16 +29,8 @@ def set_enabled(path: Path, enabled: bool, *, restore: bool = True, backup: Path
         if any(value not in {"true", "false"} for value in previous):
             raise ValueError("PLANE_ENABLED must be a literal true or false before activation")
         backup.parent.mkdir(parents=True, exist_ok=True)
-        # Temp file, fsync, then atomic replace: an interrupted write never leaves a bad backup.
-        fd, tmp = tempfile.mkstemp(dir=backup.parent, prefix=".backup-")
-        try:
-            with os.fdopen(fd, "w") as output:
-                json.dump({"enabled": bool(previous) and previous[-1] == "true"}, output)
-                output.flush()
-                os.fsync(output.fileno())
-            os.replace(tmp, backup)
-        finally:
-            Path(tmp).unlink(missing_ok=True)
+        saved = {"enabled": bool(previous) and previous[-1] == "true"}
+        write_atomic(backup, json.dumps(saved).encode(), 0o600)
     if not enabled and restore and backup.exists():
         saved = json.loads(backup.read_text())
         if not isinstance(saved.get("enabled"), bool):
@@ -51,13 +43,7 @@ def set_enabled(path: Path, enabled: bool, *, restore: bool = True, backup: Path
         + str(enabled).lower()
         + "\n"
     )
-    fd, name = tempfile.mkstemp(dir=path.parent, prefix=".plane-")
-    try:
-        with os.fdopen(fd, "w") as output:
-            output.write(text)
-        os.replace(name, path)
-    finally:
-        Path(name).unlink(missing_ok=True)
+    write_atomic(path, text.encode(), 0o600)
 
 
 if __name__ == "__main__":

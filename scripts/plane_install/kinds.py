@@ -7,25 +7,20 @@ import tomllib
 from .constants import (
     BLOCK,
     CODEX_BLOCK,
+    EARLIER_BLOCKS,
     CONFIG_IGNORE,
     GITIGNORE,
     GROK_BLOCK,
     HOOK_GROUP,
     KNOWN_HOOK_GROUPS,
-    HOSTED_BLOCK,
     HOSTED_CODEX_BLOCK,
     HOSTED_MCP_ENTRY,
     KNOWN_SHIM_SHA256,
     KNOWN_SKILL_SECTION_SHA256,
     KNOWN_SKILL_SHA256,
-    LEGACY_BLOCK,
-    BATCHING_BLOCK,
-    MERGE_NOT_DONE_BLOCK,
     LEGACY_CODEX_BLOCK,
     MARKER,
     MCP_ENTRY,
-    PRE_CONFIG_BLOCK,
-    SELFHOSTED_BLOCK,
     SHIM,
     HELPERS,
     KNOWN_HELPER_SHA256,
@@ -190,15 +185,7 @@ def strip(text, block, created):
 
 
 def remove_block(text, created):
-    for block in (
-        BLOCK,
-        BATCHING_BLOCK,
-        MERGE_NOT_DONE_BLOCK,
-        HOSTED_BLOCK,
-        PRE_CONFIG_BLOCK,
-        SELFHOSTED_BLOCK,
-        LEGACY_BLOCK,
-    ):
+    for block in (BLOCK, *(earlier for earlier, _ in EARLIER_BLOCKS)):
         if any(found in text for found in variants(block)):
             return strip(text, block, created)
     raise Changed("Plane block changed since installation")

@@ -603,8 +603,9 @@ def test_an_endpoint_403_is_an_access_refusal(monkeypatch):
     failing(
         monkeypatch, [conn.httpx2.HTTPStatusError("secret", request=request, response=response)]
     )
-    with pytest.raises(conn.AccessError):
+    with pytest.raises(conn.EndpointRefused) as caught:
         run_call(arguments={"action": "update"})
+    assert isinstance(caught.value, conn.AccessError)
 
 
 def test_an_unknown_action_counts_as_a_write():

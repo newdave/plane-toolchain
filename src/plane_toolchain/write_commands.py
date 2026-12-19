@@ -95,7 +95,9 @@ class WriteSession:
         from plane_toolchain.cli_commands import validate_create_setup
         from plane_toolchain.lifecycle import LifecycleSession
 
-        if not name.strip():
+        # Plane trims a name before it stores it, so the same trimmed name is sent and compared.
+        name = name.strip()
+        if not name:
             raise UsageError("--name must not be empty")
         if priority not in {"urgent", "high", "medium", "low"}:
             raise UsageError("priority must be urgent, high, medium or low")
@@ -144,7 +146,7 @@ class WriteSession:
         if not uuid or not is_uuid(uuid):
             raise ReadbackError
         if (
-            created.get("name") != name
+            str(created.get("name") or "").strip() != name
             or created.get("priority") != priority
             or structure(created.get("description_html") or "") != structure(html)
         ):

@@ -32,8 +32,8 @@ These tables list the entry points, launcher modes, installer commands, exit cod
 | `setup` | `uv sync --locked` |
 | `lint` | `ruff check` and `ruff format --check` |
 | `lint:ci` | `actionlint`, `zizmor` and `shellcheck` over the workflows, examples and shell scripts |
-| `test` | The full test suite with coverage |
-| `test:partial` | The test suite without coverage |
+| `test` | The full test suite in parallel with coverage |
+| `test:partial` | The test suite in parallel without coverage |
 | `check` | `lint`, `lint:ci`, then the tests that `scripts/select-checks.py` picks for the changed paths |
 | `check:full` | `lint`, `lint:ci` and the full `test` task |
 | `git:land-pr` | `scripts/git-land-pr.sh` |
@@ -90,7 +90,7 @@ The `mcp` and `cli` modes need Python 3.11 or newer as `python3` on the path. Th
 | `--no-key-prompt` | `apply` | Never asks for the Plane API key. |
 | `--replace-toolchain` | `apply`, `update` | Replaces a deployed toolchain copy whose content differs. |
 | `--fix` | `doctor` | Applies the repairs inside the project that lose nothing. |
-| `--force` | `apply`, `skills-install` | Overwrites a pre-existing, unrecorded file (a skill copy or an example workflow) instead of leaving it. |
+| `--force` | `apply`, `skills-install` | Overwrites a pre-existing, unrecorded file (a skill copy or an example workflow) instead of leaving it. `revert` restores the earlier content. |
 
 The parser accepts every flag with every operation and does not reject one that does not apply. [Installing into other projects](project-install.md) explains each operation.
 

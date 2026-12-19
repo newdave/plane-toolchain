@@ -11,6 +11,7 @@ from .receipt import (
     fingerprint,
     guard,
     installation_kinds,
+    is_skill_kind,
     linked,
     plan,
     read,
@@ -76,6 +77,8 @@ def apply(
             except (ValueError, tomllib.TOMLDecodeError) as error:
                 raise ValueError(f"{rel}: {error}") from None
             entries[rel] = {"kind": kind, "created": old is None, "before": fingerprint(old)}
+            if old is not None and is_skill_kind(kind):
+                entries[rel]["original"] = old  # only --force gets here; revert restores it
             if rel == ".claude/settings.json":
                 # Whether apply put `plane` in enabledMcpjsonServers; revert acts on the kind.
                 entries[rel]["approval"] = (
@@ -104,6 +107,8 @@ def apply(
                     continue  # written, but the receipt was not marked before the crash
                 except (ValueError, tomllib.TOMLDecodeError):
                     entry["created"] = False
+                    if is_skill_kind(entry["kind"]):
+                        entry["original"] = old
             try:
                 changes[rel] = kinds[entry["kind"]][0](old)
             except (ValueError, tomllib.TOMLDecodeError) as error:

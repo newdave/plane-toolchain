@@ -1,12 +1,12 @@
 """Reading and writing project files, the install receipt and the plan of what to install."""
 
 import hashlib
-import os
 import re
-import tempfile
 import tomllib
 from pathlib import Path
 from urllib.parse import urlsplit
+
+from plane_toolchain.atomic import write_atomic
 
 from .constants import (
     KNOWN_SELFHOSTED_SKILL_SHA256,
@@ -38,16 +38,9 @@ def fingerprint(text):
 
 def write(path, text, mode=None):
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".install-")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as output:
-            output.write(text)
-        if path.exists():
-            mode = path.stat().st_mode & 0o777
-        os.chmod(tmp, mode or (0o755 if text.startswith("#!") else 0o644))
-        os.replace(tmp, path)
-    finally:
-        Path(tmp).unlink(missing_ok=True)
+    if path.exists():
+        mode = path.stat().st_mode & 0o777
+    write_atomic(path, text.encode(), mode or (0o755 if text.startswith("#!") else 0o644))
 
 
 def guard(target, rel):
@@ -278,7 +271,9 @@ def reverted(target, receipt):
         if text is None:
             raise Changed(f"{rel}: removed since installation")
         try:
-            result[rel] = kinds[entry["kind"]][1](text, entry.get("created") is True)
+            left = kinds[entry["kind"]][1](text, entry.get("created") is True)
+            # A skill file that --force overwrote goes back to the text it had.
+            result[rel] = entry.get("original") if left is None else left
         except (ValueError, tomllib.TOMLDecodeError) as error:
             if unreached:
                 continue
