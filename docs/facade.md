@@ -106,6 +106,8 @@ When a write fails part of the way through, the error names the changes that wer
 
 `task projects` returns the workspace's projects as `id`, `identifier` and `name`. `task states` returns the project's states as `id`, `name` and `group`. `task labels` returns its labels as `id` and `name`. `task members` returns its members as `id`, `name` and `role`, without email addresses. These four take no arguments and follow every page. `module tasks` takes `module_id` and the same `fields`, `per_page`, `cursor` and `complete` arguments as `task list`, and returns the module's tasks as lean rows. These six actions added no tool, so the compact `tools/list` response grew by 245 bytes, from 4,279 to 4,524.
 
+`task count` returns how many tasks match, without reading them. It takes an optional `pql` expression and an optional `group_by`. The [CLI documentation](cli.md) describes how it treats a count of zero.
+
 ### Paged lists
 
 The paged list verbs `task list`, `task label_tasks`, `task history`, `comment list`, `module tasks` and `intake list` return the same shape.
@@ -147,6 +149,8 @@ Pass `next_cursor` as `cursor` in the next call to read the following page, and 
 ### Relations
 
 `relation list` returns related tasks grouped by relation type, each with `id`, `identifier` and `name`, without empty groups. `relation add` returns the task, the relation type and the related task IDs.
+
+`relation plan` takes `pairs`, a list of objects with `blocked` and `blocker` task identifiers. It reports the missing `blocked_by` links, and adds them only when `apply` is `true`. See [Combined verbs](combined-verbs.md#relation-plan).
 
 `relation delete` takes `ref`, `others` and an optional `type` (default `blocked_by`), like `add`, and also needs `destructive` set to the JSON boolean `true`. Use it only when the owner asks for that exact removal. Without `destructive` the call is refused before any request to Plane, with the same message `raw` gives. The verb reads the task's relations, deletes each named relation that is present and treats one that is already absent as unchanged, then reads the relations again. Its result lists each relation with the task, the related task, the type and whether it was `deleted` or `already absent` from this task. If the follow-up read still shows a relation, the call fails.
 
