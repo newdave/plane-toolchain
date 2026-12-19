@@ -38,6 +38,11 @@ LEGACY_BLOCK = (
 # Update replaces these blocks and revert removes them. To support another one, save its text
 # beside the template and add an entry here.
 EARLIER_BLOCKS = (
+    # Up to v0.29.0 (PTC-459).
+    (
+        (TEMPLATES / "AGENTS.md.v10").read_text(),
+        "Plane block keeps a task open until its change is merged.",
+    ),
     # v0.23.0 (PTC-364).
     (
         (TEMPLATES / "AGENTS.md.v9").read_text(),
@@ -124,6 +129,12 @@ SKILL_PATHS = tuple(
 # so update replaces an unchanged earlier copy. TO ADD A VERSION: when a released section file
 # changes, add the outgoing file's two digests under its name.
 KNOWN_SKILL_SECTION_SHA256 = {name: set() for name in SKILL_SECTIONS}
+# lifecycle.md released in v0.26.0 to v0.29.0, before committed work went to Done (PTC-459),
+# LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["lifecycle.md"] |= {
+    "3f0df7143400b2140062d167efa3e7ab65187d72a142bb917da21de5c08d2e53",
+    "43ef2d1a32c2885d50ca3068cee5dcf58cf39fe19b3b17c091054b4f0ffb187d",
+}
 # lifecycle.md released in v0.22.0, before merged work went to Done (PTC-367), LF and CRLF.
 KNOWN_SKILL_SECTION_SHA256["lifecycle.md"] |= {
     "0f20b017f7a1d7338923b99438253beb5891d0e8b5bf5dc672048b1517e84106",
@@ -185,6 +196,10 @@ KNOWN_SKILL_SECTION_SHA256["config.md"] |= {
 # fixture, and tests/test_skill_release_manifest.py fails when a tag carries an unlisted skill, so
 # after a release that changed SKILL.md add the new version to the manifest as well.
 KNOWN_SELFHOSTED_SKILL_SHA256 = {
+    # Self-hosted skill released in v0.23.0 to v0.29.0, before committed work went to Done, LF.
+    "2acce137587dffbfa5a384466844a030d8fa8787adab14a3b84c97d3294db3ad",
+    # Self-hosted skill released in v0.23.0 to v0.29.0, CRLF.
+    "75689899cac5af014a392bcde78e61881f978c76c9f65382a03cbe259da73d6b",
     # Self-hosted skill released in v0.6.0 (before PTC-208 brought it up to date), LF.
     "fd11c8f3f51639082d7f8abd05f7ab92e3bb7903b8be0f4322567634343641a6",
     # Self-hosted skill released in v0.6.0, CRLF.

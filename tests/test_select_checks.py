@@ -22,11 +22,8 @@ def pick(*paths):
 @pytest.mark.parametrize(
     "path",
     [
-        "README.md",
-        "CONTRIBUTING.md",
-        "LICENSE",
-        "docs/architecture.md",
-        "docs/decisions/0007-local-mcp-facade.md",
+        "AGENTS.md",
+        "CLAUDE.md",
         ".github/ISSUE_TEMPLATE/bug_report.yml",
         ".github/pull_request_template.md",
     ],
@@ -47,6 +44,50 @@ def test_workflow_files_select_workflow_lint_and_config_tests(path):
 
 def test_release_workflow_also_selects_the_archive_tests():
     assert "tests/test_release_archives.py" in pick(".github/workflows/release.yml")[2]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "README.md",
+        "LICENSE",
+        "docs/project-install.md",
+        "docs/cli.md",
+        "docs/facade.md",
+        "docs/configuration.md",
+        "docs/decisions/0007-local-mcp-facade.md",
+        "CONTRIBUTING.md",
+    ],
+)
+def test_a_packaged_document_selects_the_archive_and_deployment_tests(path):
+    _, mode, tests = pick(path)
+    assert mode == "partial"
+    assert set(sel.ARCHIVE_TESTS) <= set(tests)
+
+
+def test_a_removed_packaged_file_selects_the_archive_tests(tmp_path, monkeypatch):
+    for name in (*sel.ARCHIVE_TESTS, "tests/test_session.py", "scripts/release-files.txt"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("installer docs/guide.md\ninstaller examples/*.yml\n")
+    monkeypatch.setattr(sel, "ROOT", tmp_path)
+    monkeypatch.setattr(sel, "RULES", [("examples/*", False, ["tests/test_session.py"])])
+    assert pick("docs/guide.md") == (False, "partial", sorted(sel.ARCHIVE_TESTS))
+    assert set(sel.ARCHIVE_TESTS) < set(pick("examples/gone.yml")[2])
+    assert pick("docs/other.md") == (False, "none", [])
+
+
+@pytest.mark.parametrize("stale", ["tests/test_gone.py", "tests/test_gone_*.py"])
+def test_a_rule_pattern_without_matches_runs_everything_and_is_named(monkeypatch, stale):
+    rule = ("docs/reference.md", False, ["tests/test_docs_facts.py", stale])
+    monkeypatch.setattr(sel, "RULES", [rule])
+    lint_ci, mode, tests, reasons = sel.select(["docs/reference.md"])
+    assert (lint_ci, mode, tests) == (True, "full", [])
+    assert any(stale in reason and "matches no file" in reason for reason in reasons)
+
+
+def test_every_pattern_in_the_rules_matches_a_test_file():
+    patterns = {wanted for _, _, files in sel.RULES for wanted in files} | set(sel.ARCHIVE_TESTS)
+    assert [wanted for wanted in sorted(patterns) if not sel.expand([wanted])] == []
 
 
 def test_installer_and_templates_select_the_project_tests():
@@ -102,7 +143,7 @@ def test_launcher_and_agent_workflow_select_the_tests_that_read_them():
     _, mode, tests = pick("templates/project/plane.sh")
     assert mode == "partial"
     assert {"tests/test_facade.py", "tests/test_session.py"} <= set(tests)
-    assert pick("docs/agent-workflow.md") == (False, "partial", ["tests/test_project_skill.py"])
+    assert "tests/test_project_skill.py" in pick("docs/agent-workflow.md")[2]
 
 
 def test_archive_script_selects_the_archive_tests():
@@ -238,9 +279,10 @@ def test_ci_workflow_selects_checks_and_always_reports():
 
 
 def test_changelog_selects_the_version_test_without_broadening_docs_runs():
-    assert pick("CHANGELOG.md") == (False, "partial", ["tests/test_version.py"])
-    assert pick("CHANGELOG.md", "README.md") == (False, "partial", ["tests/test_version.py"])
-    assert pick("README.md") == (False, "none", [])
+    expected = sorted([*sel.ARCHIVE_TESTS, "tests/test_version.py"])
+    assert pick("CHANGELOG.md") == (False, "partial", expected)
+    assert pick("CHANGELOG.md", "AGENTS.md") == (False, "partial", expected)
+    assert pick("AGENTS.md") == (False, "none", [])
 
 
 @pytest.mark.parametrize(
@@ -414,7 +456,7 @@ def test_local_mode_keeps_the_ci_rules_for_other_paths():
         "partial",
         ["tests/test_version.py"],
     )
-    assert sel.select_local(["README.md"])[1] == "none"
+    assert sel.select_local(["AGENTS.md"])[1] == "none"
 
 
 def test_local_source_change_follows_test_helpers_and_multiline_imports(tmp_path, monkeypatch):
