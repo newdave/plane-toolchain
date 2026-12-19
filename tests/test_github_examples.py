@@ -392,13 +392,13 @@ def test_revert_leaves_a_still_occupied_parent_directory_in_place(tmp_path):
     ],
 )
 def test_body_text_matches_what_plane_stores(sent, stored):
-    from plane_toolchain.cli_commands import body_text
+    from plane_toolchain.command_support import body_text
 
     assert body_text(sent) == body_text(stored)
 
 
 def test_body_text_distinguishes_different_text():
-    from plane_toolchain.cli_commands import body_text
+    from plane_toolchain.command_support import body_text
 
     assert body_text("a < b") != body_text("a b")
 

@@ -9,7 +9,7 @@ The example workflows in `examples/github/` let GitHub Actions read from and wri
 | `plane-complete.yml` | Reusable workflow called after a verified deployment | Appends evidence, then completes the task that owns the release or deployment |
 | `plane-commits.yml` | Push to the default branch | Comments on each task named by a `Plane-Tasks:` trailer in a pushed commit; no state change |
 
-The examples never mark a code-change task Done. The agent or person who merges a change moves its task to Done once its acceptance is met, and links it to the open task for the next release or deployment. `plane-complete.yml` completes that release or deployment task after the deployment is verified. A release can contain several tasks, so adapt the task selection to your release process. Do not guess it from pull request titles.
+The examples never mark a code-change task Done. The agent or person who commits a change moves its task to Done once its acceptance is met, and links it to the open task for the next release or deployment. `plane-complete.yml` completes that release or deployment task after the deployment is verified. A release can contain several tasks, so adapt the task selection to your release process. Do not guess it from pull request titles.
 
 ## Configure a consuming repository
 

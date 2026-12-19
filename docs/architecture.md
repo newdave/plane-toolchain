@@ -89,7 +89,10 @@ All modules are in `src/plane_toolchain/`.
 | --- | --- |
 | `facade.py` | The stdio MCP server and its eight tools. |
 | `facade_help.py` | Per-action help text served by each tool's `help` action. |
-| `cli.py`, `cli_commands.py` | The argument parser and the command handlers behind the CLI. |
+| `cli.py`, `cli_commands.py` | The argument parser, and the table that connects each verb to its handler. |
+| `task_reads.py`, `task_writes.py`, `task_removal.py` | Handlers that read tasks, create and change them, and archive or delete them. |
+| `comment_verbs.py`, `config_verbs.py`, `intake_verbs.py`, `measure_verbs.py`, `module_verbs.py`, `page_verbs.py`, `project_verbs.py`, `relation_verbs.py` | The handlers of the other verb groups, one module for each group. |
+| `command_support.py`, `errors.py` | What several verb groups share: task references, bodies, the check for destructive requests, and the error classes. |
 | `verbs.py` | Argument tables, dispatch and the hosted contracts; `FacadeCore` lives here. |
 | `persistent.py` | The single worker that owns the hosted connection. |
 | `connection.py` | The Streamable HTTP transport, headers, redirect refusal and result decoding. |
@@ -100,6 +103,7 @@ All modules are in `src/plane_toolchain/`.
 | `lifecycle.py` | Task lifecycle transitions such as start, pause and finish. |
 | `lean_reads.py`, `markdown.py` | Reads that fetch only needed fields, and the Markdown subset used in both directions. |
 | `write_commands.py` | Validated task, comment and Page writes. |
+| `write_outcome.py` | The shared rules that decide whether a task, Page or `raw` write was confirmed, refused or left uncertain, and the read that settles it. |
 | `intake.py`, `relation_plan.py` | Intake verbs, and bulk blocked-by relation plans. |
 | `config_writes.py`, `owner_gate.py` | Creating states and labels, and the owner's switch that guards them. |
 | `names.py`, `ids.py` | Name resolution for states, labels and members, and identifier helpers. |

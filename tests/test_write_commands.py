@@ -335,7 +335,7 @@ def test_section_refuses_missing_heading_without_write(tmp_path):
 def test_core_validates_before_hosted_calls(options):
     import asyncio
     from plane_toolchain.write_commands import WriteSession
-    from plane_toolchain.cli_commands import UsageError
+    from plane_toolchain.errors import UsageError
 
     async def call(*args):
         pytest.fail("validation must precede hosted calls")

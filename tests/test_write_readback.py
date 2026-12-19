@@ -10,7 +10,7 @@ from test_config_writes import session as config_session
 from test_intake import ISSUE, Hosted as IntakeHosted, record, session as intake_session
 from test_task_update_combined import DOING, Host, run
 
-from plane_toolchain.cli_commands import ReadbackError
+from plane_toolchain.write_outcome import ReadbackError
 from plane_toolchain.verbs import VerbSession
 
 CYCLE = "00000000-0000-0000-0000-0000000000d1"
@@ -354,7 +354,7 @@ def test_a_raw_write_without_a_retrieve_counterpart_is_returned_as_answered():
 
 
 def test_a_module_create_whose_response_omits_a_sent_value_is_confirmed_by_one_retrieve():
-    from plane_toolchain.cli_commands import module_create
+    from plane_toolchain.module_verbs import module_create
     import argparse
 
     stored = {"id": CYCLE, "name": "Sprint", "status": "planned"}
@@ -498,7 +498,7 @@ def test_module_update_confirmed_empty_and_contradicted(tmp_path):
 
 
 def test_module_holds_tolerates_null_values_and_nested_ids():
-    from plane_toolchain.cli_commands import module_holds
+    from plane_toolchain.module_verbs import module_holds
 
     assert module_holds(
         {"lead": {"id": OTHER}, "description": None}, {"lead": OTHER, "description": ""}
@@ -526,11 +526,11 @@ def test_a_null_echo_proves_priority_none_without_a_read(tmp_path):
 
 
 def test_a_null_echo_proves_a_cleared_parent_without_a_second_read(tmp_path):
-    from plane_toolchain.cli_commands import response_holds
+    from plane_toolchain.write_outcome import unconfirmed
 
-    assert response_holds({"id": OTHER, "parent": None}, {"parent": None})
-    assert response_holds({"id": OTHER, "priority": None}, {"priority": "none"})
-    assert not response_holds({"id": OTHER}, {"parent": None})
+    assert not unconfirmed({"id": OTHER, "parent": None}, {"parent": None})
+    assert not unconfirmed({"id": OTHER, "priority": None}, {"priority": "none"})
+    assert unconfirmed({"id": OTHER}, {"parent": None}) == ["parent"]
 
 
 def test_task_update_prints_description_as_markdown_not_html(tmp_path):
@@ -552,7 +552,7 @@ def test_task_update_prints_description_as_markdown_not_html(tmp_path):
     ],
 )
 def test_raw_same_accepts_null_forms_and_object_subsets(sent, stored):
-    from plane_toolchain.raw_readback import same
+    from plane_toolchain.write_outcome import same
 
     ((field, value),) = sent.items()
     assert same(field, stored[field], value)

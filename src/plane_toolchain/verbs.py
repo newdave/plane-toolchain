@@ -7,9 +7,20 @@ from urllib.parse import urlsplit
 
 from jsonschema import Draft202012Validator
 
-from plane_toolchain import cli_commands, relation_plan
+from plane_toolchain import (
+    cli_commands,
+    command_support,
+    comment_verbs,
+    lean_reads,
+    module_verbs,
+    page_verbs,
+    project_verbs,
+    relation_plan,
+    relation_verbs,
+    task_writes,
+)
 from plane_toolchain.cli import PRIORITIES, classify, environment
-from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.errors import UsageError
 from plane_toolchain.contract_text import action_arguments
 from plane_toolchain.connection import PendingWriteError, ToolError, connection, paginated
 from plane_toolchain.ids import RELATION_TYPES, canonical
@@ -66,7 +77,7 @@ CONTRACT = {
         "archive": {"project_id"},
         "unarchive": {"project_id"},
         "worklog_summary": {"project_id"},
-        "update_features": {"project_id", *cli_commands.PROJECT_FEATURES},
+        "update_features": {"project_id", *project_verbs.PROJECT_FEATURES},
     },
     "intake": {
         "list": {"project_id", "cursor", "per_page"},
@@ -231,7 +242,7 @@ COVERED = {
     },
 }
 # Module fields the module verbs send; raw keeps the rest.
-MODULE_VERB_FIELDS = frozenset(cli_commands.MODULE_FIELDS)
+MODULE_VERB_FIELDS = frozenset(module_verbs.MODULE_FIELDS)
 # Hosted action-level support, checked against the schema before forwarding. A
 # tool-wide fields property alone does not make every action accept fields.
 FIELDS_ACTIONS = {
@@ -336,7 +347,7 @@ ARGUMENTS = {
     ("project", "show"): set(),
     ("project", "features"): set(),
     ("project", "members"): set(),
-    ("project", "update_features"): set(cli_commands.PROJECT_FEATURES),
+    ("project", "update_features"): set(project_verbs.PROJECT_FEATURES),
     ("module", "list"): {"archived"},
     ("module", "show"): {"module_id"},
     ("module", "tasks"): {"module_id", "fields", "per_page", "cursor", "complete"},
@@ -412,7 +423,7 @@ def validate_arguments(group, action, arguments):
             "force",
             "start",
             "destructive",
-            *cli_commands.PROJECT_FEATURES,
+            *project_verbs.PROJECT_FEATURES,
         } or (name == "done" and action == "finish"):
             if name == "done" and type(value) is not bool:
                 raise UsageError("done must be true or false")
@@ -658,10 +669,10 @@ class VerbSession:
             return result_markdown(result, drop_copies=False)
         if tool == "page" and action in {"create", "update"}:
             # A Page write keeps its identity and short body check, once the write is verified.
-            result = cli_commands.lean_page_write(verified)
+            result = page_verbs.lean_page_write(verified)
         else:
             result = verified
-        return result_markdown(cli_commands.trim_pql_error(result))
+        return result_markdown(lean_reads.trim_pql_error(result))
 
     async def task_update(
         self,
@@ -709,31 +720,31 @@ class VerbSession:
         )
         cli_commands.validate(namespace)
         namespace.names = self.names
-        result = await cli_commands.task_update(self.call, project, namespace)
+        result = await task_writes.task_update(self.call, project, namespace)
         keys = ("id", "name", "state", "priority", "labels", "assignees", "parent")
         return {key: result[key] for key in keys if key in result}
 
     async def task_me(self, project):
-        return await cli_commands.current_member(self.call)
+        return await command_support.current_member(self.call)
 
     async def page_list(self, project):
         rows = await paginated(self.call, "page", {"action": "list", "project_id": project})
-        return cli_commands.page_rows(rows)
+        return page_verbs.page_rows(rows)
 
     async def page_create(self, project, name, body, *, explicit=None, **options):
-        return await cli_commands.create_page(
+        return await page_verbs.create_page(
             self.call, project, name, body, explicit=explicit, **options
         )
 
     async def page_link(self, project, page_id, task, *, explicit=None):
-        return await cli_commands.page_link(
+        return await page_verbs.page_link(
             self.call,
             project,
             argparse.Namespace(page_id=canonical(page_id), task=task, project=explicit),
         )
 
     async def page_attached(self, project, task, *, explicit=None):
-        return await cli_commands.page_attached(
+        return await page_verbs.page_attached(
             self.call, project, argparse.Namespace(task=task, project=explicit)
         )
 
@@ -747,7 +758,7 @@ class VerbSession:
         return await self.page_removal("unlink", project, page_id, destructive, explicit, task)
 
     async def page_removal(self, verb, project, page_id, destructive, explicit, task=None):
-        cli_commands.require_destructive(destructive)
+        command_support.require_destructive(destructive)
         return await cli_commands.HANDLERS[("page", verb)](
             self.call,
             project,
@@ -769,25 +780,25 @@ class VerbSession:
             apply=apply,
             project=explicit,
         )
-        cli_commands.validate_repair(namespace)
-        return await cli_commands.task_repair(self.call, project, namespace)
+        task_writes.validate_repair(namespace)
+        return await task_writes.task_repair(self.call, project, namespace)
 
     async def comment_list(self, project, ref, *, explicit=None, **options):
-        project, item = await cli_commands.resolve_task(self.call, project, ref, explicit)
+        project, item = await command_support.resolve_task(self.call, project, ref, explicit)
         return await self.reader.comment_list(project, item, **options)
 
     async def task_history(self, project, ref, *, explicit=None, **options):
-        project, item = await cli_commands.resolve_task(self.call, project, ref, explicit)
+        project, item = await command_support.resolve_task(self.call, project, ref, explicit)
         return await self.reader.history(project, item, **options)
 
     async def comment_show(self, project, ref, comment_id, *, explicit=None):
-        return await cli_commands.comment_show(
+        return await comment_verbs.comment_show(
             self.call, project, argparse.Namespace(ref=ref, comment_id=comment_id, project=explicit)
         )
 
     async def comment_delete(self, project, ref, comment_id, *, destructive=False, explicit=None):
-        cli_commands.require_destructive(destructive)
-        return await cli_commands.comment_delete(
+        command_support.require_destructive(destructive)
+        return await comment_verbs.comment_delete(
             self.call,
             project,
             argparse.Namespace(
@@ -796,14 +807,14 @@ class VerbSession:
         )
 
     async def relation_list(self, project, ref, *, explicit=None):
-        return await cli_commands.relation_list(
+        return await relation_verbs.relation_list(
             self.call, project, argparse.Namespace(ref=ref, project=explicit)
         )
 
     async def relation_add(self, project, ref, others, *, type="blocked_by", explicit=None):
         if type not in RELATION_TYPES:
             raise UsageError("Invalid relation type")
-        return await cli_commands.relation_add(
+        return await relation_verbs.relation_add(
             self.call,
             project,
             argparse.Namespace(ref=ref, others=others, type=type, project=explicit),
@@ -812,10 +823,10 @@ class VerbSession:
     async def relation_delete(
         self, project, ref, others, *, type="blocked_by", destructive=False, explicit=None
     ):
-        cli_commands.require_destructive(destructive)
+        command_support.require_destructive(destructive)
         if type not in RELATION_TYPES:
             raise UsageError("Invalid relation type")
-        return await cli_commands.relation_delete(
+        return await relation_verbs.relation_delete(
             self.call,
             project,
             argparse.Namespace(
@@ -825,7 +836,7 @@ class VerbSession:
 
     async def relation_plan(self, project, pairs, *, apply=False):
         plan = relation_plan.validate(pairs)
-        return await cli_commands.relation_plan_run(
+        return await relation_verbs.relation_plan_run(
             self.call,
             project,
             argparse.Namespace(
@@ -839,7 +850,7 @@ class VerbSession:
         return await cli_commands.HANDLERS[("task", "unarchive")](self.call, project, namespace)
 
     async def task_removal(self, project, ref, *, action, destructive=False, explicit=None):
-        cli_commands.require_destructive(destructive)
+        command_support.require_destructive(destructive)
         namespace = argparse.Namespace(
             group="task", action=action, ref=ref, destructive=destructive, project=explicit
         )
@@ -862,7 +873,7 @@ class VerbSession:
         }.get(action, set())
         if required - arguments.keys():
             raise UsageError("Invalid verb arguments; see help")
-        defaults = dict.fromkeys(cli_commands.MODULE_FIELDS)
+        defaults = dict.fromkeys(module_verbs.MODULE_FIELDS)
         if action == "tasks":
             defaults |= {
                 "fields": "name,state,priority",
@@ -877,7 +888,7 @@ class VerbSession:
         return await cli_commands.HANDLERS[("module", action)](self.call, project, namespace)
 
     async def project(self, project, *, action, explicit=None, **arguments):
-        defaults = dict.fromkeys((*cli_commands.PROJECT_FIELDS, *cli_commands.PROJECT_FEATURES))
+        defaults = dict.fromkeys((*project_verbs.PROJECT_FIELDS, *project_verbs.PROJECT_FEATURES))
         namespace = argparse.Namespace(
             group="project", action=action, project=explicit, **(defaults | arguments)
         )

@@ -31,5 +31,6 @@ installer templates/project/AGENTS.md.v6
 installer templates/project/AGENTS.md.v7
 installer templates/project/AGENTS.md.v8
 installer templates/project/AGENTS.md.v9
+installer templates/project/AGENTS.md.v10
 installer skills/plane-tasks/*.md
 installer skills/plane-tasks-selfhosted/SKILL.md

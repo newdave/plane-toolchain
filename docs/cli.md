@@ -211,8 +211,8 @@ mise run plane:cli -- task start PTC-12
 mise run plane:cli -- task pause PTC-12 --done "Changes tested" --remaining "Review" --next "Open PR"
 mise run plane:cli -- task block PTC-12 --question "Which option?" --option "A" --option "B"
 mise run plane:cli -- task unblock PTC-12
-mise run plane:cli -- task finish PTC-12 --done --comment "Merged in PR 42; check passed."
-mise run plane:cli -- task finish PTC-12 --done --release PTC-20 --comment "Merged in PR 42; check passed."
+mise run plane:cli -- task finish PTC-12 --done --comment "Committed in 3f2a91c; check passed."
+mise run plane:cli -- task finish PTC-12 --done --release PTC-20 --comment "Committed in 3f2a91c; check passed."
 ```
 Lifecycle commands apply the project's state and date rules and print one plain-text line. Through the facade, the same verbs return a small JSON object that holds the fields each verb has already confirmed, so no read is needed after a lifecycle call. [Facade tools](facade.md) describes that object.
 
@@ -220,7 +220,7 @@ Lifecycle commands apply the project's state and date rules and print one plain-
 - `pause` records Done, Remaining and Next in a comment and moves the task to Backlog.
 - `block` records the question and options, adds `awaiting-decision` and moves the task to Backlog. `--keep-active` keeps the task's state.
 - `unblock` removes that label and keeps the state.
-- `finish` sets `target_date` to today and reports the previous date. Without `--done` it changes only the date and leaves the task in its current state. With `--done` it also moves the task to Done. Pass `--done` once the acceptance criteria are met and the change is merged.
+- `finish` sets `target_date` to today and reports the previous date. Without `--done` it changes only the date and leaves the task in its current state. With `--done` it also moves the task to Done. Pass `--done` as soon as the acceptance criteria are met and the code change is committed, without waiting for the merge.
 - `finish --release REF` needs `--done`. It adds a `blocked_by` relation from the release task to the finished one. It checks that the release task is open and in the same project, and it never changes the release task's state or dates. The relation is written before the state, so a rerun after a failed state write completes the finish.
 
 Shipping the change is separate work that belongs to the task for the next release or deployment.

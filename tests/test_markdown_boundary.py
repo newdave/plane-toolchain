@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.errors import UsageError
 from plane_toolchain.lean_reads import ReadSession
 from plane_toolchain.markdown import request_html, result_markdown
 from plane_toolchain.verbs import VerbSession

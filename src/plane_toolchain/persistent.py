@@ -4,7 +4,8 @@ import asyncio
 import sys
 from contextlib import AsyncExitStack, suppress
 
-from plane_toolchain.cli_commands import ReadbackError, UsageError
+from plane_toolchain.errors import UsageError
+from plane_toolchain.write_outcome import ReadbackError
 from plane_toolchain.connection import (
     AccessError,
     ClientRefused,

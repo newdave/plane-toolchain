@@ -9,7 +9,7 @@ from test_cli import ENV, OTHER, PROJECT, W1, Fake, run
 
 from plane_toolchain import owner_gate
 from plane_toolchain.cli import ReadbackError, UsageError
-from plane_toolchain.cli_commands import PartialWriteError
+from plane_toolchain.errors import PartialWriteError
 from plane_toolchain.connection import AccessError, ClientRefused
 from plane_toolchain.intake import IntakeSession, same_topic
 from plane_toolchain.verbs import ARGUMENTS, COVERED, VerbSession, check_contract

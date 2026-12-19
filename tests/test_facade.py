@@ -18,7 +18,7 @@ from mcp.client.stdio import StdioServerParameters, stdio_client
 from mcp.types import CallToolResult
 from plane_toolchain.connection import ToolError, decode
 from plane_toolchain.facade import INSTRUCTIONS, create_server, main
-from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.errors import UsageError
 from plane_toolchain.persistent import DISABLED, PersistentSession
 from plane_toolchain.verbs import FacadeCore, VerbSession, check_contract, validate_arguments
 from support_facade_host import BODY, ITEM, LINK, MARKDOWN, OTHER, PAGE, PROJECT, STARTED, Host
@@ -950,7 +950,8 @@ def test_persistent_owner_survives_cancelled_caller_and_transport_owner():
 
 
 def test_settled_refusals_keep_the_connection_open_and_transport_errors_close_it():
-    from plane_toolchain.cli_commands import ReadbackError, UsageError
+    from plane_toolchain.errors import UsageError
+    from plane_toolchain.write_outcome import ReadbackError
     from plane_toolchain.connection import RateLimited
     from plane_toolchain.lifecycle import ConflictError
 
