@@ -1,0 +1,23 @@
+CONTRIBUTING.md
+  s_4fc0200901fb6b::t_07757d2ab48827 109
+scripts/git-land-pr.sh
+  s_4fc0200901fb6b::t_53f1281efd68f2 9-10,145-151,153-159,161-182
+tests/test_git_land_pr.py
+  s_4fc0200901fb6b::t_23c0c6e20704f6 35-39,172-209
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8ae947f750da0c7846a50853a756f7700eb8426d",
+  "prompts": {},
+  "sessions": {
+    "s_4fc0200901fb6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fb321e28-6a63-49b6-b201-381a4cb2b63f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
