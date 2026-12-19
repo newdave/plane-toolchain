@@ -52,6 +52,9 @@ RULES = [
     ("docs/github-actions.md", False, ["tests/test_github_actions.py"]),
     ("docs/decisions/0002-*.md", False, ["tests/test_github_actions.py"]),
     ("docs/agent-workflow.md", False, ["tests/test_project_skill.py"]),
+    ("docs/reference.md", False, ["tests/test_docs_facts.py"]),
+    ("docs/technology-stack.md", False, ["tests/test_docs_facts.py"]),
+    ("docs/tool-coverage.md", False, ["tests/test_docs_facts.py"]),
     # Workflow files, rulesets and linter configuration.
     (
         ".github/workflows/release.yml",

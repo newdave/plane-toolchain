@@ -27,6 +27,7 @@ body:
     attributes:
       label: Area
       options:
+        - MCP facade
         - Plane CLI
         - Project installer
         - Agent integration (session hook, prompt, skill)

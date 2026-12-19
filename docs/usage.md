@@ -86,6 +86,22 @@ bash .plane/plane.sh cli task search "login timeout"
 
 `comment list`, `module tasks` and `intake list` page in the same way.
 
+### Look up history, types and query syntax
+
+`task history` shows what changed on one task and who changed it. `task types` lists the project's work item types. `task pql` returns the PQL quick reference, which helps when Plane rejects a query. Ask for `full` only when the brief reference is not enough.
+
+```sh
+bash .plane/plane.sh cli task history ABC-12 --per-page 20
+bash .plane/plane.sh cli task types
+bash .plane/plane.sh cli task pql
+```
+
+```json
+{"action": "history", "arguments": {"ref": "ABC-12", "per_page": 20}}
+{"action": "types", "arguments": {}}
+{"action": "pql", "arguments": {"detail": "brief"}}
+```
+
 ## Run a task through its lifecycle
 
 The lifecycle verbs apply the state, date, comment and label rules in one call each, and each returns the stored values it confirmed. Do not read the task again after one. [Agent workflow](agent-workflow.md#task-lifecycle) explains when to use each verb.
@@ -134,6 +150,8 @@ Start a task only when implementation or verification begins. `start` accepts a 
 
 ### Block it on a decision
 
+The project needs an `awaiting-decision` label before the first block. The owner creates it once, as [project install](project-install.md#provisioning-the-awaiting-decision-label) describes.
+
 Blocking posts your question and at least two options as a comment, adds the `awaiting-decision` label and moves the task out of In Progress. Pass `keep_active` (`--keep-active`) only when other work on the task continues.
 
 ```sh
@@ -171,6 +189,22 @@ bash .plane/plane.sh cli task finish ABC-12 --done --release ABC-20 --comment "M
 When `finish` gets `release` and `comment` together, it links the release task, then changes the state, then posts the comment. If the result has `comment_error`, the state change already happened. Call the verb again with the same `comment` to post only the comment. `release` needs `done`, and the verb refuses it without. A merged task must not stay In Progress to wait for a release.
 
 To act on a task you read earlier, pass its `updated_at` as `if_unchanged_since` (`--if-unchanged-since` in the shell). The verb then refuses before any write if someone changed the task in between.
+
+### Archive or restore it
+
+Archive a task only when the owner asks for that exact change. Plane archives only a completed or cancelled task. An archived task keeps its history and leaves the normal lists.
+
+```sh
+bash .plane/plane.sh cli task archive ABC-12 --destructive
+bash .plane/plane.sh cli task archived --per-page 20
+bash .plane/plane.sh cli task unarchive ABC-12
+```
+
+```json
+{"action": "archive", "arguments": {"ref": "ABC-12", "destructive": true}}
+{"action": "archived", "arguments": {"per_page": 20}}
+{"action": "unarchive", "arguments": {"ref": "ABC-12"}}
+```
 
 ## Work with Pages
 
@@ -286,6 +320,16 @@ bash .plane/plane.sh cli intake add --name "Add CSV export" --priority low --md-
 `intake add` refuses when a task or a pending item has a matching name, and it names the match. Read the match first, and pass `force` (`--force`) only when your request really differs. An Intake item is not approval, so do not start the work.
 
 Accepting, declining, snoozing, marking as a duplicate and deleting an item are refused unless the owner has set `PLANE_AGENT_CONFIG_WRITES=true` in `config/local.env`. [Safety model](safety-model.md) explains the switch and the other guards.
+
+## Use a hosted action without a verb
+
+The facade's `raw` tool reaches hosted actions that have no verb. It takes the hosted tool, the action and its arguments, and it uses the configured project when the action needs one. This call lists the project's cycles.
+
+```json
+{"tool": "cycle", "action": "list", "arguments": {}}
+```
+
+`raw` refuses an action that a verb covers and names the verb. [The raw tool](facade.md#the-raw-tool) lists its other rules. The CLI has no `raw` command.
 
 ## Discover arguments with help
 

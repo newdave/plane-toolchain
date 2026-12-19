@@ -1,6 +1,6 @@
 # Benchmarks
 
-The published benchmark figures are collected here, each with the date, revision and build it came from, and the commands to repeat a run follow at the end. The numbers are the ones other documents publish. This chapter does not recompute them, and it does not reconcile two figures for the same thing when they were measured at different times. [Benchmark method](benchmark-method.md) explains how the harness produces the numbers.
+The published benchmark figures are collected here, each with the date, revision and build it came from, and the commands to repeat a run follow at the end. Other documents link here for the figures, and the front page repeats only the headline ones. This chapter does not recompute them, and it does not reconcile two figures for the same thing when they were measured at different times. [Benchmark method](benchmark-method.md) explains how the harness produces the numbers.
 
 ## Per-call sizes
 
@@ -25,7 +25,7 @@ The earlier measurement below is kept for comparison. On 12 December 2026, at re
 | Reduction at `fbe74d1` | 90.4% | As published |
 | Reduction with the `help` action | 95.7% | As published |
 
-The hosted figure in the `help` row is still the one measured at `fbe74d1`. The facade reference gives 95.7% for the same listing.
+The hosted figure in the `help` row is still the one measured at `fbe74d1`.
 
 Decision [0011](decisions/0011-progressive-disclosure-of-facade-arguments.md) records an earlier size of the facade listing, 5,889 bytes at revision `713f219`, which grew to 7,048 bytes at `fbe74d1`.
 
@@ -33,24 +33,27 @@ The smaller listing costs a turn. An agent that does not yet know an action's ar
 
 ### Listing size while verbs were added
 
-[Facade reference](facade.md) also records two measurements taken while verbs were added. Neither carries a date or revision in that file, and both used `measure.facade_listing` and `result_bytes`.
+Two further measurements were taken while verbs were added. No date or revision was recorded for either, and both used `measure.facade_listing` and `result_bytes`.
 
 | Facade listing | Compact JSON bytes |
 | --- | ---: |
 | Six tools, before the `intake` tool | 4,614 |
 | Seven tools, with the `intake` tool | 5,341 |
+| Alternative: the `intake` text added to the `task` description | 5,025 |
 | Seven tools, before four verbs were added to `task` | 5,427 |
 | Seven tools, with the four verbs in the `task` description | 5,838 |
+| Alternative: the four verbs in one new `config` tool | 6,105 |
+| Alternative: the four verbs in separate `state` and `label` tools | About 6,441 |
 
-The 5,341-byte and 5,427-byte rows both describe seven tools. They were measured at different points in development and the facade reference does not say how they relate, so they are shown as published.
+The 5,341-byte and 5,427-byte rows both describe seven tools. They were measured at different points in development and how they relate was not recorded, so they are shown as published. The `intake` tool added 727 bytes: 463 for its description and 264 for the tool entry itself.
 
 ### Request example
 
-A fixed example task-create request was 323 bytes sent directly to the hosted server and 236 bytes through the facade, a reduction of 26.9%. The example sized the requests without creating a task. The facade reference publishes it with the 12 December 2026 listing measurement.
+A fixed example task-create request was 323 bytes sent directly to the hosted server and 236 bytes through the facade, a reduction of 26.9%. The example sized the requests without creating a task. It belongs to the 12 December 2026 listing measurement.
 
 ## Workflow results
 
-The write benchmark ran once against Plane Cloud on 12 December 2026 with the six-tool facade. It covered 22 scenarios, including task reads and edits, lifecycle changes, Page edits, module changes and an invalid PQL query. Neither the facade reference nor the README names a revision or release for this run. The README calls the facade "an earlier facade build".
+The write benchmark ran once against Plane Cloud on 12 December 2026 with the six-tool facade. It covered 22 scenarios, including task reads and edits, lifecycle changes, Page edits, module changes and an invalid PQL query. No revision or release was recorded for this run.
 
 | Path | Agent-facing calls | Turns | Estimated request and response tokens |
 | --- | ---: | ---: | ---: |
@@ -70,7 +73,7 @@ Both profiles are fixed scripts, so they show what two plausible call patterns c
 
 ### Individual scenarios
 
-The facade reference publishes two single-scenario results from the same run.
+Two single-scenario results were recorded from the same run.
 
 Editing a section of a roughly 6 KB Page used 81 estimated tokens through the facade, 22,741 with the direct expert profile and 34,218 with the direct typical profile.
 
@@ -136,5 +139,5 @@ Set `ANTHROPIC_API_KEY` for exact token counts. Without it the report uses bytes
 ## Related
 
 - [Benchmark method](benchmark-method.md)
-- [CLI reference](cli.md#write-benchmark)
-- [Facade reference](facade.md#benchmark-results)
+- [The measure command](measure.md)
+- [Facade reference](facade.md)

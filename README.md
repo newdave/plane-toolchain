@@ -16,7 +16,7 @@ MCP and the CLI follow the same rules. They share one verb core and one local ra
 
 ## Quickstart
 
-You need Python 3.12 or later, [uv](https://docs.astral.sh/uv/), a Plane Cloud API key, your workspace slug and your project UUID.
+You need Python 3.12 or later, [uv](https://docs.astral.sh/uv/), a Plane Cloud API key, your workspace slug and your project UUID. [Where to find the slug and UUID](docs/project-install.md#finding-the-workspace-slug-and-project-uuid)
 
 1. Download and extract `plane-mcp-cloud-vX.Y.Z.zip` from the [latest release](https://github.com/newdave/plane-toolchain/releases/latest). From the directory that holds the extracted folder, run the installer with your version, project path, workspace slug and project UUID.
 

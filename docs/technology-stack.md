@@ -6,7 +6,7 @@ This page lists what the toolchain depends on, for contributors and anyone audit
 
 | Language | Where it is used |
 | --- | --- |
-| Python | The facade, the CLI, the verb core, the installer and the example GitHub scripts. `pyproject.toml` requires Python 3.12 or newer, and `mise.toml` pins 3.14.10 for development and CI. |
+| Python | The facade, the CLI, the verb core, the installer and the example GitHub scripts. `pyproject.toml` requires Python 3.12 or newer, and `mise.toml` pins the version for development and CI, listed [below](#mise-and-the-pinned-tools). |
 | Bash | The project launcher `templates/project/plane.sh`, its helpers in `templates/project/lib/` and `scripts/git-land-pr.sh`. |
 | zsh | `scripts/plane-prompt.zsh`, an optional prompt segment, and the mise enter and leave hooks that load it. |
 
@@ -58,7 +58,7 @@ mise installs the tools and runs the tasks. `mise.toml` pins these tools:
 | shfmt | 3.15.0 |
 | zizmor (`aqua:zizmorcore/zizmor`) | 1.33.1 |
 
-`mise.toml` sets `UV_PYTHON` to the pinned interpreter, so a local `.venv` matches CI, and sets `PLANE_TOOLCHAIN` to the checkout so the MCP registrations work from any subdirectory or linked worktree. Its tasks include `setup`, `lint`, `lint:ci`, `test`, `check`, `check:full`, `git:land-pr`, `plane:cli`, and the `plane:enable`, `plane:disable` and `plane:status` switch commands. The `owner:` tasks run the installer and the GitHub configuration scripts. [../CONTRIBUTING.md](../CONTRIBUTING.md) explains when to run `check` and when to run `check:full`.
+`mise.toml` sets `UV_PYTHON` to the pinned interpreter, so a local `.venv` matches CI, and sets `PLANE_TOOLCHAIN` to the checkout so the MCP registrations work from any subdirectory or linked worktree. The [reference](reference.md#mise-tasks) lists its tasks. [../CONTRIBUTING.md](../CONTRIBUTING.md) explains when to run `check` and when to run `check:full`.
 
 ## The launcher and bash
 
@@ -66,7 +66,7 @@ mise installs the tools and runs the tasks. `mise.toml` pins these tools:
 
 ## sops and age
 
-The API key is never stored in plain text in a project. `key.sh` takes `PLANE_API_KEY` from the environment first. Otherwise it asks sops to decrypt the first candidate among `config/plane.enc.env` and `.plane/plane.enc.env` in the project, the same two paths in the main checkout, and a file under the user's configuration directory. sops finds its age key from `SOPS_AGE_KEY`, from `SOPS_AGE_KEY_FILE`, or from the default age key file, which the launcher hands to sops alone. The launcher removes the age variables before it starts Python. See [configuration.md](configuration.md) for the setup.
+The API key is never stored in plain text in a project. `key.sh` takes it from the environment, or decrypts it with sops and an age key. [How the launcher finds the key](project-install.md#how-the-launcher-finds-the-key) gives the order. See [configuration.md](configuration.md) for the setup.
 
 ## Continuous integration and release
 

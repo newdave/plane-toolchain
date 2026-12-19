@@ -1,6 +1,6 @@
 # Configuration and client integration
 
-Plane Toolchain reads its configuration from a few git-ignored files and from the environment. This guide covers where those files live, every environment variable the toolchain reads, how the API key is supplied, the enable switch, the owner's switch for agent writes, the hosted rate budget and the client registration files. For installing into a project, see [project install](project-install.md). For symptoms and fixes, see [troubleshooting](troubleshooting.md).
+Plane Toolchain reads its configuration from a few git-ignored files and from the environment. This guide covers where those files live, which values a project sets, how the API key is supplied, the enable switch, the owner's switch for agent writes and the client registration files. For installing into a project, see [project install](project-install.md). For symptoms and fixes, see [troubleshooting](troubleshooting.md).
 
 All configuration applies to the checkout or project it sits in. The toolchain changes no global Codex, Claude or shell files.
 
@@ -23,22 +23,7 @@ The reader treats every `local.env` as literal text and never runs it as shell. 
 
 ## Connection values
 
-Exported values win over every file. The table lists what the toolchain reads from the environment or from `local.env`.
-
-| Variable | Purpose |
-| --- | --- |
-| `PLANE_ENABLED` | The literal `true` permits remote access. Any other value, or no value, leaves it disabled. A value other than `true` or `false` makes the CLI stop with `Invalid PLANE_ENABLED` and reports as `invalid` in `status` |
-| `PLANE_MCP_URL` | Optional. The HTTPS endpoint for API-key callers. The default is `https://mcp.plane.so/http/api-key/mcp` |
-| `PLANE_WORKSPACE` | The workspace slug. Letters, digits, hyphens and underscores only |
-| `PLANE_PROJECT` | The project UUID. Resolve it with the `project` tool of the hosted MCP server |
-| `PLANE_API_KEY` | The Plane Cloud API key of a user with access to the project. Read from the environment only, never from a file or an argument |
-| `PLANE_RATE_BUDGET` | Optional. The number of hosted requests the toolchain sends in any one minute, from 1 to 60. The default is 45. Plane Cloud refuses more than 60 a minute for each key, so the default leaves room for other clients. Any other value keeps the default. See [the rate budget](cli.md#the-rate-budget) |
-| `PLANE_MCP_PACING_SECONDS` | For tests. The toolchain waits one second between hosted tool starts. This variable can only shorten the wait, to a value from 0 to 1. The stdio tests use it so that they do not wait out the real spacing. No launcher or configuration file sets it, and any other value keeps the one-second default |
-| `PLANE_TOOLCHAIN` | The directory of the toolchain the launcher runs. Read by the launcher, not by Python. See [Toolchain location](project-install.md#toolchain-location). `mise.toml` sets it to the checkout root for this repository |
-| `PLANE_CONFIG_ROOT` | The project whose `local.env` the session reader and the facade read. The launcher sets it. Set it yourself only when you start the toolchain without the launcher |
-| `XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` | Where deployed toolchains, the shared encrypted key and the rate budget's state file live. Each falls back to its usual `$HOME` default |
-| `SOPS_AGE_KEY`, `SOPS_AGE_KEY_FILE` | The age key that `sops` uses to decrypt `plane.enc.env`. The launcher removes both from the environment before it starts the toolchain |
-| `ANTHROPIC_API_KEY`, `ANTHROPIC_COUNT_MODEL` | Used only by the `measure` command for exact token counts. Without the key it reports an estimate. See [benchmark method](benchmark-method.md) |
+Exported values win over every file. Most projects set only three values in `config/local.env`: `PLANE_ENABLED`, `PLANE_WORKSPACE` and `PLANE_PROJECT`. [Finding the workspace slug and project UUID](project-install.md#finding-the-workspace-slug-and-project-uuid) shows where the last two come from. `PLANE_API_KEY` is never one of these values, as [The API key](#the-api-key) explains. The [reference](reference.md#environment-variables) lists every variable with its default and what reads it.
 
 The GitHub Actions evidence scripts read further `PLANE_` variables, such as `PLANE_EVIDENCE_CONCLUSION` and `PLANE_REFERENCES_MIN`. Those belong to the workflows, not to your local configuration. They are described in [GitHub Actions](github-actions.md).
 
@@ -58,7 +43,7 @@ You rarely meet this rule, because the launcher, `plane.sh mcp`, exports `PLANE_
 
 ## The API key
 
-`PLANE_API_KEY` is read from the environment only. The launcher puts it there for the facade and the CLI. It uses the key from its own environment if one is set. Otherwise it decrypts the key with sops from the first of these files that holds it: `config/plane.enc.env`, `.plane/plane.enc.env`, the main checkout's same two paths in a linked worktree, and `${XDG_CONFIG_HOME:-$HOME/.config}/plane-toolchain/plane.enc.env`. The age key is `SOPS_AGE_KEY`, `SOPS_AGE_KEY_FILE` or the default sops age keys file, `${XDG_CONFIG_HOME:-$HOME/.config}/sops/age/keys.txt` or `$HOME/Library/Application Support/sops/age/keys.txt`. With nothing found, the launcher stops and names `PLANE_API_KEY` and the paths it tried. The lookup lives in the `key.sh` helper, which never prints or writes the key. [Decision 0010](decisions/0010-launcher-is-a-dispatcher-with-sourced-helpers.md) records the rule for what the launcher and its helpers may contain.
+`PLANE_API_KEY` is read from the environment only. The launcher puts it there for the facade and the CLI. It uses the key from its own environment if one is set, and otherwise decrypts it with sops. [How the launcher finds the key](project-install.md#how-the-launcher-finds-the-key) gives the order of the files and the age key. [Decision 0010](decisions/0010-launcher-is-a-dispatcher-with-sourced-helpers.md) records the rule for what the launcher and its helpers may contain.
 
 In this repository, keep the key in `config/plane.enc.env`. In a linked worktree the launcher finds the main checkout's copy, so you never need to start Claude or Codex inside `sops exec-env`.
 

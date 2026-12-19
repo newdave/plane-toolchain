@@ -1,6 +1,6 @@
 # Benchmark method
 
-The `measure` and `measure --write` benchmarks are documented here in enough detail that a third party can repeat a run, rebuild a published report from its recorded calls and check every figure in it. The page describes the code as it is in the revision you check out. When it disagrees with a published result, read the revision named with the result. The [CLI guide](cli.md#measurement) lists the command options, and this page explains what those options do to the numbers. [Benchmarks](benchmarks.md) collects the published figures and gives the commands to reproduce a run.
+The `measure` and `measure --write` benchmarks are documented here in enough detail that a third party can repeat a run, rebuild a published report from its recorded calls and check every figure in it. The page describes the code as it is in the revision you check out. When it disagrees with a published result, read the revision named with the result. [The measure command](measure.md) lists the options, and this page explains what those options do to the numbers. [Benchmarks](benchmarks.md) collects the published figures and gives the commands to reproduce a run.
 
 Nothing here needs a private project identifier, endpoint or key. Where a step needs one, this page names its role, such as "the benchmark project" or "the Plane API key", and never a value.
 

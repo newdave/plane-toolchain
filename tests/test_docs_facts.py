@@ -1,0 +1,66 @@
+"""Versions and counts written in the documentation must match the files they come from."""
+
+import re
+import tomllib
+from pathlib import Path
+
+from plane_toolchain.facade_help import HELP, actions
+from plane_toolchain.verbs import CONTRACT
+
+ROOT = Path(__file__).parents[1]
+STACK = (ROOT / "docs/technology-stack.md").read_text()
+REFERENCE = (ROOT / "docs/reference.md").read_text()
+
+
+def rows(heading):
+    """The first two cells of each table row under a level-2 heading, without backticks."""
+    body = STACK.split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
+    cells = [line.strip("|").split("|") for line in body.splitlines() if line.startswith("|")]
+    return {c[0].replace("`", "").strip(): c[1].replace("`", "").strip() for c in cells[2:]}
+
+
+def requirements(entries):
+    return dict(re.match(r"([\w-]+)(.*)", entry).groups() for entry in entries)
+
+
+def test_dependency_tables_match_pyproject():
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    assert rows("Runtime dependencies") == requirements(project["project"]["dependencies"])
+    assert rows("Development dependencies") == requirements(project["dependency-groups"]["dev"])
+
+
+def test_tool_table_matches_mise():
+    tools = tomllib.loads((ROOT / "mise.toml").read_text())["tools"]
+    documented = {
+        re.sub(r".*\((.*)\)", r"\1", k): v for k, v in rows("mise and the pinned tools").items()
+    }
+    assert documented == tools
+
+
+def test_contract_counts_match_the_code():
+    text = (ROOT / "docs/tool-coverage.md").read_text()
+    actions = sum(len(entry) for entry in CONTRACT.values())
+    assert f"names {len(CONTRACT)} hosted tools and {actions} actions" in text
+    assert f'{{"actions": {actions}, "status": "ok", "tools": {len(CONTRACT)}}}' in text
+
+
+def test_facade_action_table_matches_the_code():
+    table = REFERENCE.split("\n## Facade tools\n", 1)[1]
+    documented = {
+        tool: re.findall(r"`(\w+)`", cell)
+        for tool, cell in re.findall(r"^\| `(\w+)` \| (.*) \|$", table, re.MULTILINE)
+    }
+    del documented["raw"]  # raw has no fixed actions
+    assert {tool: sorted(names) for tool, names in documented.items()} == {
+        tool: sorted(actions(tool)) for tool in {tool for tool, _ in HELP}
+    }
+
+
+def test_mise_task_table_matches_mise():
+    table = REFERENCE.split("\n### mise tasks\n", 1)[1].split("\n## ", 1)[0]
+    names = [
+        name
+        for cell in re.findall(r"^\| (`.*?) \|", table, re.MULTILINE)
+        for name in re.findall(r"`([^`]+)`", cell)
+    ]
+    assert sorted(names) == sorted(tomllib.loads((ROOT / "mise.toml").read_text())["tasks"])

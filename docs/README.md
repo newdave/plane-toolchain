@@ -46,6 +46,7 @@ For contributors and readers who want the evidence.
 | Chapter | What it covers |
 | --- | --- |
 | [Benchmarks](benchmarks.md) | Every published figure with its date and revision, and how to reproduce a run. |
+| [The measure command](measure.md) | The options and scenarios of the benchmark command, and how to read its report. |
 | [Benchmark method](benchmark-method.md) | How the read and write benchmarks measure, in enough detail to repeat them. |
 | [CLI evaluation](cli-evaluation.md) | The evaluation behind the decision to ship a CLI. |
 | [Reference](reference.md) | Entry points, launcher modes, installer commands, exit codes and environment variables. |
