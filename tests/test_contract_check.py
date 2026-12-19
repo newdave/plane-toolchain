@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.errors import UsageError
 from plane_toolchain.contract_text import action_arguments
 from plane_toolchain.facade import warn_on_contract_drift
 from plane_toolchain.verbs import CONTRACT, check_contract

@@ -7,7 +7,7 @@ import pytest
 from test_cli import ENV, PROJECT, Fake, run
 
 from plane_toolchain import owner_gate
-from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.errors import UsageError
 from plane_toolchain.connection import ACCESS_REFUSED, AccessError, ClientRefused
 from plane_toolchain.verbs import ARGUMENTS, COVERED
 

@@ -6,7 +6,7 @@ import json
 import pytest
 from test_cli import OTHER, PROJECT, W1, W2, Fake, run
 
-from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.errors import UsageError
 from plane_toolchain.lean_reads import ReadSession
 from plane_toolchain.verbs import ARGUMENTS, VerbSession
 

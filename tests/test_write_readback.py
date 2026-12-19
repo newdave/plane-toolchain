@@ -10,7 +10,7 @@ from test_config_writes import session as config_session
 from test_intake import ISSUE, Hosted as IntakeHosted, record, session as intake_session
 from test_task_update_combined import DOING, Host, run
 
-from plane_toolchain.cli_commands import ReadbackError
+from plane_toolchain.write_outcome import ReadbackError
 from plane_toolchain.verbs import VerbSession
 
 CYCLE = "00000000-0000-0000-0000-0000000000d1"

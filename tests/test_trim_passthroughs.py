@@ -5,7 +5,8 @@ import base64
 import hashlib
 import json
 
-from plane_toolchain.cli_commands import lean_module, lean_relations, trim_pql_error
+from plane_toolchain.cli_commands import lean_module, lean_relations
+from plane_toolchain.lean_reads import trim_pql_error
 from plane_toolchain.lean_reads import ReadSession
 from plane_toolchain.verbs import VerbSession
 from test_facade import PROJECT, schema

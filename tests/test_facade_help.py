@@ -7,7 +7,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from plane_toolchain import measure
 from plane_toolchain.facade import INSTRUCTIONS, create_server
 from plane_toolchain.facade_help import HELP, RAW
-from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.errors import UsageError
 from plane_toolchain.verbs import ARGUMENTS, validate_arguments
 
 # The listing every client may load at the start of a session. It was 7,048 bytes before the

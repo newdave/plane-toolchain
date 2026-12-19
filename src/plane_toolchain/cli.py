@@ -11,8 +11,9 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from plane_toolchain import cli_commands, lean_reads, owner_gate, session
-from plane_toolchain.cli_commands import ReadbackError, UsageError, PartialWriteError
+from plane_toolchain import cli_commands, command_support, lean_reads, owner_gate, session
+from plane_toolchain.errors import UsageError, PartialWriteError
+from plane_toolchain.write_outcome import ReadbackError
 from plane_toolchain.connection import ACCESS_REFUSED, PendingWriteError, ToolError, connection
 from plane_toolchain.lifecycle import ConflictError
 from plane_toolchain.config_writes import GROUPS as STATE_GROUPS
@@ -117,7 +118,7 @@ def per_page(text: str) -> int:
         raise argparse.ArgumentTypeError("must be a positive integer") from None
     if value < 1:
         raise argparse.ArgumentTypeError("must be a positive integer")
-    return min(value, cli_commands.PAGE_SIZE)
+    return min(value, command_support.PAGE_SIZE)
 
 
 def parser() -> argparse.ArgumentParser:

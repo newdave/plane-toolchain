@@ -2,11 +2,28 @@
 
 from typing import Any
 
-from plane_toolchain.cli_commands import Call, UsageError, task_reference, trim_pql_error
+from plane_toolchain.command_support import task_reference
+from plane_toolchain.errors import UsageError
+from plane_toolchain.write_outcome import Call
 from plane_toolchain.connection import ToolError, TransportError, paginated
 from plane_toolchain.ids import COUNT_GROUPS, canonical, is_uuid
 from plane_toolchain.markdown import to_markdown
 from plane_toolchain.names import NameResolver
+
+
+PQL_HINT = "The PQL query was rejected; call task pql for the syntax."
+
+
+def trim_pql_error(result: Any) -> Any:
+    """Replace the PQL reference a failed query carries with the error and a short hint."""
+    if not isinstance(result, dict) or "pql_reference" not in result:
+        return result
+    trimmed = {key: value for key, value in result.items() if key != "pql_reference"}
+    trimmed["hint"] = PQL_HINT
+    if not trimmed.get("results"):
+        trimmed.pop("results", None)
+    return trimmed
+
 
 DEFAULT_FIELDS = "name,state,priority"
 SHOW_FIELDS = "id,name,state,priority"

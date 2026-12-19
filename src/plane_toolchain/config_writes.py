@@ -16,13 +16,9 @@ from pathlib import Path
 from typing import Any
 
 from plane_toolchain import owner_gate
-from plane_toolchain.cli_commands import (
-    Call,
-    ReadbackError,
-    UsageError,
-    deletion_status,
-    require_destructive,
-)
+from plane_toolchain.command_support import deletion_status, require_destructive
+from plane_toolchain.errors import UsageError
+from plane_toolchain.write_outcome import Call, ReadbackError
 from plane_toolchain.ids import canonical, is_uuid
 from plane_toolchain.names import NameResolver
 

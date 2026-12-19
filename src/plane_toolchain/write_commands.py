@@ -5,14 +5,9 @@ import sys
 from typing import Any
 from html import escape
 from bs4 import BeautifulSoup
-from plane_toolchain.cli_commands import (
-    Call,
-    UsageError,
-    ReadbackError,
-    PartialWriteError,
-    body_text,
-    resolve_task,
-)
+from plane_toolchain.command_support import body_text, resolve_task
+from plane_toolchain.errors import UsageError, PartialWriteError
+from plane_toolchain.write_outcome import Call, ReadbackError
 from plane_toolchain.ids import IDENTIFIER, is_uuid, canonical
 from plane_toolchain.lifecycle import ConflictError
 from plane_toolchain.write_outcome import Outcome, failed, read_back, unconfirmed
@@ -212,7 +207,7 @@ class WriteSession:
 
     async def stored_setup(self, ids, state_id, label_ids, member_ids, start):
         """Read the new task back and return the state, labels and assignees it now holds."""
-        from plane_toolchain.cli_commands import member_view
+        from plane_toolchain.command_support import member_view
         from plane_toolchain.lifecycle import identifier, labels as label_set
 
         fields = ["state", "start_date"] if state_id or start else []
