@@ -16,7 +16,7 @@ from plane_toolchain.cli_commands import ReadbackError, UsageError, PartialWrite
 from plane_toolchain.connection import ACCESS_REFUSED, PendingWriteError, ToolError, connection
 from plane_toolchain.lifecycle import ConflictError
 from plane_toolchain.config_writes import GROUPS as STATE_GROUPS
-from plane_toolchain.ids import RELATION_TYPES
+from plane_toolchain.ids import COUNT_GROUPS, RELATION_TYPES
 from plane_toolchain.intake import STATUS_CODES
 from plane_toolchain.session import ROOT
 from plane_toolchain.settings import Settings
@@ -26,6 +26,7 @@ __all__ = ["ReadbackError", "UsageError", "environment", "execute", "main", "par
 FAILED = "Plane MCP request failed; remote outcome must be checked"
 
 
+# Every verb is listed in WRITES or READS: interrupting a write warns that its outcome is unknown.
 WRITES = {
     ("task", "start"),
     ("task", "pause"),
@@ -44,14 +45,56 @@ WRITES = {
     ("page", "create"),
     ("page", "patch"),
     ("page", "link"),
+    ("page", "unlink"),
+    ("page", "archive"),
+    ("page", "delete"),
     ("relation", "add"),
     ("relation", "delete"),
     ("relation", "plan"),
     ("project", "archive"),
+    ("module", "create"),
+    ("module", "update"),
+    ("module", "add"),
+    ("module", "remove"),
     ("module", "archive"),
     ("module", "delete"),
     ("intake", "add"),
     *owner_gate.GATED,
+}
+READS = {
+    ("task", "list"),
+    ("task", "show"),
+    ("task", "count"),
+    ("task", "search"),
+    ("task", "projects"),
+    ("task", "states"),
+    ("task", "labels"),
+    ("task", "state_show"),
+    ("task", "label_show"),
+    ("task", "label_tasks"),
+    ("task", "archived"),
+    ("task", "members"),
+    ("task", "types"),
+    ("task", "history"),
+    ("task", "pql"),
+    ("task", "me"),
+    ("comment", "list"),
+    ("comment", "show"),
+    ("page", "list"),
+    ("page", "show"),
+    ("page", "attached"),
+    ("relation", "list"),
+    ("project", "list"),
+    ("project", "show"),
+    ("project", "features"),
+    ("project", "members"),
+    ("project", "worklog_summary"),
+    ("module", "list"),
+    ("module", "show"),
+    ("module", "tasks"),
+    ("intake", "list"),
+    ("intake", "show"),
+    ("measure", "run"),
 }
 NOISY_LOGGERS = ("mcp", "httpx", "httpx2", "httpcore")
 PRIORITIES = ["urgent", "high", "medium", "low", "none"]
@@ -96,7 +139,11 @@ def parser() -> argparse.ArgumentParser:
     listing.add_argument("--all", dest="complete", action="store_true", help="follow all pages")
     count = task.add_parser("count", parents=[common], help="count tasks")
     count.add_argument("--pql", default=None)
-    count.add_argument("--group-by", default=None)
+    count.add_argument(
+        "--group-by",
+        default=None,
+        help=f"group the count by one of: {', '.join(COUNT_GROUPS)}; state means state_id",
+    )
     search = task.add_parser("search", parents=[common], help="search task names in the project")
     search.add_argument("query", help="text to look for in task names")
     for name, text in (
@@ -717,7 +764,9 @@ def run_cli(
     except BaseException as error:  # noqa: BLE001 - map everything; never print a traceback
         code, message = classify(error)
         if code == 130:
-            if (namespace.group, namespace.action) in WRITES:
+            verb = (namespace.group, namespace.action)
+            # The benchmark is a read verb that writes to Plane only with --write.
+            if verb in WRITES or getattr(namespace, "write", False):
                 fail(130, "interrupted; remote outcome must be checked")
             return 130
         return fail(code, message or FAILED)

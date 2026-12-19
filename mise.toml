@@ -33,12 +33,14 @@ run = [
   "zizmor --offline .github/workflows .github/actions examples/github/*.yml",
   "shellcheck templates/project/*.sh templates/project/lib/*.sh scripts/git-land-pr.sh scripts/release-tag-commit.sh",
 ]
+# The tests run in one worker per processor, up to six, so CI uses all four of its processors and
+# a local run leaves some free. Add `-n 0` to run in one process, for example to use a debugger.
 [tasks.test]
-run = "uv run --locked pytest -q --cov --cov-report=term:skip-covered"
+run = "uv run --locked pytest -q -n auto --maxprocesses 6 --cov --cov-report=term:skip-covered"
 env = { VIRTUAL_ENV = false }
 # Partial runs skip the coverage floor, which only the whole suite can meet. Pass test files after `--`.
 [tasks."test:partial"]
-run = "uv run --locked pytest -q --no-cov"
+run = "uv run --locked pytest -q -n auto --maxprocesses 6 --no-cov"
 env = { VIRTUAL_ENV = false }
 # Local check: both linters, then only the tests for what differs from origin/main (commits,
 # edits and untracked files), without the coverage floor. See "Checking a change locally" in

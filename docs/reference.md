@@ -32,8 +32,8 @@ These tables list the entry points, launcher modes, installer commands, exit cod
 | `setup` | `uv sync --locked` |
 | `lint` | `ruff check` and `ruff format --check` |
 | `lint:ci` | `actionlint`, `zizmor` and `shellcheck` over the workflows, examples and shell scripts |
-| `test` | The full test suite with coverage |
-| `test:partial` | The test suite without coverage |
+| `test` | The full test suite in parallel with coverage |
+| `test:partial` | The test suite in parallel without coverage |
 | `check` | `lint`, `lint:ci`, then the tests that `scripts/select-checks.py` picks for the changed paths |
 | `check:full` | `lint`, `lint:ci` and the full `test` task |
 | `git:land-pr` | `scripts/git-land-pr.sh` |

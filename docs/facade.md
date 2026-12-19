@@ -16,7 +16,7 @@ flowchart LR
 
 ## Tools and actions
 
-The [reference](reference.md#facade-tools) lists every tool with its actions. The sections below describe the arguments and rules.
+The [reference](reference.md#facade-tools) lists every tool with its actions. The sections below give the arguments and results that belong to the facade. A verb follows the same rules here and in the CLI, so each rule is written once. The [CLI reference](cli.md) holds the rules for tasks, comments, Pages, relations and modules, and where it names an option such as `--clear-parent` the facade takes the argument `clear_parent`. An error that makes the CLI exit with a code reaches the agent as a tool error. This page holds the rules for projects, states and labels, Intake, `raw`, write verification and the rate budget.
 
 Each tool takes `action` and an `arguments` object. The descriptions that `tools/list` returns give each tool's purpose and the names of its actions, but not their arguments. Every tool also has a `help` action that returns the arguments and rules. With `arguments` set to `{"action": "create"}` it describes one action, and with `{}` it describes every action of the tool. `raw` with `action` set to `help` returns the rules for `raw`. An action that a tool does not have fails with the tool's list of actions. When the name is a common guess for a verb the tool has, such as `get` or `retrieve` for `show`, the error also names that verb.
 
@@ -40,7 +40,7 @@ This `task` call reads one task's name and priority. It changes nothing, so it i
 }
 ```
 
-`task show` accepts either one `ref` or a list of up to 10 references. A single `ref` returns the task itself. A list returns `{"tasks": [...]}` with one entry per reference, in the order given. Each readable task carries its fields plus a `ref` key. A reference that is malformed or cannot be found becomes `{"ref": ..., "error": ...}` and does not fail the others. `fields` and `section` apply to every task in the list. The facade reads the tasks one after another, so each request stays inside the shared rate budget. A list of more than 10 references, an empty list or a list that holds anything other than strings is refused before any request is sent.
+`task show` accepts either one `ref` or a list of up to 10 references. A single `ref` returns the task itself, and a list returns `{"tasks": [...]}`. An empty list or a list that holds anything other than strings is refused before any request is sent. [Read tasks](cli.md#read-tasks) describes the entries and how an unreadable reference is reported.
 
 `task show` and `task list` return a task's Markdown body in a `description` field when `fields` names `description`. The older name `description_html` is still accepted as a deprecated alias for the same request, and it returns the same `description` field. A client that talks to the hosted server without the facade has to convert Markdown to compact HTML itself, because the hosted server accepts only HTML.
 
@@ -61,7 +61,7 @@ This `task` call replaces the Acceptance section.
 }
 ```
 
-`page patch` and a `task update` section replacement read the body again immediately before they write. When another client has changed it, they refuse with a conflict error, so they do not overwrite an edit that landed before that second read.
+A section replacement and `page patch` refuse with a conflict error when another client has changed the body. [Pages](cli.md#pages) describes that guard.
 
 ### Create and update tasks
 
@@ -72,39 +72,32 @@ This `task` call replaces the Acceptance section.
 - `start`, set to `true`, which applies the rules of `task start` and cannot be combined with `state`.
 - `parent`, a task identifier such as `PTC-3` or a UUID in the same project.
 
-The facade resolves every name before it creates the task, so an unknown name creates nothing. It refuses `awaiting-decision` as a label, because `task block` and `task unblock` own that label. After creation the steps run once each, in the order parent, module, dependencies, state, labels, assignees and start. The result holds the new `id` together with the stored `state`, `labels`, `assignees` and `start_date`. When a step fails after the task exists, the error gives the new task's `id`, the step whose outcome is unknown and the steps not attempted. Nothing is retried.
+[Markdown writes](cli.md#markdown-writes) describes the order of the steps, the refused label and what happens when a step fails after the task exists. The result holds the new `id` together with the stored `state`, `labels`, `assignees` and `start_date`.
 
 `task update` takes `ref` and one of two kinds of change. It can change fields, or it can replace one Markdown section. A section replacement stands alone and cannot be combined with another change.
 
 - `name`, `state` and `priority`. `state` is a state name or a state UUID of the task's own project.
-- `add_label` or `remove_label`, the exact name of one label of the task's own project. The hosted `manage_label` action adds or removes only that label, so the task's other labels are never replaced, and the verb never touches `awaiting-decision`. The facade reads the stored labels back and compares them before it returns.
-- `assign` or `unassign`, one member given as a display name, an email address or `me`, resolved against the members of the task's own project. The two can be given together for two different members. The call is refused when both name the same member. The hosted `manage_assignee` action receives only that member's id, so the other assignees are never replaced. An unknown, ambiguous or non-member name is refused before any write, and error messages list display names only. The facade reads the stored assignees back and compares them.
-- `parent`, or `clear_parent` set to `true` to remove the parent. The verbs never accept a null parent, and `parent` and `clear_parent` cannot be given together. The facade refuses a parent before any write when it is in another project, is the task itself or would make the task its own ancestor. It verifies the stored parent from the write response or from one readback.
+- `add_label` or `remove_label`, the exact name of one label. See [Labels](cli.md#labels).
+- `assign` or `unassign`, one member given as a display name, an email address or `me`. See [Assignees](cli.md#assignees).
+- `parent`, or `clear_parent` set to `true` to remove the parent. The verbs never accept a null parent. See [Parents](cli.md#parents).
 
-One `task update` call can combine `name`, `state`, `priority`, `add_label`, `remove_label`, `assign`, `unassign` and `parent` or `clear_parent`. The facade resolves every name before the first write, so an unknown name changes nothing. The writes then follow a fixed order: one hosted `update` with the fields and the parent, one `manage_label` call, and `manage_assignee` calls to assign and then to unassign. One readback compares every requested change, and the result holds the task `id` and each changed field as stored. A call with a single kind of change returns the same result as it did before changes could be combined.
-
-When a write fails part of the way through, the error names the changes that were applied, the change that failed and whether Plane refused it or its outcome is unknown, and the changes that were not attempted. The facade never retries a write whose outcome is unknown, so read the task before you repeat the call.
+One call can make several of these changes. [Combined changes](cli.md#combined-changes) gives the order of the writes and the report of a partial failure, and [Uncertain outcomes](cli.md#uncertain-outcomes-of-state-label-assignee-and-parent-changes) says when a write is repeated.
 
 `task me` takes no arguments and returns the authenticated member's `id` and `display_name`, never an email address.
 
 `task repair` takes either `ref`, which repairs one task, or `all` (the project) or `every_project` (the workspace) set to `true`. The bulk forms only report the affected tasks unless `apply` is also `true`. The [CLI documentation](cli.md#repair-damaged-descriptions) describes what repair changes and how it reports.
 
-`task archive` and `task delete` take `ref`, a UUID or an identifier such as `PTC-12`, and `destructive` set to the JSON boolean `true`. Use them only when the owner asks for that exact change, and prefer `archive`, which can be undone, to `delete`. Without `destructive` the call is refused before any request to Plane, with the same message `raw` gives.
+`task archive` and `task delete` take `ref`, a UUID or an identifier such as `PTC-12`, and `destructive` set to the JSON boolean `true`. Use them only when the owner asks for that exact change. Without `destructive` the call is refused before any request to Plane, with the same message `raw` gives. Both return the task identifier, `id`, `name`, `status` and `verified`. [Archive and delete tasks](cli.md#archive-and-delete-tasks) gives the rules.
 
-- `archive` accepts only a task whose state is in the `completed` or `cancelled` group. It refuses any other task with a message that nothing changed, because Plane answers HTTP 400 for it. It confirms the archive by reading the project's archived list, because Plane answers a retrieve of an archived task with HTTP 404.
-- `delete` refuses a task that is archived. Unarchive it first with `unarchive`. It confirms the delete with a follow-up read.
-- Both return the task identifier, `id` and `name`, a `status` of `archived`, `deleted`, `already archived` or `already absent`, and a `verified` sentence that says what the follow-up read showed. It says either that `archived_at` is set or that the read answered HTTP 404 or 403 for a task that is gone.
-- A task already in the wanted condition is left unchanged and nothing is sent. If the read afterwards contradicts the change, the verb fails.
-
-`task archived` lists the archived tasks in the shape of `task list`, with `fields`, `per_page`, `cursor`, `pql` and `complete`. Unless you pass `fields`, each row shows the name, state, priority and `archived_at`.
-
-`task unarchive` takes `ref`, a UUID or an identifier such as `PTC-12`, and needs no `destructive` flag, because Plane unarchives through the same `archive` action with `archive` set to false and the change can be undone by archiving again. It finds the task in the archived list, since Plane answers a retrieve of an archived task with HTTP 404. A task that is not archived is left unchanged and nothing is sent, with a `status` of `already open`. Otherwise it sends one unarchive and confirms that the task left the archived list and can be read again, and it returns the task identifier, `id`, a `status` of `unarchived` and a `verified` sentence. A task found in neither place is refused.
+`task archived` takes `fields`, `per_page`, `cursor`, `pql` and `complete`. `task unarchive` takes `ref` and needs no `destructive` flag. The same section describes both.
 
 ### Search and lookups
 
-`task search` takes `query` and returns `results` with each match's `id`, `identifier` and `name`, limited to the configured project. `other_projects_omitted` counts the matches dropped from other projects. The hosted search refuses a project, a page size and a cursor, ignores `fields`, and returned at most ten matches in probes run for this project. The facade therefore searches the workspace and filters the matches by the project each one names. Search results have no cursor to follow.
+`task search` takes `query` and returns `results`, with `other_projects_omitted` when matches from other projects were dropped. [Lookups](cli.md#lookups) describes the limits of the hosted search.
 
-`task projects` returns the workspace's projects as `id`, `identifier` and `name`. `task states` returns the project's states as `id`, `name` and `group`. `task labels` returns its labels as `id` and `name`. `task members` returns its members as `id`, `name` and `role`, without email addresses. These four take no arguments and follow every page. `module tasks` takes `module_id` and the same `fields`, `per_page`, `cursor` and `complete` arguments as `task list`, and returns the module's tasks as lean rows. These six actions added no tool, so the compact `tools/list` response grew by 245 bytes, from 4,279 to 4,524.
+`task projects`, `task states`, `task labels` and `task members` take no arguments. `module tasks` takes `module_id` and the same `fields`, `per_page`, `cursor` and `complete` arguments as `task list`. [Lookups](cli.md#lookups) lists what each returns. These six actions added no tool, so the compact `tools/list` response grew by 245 bytes, from 4,279 to 4,524.
+
+`task count` returns how many tasks match, without reading them. It takes an optional `pql` expression and an optional `group_by`. [Read tasks](cli.md#read-tasks) describes how it treats a count of zero.
 
 ### Paged lists
 
@@ -118,37 +111,29 @@ Pass `next_cursor` as `cursor` in the next call to read the following page, and 
 
 ### Comments
 
-`comment list` takes `ref`, `per_page`, `cursor` and `complete`. It returns each comment as a row with four fields: `id`, the Markdown `comment`, `created_at` and `author`. The `author` is the commenter's display name, which the facade looks up once in the project's member list for the whole call, so a long list costs no extra hosted request per row. If the project does not list that member, `author` falls back to the member's id. The facade does not return the hosted workspace, project, issue, actor and audit fields or the plain-text and JSON copies of the body.
+`comment list` takes `ref`, `per_page`, `cursor` and `complete`. `comment show` takes `ref` and `comment_id`. `comment add` takes `ref` and a Markdown `body`, and `comment update` takes `ref`, `comment_id` and a Markdown `body`.
 
-`comment add` takes `ref` and a Markdown `body`. It checks the stored body and returns only the new comment's `id` and `created_at`.
+`comment delete` takes `ref` and `comment_id`, and also needs `destructive` set to the JSON boolean `true`. Use it only when the owner asks for that exact removal. Without `destructive` the call is refused before any request to Plane, with the same message `raw` gives.
 
-`comment show` takes `ref` and `comment_id` and returns the same four-field row for that one comment, with the body as Markdown and never as HTML. The hosted service answers HTTP 404 both when the comment does not exist and when it belongs to a different task than the one named. `comment show` therefore reports that answer only as "Comment not found on this task", and it does not claim the comment exists nowhere.
-
-`comment update` takes `ref`, `comment_id` and a Markdown `body`. It refuses a body that is HTML before any request, replaces the comment, and returns the comment `id` and `updated_at` after it checks the stored body against the one it sent. A stored body that differs, or a response that one follow-up retrieve cannot check, is a read-back error. A comment that is not on the named task is reported as not found on this task, and nothing changes.
-
-`comment delete` takes `ref` and `comment_id`, and also needs `destructive` set to the JSON boolean `true`. Use it only when the owner asks for that exact removal. Without `destructive` the call is refused before any request to Plane, with the same message `raw` gives. The verb reads the task's comments and deletes the comment only when that read shows it. A comment that is already absent from this task is left unchanged and nothing is deleted. The verb reports a comment of another task the same way. The verb then reads the comments again. Its result gives the `task`, the `comment` id and whether it was `deleted` or `already absent` from this task. If the follow-up read still shows the comment, the call fails.
+[Comments](cli.md#comments) describes the fields each verb returns and how it handles a comment that is not on the named task.
 
 ### Pages
 
-`page create` takes `name` and a Markdown `body`, with optional `parent_id`, `access` (`0` or `1`) and `task`. `task` is a task identifier such as `PTC-12` or a task UUID in the Page's project. With `task`, the facade resolves the task before it creates the Page, so an unknown task creates nothing. It then attaches the new Page with the same `attach_to_workitem` action and the same reread of the attached Pages that `page link` uses, and the result adds `attached` and `task_id`. When the Page is created but the attachment fails or is not confirmed, the result keeps the Page `id`, sets `attached` to `false` and carries an `attachment_error` and a `note` that says the Page was not attached. Retry with `page link` and do not create the Page again.
+`page create` takes `name` and a Markdown `body`, with optional `parent_id`, `access` (`0` for public or `1` for private) and `task`, a task identifier such as `PTC-12` or a task UUID in the Page's project. `page link` takes `page_id` and `task`. [Pages](cli.md#pages) describes the attachment and what the result holds when it fails.
 
 `page patch` takes `page_id`, `body`, and one of `section` or `append_section`. The `page` tool calls its Markdown body `body` throughout. `page create` takes `body`, `page patch` takes `body` and `page show` returns `body`. Earlier releases named the `page patch` argument `markdown` and the `page show` result `description`. A call that still sends `markdown` is refused as an unsupported argument.
 
 `page list` returns lean rows without null fields.
 
-`page attached` takes `task`, a work item UUID or identifier, and returns the Pages attached to it as a list of rows with `id` and `name`. It is read-only and returns an empty list when nothing is attached.
-
-`page archive` and `page delete` take `page_id` and `destructive` set to the JSON boolean `true`. `page unlink` takes `page_id`, `task` and `destructive`. Use them only when the owner asks for that exact removal. Each refuses before any request to Plane, with the same `Destructive hosted action; pass destructive true only when asked` message that `raw` gives. Each makes one change and then reads again to confirm it. The result carries `page_id`, `title`, a `status` and a `verified` sentence.
-
-- `archive` reports `archived` or `already archived` and requires `archived_at` on the follow-up read. That works because Plane Cloud keeps an archived Page retrievable in its project, as a live check on 12 December 2026 confirmed.
-- `delete` works only on an archived Page, so call `archive` first. It reports `deleted` or `already absent`. It fails with a message that nothing changed when Plane refuses the delete and the Page is still stored, which Plane Cloud has done for a workspace.
-- `unlink` finds the link id in the task's attached Pages, detaches it, reports `unlinked` or `already unlinked`, and requires the follow-up `attached` read to omit the Page. Only the link is removed, and the Page remains.
+`page attached` takes `task`. `page archive` and `page delete` take `page_id` and `destructive` set to the JSON boolean `true`. `page unlink` takes `page_id`, `task` and `destructive`. Use the last three only when the owner asks for that exact removal. Each refuses before any request to Plane, with the same `Destructive hosted action; pass destructive true only when asked` message that `raw` gives. The result carries `page_id`, `title`, a `status` and a `verified` sentence. [Pages](cli.md#pages) gives the rules, including why a Page must be archived before it is deleted.
 
 ### Relations
 
-`relation list` returns related tasks grouped by relation type, each with `id`, `identifier` and `name`, without empty groups. `relation add` returns the task, the relation type and the related task IDs.
+`relation list` takes `ref`. `relation add` takes `ref`, `others` and an optional `type` (default `blocked_by`), and returns the task, the relation type and the related task IDs.
 
-`relation delete` takes `ref`, `others` and an optional `type` (default `blocked_by`), like `add`, and also needs `destructive` set to the JSON boolean `true`. Use it only when the owner asks for that exact removal. Without `destructive` the call is refused before any request to Plane, with the same message `raw` gives. The verb reads the task's relations, deletes each named relation that is present and treats one that is already absent as unchanged, then reads the relations again. Its result lists each relation with the task, the related task, the type and whether it was `deleted` or `already absent` from this task. If the follow-up read still shows a relation, the call fails.
+`relation plan` takes `pairs`, a list of objects with `blocked` and `blocker` task identifiers. It reports the missing `blocked_by` links, and adds them only when `apply` is `true`. See [Combined verbs](combined-verbs.md#relation-plan).
+
+`relation delete` takes the arguments of `relation add` and also needs `destructive` set to the JSON boolean `true`. Use it only when the owner asks for that exact removal. Without `destructive` the call is refused before any request to Plane, with the same message `raw` gives. [Relations](cli.md#relations) lists the types and describes the results.
 
 ### Project
 
@@ -195,7 +180,7 @@ The result carries the item's `id`, `issue`, `sequence_id` and `name`, an `outco
 
 ### Modules
 
-`module list` and `module show` (which takes `module_id`) return each module's `id`, `name`, `description`, `status`, `start_date`, `target_date` and `lead`. Fields without a value are left out.
+`module list` takes the optional `archived`, the JSON boolean `true`, to list the archived modules. `module show` takes `module_id`. [Modules](cli.md#modules) describes the fields of a module and how an archived one is found.
 
 `module create` needs `name`, and `module update` needs `module_id` and at least one field to change. Both accept these fields. An update changes only the fields it names, and both check the module the server returns against the values they sent.
 
@@ -205,18 +190,11 @@ The result carries the item's `id`, `issue`, `sequence_id` and `name`, an `outco
 - `lead`, as a member UUID.
 - `members`, as a list of member UUIDs.
 
-`module add` and `module remove` take `module_id` and a non-empty `tasks` list of task references in the module's project. They read the module's work items first, send one write for the tasks whose membership must change, and read the work items again to confirm the change.
+`module add` and `module remove` take `module_id` and a non-empty `tasks` list of task references in the module's project.
 
-`module archive` and `module delete` take `module_id` and `destructive`, which must be the JSON boolean `true`. Use them only when the owner asks for that exact change. Without `destructive: true` each is refused before any hosted request. These Plane facts were verified live on 12 December 2026.
+`module archive` and `module delete` take `module_id` and `destructive`, which must be the JSON boolean `true`. Use them only when the owner asks for that exact change. Without `destructive: true` each is refused before any hosted request. [Modules](cli.md#modules) gives the rules.
 
-- Plane archives only a `completed` or `cancelled` module and answers any other with HTTP 400.
-- After an archive, the hosted `module` `retrieve` action answers HTTP 404. `module show` then finds the module in the archived list, and `module list` with `archived` set to `true` lists it with `archived_at` set.
-
-`module archive` therefore refuses an open module with a message that nothing changed, reports a hosted 400 as nothing changed, and confirms the archive from the archived list. It returns the `module` id, its `name`, a `status` of `archived` or `already archived`, and a `verified` sentence stating `archived_at`. A module that is already archived is left unchanged and nothing is sent. A module found in neither list is refused.
-
-`module delete` refuses an archived module with a message that it must be unarchived first (with `module unarchive`), because the connection's own read before a delete would get HTTP 404 and refuse. It reports `already absent` only when the module is in neither the open nor the archived list, and it sends nothing in that case. Otherwise it sends one delete and confirms the module is in neither list. Deleting a module does not delete its work items, which stay in the project without the module link. If a follow-up read contradicts the change, the call fails and you must check the remote state.
-
-`module list` takes `archived`, the JSON boolean `true`, to list the archived modules with `archived_at`, and `module show` falls back to the archived list for an archived module. `module unarchive` takes `module_id`. It changes shared configuration, so the facade refuses it unless the owner has set `PLANE_AGENT_CONFIG_WRITES=true`. It behaves like `task unarchive`: `already open` when the module is not archived, a refusal when the module is in neither list, and otherwise one unarchive that is confirmed from both lists.
+`module unarchive` takes `module_id`. It changes shared configuration, so the facade refuses it unless the owner has set `PLANE_AGENT_CONFIG_WRITES=true`. [Archive and delete tasks](cli.md#archive-and-delete-tasks) describes it with `task unarchive`.
 
 ### Lifecycle verbs
 
@@ -228,7 +206,7 @@ Lifecycle verbs accept `if_unchanged_since` to detect a changed task snapshot. T
 - `keep_active`, the `done` argument of `finish` and the `apply` argument of `relation plan` take JSON booleans. `finish` also accepts `done` as the string `true` or `false` in any letter case and refuses any other string.
 - `finish` also accepts `release`, a reference to the task for the next release or deployment, which it links as blocked by the finished task. `release` needs `done`.
 
-When `finish` is given `done`, `release` and `comment` together, it writes in a fixed order. The release link comes first, then the state change, then the comment. The comment therefore never describes a change that did not happen, and a rerun after a failure completes the remaining steps. The core validates JSON types before a write.
+The core validates JSON types before a write. [Lifecycle commands](cli.md#lifecycle-commands) describes what each verb changes, the order in which `finish` writes and how `if_unchanged_since` works.
 
 Each lifecycle verb returns the fields it has confirmed in Plane, so the result is itself the verification and no read is needed afterwards. Every result has `task` (the reference exactly as given), `id` (the task's UUID) and `outcome`. The outcome is `started`, `paused`, `blocked`, `unblocked` or `finished`, or `unchanged` when the task already matched and nothing was written. The other fields depend on the verb, and an unchanged result reports the same fields with their current values. A state is given as its `name` and `group`, or as its `id` in the rare case that the session does not know the name.
 
@@ -246,11 +224,9 @@ Building these results makes no extra request to Plane. The values come from the
 
 ### Project states and labels
 
-The read verbs `task state_show` and `task label_show` return one state or label. `state_show` takes `state`, a name (compared without regard to case) or a UUID of this project. `label_show` takes `label`, an exact name or a UUID. Each resolves the name through the session's name cache, reads the object with one hosted `retrieve`, and returns its `id` plus the `name`, `color`, `group`, `description` or `parent` that hold a value. An unknown or ambiguous name fails with a message that lists the project's candidates, before any `retrieve`. They are reads, so the owner's switch does not apply to them, and `raw` refuses the hosted `state` and `label` `retrieve` actions and names these verbs.
+The read verbs `task state_show` and `task label_show` take `state` and `label`, each a name or a UUID. `task label_tasks` takes `label` together with `fields`, `per_page`, `cursor` and `complete`. `task types` takes no arguments. `task history` takes `ref` with `per_page`, `cursor` and `complete`. `task pql` takes `detail`, either `brief`, which is the default, or `full`, which is long. [Lookups](cli.md#lookups) describes what each returns.
 
-`task label_tasks` lists the tasks that carry one label. It takes `label`, an exact name or a UUID, resolved as `label_show` resolves it, together with `fields`, `per_page`, `cursor` and `complete` as in `task list`. After the label is found it makes one hosted `workitem` `list` request whose PQL filter is `label = "<label UUID>"`, so a label that does not exist fails before any task is listed. The result has the same shape as `task list`. It is a read, so the owner's switch does not apply. For any other filter, use `task list` with `pql`.
-
-`task types` lists the project's work item types as `id`, `name`, `is_active` and, when one is set, `description`. It follows every page, so a project with no work item types returns an empty list. `task history` lists one task's change history. It takes `ref`, a task UUID or identifier such as `ABC-12`, together with `per_page`, `cursor` and `complete` as in `task list`, and returns the same paged shape. Each row has `id`, `created_at`, `verb` and `comment`, plus `field`, `old_value` and `new_value` when the change touched a field, and `actor`, which is the member's name when the project's members include them and their UUID otherwise. `task pql` returns the hosted PQL syntax reference as `detail` and `reference`. It takes `detail`, either `brief` for the quick reference, which is the default, or `full`. The reference is long, so ask for `full` only when the brief one is not enough. All three are reads, so the owner's switch does not apply. `raw` still serves the hosted `workitem_type` and `workitem_activity` actions for the fields these verbs leave out.
+They are reads, so the owner's switch does not apply to them. `raw` refuses the hosted `state` and `label` `retrieve` actions and names `state_show` and `label_show`. It still serves the hosted `workitem_type` and `workitem_activity` actions for the fields `task types` and `task history` leave out.
 
 The configuration verbs `task state_create`, `task state_update`, `task label_create` and `task label_update` create and change the project's states and labels. `task state_delete` and `task label_delete` delete them. Everyone on the project shares these objects, and the lifecycle verbs depend on them. `start`, `pause` and `finish` look for the states In Progress, Backlog and Done inside their groups, and `block` uses the label `awaiting-decision`.
 
@@ -389,7 +365,7 @@ The budget defaults to 45 requests a minute. Set `PLANE_RATE_BUDGET` to a whole 
 
 The facade and the CLI processes on the same machine share the count through a small state file at `${XDG_CACHE_HOME:-~/.cache}/plane-toolchain/rate-<hash>.json`. The file holds only call timestamps, an optional blocked-until time and a one-way hash of the workspace slug in its name. It never holds credentials or remote data. Where file locking is unavailable, such as on Windows, or the cache directory cannot be used, each process counts on its own and prints a one-line warning to standard error. When Plane still answers HTTP 429 with a `Retry-After` value, the shared window is marked exhausted until that time, so every local process waits. The counter cannot see calls from other machines or from other clients that share the key. The HTTP 429 reporting described above handles those.
 
-A facade result gains a short `rate` note only when the budget delayed the call or fewer than 10 requests remain in the window, so ordinary responses cost no extra tokens. The note is `{"used": <requests counted in the window>, "budget": <budget>, "waited": <whole seconds spent waiting>}`. The facade adds it only to results that are JSON objects, as an extra `rate` key. Lists and plain-text results keep their exact shape and never carry the note, even when a delay happened. The CLI never prints a rate note.
+A facade result gains a short `rate` note only when the budget delayed the call or fewer than 10 requests remain in the window, so ordinary responses cost no extra tokens. The note is `{"used": <requests counted in the window>, "budget": <budget>, "waited": <whole seconds spent waiting>}`. The facade adds it only to results that are JSON objects, as an extra `rate` key. Lists and plain-text results keep their exact shape and never carry the note, even when a delay happened. When several requests overlap, each note reports only the waiting time of its own request. The CLI never prints a rate note.
 
 Every request checks the local enable switch. Disabling an already-running facade closes its hosted connection and returns `Plane integration disabled`. Re-enabling it permits the next call to connect. Changed local configuration also selects a fresh connection. Restart the client to supply changed inherited environment values. Credentials remain in the launching process environment, including across reconnects.
 

@@ -463,11 +463,10 @@ def test_an_interrupted_save_keeps_the_previous_ledger(tmp_path, monkeypatch):
     ledger.add("task", "t1")
     before = path.read_text()
 
-    def interrupted(data, handle, **options):
-        handle.write('{"names": [')
+    def interrupted(descriptor):
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(mw.json, "dump", interrupted)
+    monkeypatch.setattr("plane_toolchain.atomic.os.fsync", interrupted)
     with pytest.raises(KeyboardInterrupt):
         ledger.add("task", "t2")
     assert path.read_text() == before
