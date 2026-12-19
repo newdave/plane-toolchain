@@ -486,9 +486,9 @@ def result_markdown(value: Any, *, drop_copies: bool = True) -> Any:
     for key, item in value.items():
         if key.endswith("_html"):
             result[key[:-5]] = to_markdown(item) if isinstance(item, str) else item
-        elif key in bases:
-            continue
-        elif drop_copies and any(key == base + s for base in bases for s in HTML_COPY_SUFFIXES):
+        elif key in bases or (
+            drop_copies and any(key == base + s for base in bases for s in HTML_COPY_SUFFIXES)
+        ):
             continue
         else:
             result[key] = result_markdown(item, drop_copies=drop_copies)

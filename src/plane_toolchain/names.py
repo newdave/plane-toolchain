@@ -82,7 +82,7 @@ class NameResolver:
         if isinstance(value, dict):
             name = value.get("name") or value.get("display_name")
             if name:
-                self.remember(project, kind, value["id"] if "id" in value else "", name)
+                self.remember(project, kind, value.get("id", ""), name)
                 return name
             value = value.get("id")
         key = (canonical(project), kind)

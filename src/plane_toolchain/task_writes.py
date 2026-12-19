@@ -141,9 +141,12 @@ def validate_update(namespace: argparse.Namespace) -> None:
     for value in (assign, unassign):
         if value is not None and not value.strip():
             raise UsageError("A member name must not be empty")
-    if assign is not None and unassign is not None:
-        if assign.strip().casefold() == unassign.strip().casefold():
-            raise UsageError("Assign and unassign name the same member")
+    if (
+        assign is not None
+        and unassign is not None
+        and assign.strip().casefold() == unassign.strip().casefold()
+    ):
+        raise UsageError("Assign and unassign name the same member")
     if parent is not None and clear:
         raise UsageError("Set the parent or clear it, not both")
     if parent is not None:

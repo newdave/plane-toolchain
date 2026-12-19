@@ -1,5 +1,6 @@
 """Install/remove example workflows without overwriting another project's work."""
 
+import contextlib
 import hashlib
 import json
 import os
@@ -141,10 +142,8 @@ def install(operation, target, force=False):
             receipt.parent.parent,
         ):
             if path.is_dir() and not path.is_symlink() and not any(path.iterdir()):
-                try:
+                with contextlib.suppress(OSError):
                     path.rmdir()
-                except OSError:
-                    pass
         print("Removed unchanged workflow examples")
     else:
         raise ValueError("Expected apply or revert")

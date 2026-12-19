@@ -67,9 +67,13 @@ def revert(target):
         plane.rmdir()
     # An install that reused the ignore rules revert kept finds config/ already there; it goes
     # once the last of those files has, like .plane/.
-    if "config/.gitignore" in entries and config.is_dir() and not config.is_symlink():
-        if not any(config.iterdir()):
-            config.rmdir()
+    if (
+        "config/.gitignore" in entries
+        and config.is_dir()
+        and not config.is_symlink()
+        and not any(config.iterdir())
+    ):
+        config.rmdir()
     print("Removed unchanged Plane integration")
     if left:
         print("Left in place (could not remove): " + ", ".join(left))

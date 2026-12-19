@@ -349,10 +349,8 @@ def retrying(call, *, sleep=asyncio.sleep, attempts: int = 3):
             try:
                 return await call(name, arguments)
             except Exception as error:
-                try:
+                with contextlib.suppress(AttributeError):
                     _leaf(error).plane_operation = f"{name.replace('_', ' ')} {action}".strip()
-                except AttributeError:
-                    pass
                 code = _status(error)
                 transient = (
                     code == 429 or (code is not None and code >= 500) or _is_connection_error(error)

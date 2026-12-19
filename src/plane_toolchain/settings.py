@@ -33,7 +33,7 @@ class Settings:
         url = env.get("PLANE_MCP_URL") or CLOUD_MCP_URL
         try:
             parsed = urlsplit(url)
-            parsed.port
+            _ = parsed.port  # Reading the port checks it.
         except ValueError:
             raise ValueError("Invalid PLANE_MCP_URL") from None
         if (

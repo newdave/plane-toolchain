@@ -169,7 +169,7 @@ class Host:
             return {"results": rows, "next_page_results": False}
         if tool == "workitem_comment":
             if action == "create":
-                comment = dict(args, id="00000000-0000-0000-0000-%012d" % (len(self.comments) + 1))
+                comment = dict(args, id=f"00000000-0000-0000-0000-{len(self.comments) + 1:012d}")
                 self.comments.append(comment)
                 return comment
             if action in {"retrieve", "update"}:
