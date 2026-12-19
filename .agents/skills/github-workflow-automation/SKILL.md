@@ -32,4 +32,6 @@ check names and delivery gates.
 
 Review the result with `gha-workflow-review` when available.
 
-Adapted from [LuisSambrano/antigravity-config](https://github.com/LuisSambrano/antigravity-config/tree/main/skills/tools/cicd/github-workflow-automation).
+The choice of topics was inspired by a skill of the same name in
+[LuisSambrano/antigravity-config](https://github.com/LuisSambrano/antigravity-config/tree/main/skills/tools/cicd/github-workflow-automation).
+The text and the example workflows were written for this repository and are covered by its licence.
