@@ -1,0 +1,29 @@
+CONTRIBUTING.md
+  s_4fc0200901fb6b::t_b0f04c5ccd91af 179-180
+pyproject.toml
+  s_4fc0200901fb6b::t_c8a5112dbd4c7e 28
+mise.toml
+  s_4fc0200901fb6b::t_69303f790543c6 36-37,39,43
+docs/technology-stack.md
+  s_4fc0200901fb6b::t_b0f04c5ccd91af 39,79
+docs/reference.md
+  s_4fc0200901fb6b::t_b0f04c5ccd91af 34-35
+uv.lock
+  s_4fc0200901fb6b::t_f67a3af0ab2745 341-349,562,582,782-795
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "201003e486112dc0fe2d53e4874611d87a6fe9a1",
+  "prompts": {},
+  "sessions": {
+    "s_4fc0200901fb6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fb321e28-6a63-49b6-b201-381a4cb2b63f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
