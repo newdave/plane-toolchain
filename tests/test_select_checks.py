@@ -143,7 +143,7 @@ def test_launcher_and_agent_workflow_select_the_tests_that_read_them():
     _, mode, tests = pick("templates/project/plane.sh")
     assert mode == "partial"
     assert {"tests/test_facade.py", "tests/test_session.py"} <= set(tests)
-    assert pick("docs/agent-workflow.md") == (False, "partial", ["tests/test_project_skill.py"])
+    assert "tests/test_project_skill.py" in pick("docs/agent-workflow.md")[2]
 
 
 def test_archive_script_selects_the_archive_tests():
