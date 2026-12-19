@@ -147,7 +147,7 @@ The ruff lint always runs. Documentation-only changes run nothing else. Document
 - `CHANGELOG.md` is read by `tests/test_version.py`, which compares the released version with `pyproject.toml`, so that file runs alone.
 - `docs/github-actions.md` and the `docs/decisions/0002-*` record are read by `tests/test_github_actions.py`, so changing either runs that file.
 - `docs/agent-workflow.md` is read by `tests/test_project_skill.py`, so it runs that file.
-- `docs/technology-stack.md` and `docs/tool-coverage.md` are read by `tests/test_docs_facts.py`, which fails when a version or count no longer matches `pyproject.toml`, `mise.toml` or the code.
+- `docs/reference.md`, `docs/technology-stack.md` and `docs/tool-coverage.md` are read by `tests/test_docs_facts.py`, which fails when a version, count, action or mise task name no longer matches `pyproject.toml`, `mise.toml` or the code.
 
 Changes with a known, narrow effect run only the tests that cover them, without the coverage floor:
 

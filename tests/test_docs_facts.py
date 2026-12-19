@@ -4,10 +4,12 @@ import re
 import tomllib
 from pathlib import Path
 
+from plane_toolchain.facade_help import HELP, actions
 from plane_toolchain.verbs import CONTRACT
 
 ROOT = Path(__file__).parents[1]
 STACK = (ROOT / "docs/technology-stack.md").read_text()
+REFERENCE = (ROOT / "docs/reference.md").read_text()
 
 
 def rows(heading):
@@ -40,3 +42,25 @@ def test_contract_counts_match_the_code():
     actions = sum(len(entry) for entry in CONTRACT.values())
     assert f"names {len(CONTRACT)} hosted tools and {actions} actions" in text
     assert f'{{"actions": {actions}, "status": "ok", "tools": {len(CONTRACT)}}}' in text
+
+
+def test_facade_action_table_matches_the_code():
+    table = REFERENCE.split("\n## Facade tools\n", 1)[1]
+    documented = {
+        tool: re.findall(r"`(\w+)`", cell)
+        for tool, cell in re.findall(r"^\| `(\w+)` \| (.*) \|$", table, re.MULTILINE)
+    }
+    del documented["raw"]  # raw has no fixed actions
+    assert {tool: sorted(names) for tool, names in documented.items()} == {
+        tool: sorted(actions(tool)) for tool in {tool for tool, _ in HELP}
+    }
+
+
+def test_mise_task_table_matches_mise():
+    table = REFERENCE.split("\n### mise tasks\n", 1)[1].split("\n## ", 1)[0]
+    names = [
+        name
+        for cell in re.findall(r"^\| (`.*?) \|", table, re.MULTILINE)
+        for name in re.findall(r"`([^`]+)`", cell)
+    ]
+    assert sorted(names) == sorted(tomllib.loads((ROOT / "mise.toml").read_text())["tasks"])
