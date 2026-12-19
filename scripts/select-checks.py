@@ -199,6 +199,7 @@ RULES = [
     ("apply.sh", True, ["tests/test_project_*.py"]),
     ("update.sh", True, ["tests/test_project_*.py"]),
     ("scripts/build-release-archives.sh", True, ["tests/test_release_archives.py"]),
+    ("scripts/stdio_archive_files.py", False, ["tests/test_release_archives.py"]),
     ("scripts/release-tag-commit.sh", True, ["tests/test_release_tag.py"]),
     # Smaller scripts with their own tests.
     (
@@ -238,20 +239,10 @@ ARCHIVE_TESTS = ["tests/test_release_archives.py", "tests/test_project_deploy.py
 
 
 def packaged_patterns():
-    """The paths and globs that the release archives ship, read from the two lists of them.
-
-    Most are in scripts/release-files.txt. scripts/build-release-archives.sh names the extra
-    files of the stdio archive after the runtime set on its `git archive` command.
-    """
-    listing, builder = (
-        path.read_text() if path.is_file() else ""
-        for path in (ROOT / "scripts/release-files.txt", ROOT / "scripts/build-release-archives.sh")
-    )
-    lines = [line.split() for line in listing.splitlines()]
-    patterns = [fields[1] for fields in lines if len(fields) == 2 and fields[0] != "#"]
-    for extra in re.findall(r'"\$\{runtime\[@\]\}"((?:[\s\\]+[\w.][\w./-]*)+)', builder):
-        patterns.extend(extra.replace("\\", " ").split())
-    return patterns
+    """The paths and globs that the release archives ship, from scripts/release-files.txt."""
+    listing = ROOT / "scripts/release-files.txt"
+    lines = [line.split() for line in listing.read_text().splitlines()] if listing.is_file() else []
+    return [fields[1] for fields in lines if len(fields) == 2 and fields[0] != "#"]
 
 
 def is_test_file(path):
