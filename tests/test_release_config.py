@@ -104,7 +104,6 @@ def test_publish_verifies_the_tag_before_building_or_publishing():
     assert step["env"]["TAG"] == "${{ steps.draft.outputs.tag }}"
     assert step["env"]["SHA"] == "${{ steps.draft.outputs.sha }}"
     script = step["run"]
-    assert "git/ref/tags/$TAG" in script
-    # An annotated tag is followed to the commit it wraps.
-    assert "git/tags/" in script
+    # tests/test_release_tag.py runs this script and the check after publication.
+    assert "scripts/release-tag-commit.sh" in script
     assert "exit 1" in script

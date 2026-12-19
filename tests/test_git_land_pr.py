@@ -3,6 +3,7 @@
 # The subprocesses run git and the script under test with fixed local arguments.
 # ruff: noqa: S603, S607
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -24,6 +25,13 @@ case "$1 $2" in
         esac ;;
     "run list") echo 123 ;;
     "run watch") exit "${CI_EXIT:-0}" ;;
+    "run view")
+        # RUN_STATES holds one answer per line; the last one repeats.
+        n=$(grep -c '^run view' "$GH_LOG")
+        state=$(printf '%s\\n' "${RUN_STATES:-completed failure}" | sed -n "${n}p")
+        [ -n "$state" ] || state=$(printf '%s\\n' "${RUN_STATES:-completed failure}" | tail -n 1)
+        [ "$state" != error ] || exit 1
+        echo "$state" ;;
     "pr merge")
         [ -z "${FAIL_MERGE:-}" ] || exit 1
         # With MOVE_MAIN set, the first merge finds main moved on, as when another PR lands.
@@ -118,6 +126,26 @@ def test_a_failed_ci_run_keeps_the_branch_and_does_not_merge(repo):
     assert repo["worktree"].exists()
 
 
+@pytest.mark.parametrize(
+    ("states", "watches"),
+    [("completed success", 1), ("in_progress \nerror\ncompleted success", 3)],
+)
+def test_a_watch_that_stops_early_does_not_count_as_a_failed_run(repo, states, watches):
+    result = land(repo, CI_EXIT="1", RUN_STATES=states)
+    assert result.returncode == 0, result.stderr
+    calls = gh_calls(repo)
+    assert sum(call.startswith("run watch") for call in calls) == watches
+    assert any(call.startswith("pr merge") for call in calls)
+
+
+def test_a_run_that_never_finishes_stops_at_the_time_limit(repo):
+    result = land(repo, CI_EXIT="1", RUN_STATES="in_progress ", GIT_LAND_PR_TIMEOUT="1")
+    assert result.returncode != 0
+    assert "no result of ci.yml run 123 after 1s" in result.stderr
+    assert not any(call.startswith("pr merge") for call in gh_calls(repo))
+    assert repo["worktree"].exists()
+
+
 def test_a_branch_behind_main_is_brought_up_to_date_by_a_merge(repo):
     commit(repo["main"], "other", "main moved\n")
     git(repo["main"], "push", "-q", "origin", "main")
@@ -207,3 +235,20 @@ def test_an_edit_after_the_merge_keeps_the_worktree_and_its_branch(repo):
     assert (repo["worktree"] / "feature").read_text() == "late\n"
     assert git(repo["main"], "branch", "--list", "worktree-feature") != ""
     assert "could not remove" in result.stderr
+
+
+def test_a_branch_that_github_deletes_first_is_not_reported_as_kept(repo):
+    real = shutil.which("git")
+    wrapper = repo["tmp"] / "bin/git"
+    wrapper.write_text(
+        "#!/usr/bin/env bash\n"
+        'case "$*" in *--force-with-lease*)\n'
+        f'    "{real}" --git-dir="$ORIGIN" update-ref -d "refs/heads/$BRANCH" ;;\n'
+        "esac\n"
+        f'exec "{real}" "$@"\n'
+    )
+    wrapper.chmod(0o755)
+    result = land(repo)
+    assert result.returncode == 0, result.stderr
+    assert "it is kept" not in result.stdout + result.stderr
+    assert remote_head(repo) == ""
