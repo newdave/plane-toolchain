@@ -1,0 +1,27 @@
+scripts/plane_install/doctor.py
+  s_ddc29e9c115a7a::t_55fb0d58d5c8de 20
+scripts/plane_install/localenv.py
+  s_ddc29e9c115a7a::t_d340da215bb152 48-61,67
+scripts/plane_install/release.py
+  s_ddc29e9c115a7a::t_d03183eb41de85 16,177,180
+tests/test_project_deploy.py
+  s_ddc29e9c115a7a::t_3fea856632de18 220-221
+tests/test_shared_rules.py
+  s_ddc29e9c115a7a::t_a2c4647d76e2b6 1-120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ad587fb6f7762fc972983915682ca371b9cf1544",
+  "prompts": {},
+  "sessions": {
+    "s_ddc29e9c115a7a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6e1541cf-34cb-4eaf-aba8-9ccab37b8c48",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
