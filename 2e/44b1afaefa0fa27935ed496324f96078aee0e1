@@ -1,0 +1,19 @@
+.sops.yaml
+  s_4fc0200901fb6b::t_5bc2be62289d62 1,3-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2e44b1afaefa0fa27935ed496324f96078aee0e1",
+  "prompts": {},
+  "sessions": {
+    "s_4fc0200901fb6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fb321e28-6a63-49b6-b201-381a4cb2b63f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
