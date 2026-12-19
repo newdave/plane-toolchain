@@ -3,6 +3,7 @@
 # The subprocesses run git and the script under test with fixed local arguments.
 # ruff: noqa: S603, S607
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -207,3 +208,20 @@ def test_an_edit_after_the_merge_keeps_the_worktree_and_its_branch(repo):
     assert (repo["worktree"] / "feature").read_text() == "late\n"
     assert git(repo["main"], "branch", "--list", "worktree-feature") != ""
     assert "could not remove" in result.stderr
+
+
+def test_a_branch_that_github_deletes_first_is_not_reported_as_kept(repo):
+    real = shutil.which("git")
+    wrapper = repo["tmp"] / "bin/git"
+    wrapper.write_text(
+        "#!/usr/bin/env bash\n"
+        'case "$*" in *--force-with-lease*)\n'
+        f'    "{real}" --git-dir="$ORIGIN" update-ref -d "refs/heads/$BRANCH" ;;\n'
+        "esac\n"
+        f'exec "{real}" "$@"\n'
+    )
+    wrapper.chmod(0o755)
+    result = land(repo)
+    assert result.returncode == 0, result.stderr
+    assert "it is kept" not in result.stdout + result.stderr
+    assert remote_head(repo) == ""

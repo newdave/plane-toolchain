@@ -10,6 +10,22 @@ For a first install, follow the [Cloud quickstart](../README.md#quickstart). For
 
 Release archives are published on the [GitHub releases page](https://github.com/newdave/plane-toolchain/releases). The build script `scripts/build-release-archives.sh` makes three archives for each version: `plane-mcp-cloud-v<version>.zip`, `plane-mcp-selfhosted-v<version>.zip` and `plane-mcp-stdio-v<version>.zip`. The Cloud and self-hosted archives hold the toolchain and the installer. The stdio archive holds only the toolchain, for running the facade from the extracted directory without installing it into a project.
 
+### Check the download
+
+Check the archive before you extract it, because the toolchain later runs with your Plane API key. This command needs the [GitHub CLI](https://cli.github.com/), signed in to any GitHub account. It confirms that this repository's release workflow built the exact file you downloaded, and it fails for a file that was changed afterwards or built anywhere else.
+
+```sh
+gh attestation verify plane-mcp-cloud-vX.Y.Z.zip \
+  --repo newdave/plane-toolchain \
+  --signer-workflow newdave/plane-toolchain/.github/workflows/release.yml
+```
+
+Releases up to and including v0.29.0 have no attestation, so the command fails for their archives.
+
+Without the GitHub CLI, compare digests. GitHub shows the SHA-256 digest of each archive beside its name on the release page. Run `shasum -a 256 plane-mcp-cloud-vX.Y.Z.zip` on macOS or `sha256sum plane-mcp-cloud-vX.Y.Z.zip` on Linux, and continue only if the two values are the same. This shows that the download is the file GitHub holds, but not who built it.
+
+### Run the installer
+
 Extract the archive into the data directory, `${XDG_DATA_HOME:-$HOME/.local/share}`, then run the installer from the extracted directory.
 
 ```sh
@@ -135,7 +151,7 @@ A server counts as a Plane server when its name contains `plane`, or when it poi
 
 ## Updating an existing installation
 
-Run `update` to bring an installation made by an earlier version up to date without reverting it. With the release archive, run `sh update.sh /path/to/project` from the extracted directory. From a checkout, run `mise run owner:project:update -- /path/to/project` or `python3 scripts/install_project.py update /path/to/project`.
+Run `update` to bring an installation made by an earlier version up to date without reverting it. With the release archive, [check the download](#check-the-download) first, then run `sh update.sh /path/to/project` from the extracted directory. From a checkout, run `mise run owner:project:update -- /path/to/project` or `python3 scripts/install_project.py update /path/to/project`.
 
 ### Upgrade order
 
@@ -238,7 +254,7 @@ Revert removes what apply and update installed and restores the files apply chan
 Revert removes only files that are still as installed. If anything was edited, it refuses and changes nothing, so reconcile the file by hand first.
 
 - JSON files (`.mcp.json`, hook files, the receipt) are parsed and only the installed entries are removed, so a prettier reformat does not block revert.
-- The launcher is accepted byte for byte. It is also accepted as shfmt v3.14.1 formats it with `-i 0` (tabs, the defaults), `-i 2`, `-i 2 -ci` or `-i 4`, for the current launcher and every earlier version. Any other shfmt style, and any other edit, is refused. Run `git checkout` on `.plane/plane.sh`, or reconcile it by hand, before revert.
+- The launcher is accepted byte for byte. It is also accepted as shfmt indents it, with tabs, with any `-i` width or with `-ci`, for the current launcher and every earlier version. A shfmt option that changes more than the indentation, and any other edit, is refused. Run `git checkout` on `.plane/plane.sh`, or reconcile it by hand, before revert.
 - Revert keeps ignored local files under `.plane/`, together with the `.gitignore` that protects them, and lists them.
 - Revert never deletes the deployed toolchain copy, because other projects may use it, and it never deletes the `awaiting-decision` label in Plane.
 

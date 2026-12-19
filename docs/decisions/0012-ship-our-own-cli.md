@@ -1,6 +1,11 @@
-# CLI evaluation
+# 0012: Ship the toolchain's own CLI
 
-The toolchain ships its own CLI because two existing Plane command-line tools did not fit. This page is the historical record of the live test of both tools and the decision that followed. The evaluation ran against the retired self-hosted Plane CE instance. The toolchain now targets Plane Cloud only (decisions [0005](decisions/0005-plane-cloud-cutover.md) and [0006](decisions/0006-hard-cutover-to-plane-cloud-pro.md)), and the CLI described in [CLI reference](cli.md) is the toolchain's own implementation. It is neither of the two tools compared here.
+Status: Accepted; the endpoint it was decided for was replaced by 0005 and 0006
+Date: 12 November 2026
+
+## Context
+
+Two existing Plane command-line tools were tested before the toolchain built its own. The test ran against the retired self-hosted Plane CE instance. The toolchain now targets Plane Cloud only (decisions [0005](0005-plane-cloud-cutover.md) and [0006](0006-hard-cutover-to-plane-cloud-pro.md)). This record was written from the evaluation page that held the results until December 2026, so its number is later than its date.
 
 Both tools were tested on 12 November 2026 against an authenticated Plane CE v1.4.3 deployment. The test did not require compatibility with the custom endpoint names of the time. It asked whether either tool could provide equivalent capabilities, so that the custom CE extensions could be removed.
 
@@ -14,7 +19,7 @@ Both tools were tested on 12 November 2026 against an authenticated Plane CE v1.
 | Relations | No command | List and tree returned HTTP 401 from the internal endpoint |
 | Project-local operation | Evaluation isolated config/cache through a harness | Stock CLI required a global workspace registry despite environment and project config |
 
-## What was tested
+### What was tested
 
 The Python tool was `planecli` 0.6.0, release commit `ba300d49413176df0e9abcf507cdfcfe58adf3a2`, with `plane-sdk` 0.3.2 and Python 3.11 or newer. The harness relocated the config and cache storage and paced the requests. It did not change authentication or API routes.
 
@@ -28,7 +33,7 @@ Neither CLI replaces the CE extensions. The Python CLI is the better optional st
 
 For this toolchain the decision was to build a thin MCP client. It translates command arguments into the existing tools, keeps their permissions and reuses the bounded transport. The first commands were task list, show and update, comments, Pages list, read and create, and relations list and add, with JSON output and predictable exit codes. The business logic stays in the MCP server, and the CE extensions stayed beneath it. At the time of the evaluation, editing an existing Page remained unsupported.
 
-The CLI that resulted is described in [CLI reference](cli.md). The GitHub automation driver calls MCP tools too, but it is separate from that CLI.
+The CLI that resulted is described in [CLI reference](../cli.md). The GitHub automation driver calls MCP tools too, but it is separate from that CLI.
 
 ## Upstream sources
 

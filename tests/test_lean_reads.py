@@ -1,11 +1,14 @@
 import asyncio
 import json
+import re
 from pathlib import Path
 
 import pytest
 
 from plane_toolchain.cli_commands import UsageError
 from plane_toolchain.connection import ToolError
+from plane_toolchain.facade_help import HELP
+from plane_toolchain.ids import COUNT_GROUPS
 from plane_toolchain.lean_reads import MAX_SHOW_REFS, ReadSession
 from plane_toolchain.markdown import to_markdown
 
@@ -170,10 +173,32 @@ def test_count_sends_filter_and_grouping_once():
                 "action": "count",
                 "project_id": PROJECT,
                 "pql": 'priority = "high"',
-                "group_by": "state",
+                "group_by": "state_id",
             },
         )
     ]
+
+
+def test_count_accepts_every_hosted_grouping_value():
+    described = json.loads(
+        (Path(__file__).parent / "fixtures/hosted_descriptions.json").read_text()
+    )
+    text = re.search(r"sub_group_by accept: ([^.]+)\.", json.dumps(described))[1]
+    assert set(COUNT_GROUPS) == set(text.split(", "))
+
+
+def test_count_refuses_an_unknown_grouping_before_any_call():
+    call = Hosted()
+    with pytest.raises(UsageError, match="group_by 'colour'.*state_id.*priority"):
+        asyncio.run(ReadSession(call).task_count(PROJECT, group_by="colour"))
+    assert call.calls == []
+
+
+def test_count_help_and_documentation_list_the_grouping_values():
+    usage = (Path(__file__).parents[1] / "docs/usage.md").read_text()
+    for value in COUNT_GROUPS:
+        assert value in HELP[("task", "count")]
+        assert f"`{value}`" in usage
 
 
 @pytest.mark.parametrize("html", ["<h2>Other</h2>", "<h2>Scope</h2><h2>Scope</h2>"])

@@ -5,6 +5,7 @@ start of a session pays for the names and not for every argument and rule. An ag
 the detail of the actions it uses with `help`, which makes no hosted call."""
 
 from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.ids import COUNT_GROUPS
 
 # Notes that hold for every action of a tool. They are returned with any help for that tool.
 NOTES = {
@@ -69,7 +70,10 @@ HELP = {
         "complete true it is a plain list of rows."
         " fields is a comma-separated string or a list of strings."
     ),
-    ("task", "count"): "count(pql?, group_by?).",
+    ("task", "count"): (
+        "count(pql?, group_by?). group_by is one of: " + ", ".join(COUNT_GROUPS) + ". state means "
+        "state_id."
+    ),
     ("task", "search"): "search(query) finds task names in the project.",
     ("task", "projects"): "projects() lists the workspace's projects.",
     ("task", "states"): "states() lists the project's states.",

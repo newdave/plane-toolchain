@@ -177,7 +177,9 @@ else
         fi
     fi
     if [ -n "$remote_sha" ]; then
+        # GitHub can delete the branch itself on merge, between the check above and this push.
         git push -q --force-with-lease="refs/heads/${branch}:${sha}" origin ":refs/heads/${branch}" ||
+            [ -z "$(git ls-remote --heads origin "refs/heads/${branch}" || echo unknown)" ] ||
             log "could not delete origin/${branch} at ${sha}; it is kept"
     fi
 fi

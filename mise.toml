@@ -31,7 +31,7 @@ env = { VIRTUAL_ENV = false }
 run = [
   "actionlint .github/workflows/*.yml examples/github/*.yml",
   "zizmor --offline .github/workflows .github/actions examples/github/*.yml",
-  "shellcheck templates/project/*.sh templates/project/lib/*.sh scripts/git-land-pr.sh",
+  "shellcheck templates/project/*.sh templates/project/lib/*.sh scripts/git-land-pr.sh scripts/release-tag-commit.sh",
 ]
 # The tests run in one worker per processor, up to six, so CI uses all four of its processors and
 # a local run leaves some free. Add `-n 0` to run in one process, for example to use a debugger.

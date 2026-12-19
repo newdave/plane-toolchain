@@ -64,7 +64,7 @@ bash .plane/plane.sh cli task list --all --pql 'stateGroup IN openStates()' --fi
 {"action": "list", "arguments": {"complete": true, "pql": "stateGroup IN openStates()", "fields": "name,state"}}
 ```
 
-`task count` takes a PQL expression and returns a count, so you never list and count locally. `group_by` (`--group-by` in the shell) groups the count.
+`task count` takes a PQL expression and returns a count, so you never list and count locally. `group_by` (`--group-by` in the shell) groups the count. It accepts `state_id`, `state__group`, `priority`, `project_id`, `type_id`, `labels__id`, `assignees__id`, `issue_module__module_id`, `release_work_items__release_id`, `cycle_id`, `milestone_id`, `created_by`, `target_date` and `start_date`. The name `state` means `state_id`. Any other value is refused before a request is sent, and the error lists the accepted values.
 
 ```sh
 bash .plane/plane.sh cli task count --pql 'stateGroup IN openStates()'
