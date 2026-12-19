@@ -6,6 +6,11 @@ import os
 import sys
 from pathlib import Path
 
+# The installer runs this module without the package being installed.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from plane_toolchain.atomic import stage, write_atomic  # noqa: E402 - needs the path set above
+
 RECEIPT = Path(".agent-state/plane-toolchain/workflows.json")
 WORKFLOWS = Path(".github/workflows")
 # The files --force overwrote, byte for byte, so that revert can put them back.
@@ -26,32 +31,6 @@ def contained(target, relative):
     if current.exists() and not current.resolve().is_relative_to(target):
         raise ValueError("Refusing installation paths outside the target")
     return current
-
-
-def stage(temporary, data):
-    """Create temporary exclusively (never through a symlink) and write data to it."""
-    if temporary.is_symlink():
-        raise ValueError("Refusing symlinked installation paths")
-    temporary.unlink(missing_ok=True)  # a stale temp file from an interrupted run
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
-    try:
-        descriptor = os.open(temporary, flags, 0o644)
-    except OSError:
-        raise ValueError("Cannot create a temporary file safely") from None
-    with os.fdopen(descriptor, "wb") as output:
-        output.write(data)
-        output.flush()
-        os.fsync(output.fileno())
-
-
-def write_atomic(path, data):
-    """Write data to path through a temporary sibling so a crash never leaves a partial file."""
-    temporary = path.with_name(f".{path.name}.tmp")
-    try:
-        stage(temporary, data)
-        os.replace(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
 
 
 def place(destination, name, data, force=False):
