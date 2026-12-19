@@ -1,0 +1,51 @@
+src/plane_toolchain/cli_commands.py
+  s_4fc0200901fb6b::t_72adf39a97102a 971-972,974,1080
+docs/troubleshooting.md
+  s_4fc0200901fb6b::t_3df485c7e86eec 88,92,97
+  s_4fc0200901fb6b::t_88378dceb46b98 98
+src/plane_toolchain/persistent.py
+  s_4fc0200901fb6b::t_72adf39a97102a 8,72
+src/plane_toolchain/lean_reads.py
+  s_4fc0200901fb6b::t_72adf39a97102a 6,151-153
+tests/test_task_update_combined.py
+  s_4fc0200901fb6b::t_3df485c7e86eec 433-435,446-450
+  s_4fc0200901fb6b::t_ad4709bb65bfe8 436-445
+docs/cli.md
+  s_4fc0200901fb6b::t_3df485c7e86eec 137-139
+src/plane_toolchain/connection.py
+  s_4fc0200901fb6b::t_72adf39a97102a 10,90-124,172-173,264,268-269,285,288,296-299,430-441,476-478,487-494,503
+  s_4fc0200901fb6b::t_3df485c7e86eec 428-429
+docs/combined-verbs.md
+  s_4fc0200901fb6b::t_3df485c7e86eec 45
+tests/test_write_readback.py
+  s_4fc0200901fb6b::t_3df485c7e86eec 570-581
+docs/request-translation.md
+  s_4fc0200901fb6b::t_3df485c7e86eec 69
+src/plane_toolchain/raw_readback.py
+  s_4fc0200901fb6b::t_72adf39a97102a 8-9,25-27,117,120-121,127-128,131,136-140
+src/plane_toolchain/github_evidence_cli.py
+  s_4fc0200901fb6b::t_72adf39a97102a 21-27,297-299
+tests/test_github_evidence_cli.py
+  s_4fc0200901fb6b::t_3df485c7e86eec 356-371
+  s_4fc0200901fb6b::t_2e79173c9d28b2 12
+tests/test_connection_transport.py
+  s_4fc0200901fb6b::t_3df485c7e86eec 485-615
+docs/facade.md
+  s_4fc0200901fb6b::t_3df485c7e86eec 350
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "15db4deb4c3911d009e4be2054c88954179dd756",
+  "prompts": {},
+  "sessions": {
+    "s_4fc0200901fb6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fb321e28-6a63-49b6-b201-381a4cb2b63f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
