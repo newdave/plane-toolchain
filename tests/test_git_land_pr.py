@@ -32,6 +32,11 @@ case "$1 $2" in
             git --git-dir="$ORIGIN" update-ref refs/heads/main "$MOVE_MAIN"
             exit 1
         fi
+        # Work that arrives after the checked commit was merged.
+        [ -z "${LATE_LOCAL:-}" ] || git -C "$LATE_LOCAL" commit -q --allow-empty -m late
+        [ -z "${LATE_EDIT:-}" ] || echo late > "$LATE_EDIT"
+        [ -z "${LATE_REMOTE:-}" ] ||
+            git --git-dir="$ORIGIN" update-ref "refs/heads/$BRANCH" "$LATE_REMOTE"
         exit 0 ;;
     *) echo "unexpected gh call: $*" >&2; exit 99 ;;
 esac
@@ -164,3 +169,41 @@ def test_a_refused_merge_with_main_unchanged_stops(repo):
     assert result.returncode != 0
     assert "refused to merge" in result.stderr
     assert repo["worktree"].exists()
+
+
+def remote_head(repo):
+    line = git(repo["main"], "ls-remote", "--heads", "origin", "worktree-feature")
+    return line.split()[0] if line else ""
+
+
+def test_a_local_commit_after_the_merge_keeps_the_branches_and_worktree(repo):
+    merged = git(repo["worktree"], "rev-parse", "HEAD")
+    result = land(repo, LATE_LOCAL=str(repo["worktree"]))
+    assert result.returncode == 0, result.stderr
+    late = git(repo["worktree"], "rev-parse", "HEAD")
+    assert late != merged
+    assert git(repo["main"], "rev-parse", "worktree-feature") == late
+    assert remote_head(repo) == merged
+    assert f"the local branch worktree-feature has moved to {late}" in result.stderr
+
+
+def test_a_remote_commit_after_the_merge_keeps_the_branches_and_worktree(repo):
+    merged = git(repo["worktree"], "rev-parse", "HEAD")
+    git(repo["main"], "switch", "-q", "-c", "later", "worktree-feature")
+    commit(repo["main"], "later", "pushed by someone else\n")
+    git(repo["main"], "push", "-q", "origin", "later")
+    late = git(repo["main"], "rev-parse", "HEAD")
+    git(repo["main"], "switch", "-q", "main")
+    result = land(repo, LATE_REMOTE=late)
+    assert result.returncode == 0, result.stderr
+    assert remote_head(repo) == late
+    assert git(repo["worktree"], "rev-parse", "HEAD") == merged
+    assert f"origin/worktree-feature has moved to {late}" in result.stderr
+
+
+def test_an_edit_after_the_merge_keeps_the_worktree_and_its_branch(repo):
+    result = land(repo, LATE_EDIT=str(repo["worktree"] / "feature"))
+    assert result.returncode == 0, result.stderr
+    assert (repo["worktree"] / "feature").read_text() == "late\n"
+    assert git(repo["main"], "branch", "--list", "worktree-feature") != ""
+    assert "could not remove" in result.stderr
