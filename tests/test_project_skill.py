@@ -379,7 +379,9 @@ def test_skill_says_when_to_use_the_lifecycle_verbs():
         "awaiting-decision",
         "`task finish --done`",
         "`release`",
-        "Never keep merged work In Progress",
+        "never marks related work or process that still has to happen",
+        "as soon as acceptance is met and the code change is committed",
+        "Never keep committed work In Progress",
         "`relation add` blocked_by",
         "before the session ends",
     ):

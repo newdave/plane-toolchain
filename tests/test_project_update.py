@@ -158,13 +158,14 @@ def test_skills_update_adds_the_section_files_to_a_single_file_skill_install(tmp
 
 @pytest.mark.parametrize("command", ["update", "skills update"])
 @pytest.mark.parametrize("crlf", [False, True])
+@pytest.mark.parametrize("version", ["v0", "v1"])
 def test_update_replaces_a_released_section_file_and_keeps_an_edited_one(
-    tmp_path, capsys, command, crlf
+    tmp_path, capsys, command, crlf, version
 ):
-    """lifecycle.md shipped in v0.22.0 with the rule that kept merged work open."""
+    """lifecycle.md shipped in v0.22.0 and v0.29.0 with rules that kept finished work open."""
     project, original = project_with(tmp_path)
     apply(project)
-    released = (ROOT / "tests/fixtures/plane-tasks-lifecycle.md.v0").read_text()
+    released = (ROOT / f"tests/fixtures/plane-tasks-lifecycle.md.{version}").read_text()
     released = released.replace("\n", "\r\n") if crlf else released
     copies = [rel for rel in installer["SKILL_PATHS"] if rel.endswith("/lifecycle.md")]
     unedited, edited = copies

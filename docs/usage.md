@@ -176,17 +176,17 @@ bash .plane/plane.sh cli task unblock ABC-12 --comment "Owner chose to keep the 
 
 ### Finish it with evidence and a release link
 
-Finish once the acceptance criteria are met and the change is merged. `release` names the open task that owns the next release; the facade links it as blocked by the finished task and never starts it. `comment` is posted once, after the change is verified.
+Finish as soon as the acceptance criteria are met and the code change is committed. Do not wait for the merge. `release` names the open task that owns the next release; the facade links it as blocked by the finished task and never starts it. `comment` is posted once, after the change is verified.
 
 ```sh
-bash .plane/plane.sh cli task finish ABC-12 --done --release ABC-20 --comment "Merged in PR 41. The timeout test passes in CI."
+bash .plane/plane.sh cli task finish ABC-12 --done --release ABC-20 --comment "Committed in 3f2a91c. The timeout test passes."
 ```
 
 ```json
-{"action": "finish", "arguments": {"ref": "ABC-12", "done": true, "release": "ABC-20", "comment": "Merged in PR 41. The timeout test passes in CI."}}
+{"action": "finish", "arguments": {"ref": "ABC-12", "done": true, "release": "ABC-20", "comment": "Committed in 3f2a91c. The timeout test passes."}}
 ```
 
-When `finish` gets `release` and `comment` together, it links the release task, then changes the state, then posts the comment. If the result has `comment_error`, the state change already happened. Call the verb again with the same `comment` to post only the comment. `release` needs `done`, and the verb refuses it without. A merged task must not stay In Progress to wait for a release.
+When `finish` gets `release` and `comment` together, it links the release task, then changes the state, then posts the comment. If the result has `comment_error`, the state change already happened. Call the verb again with the same `comment` to post only the comment. `release` needs `done`, and the verb refuses it without. A committed change must not keep its task In Progress to wait for a release.
 
 To act on a task you read earlier, pass its `updated_at` as `if_unchanged_since` (`--if-unchanged-since` in the shell). The verb then refuses before any write if someone changed the task in between.
 
