@@ -5,7 +5,8 @@ from copy import deepcopy
 
 import pytest
 from plane_toolchain import lifecycle
-from plane_toolchain.cli_commands import ReadbackError, UsageError
+from plane_toolchain.errors import UsageError
+from plane_toolchain.write_outcome import ReadbackError
 
 PROJECT = "00000000-0000-0000-0000-000000000001"
 TASK = "00000000-0000-0000-0000-000000000002"

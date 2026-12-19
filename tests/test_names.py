@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 from plane_toolchain import lifecycle
-from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.errors import UsageError
 from plane_toolchain.lean_reads import ReadSession
 from plane_toolchain.names import NameResolver
 

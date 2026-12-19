@@ -4,7 +4,7 @@ The tool listing names only each tool's actions, so a client that loads every sc
 start of a session pays for the names and not for every argument and rule. An agent asks for
 the detail of the actions it uses with `help`, which makes no hosted call."""
 
-from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.errors import UsageError
 from plane_toolchain.ids import COUNT_GROUPS
 
 # Notes that hold for every action of a tool. They are returned with any help for that tool.

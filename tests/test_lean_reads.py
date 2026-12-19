@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.errors import UsageError
 from plane_toolchain.connection import ToolError
 from plane_toolchain.facade_help import HELP
 from plane_toolchain.ids import COUNT_GROUPS
@@ -208,7 +208,7 @@ def test_section_refuses_missing_or_duplicate_heading(html):
 
 
 def test_show_validates_reference_before_call():
-    from plane_toolchain.cli_commands import UsageError
+    from plane_toolchain.errors import UsageError
 
     call = Hosted()
     with pytest.raises(UsageError, match="Task must"):
@@ -217,7 +217,7 @@ def test_show_validates_reference_before_call():
 
 
 def test_explicit_project_refuses_incomplete_response():
-    from plane_toolchain.cli_commands import UsageError
+    from plane_toolchain.errors import UsageError
 
     call = Hosted({"name": "Task", "project": None})
     with pytest.raises(UsageError, match="--project"):
@@ -225,7 +225,7 @@ def test_explicit_project_refuses_incomplete_response():
 
 
 def test_page_section_error_is_usage_error():
-    from plane_toolchain.cli_commands import UsageError
+    from plane_toolchain.errors import UsageError
 
     call = Hosted({"description_html": "<p>None</p>"})
     with pytest.raises(UsageError, match="exactly one"):
@@ -233,7 +233,7 @@ def test_page_section_error_is_usage_error():
 
 
 def test_task_section_error_is_usage_error():
-    from plane_toolchain.cli_commands import UsageError
+    from plane_toolchain.errors import UsageError
 
     call = Hosted({"description_html": "<p>None</p>"})
     with pytest.raises(UsageError, match="exactly one"):
@@ -242,7 +242,7 @@ def test_task_section_error_is_usage_error():
 
 @pytest.mark.parametrize("options", [{"per_page": 0}, {"complete": True, "cursor": "c"}])
 def test_invalid_list_options_do_not_call_host(options):
-    from plane_toolchain.cli_commands import UsageError
+    from plane_toolchain.errors import UsageError
 
     call = Hosted()
     with pytest.raises(UsageError):

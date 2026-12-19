@@ -11,7 +11,7 @@ value means the switch is off. Intake triage and deletion and the state and labe
 
 from pathlib import Path
 
-from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.errors import UsageError
 from plane_toolchain.session import assignments, installed_layers, local_layers, trusted
 from plane_toolchain.settings import AGENT_CONFIG_WRITES as SWITCH
 

@@ -4,9 +4,19 @@ import asyncio
 import sys
 from contextlib import AsyncExitStack, suppress
 
-from plane_toolchain.cli_commands import ReadbackError, UsageError
-from plane_toolchain.connection import ClientRefused, RateLimited, ToolError, connection, write_sent
+from plane_toolchain.errors import UsageError
+from plane_toolchain.write_outcome import ReadbackError
+from plane_toolchain.connection import (
+    AccessError,
+    ClientRefused,
+    EndpointRefused,
+    RateLimited,
+    ToolError,
+    connection,
+    write_sent,
+)
 from plane_toolchain.lifecycle import ConflictError
+from plane_toolchain.rate_budget import USAGE
 from plane_toolchain.settings import Settings
 
 DISABLED = "Plane integration disabled"
@@ -15,7 +25,10 @@ NOT_SENT = "Plane MCP session ended before this request was sent; nothing change
 # Refusals that come from the code's own checks or from a settled answer, not from the transport,
 # leave the connection healthy, so the next request reuses it and skips initialize and pacing.
 # A rate limit is kept too: reconnecting would spend more requests against the same limit.
-KEEP_OPEN = (UsageError, ConflictError, ReadbackError, RateLimited, ClientRefused)
+# An access refusal is Plane's answer about one object, and every call is checked again, so a new
+# connection would not pick up changed permissions any sooner. The exception is an HTTP 403 from
+# the endpoint itself (EndpointRefused), which ends the connection like any transport failure.
+KEEP_OPEN = (UsageError, ConflictError, ReadbackError, RateLimited, ClientRefused, AccessError)
 
 
 def cause_names(error):
@@ -55,7 +68,7 @@ class PersistentSession:
         if self.worker is None or self.worker.done():
             self.worker = asyncio.create_task(self._work())
         future = asyncio.get_running_loop().create_future()
-        await self.queue.put((operation, future, env))
+        await self.queue.put((operation, future, env, USAGE.get()))
         return await future
 
     async def _work(self):
@@ -66,7 +79,8 @@ class PersistentSession:
         try:
             async with AsyncExitStack() as stack:
                 while True:
-                    operation, future, given = await self.queue.get()
+                    operation, future, given, usage = await self.queue.get()
+                    USAGE.set(usage)
                     current = future
                     sent = False
                     write_sent.set(False)
@@ -89,7 +103,7 @@ class PersistentSession:
                         # Close after a transport failure or an uncertain outcome, so a broken
                         # connection is never reused. A settled refusal keeps it; a changed
                         # configuration still reconnects through the settings comparison.
-                        if not isinstance(error, KEEP_OPEN):
+                        if isinstance(error, EndpointRefused) or not isinstance(error, KEEP_OPEN):
                             with suppress(Exception):
                                 await stack.aclose()
                             settings = None
@@ -107,6 +121,6 @@ class PersistentSession:
                 suffix = f" (cause: {names})" if names else ""
                 current.set_exception(ToolError((FAILED if sent else NOT_SENT) + suffix))
             while not self.queue.empty():
-                _, future, _ = self.queue.get_nowait()
+                _, future, *_ = self.queue.get_nowait()
                 if not future.done():
                     future.set_exception(ToolError(NOT_SENT))

@@ -14,7 +14,7 @@ from typing import Any
 
 from bs4 import BeautifulSoup
 
-from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.errors import UsageError
 from plane_toolchain.connection import ToolError, paginated
 from plane_toolchain.facade import INSTRUCTIONS, create_server
 from plane_toolchain.github_evidence_cli import GATE_FIELDS

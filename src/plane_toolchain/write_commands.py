@@ -5,16 +5,12 @@ import sys
 from typing import Any
 from html import escape
 from bs4 import BeautifulSoup
-from plane_toolchain.cli_commands import (
-    Call,
-    UsageError,
-    ReadbackError,
-    PartialWriteError,
-    body_text,
-    resolve_task,
-)
+from plane_toolchain.command_support import body_text, resolve_task
+from plane_toolchain.errors import UsageError, PartialWriteError
+from plane_toolchain.write_outcome import Call, ReadbackError
 from plane_toolchain.ids import IDENTIFIER, is_uuid, canonical
 from plane_toolchain.lifecycle import ConflictError
+from plane_toolchain.write_outcome import Outcome, failed, read_back, unconfirmed
 from plane_toolchain.connection import (
     ClientRefused,
     paginated,
@@ -34,7 +30,6 @@ from plane_toolchain.markdown import (
     headings,
     check_layout,
     replace_section,
-    structure,
     section_nodes,
 )
 
@@ -92,7 +87,7 @@ class WriteSession:
         assignees=(),
         start=False,
     ):
-        from plane_toolchain.cli_commands import validate_create_setup
+        from plane_toolchain.task_writes import validate_create_setup
         from plane_toolchain.lifecycle import LifecycleSession
 
         # Plane trims a name before it stores it, so the same trimmed name is sent and compared.
@@ -111,7 +106,7 @@ class WriteSession:
         validate_create_setup(state, labels, assignees, start)
         parent_id = None
         if parent is not None:
-            from plane_toolchain.cli_commands import resolve_parent
+            from plane_toolchain.task_writes import resolve_parent
 
             parent_id = await resolve_parent(self.call, canonical(project), parent)
         targets = []
@@ -145,24 +140,17 @@ class WriteSession:
         uuid = created.get("id") if isinstance(created, dict) else None
         if not uuid or not is_uuid(uuid):
             raise ReadbackError
-        if (
-            str(created.get("name") or "").strip() != name
-            or created.get("priority") != priority
-            or structure(created.get("description_html") or "") != structure(html)
-        ):
+        if unconfirmed(created, {k: v for k, v in sent.items() if k != "parent"}):
             raise PartialWriteError(uuid)
         ids = {"project_id": project, "workitem_id": uuid}
 
         async def check_parent():
-            from plane_toolchain.lifecycle import identifier
-
-            stored = created.get("parent") if "parent" in created else None
+            stored = created
             if "parent" not in created:
-                again = await self.call(
+                stored = await self.call(
                     "workitem", {"action": "retrieve", **ids, "fields": "id,parent"}
                 )
-                stored = again.get("parent") if isinstance(again, dict) else None
-            if canonical(identifier(stored) or "") != parent_id:
+            if unconfirmed(stored, {"parent": parent_id}):
                 raise ReadbackError
 
         async def add_to_module():
@@ -175,7 +163,7 @@ class WriteSession:
                 raise ReadbackError
 
         async def add_relations():
-            from plane_toolchain.cli_commands import write_relations
+            from plane_toolchain.relation_verbs import write_relations
 
             await write_relations(self.call, project, uuid, targets, "blocked_by")
 
@@ -219,7 +207,7 @@ class WriteSession:
 
     async def stored_setup(self, ids, state_id, label_ids, member_ids, start):
         """Read the new task back and return the state, labels and assignees it now holds."""
-        from plane_toolchain.cli_commands import member_view
+        from plane_toolchain.command_support import member_view
         from plane_toolchain.lifecycle import identifier, labels as label_set
 
         fields = ["state", "start_date"] if state_id or start else []
@@ -401,9 +389,7 @@ class WriteSession:
                 "Task description changed since it was read; read it again and repeat the edit"
             )
         result = await call("workitem", {"action": "update", **ids, "description_html": updated})
-        if not isinstance(result, dict) or structure(
-            result.get("description_html") or ""
-        ) != structure(updated):
+        if unconfirmed(result, {"description_html": updated}):
             raise ReadbackError
         return result
 
@@ -540,24 +526,17 @@ class WriteSession:
         except Exception as error:
             reason = (
                 str(error)
-                if isinstance(error, PageWriteError)
+                if isinstance(error, PageWriteError) or failed(error) is Outcome.REFUSED
                 else "Page update failed, remote outcome must be checked"
             )
             raise PendingWriteError(reason, body) from None
 
-        def patched(page: Any) -> bool:
-            return (
-                isinstance(page, dict)
-                and isinstance(page.get("description_html"), str)
-                and canonical(str(page.get("id") or "")) == ids["page_id"]
-                and structure(page["description_html"]) == structure(updated)
-            )
-
-        if not patched(result):
-            # An empty or partial response proves nothing, so one retrieve decides (decision 0009).
-            result = await self.call("page", {"action": "retrieve", **ids})
-            if not patched(result):
-                raise ReadbackError
+        # An empty or partial response proves nothing, so one retrieve decides (decision 0009).
+        result, missing = await read_back(
+            self.call, "page", ids, result, {"description_html": updated}, ids["page_id"]
+        )
+        if missing:
+            raise ReadbackError
         stored = result["description_html"]
         return (
             f"Page {ids['page_id']} patched: {len(html.encode())} -> {len(stored.encode())} bytes"
@@ -585,30 +564,18 @@ class WriteSession:
         if parent_id is not None:
             arguments["parent_id"] = canonical(parent_id)
 
-        def created(page: Any) -> bool:
-            page_id = page.get("id") if isinstance(page, dict) else None
-            return not (
-                not page_id
-                or not is_uuid(page_id)
-                or str(page.get("name") or "").strip() != name.strip()
-                or page.get("access") != access
-                or not isinstance(page.get("description_html"), str)
-                or structure(page["description_html"]) != structure(html)
-                or (parent_id is not None and page.get("parent_id") != canonical(parent_id))
-            )
-
         result = await self.call("page", arguments)
-        if not created(result):
-            # A response that names the Page but omits a value is settled by one retrieve. A
-            # response with no id cannot be looked up, so it is a read-back error.
-            found = result.get("id") if isinstance(result, dict) else None
-            if not found or not is_uuid(str(found)):
-                raise ReadbackError
-            result = await self.call(
-                "page", {"action": "retrieve", "project_id": project, "page_id": canonical(found)}
-            )
-            if not created(result):
-                raise ReadbackError
+        found = result.get("id") if isinstance(result, dict) else None
+        if not found or not is_uuid(str(found)):
+            # A response with no id cannot be looked up, so it is a read-back error.
+            raise ReadbackError
+        sent = {"name": name, "access": access, "description_html": html}
+        if parent_id is not None:
+            sent["parent_id"] = canonical(parent_id)
+        retrieve = {"project_id": project, "page_id": canonical(found)}
+        result, missing = await read_back(self.call, "page", retrieve, result, sent, found)
+        if missing:
+            raise ReadbackError
         page_id = result["id"]
         return {
             "id": canonical(page_id),
