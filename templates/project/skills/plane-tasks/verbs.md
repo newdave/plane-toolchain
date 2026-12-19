@@ -8,7 +8,7 @@ Call `help` for each action's arguments; in the shell, `bash .plane/plane.sh cli
 - `relation`: list, add, plan.
 - `module`: list, show, tasks, create, update, add, remove.
 - `intake`: list, show, add.
-- `project`: features, members.
+- `project`: list, show, features, members.
 
 ## Reads
 - Refs take a UUID or an identifier such as `ABC-12`. An optional `project` UUID selects another project.
@@ -21,7 +21,7 @@ Call `help` for each action's arguments; in the shell, `bash .plane/plane.sh cli
 ## Writes
 - `task create` needs `name`, `priority` (`urgent`, `high`, `medium` or `low`, never `none`) and `markdown` in the layout from `layout.md`. Optional `state`, `labels`, `assignees` and `start` set them in the same call. `start` cannot be combined with `state`. `awaiting-decision` is refused as a label because `task block` owns it. If a later step fails, the error names the new task and the steps not attempted; read it before repeating anything.
 - `task update` changes `name`, `state` and `priority` together, or replaces one Markdown `section`. It also takes `add_label`, `remove_label`, `assign`, `unassign` (a display name, an email address or `me`), and `parent` or `clear_parent`. Combine every change for one task in a single call; only a section replacement stands alone. If a write fails part way, the error names what was applied; read the task before retrying.
-- A section replacement and `page patch` refuse with a conflict when someone else changed the body since you read it. Reread the body and redo your edit.
+- A section replacement and `page patch` refuse with a conflict only when the body changes during the call. Reread an old copy first, and after a conflict.
 - `page create` takes `task` to attach the new Page in the same call; a failed attachment is reported with the Page id, and `page link` retries it.
 - `module add` and `module remove` change a module's task list.
 

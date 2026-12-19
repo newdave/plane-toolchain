@@ -8,7 +8,7 @@ The tables are a snapshot of `src/plane_toolchain/verbs.py`. The `COVERED` mappi
 
 The hosted MCP server at `mcp.plane.so` has one tool per object kind, and each tool takes an `action`. The facade has seven tools of its own (`task`, `page`, `comment`, `relation`, `project`, `module` and `intake`) plus `raw`. One local tool can use several hosted tools. The `task` tool, for example, uses the hosted `workitem`, `state`, `label` and `member` tools.
 
-`CONTRACT` names ten hosted tools and 63 actions. `COVERED` lists the hosted actions that have a verb of their own. A hosted action in `CONTRACT` but not in `COVERED` is one the verbs call internally or not at all, and `raw` may call it.
+`CONTRACT` names 12 hosted tools and 66 actions. `COVERED` lists the hosted actions that have a verb of their own. A hosted action in `CONTRACT` but not in `COVERED` is one the verbs call internally or not at all, and `raw` may call it.
 
 ## Verbs and the hosted actions they use
 
@@ -82,7 +82,7 @@ Each verb may send more hosted requests than the one named here, for name resolu
 
 These hosted actions are in `CONTRACT` but have no entry in `COVERED`, so `raw` accepts them: `workitem` `manage_assignee`, `manage_label` and `search`, `project` `get_features`, `list` and `retrieve`, `page` `list_workitem_pages`, `state` `list`, `label` `list`, `member` `list_project` and `me`, and `module` `list_workitems`. Several of them have a verb that uses them internally, such as `task search`.
 
-`raw` also reaches hosted tools that `CONTRACT` does not name, such as the `cycle` tool. The hosted listing decides what exists. Some covered tools leave part of their actions to `raw`: any `workitem` `update` that sets only fields the verbs do not cover, such as `target_date` or `parent`. A `project` `update` or `update_features` call with fields the project verbs do not cover is accepted only when the owner's switch (`PLANE_AGENT_CONFIG_WRITES`) is on.
+`raw` also reaches hosted tools that `CONTRACT` does not name, such as the `cycle` tool. The hosted listing decides what exists. Some covered tools leave part of their actions to `raw`: any `workitem` `update` that sets only fields the verbs do not cover, such as `target_date`. A `project` `update` or `update_features` call with fields the project verbs do not cover is accepted only when the owner's switch (`PLANE_AGENT_CONFIG_WRITES`) is on.
 
 ## How raw checks a call
 
@@ -121,7 +121,7 @@ mise exec -- uv run --locked python -m plane_toolchain.facade --check-contract
 It needs the same environment as the facade, which the launcher normally supplies. The command makes read-only hosted requests, prints one JSON object on success and exits with 0.
 
 ```json
-{"actions": 63, "status": "ok", "tools": 10}
+{"actions": 66, "status": "ok", "tools": 12}
 ```
 
 On drift it prints the message to standard error and exits with 1. A `fallback` list in the output means the weaker check ran for those actions. Run the check after Plane changes its hosted tools, and when a verb starts to fail with an unsupported-argument error.

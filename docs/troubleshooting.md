@@ -110,7 +110,7 @@ Destructive hosted action; pass destructive true only when asked
 task state_create is refused: it needs the owner's switch PLANE_AGENT_CONFIG_WRITES=true in the project's config/local.env. Only the owner sets that value; a tool argument or an environment variable cannot turn it on. Nothing was sent to Plane
 ```
 
-Both are usage refusals with exit code 2, and neither sends anything to Plane. Archive, delete, remove and unlink verbs need `--destructive` on the CLI or `destructive` set to the JSON boolean `true` in the facade, and only when the owner asked for the removal. The owner's switch guards Intake triage, the project verbs that change shared settings and the state and label verbs. Only the owner adds `PLANE_AGENT_CONFIG_WRITES=true` to the git-ignored `config/local.env`. An exported variable does not count. See [the owner's switch](configuration.md#the-owners-switch-for-agent-writes).
+Both are usage refusals with exit code 2, and neither sends anything to Plane. Archive, delete and unlink verbs, and removals through `raw`, need `--destructive` on the CLI or `destructive` set to the JSON boolean `true` in the facade, and only when the owner asked for the removal. The owner's switch guards Intake triage, the project verbs that change shared settings and the state and label verbs. Only the owner adds `PLANE_AGENT_CONFIG_WRITES=true` to the git-ignored `config/local.env`. An exported variable does not count. See [the owner's switch](configuration.md#the-owners-switch-for-agent-writes).
 
 `Intake is not enabled for this project; the owner turns it on in the project's features settings` and `Plane refused the request (HTTP 4xx): this feature is not enabled for the project` mean the project feature itself is off in Plane.
 

@@ -1,4 +1,4 @@
-"""The skills-install, skills-uninstall and skills-status commands."""
+"""The skills-install, skills-uninstall and skills-update commands."""
 
 import json
 

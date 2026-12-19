@@ -575,7 +575,14 @@ class VerbSession:
             identity = {"project_id", "workitem_id", "page_id"}
             changed = set(arguments) - identity
             covered = (
-                {"name", "state", "priority", "description_html", "description_stripped"}
+                {
+                    "name",
+                    "state",
+                    "priority",
+                    "parent",
+                    "description_html",
+                    "description_stripped",
+                }
                 if tool == "workitem"
                 else {"description_html"}
             )

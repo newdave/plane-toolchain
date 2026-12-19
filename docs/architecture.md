@@ -13,7 +13,7 @@ Plane hosts an MCP server at `mcp.plane.so`. The project connects to that server
 | CLI | `python -m plane_toolchain.cli`, run as `mise run plane:cli -- <group> <action>` or through `plane.sh cli`. It is for people and scripts. |
 | Verb core | `verbs.py` and the modules it calls. A verb is one action such as `task show`. The facade and the CLI call the same functions, so they behave the same way. |
 | Launcher | `plane.sh`, a short bash dispatcher installed in the project's `.plane/` directory. |
-| Clients | Claude Code, Codex and Antigravity start the facade through the launcher. GitHub Actions run the example workflows in `examples/github/`. |
+| Clients | Claude Code, Codex, Grok Build and Antigravity start the facade through the launcher. GitHub Actions run the example workflows in `examples/github/`. |
 
 ```mermaid
 flowchart LR
@@ -31,7 +31,7 @@ An agent calls a facade tool, for example `task` with the action `show`. The fac
 
 The CLI takes the same route without the stdio layer: it parses a command line, calls the same verb and prints the result.
 
-A call that fails after it was sent is never replayed. For state, label, assignee and parent writes the core reads the field back and reports what Plane stored, as [decision 0009](decisions/0009-settle-uncertain-writes-by-reading-back.md) describes. For other uncertain writes the caller gets a message that the outcome must be checked with a read.
+A call that fails after it was sent is not replayed blindly. For state, label, assignee and parent writes the core reads the field back and sends the write once more only when the change is missing, as [decision 0009](decisions/0009-settle-uncertain-writes-by-reading-back.md) describes. For other uncertain writes the caller gets a message that the outcome must be checked with a read.
 
 ## The launcher
 
@@ -69,7 +69,7 @@ GitHub Actions use a separate path. The example workflows in `examples/github/` 
 
 The facade is one process per client session.
 
-The enable switch is checked on every call. `PersistentSession` in `persistent.py` reads the environment again for each operation, and a project with `PLANE_ENABLED` not set to `true` gets `Plane integration disabled` and makes no hosted call. A disabled facade still starts and still answers `help`, which is served locally. Turning the switch on or off needs no restart.
+The enable switch is checked on every call. `PersistentSession` in `persistent.py` reads the environment again for each operation, and a project with `PLANE_ENABLED` not set to `true` gets `Plane integration disabled` and makes no hosted call. A disabled facade still starts and still answers `help`, which is served locally. Turning the switch off needs no restart. Turning it on needs none when the facade already holds an API key. The launcher decrypts `config/plane.enc.env` only when it starts an enabled facade, so restart the client after enabling a project whose facade started while the switch was off, unless `PLANE_API_KEY` was already in its environment.
 
 The connection opens on demand. The first enabled operation opens the hosted connection and runs the MCP initialise and tool-listing handshake once. Later operations reuse it. If the settings change between calls, the owner closes the connection and opens a new one. If a transport failure ends it, the next call reconnects. Refusals that come from the toolchain's own checks, a settled answer or a rate limit keep the connection open, because reconnecting would spend more requests.
 

@@ -25,7 +25,7 @@ The facade builds the hosted arguments from the verb's own. It adds the project 
 
 ## Markdown and HTML
 
-An agent never sends or receives HTML, and `markdown.py` is the only place where the two meet.
+An agent sends and receives Markdown, and `markdown.py` is the only place where Markdown and HTML meet.
 
 On a write, Markdown becomes HTML with CommonMark plus tables and links written as `https://` addresses. Raw HTML in the text is escaped, and the `raw` tool and `comment update` also refuse text that contains a known HTML tag with `A *_html argument must be Markdown, not HTML; the facade converts it for Plane`. The converter refuses Markdown that produces an element Plane's editor does not carry, such as a block quote or an image, with `Unsupported Markdown construct: blockquote`. The facade also removes whitespace between blocks, because Plane's editor turns each such text node into an empty paragraph or an empty bullet.
 

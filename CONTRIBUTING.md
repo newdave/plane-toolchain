@@ -65,7 +65,7 @@ Each module covers one concern:
 - `receipt.py` reads and writes project files, guards paths, records the install receipt and plans what to install.
 - `localenv.py` builds `config/local.env` and records the toolchain path. It also loads the session module for the shared env-file parser.
 - `apply.py`, `update.py`, `revert.py` and `label.py` implement the commands of those names.
-- `skills.py` implements `skills-install`, `skills-uninstall` and `skills-status`.
+- `skills.py` implements `skills-install`, `skills-uninstall` and `skills-update`.
 - `doctor.py` implements the read-only doctor and its `--fix` repairs.
 - `key.py` creates, saves and checks the encrypted API key file.
 - `cli.py` parses the command line and holds `main`.

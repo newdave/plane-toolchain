@@ -61,7 +61,7 @@ The installer also writes a Plane block into the project's `AGENTS.md`. It state
 
 The target is Plane Cloud and its hosted MCP server, which serves the official tools. Discover the server's tool schemas first, and report an unavailable action instead of retrying. For a hosted action that has no verb, use the facade's `raw` tool (see `maintenance.md` in the skill).
 
-PQL works on Cloud. Pass a `pql` filter to `task list` or `task count`, for example `stateGroup IN openStates()`. A failed query returns its error with a hint to read the syntax with `task pql`, which wraps the hosted `get_pql_reference` tool.
+PQL works on Cloud. Pass a `pql` filter to `task list` or `task count`, for example `stateGroup IN openStates()`. A failed query returns its error with a hint to call `task pql`, which wraps the hosted `get_pql_reference` tool.
 
 ## Epics and sub-issues
 
@@ -113,7 +113,7 @@ Each kind of planning information has one home.
 - A Module holds one bounded feature outcome and its member tasks. A Module does not start or complete tasks.
 - The repository holds code and shared technical contracts only. Do not keep an active backlog, spec or plan in repository files.
 
-A Page may explain sequencing and link to tasks. Do not copy mutable checklists, dependencies or status into Pages or Git. A Page links to a task by convention: the task carries a link to the Page's web URL. `page create` with `task` attaches the Page when it creates it, and `page link` attaches an existing one (`mise run plane:cli -- page link PAGE_ID --task ID` in a checkout, see [CLI](cli.md)). Cloud also has a native `page` `attach_to_workitem` action. The CLI does not edit the Page.
+A Page may explain sequencing and link to tasks. Do not copy mutable checklists, dependencies or status into Pages or Git. A Page links to a task by convention: the task carries a link to the Page's web URL. `page create` with `task` attaches the Page when it creates it, and `page link` attaches an existing one (`mise run plane:cli -- page link PAGE_ID --task ID` in a checkout, see [CLI](cli.md)). Cloud also has a native `page` `attach_to_workitem` action. Attaching a Page does not change its body.
 
 An agent skill or plugin that defaults to writing specs or plans into the repository is overridden by this policy. Do not edit installed plugins or user-level settings.
 

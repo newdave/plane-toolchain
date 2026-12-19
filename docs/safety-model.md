@@ -12,7 +12,7 @@ Intake has a second, separate gate. A project whose Intake feature is switched o
 
 ## The destructive flag
 
-Every verb that archives, deletes, removes or unlinks something refuses to run unless the caller passes `destructive true`. The check is `require_destructive` in `cli_commands.py`. It runs before any request to Plane and raises `Destructive hosted action; pass destructive true only when asked`. The facade takes the argument `destructive`, which must be the JSON boolean `true`: the string `"true"` does not pass. The CLI takes the flag `--destructive`, and without it exits with code 2.
+Every verb that archives, deletes or unlinks something refuses to run unless the caller passes `destructive true`. `module remove` does not need the flag, because it only takes a task out of a module and `module add` puts it back. The same change through `raw` does need it. The check is `require_destructive` in `cli_commands.py`. It runs before any request to Plane and raises `Destructive hosted action; pass destructive true only when asked`. The facade takes the argument `destructive`, which must be the JSON boolean `true`: the string `"true"` does not pass. The CLI takes the flag `--destructive`, and without it exits with code 2.
 
 These verbs need it:
 
@@ -94,7 +94,7 @@ The GitHub examples follow the same boundary for pull requests. The write workfl
 | Control | What it prevents | Where it is enforced |
 | --- | --- | --- |
 | `PLANE_ENABLED` | Any hosted call from a checkout that is not switched on | `persistent.py`, `settings.py`, `session.py`, `cli.py` |
-| `destructive` flag | Archive, delete, remove and unlink without an explicit request | `cli_commands.py` (`require_destructive`), `verbs.py` (`raw`) |
+| `destructive` flag | Archive, delete, unlink and removals through `raw` without an explicit request | `cli_commands.py` (`require_destructive`), `verbs.py` (`raw`) |
 | `PLANE_AGENT_CONFIG_WRITES` | State, label, project and Intake triage changes by an agent | `owner_gate.py`, `config_writes.py`, `intake.py`, `verbs.py` (`raw`) |
 | Protected states and label | Breaking the lifecycle verbs or the `block` label | `config_writes.py`, `cli_commands.py`, `names.py` |
 | Write verification | Reporting success for a change Plane did not store | `connection.py`, `config_writes.py`, `lifecycle.py` |

@@ -1588,7 +1588,7 @@ def lean_relations(listing: Any) -> Any:
     return grouped
 
 
-PQL_HINT = "The PQL query was rejected; call the hosted get_pql_reference tool for the syntax."
+PQL_HINT = "The PQL query was rejected; call task pql for the syntax."
 
 
 def trim_pql_error(result: Any) -> Any:
