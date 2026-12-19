@@ -314,7 +314,7 @@ To use a particular checkout on purpose, for example while developing plane-tool
 
 - A line is `NAME=value`, optionally indented and optionally written as `export NAME=value`, with no spaces around the equals sign.
 - The reader drops a trailing ` # comment`, trims spaces around the value and removes one matching pair of single or double quotes, so a doubled pair keeps the inner one.
-- A `PLANE_` line in any other form, such as `PLANE_PROJECT = value` or a value with an unpaired quote, is not read, and doctor reports it with its line number.
+- A `PLANE_` line in any other form, such as `PLANE_PROJECT = value` or a value with an unpaired quote, is not read, so it never replaces an earlier valid line, and doctor reports it with its line number.
 - The launcher and doctor resolve a relative value against the checkout whose `local.env` holds it, so a linked worktree that reads the main checkout's file still finds the toolchain. An exported relative value is resolved against the project.
 - Installs made before the deployment step wrote a relative or absolute path there, and it still works. When `PLANE_TOOLCHAIN` names an extracted release directory (`plane-mcp-<platform>-v<version>`), `update` removes it and says so, so the project does not keep running an older release. Doctor warns when the value names a release directory and a newer extracted release sits beside it.
 
