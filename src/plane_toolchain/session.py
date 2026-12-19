@@ -169,6 +169,17 @@ def tracked(path: Path) -> bool:
     return in_checkout(path)
 
 
+def trusted(root: Path, path: Path) -> bool:
+    """True when a commit cannot choose what this settings file of root (or its main checkout) says.
+
+    Besides `tracked`, this refuses a file whose directory (`config`, `.plane`) is a symlink: a
+    committed link can point outside every checkout, where the file behind it looks untracked.
+    The checkout itself may be reached through a symlink.
+    """
+    linked = path.parent != root and path.parent.is_symlink()
+    return not linked and not tracked(path)
+
+
 def literal(root: Path, names: tuple[str, ...]) -> dict[str, str]:
     """Read KEY=value lines from checkout config files; later files win.
 
@@ -186,7 +197,7 @@ def literal(root: Path, names: tuple[str, ...]) -> dict[str, str]:
             # The URL receives the API key, so a file a commit can change never supplies it.
             # config/defaults.env is tracked by definition; other layers are asked of git.
             if any(name == URL for name, _ in found) and (
-                path == root / "config/defaults.env" or tracked(path)
+                path == root / "config/defaults.env" or not trusted(root, path)
             ):
                 found = [(name, value) for name, value in found if name != URL]
             values.update(found)
