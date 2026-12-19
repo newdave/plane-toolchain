@@ -1,0 +1,69 @@
+docs/cli.md
+  s_4fc0200901fb6b::t_ddff6ea30e1b5e 137-139,184-185
+docs/combined-verbs.md
+  s_4fc0200901fb6b::t_ceab9f303a6d27 45
+docs/configuration.md
+  s_4fc0200901fb6b::t_74b90b64b9d8a4 22,72
+docs/facade.md
+  s_4fc0200901fb6b::t_0e98fb2b6bf7f7 350
+docs/project-install.md
+  s_4fc0200901fb6b::t_0d56e09c196269 121,262,282,321
+docs/request-translation.md
+  s_4fc0200901fb6b::t_7c51687b9bc345 69
+docs/safety-model.md
+  s_4fc0200901fb6b::t_cb833811558b3f 35,76,84
+docs/troubleshooting.md
+  s_4fc0200901fb6b::t_77aa92f7f61e65 88,92,97-98
+scripts/plane_install/constants.py
+  s_4fc0200901fb6b::t_24d3cf1fbb3a2f 66-69
+src/plane_toolchain/cli_commands.py
+  s_4fc0200901fb6b::t_5e8d11dce31f96 971-972,974,1080
+src/plane_toolchain/connection.py
+  s_4fc0200901fb6b::t_2ce530fde21a40 10,90-124,172-173,264,268-269,285,288,296-299,428-441,476-478,487-494,503
+src/plane_toolchain/github_evidence_cli.py
+  s_4fc0200901fb6b::t_efb03df2b67214 21-27,297-299
+src/plane_toolchain/lean_reads.py
+  s_4fc0200901fb6b::t_3f0e94beb0ecce 6,151-153
+src/plane_toolchain/markdown.py
+  s_4fc0200901fb6b::t_e2b76bd805fb7b 40-56,59-64,73-90
+src/plane_toolchain/owner_gate.py
+  s_4fc0200901fb6b::t_da1b375afdd6c5 6-7,15,46
+src/plane_toolchain/persistent.py
+  s_4fc0200901fb6b::t_b962058c685956 8,72
+src/plane_toolchain/raw_readback.py
+  s_4fc0200901fb6b::t_756bbb4cf6905c 8-9,25-27,117,120-121,127-128,131,136-140
+src/plane_toolchain/session.py
+  s_4fc0200901fb6b::t_c549f8019dcf4e 172-182,200
+templates/project/lib/localenv.sh
+  s_4fc0200901fb6b::t_75a5b4c1c7cc65 12-13,19,36,47-48
+tests/test_connection_transport.py
+  s_4fc0200901fb6b::t_fc6176a68d230c 485-615
+tests/test_github_evidence_cli.py
+  s_4fc0200901fb6b::t_f78a3053a46dd9 12,356-371
+tests/test_markdown_writes.py
+  s_4fc0200901fb6b::t_5800d7115c1e1c 32-82
+tests/test_project_launcher_helpers.py
+  s_4fc0200901fb6b::t_3f9b6f5ad144e9 105-127
+tests/test_session.py
+  s_4fc0200901fb6b::t_7ca4b3f255205d 8,216-277
+tests/test_task_update_combined.py
+  s_4fc0200901fb6b::t_39b5f3dd131b0d 433-450
+tests/test_write_readback.py
+  s_4fc0200901fb6b::t_49db40bf592fe9 570-581
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9d759772094a93306efed0d39425f7870d63445e",
+  "prompts": {},
+  "sessions": {
+    "s_4fc0200901fb6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fb321e28-6a63-49b6-b201-381a4cb2b63f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
