@@ -107,3 +107,31 @@ def test_publish_verifies_the_tag_before_building_or_publishing():
     # tests/test_release_tag.py runs this script and the check after publication.
     assert "scripts/release-tag-commit.sh" in script
     assert "exit 1" in script
+
+
+def test_publish_attests_and_verifies_the_archives_while_the_release_is_a_draft():
+    ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]["release"]
+    jobs = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())["jobs"]
+    publish = jobs["publish"]
+    # A called workflow cannot hold more than its caller grants.
+    for scope in ("id-token", "attestations"):
+        assert ci["permissions"][scope] == "write"
+        assert publish["permissions"][scope] == "write"
+        assert scope not in jobs["release-please"]["permissions"]
+    steps = publish["steps"]
+    names = [s.get("name", "") for s in steps]
+    build = names.index("Build MCP integration archives")
+    attest = names.index("Attest the archives")
+    verify = names.index("Verify the attestations")
+    assert build < attest < verify < names.index("Publish release")
+    for step in (steps[attest], steps[verify]):
+        assert step["if"] == "steps.draft.outputs.id"
+    assert steps[attest]["uses"].startswith("actions/attest@")
+    assert steps[attest]["with"]["subject-path"] == "${{ runner.temp }}/mcp-archives/*.zip"
+    # The release runs the check that the guide gives to users.
+    flags = "--signer-workflow newdave/plane-toolchain/.github/workflows/release.yml"
+    assert "gh attestation verify" in steps[verify]["run"]
+    assert '--signer-workflow "$REPO/.github/workflows/release.yml"' in steps[verify]["run"]
+    guide = (ROOT / "docs/project-install.md").read_text()
+    assert flags in guide
+    assert guide.index("gh attestation verify") < guide.index("sh apply.sh /path/to/project")
