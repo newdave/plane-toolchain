@@ -337,11 +337,17 @@ def update(target, replace_toolchain=False):
         write(receipt_path, json.dumps(receipt, indent=2) + "\n")
         print("Finishing an interrupted update")
     entries = receipt["entries"]
-    changes, added, notes = {}, {}, []
+    changes, added, restored, notes = {}, {}, set(), []
     for rel, entry in entries.items():
         text = read(guard(target, rel))
         if text is None:
-            notes.append(f"{rel}: missing; update leaves it alone.")
+            # The launcher cannot start without its helpers and points here to restore one.
+            name = entry["kind"].removeprefix("helper/")
+            if entry["kind"].startswith("helper/") and name in HELPERS:
+                changes[rel] = HELPERS[name]
+                restored.add(rel)
+            else:
+                notes.append(f"{rel}: missing; update leaves it alone.")
             continue
         try:
             new = refreshed(entry["kind"], text, entry.get("created") is True, kinds)
@@ -367,8 +373,9 @@ def update(target, replace_toolchain=False):
         for note in notes:
             print(note)
         return
-    # Added files go first: a new launcher is never written ahead of the helpers it sources.
-    changes = {**{rel: text for rel, text in changes.items() if rel in added}, **changes}
+    # New and restored files go first: a launcher is never written ahead of its helpers.
+    first = {rel: text for rel, text in changes.items() if rel in added or rel in restored}
+    changes = {**first, **changes}
     directories = new_directories(target, receipt, added)
     final = {**receipt, "directories": directories, "entries": {**entries, **added}}
     if added:
@@ -395,7 +402,8 @@ def update(target, replace_toolchain=False):
     if added:
         write(receipt_path, json.dumps(final, indent=2) + "\n")
     for rel in changes:
-        print(f"{'Added' if rel in added else 'Updated'} {rel}")
+        verb = "Added" if rel in added else "Restored" if rel in restored else "Updated"
+        print(f"{verb} {rel}")
     for note in notes:
         print(note)
     print("Updated Plane integration; review the diff before committing.")

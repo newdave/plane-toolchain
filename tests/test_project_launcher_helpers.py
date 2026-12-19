@@ -555,3 +555,27 @@ def test_an_edited_helper_is_left_alone_by_update_and_named(tmp_path, capsys):
     update(project)
     assert helper.read_text().endswith("echo mine\n")
     assert ".plane/lib/key.sh: left unchanged" in capsys.readouterr().out
+
+
+def test_update_restores_a_deleted_helper_and_revert_then_succeeds(tmp_path, capsys):
+    project = installed(tmp_path)
+    receipt = (project / ".plane/install.json").read_bytes()
+    helper = project / ".plane/lib/key.sh"
+    helper.unlink()
+    capsys.readouterr()
+    update(project)
+    assert helper.read_text() == installer["HELPERS"]["key.sh"]
+    assert "Restored .plane/lib/key.sh" in capsys.readouterr().out
+    assert (project / ".plane/install.json").read_bytes() == receipt
+    revert(project)
+    assert not (project / ".plane").exists()
+
+
+def test_update_restores_a_deleted_helper_directory(tmp_path):
+    project = installed(tmp_path)
+    for name in installer["HELPERS"]:
+        (project / ".plane/lib" / name).unlink()
+    (project / ".plane/lib").rmdir()
+    update(project)
+    for name, text in installer["HELPERS"].items():
+        assert (project / ".plane/lib" / name).read_text() == text
