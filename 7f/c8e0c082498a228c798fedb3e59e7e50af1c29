@@ -1,0 +1,33 @@
+CONTRIBUTING.md
+  s_43518a2adb1050::t_467ffdd82297b1 68,75,150
+SUPPORT.md
+  s_43518a2adb1050::t_5c64b16ec44dc8 9,11
+docs/benchmarks.md
+  s_43518a2adb1050::t_4e68c92cfcd049 32
+docs/facade.md
+  s_43518a2adb1050::t_4cc3c0982e8d61 109-110,153-154
+docs/project-install.md
+  s_43518a2adb1050::t_cd0adafbdba486 241
+docs/tool-coverage.md
+  s_43518a2adb1050::t_022b11aa041d43 75,83
+src/plane_toolchain/session.py
+  s_43518a2adb1050::t_32ca9c01e04aee 110-112
+tests/test_docs_facts.py
+  s_43518a2adb1050::t_ca9a1b321a4f74 8,47-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7fc8e0c082498a228c798fedb3e59e7e50af1c29",
+  "prompts": {},
+  "sessions": {
+    "s_43518a2adb1050": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ce57f860-2707-4361-ab92-5983f1404bda",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
