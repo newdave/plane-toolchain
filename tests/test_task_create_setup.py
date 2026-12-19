@@ -9,7 +9,7 @@ from datetime import date
 
 import pytest
 from plane_toolchain.cli import main
-from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.errors import UsageError
 from plane_toolchain.connection import ServerError
 from plane_toolchain.markdown import to_html
 from plane_toolchain.write_commands import WriteSession

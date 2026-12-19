@@ -6,7 +6,6 @@ import os
 import re
 import sys
 from datetime import date
-from html.parser import HTMLParser
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -14,7 +13,6 @@ from plane_toolchain.connection import AccessError, ClientRefused, paginated
 from plane_toolchain.ids import IDENTIFIER, canonical, is_uuid
 from plane_toolchain.write_outcome import (
     Call,
-    Outcome,
     ReadbackError,
     failed,
     read_back,
@@ -22,134 +20,19 @@ from plane_toolchain.write_outcome import (
     settled_write,
     unconfirmed,
 )
-
-PAGE_SIZE = 100
-
-
-class UsageError(Exception):
-    """Invalid arguments; exit code 2."""
-
-
-class PartialWriteError(ReadbackError):
-    """A valid task identity is available after an incomplete create workflow."""
-
-    def __init__(self, task_id: str, failed=None, pending=()):
-        self.task_id = canonical(task_id)
-        detail = ""
-        if failed:
-            detail = f" Outcome unknown for {', '.join(failed)}."
-        if pending:
-            detail += f" Not attempted: {', '.join(pending)}."
-        super().__init__(
-            f"Task created with id {self.task_id}; verification or follow-up failed.{detail}"
-            " Inspect it before retrying"
-        )
-
-
-class PartialUpdateError(ReadbackError):
-    """A combined task update stopped part way; the message names each change by option only."""
-
-    def __init__(self, applied, failed=None, outcome=None, pending=(), unconfirmed=()):
-        parts = ["applied " + (", ".join(applied) or "nothing")]
-        if failed:
-            how = "refused, not applied" if outcome == Outcome.REFUSED else "outcome unknown"
-            parts.append(f"{', '.join(failed)} {how}")
-        if pending:
-            parts.append("not attempted " + ", ".join(pending))
-        if outcome == "unreadable":
-            parts.append("the readback failed, so nothing is confirmed")
-        if unconfirmed:
-            parts.append("not confirmed by readback " + ", ".join(unconfirmed))
-        super().__init__(
-            "Task update incomplete: " + "; ".join(parts) + ". Inspect the task before retrying"
-        )
-
-
-def task_reference(ref: str) -> None:
-    """Raise UsageError unless ref is a UUID or an identifier such as PTC-12."""
-    if not (is_uuid(ref) or IDENTIFIER.fullmatch(ref)):
-        raise UsageError("Task must be a UUID or an identifier such as PTC-12")
-
-
-async def resolve_task(
-    call: Call, project: str, ref: str, explicit: str | None = None
-) -> tuple[str, str]:
-    """Return (project_id, workitem_id) for a UUID or identifier reference.
-
-    An identifier carries its own project. If --project was given (explicit) and
-    names a different project, refuse instead of silently picking one.
-    """
-    task_reference(ref)
-    if is_uuid(ref):
-        return canonical(project), canonical(ref)
-    found = await call(
-        "workitem",
-        {"action": "retrieve_by_identifier", "workitem_identifier": ref.upper()},
-    )
-    found_project = canonical(found["project"])
-    if explicit and canonical(explicit) != found_project:
-        raise UsageError("Task is not in the --project given")
-    return found_project, canonical(found["id"])
-
-
-class _Text(HTMLParser):
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.parts: list[str] = []
-
-    def handle_data(self, data: str) -> None:
-        self.parts.append(data)
-
-
-def body_text(html: Any) -> str:
-    """Return the text nodes of an HTML fragment with whitespace collapsed.
-
-    A stray "<" that does not start a tag (as in "a < b") is escaped first so it
-    stays text, matching how Plane stores it (&lt;).
-    """
-    source = re.sub(r"<(?![A-Za-z/!?])", "&lt;", str(html or ""))
-    parser = _Text()
-    parser.feed(source)
-    parser.close()
-    # Tags separate words: join nodes with a space, then collapse.
-    return " ".join(" ".join(parser.parts).split())
-
-
-def html_body(namespace: argparse.Namespace) -> str:
-    """Return --html or --file text compacted, so Plane's editor adds no empty blocks."""
-    from plane_toolchain.markdown import compact
-
-    return compact(read_body(namespace, "--html or --file"))
-
-
-def read_body(namespace: argparse.Namespace, option: str) -> str:
-    """Return text from --html or --file (- is stdin); exactly one is required."""
-    html, path = namespace.html, namespace.file
-    if html is None and path is None:
-        raise UsageError(f"{option} is required")
-    if html is not None and path is not None:
-        raise UsageError(f"Cannot read {option}")
-    if html is not None:
-        text = html
-    else:
-        try:
-            if path == "-":
-                text = sys.stdin.buffer.read().decode("utf-8")
-            else:
-                with open(path, "rb") as handle:
-                    text = handle.read().decode("utf-8")
-        except (OSError, UnicodeDecodeError, AttributeError):
-            raise UsageError(f"Cannot read {option}") from None
-    if not text.strip():
-        raise UsageError("--html or --file must not be empty")
-    return text
-
-
-def markdown_body(namespace: argparse.Namespace) -> str | None:
-    md, path = getattr(namespace, "md", None), getattr(namespace, "md_file", None)
-    if md is None and path is None:
-        return None
-    return read_body(argparse.Namespace(html=md, file=path), "--md or --md-file")
+from plane_toolchain.command_support import (
+    ARCHIVABLE,
+    current_member,
+    deletion_status,
+    html_body,
+    markdown_body,
+    member_view,
+    reader,
+    require_destructive,
+    resolve_task,
+    task_reference,
+)
+from plane_toolchain.errors import PartialUpdateError, UsageError
 
 
 def validate(namespace: argparse.Namespace) -> None:
@@ -435,14 +318,6 @@ async def measure_run(call: Call, project: str, namespace: argparse.Namespace) -
         namespace.child_page,
         baseline_only=namespace.baseline_only,
     )
-
-
-def reader(call: Call, namespace: argparse.Namespace):
-    from plane_toolchain.lean_reads import ReadSession
-
-    if not hasattr(namespace, "reader"):
-        namespace.reader = ReadSession(call, getattr(namespace, "names", None))
-    return namespace.reader
 
 
 async def task_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:
@@ -779,21 +654,6 @@ async def task_update_parent(
         if missing:
             raise ReadbackError
     return {"id": item.get("id") or ids["workitem_id"], "parent": target}
-
-
-def member_view(value: Any) -> Any:
-    """Reduce a stored assignee to its id and display name, dropping the email address."""
-    if not isinstance(value, dict):
-        return value
-    return {"id": value.get("id"), "display_name": value.get("display_name")}
-
-
-async def current_member(call: Call) -> dict:
-    """Return the authenticated member's id and display name, never the email address."""
-    me = await call("member", {"action": "me"})
-    if not isinstance(me, dict) or not me.get("id"):
-        raise ReadbackError
-    return {"id": me["id"], "display_name": me.get("display_name") or me.get("first_name")}
 
 
 async def task_update_assignees(
@@ -1470,20 +1330,6 @@ def lean_relations(listing: Any) -> Any:
     return grouped
 
 
-PQL_HINT = "The PQL query was rejected; call task pql for the syntax."
-
-
-def trim_pql_error(result: Any) -> Any:
-    """Replace the PQL reference a failed query carries with the error and a short hint."""
-    if not isinstance(result, dict) or "pql_reference" not in result:
-        return result
-    trimmed = {key: value for key, value in result.items() if key != "pql_reference"}
-    trimmed["hint"] = PQL_HINT
-    if not trimmed.get("results"):
-        trimmed.pop("results", None)
-    return trimmed
-
-
 def lean_page_write(page: Any) -> Any:
     """Keep a written Page's identity and a short body check instead of every body encoding."""
     if not isinstance(page, dict) or not isinstance(page.get("description_html"), str):
@@ -1528,21 +1374,6 @@ async def relation_add(call: Call, project: str, namespace: argparse.Namespace) 
         raise UsageError("Relation tasks must be in one project")
     await write_relations(call, project_id, workitem_id, targets, namespace.type)
     return {"id": workitem_id, "relation_type": namespace.type, "related": targets}
-
-
-def require_destructive(destructive: Any) -> None:
-    """Refuse a delete verb that was not given destructive true, before any hosted request.
-
-    The wording matches the refusal raw gives, so every delete verb refuses the same way."""
-    if destructive is not True:
-        raise UsageError("Destructive hosted action; pass destructive true only when asked")
-
-
-def deletion_status(present_before: bool, present_after: bool) -> str:
-    """Name a verified delete as deleted or already absent; a stored object is a failed delete."""
-    if present_after:
-        raise ReadbackError
-    return "deleted" if present_before else "already absent"
 
 
 async def relation_delete(call: Call, project: str, namespace: argparse.Namespace) -> Any:
@@ -1922,9 +1753,6 @@ async def module_archived(call: Call, project: str, module: str) -> dict | None:
         if isinstance(row, dict) and canonical(str(row.get("id") or "")) == module:
             return row if row.get("archived_at") else None
     return None
-
-
-ARCHIVABLE = ("completed", "cancelled")
 
 
 async def module_archive(call: Call, project: str, namespace: argparse.Namespace) -> Any:

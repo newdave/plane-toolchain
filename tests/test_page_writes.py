@@ -276,7 +276,7 @@ def test_patch_refuses_unverifiable_response_without_retry(tmp_path, response):
 
 def test_empty_patch_body_rejected_by_shared_core_without_calls():
     from plane_toolchain.write_commands import WriteSession
-    from plane_toolchain.cli_commands import UsageError
+    from plane_toolchain.errors import UsageError
 
     async def call(*args):
         pytest.fail("unexpected hosted call")

@@ -12,7 +12,7 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError as MCPToolError
 
 from plane_toolchain.cli import quiet_logging
-from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.errors import UsageError
 from plane_toolchain.connection import PendingWriteError, ToolError
 from plane_toolchain.facade_help import actions, help_text
 from plane_toolchain.settings import Settings

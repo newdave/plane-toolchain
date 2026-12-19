@@ -90,6 +90,7 @@ All modules are in `src/plane_toolchain/`.
 | `facade.py` | The stdio MCP server and its eight tools. |
 | `facade_help.py` | Per-action help text served by each tool's `help` action. |
 | `cli.py`, `cli_commands.py` | The argument parser and the command handlers behind the CLI. |
+| `command_support.py`, `errors.py` | What several verb groups share: task references, bodies, the check for destructive requests, and the error classes. |
 | `verbs.py` | Argument tables, dispatch and the hosted contracts; `FacadeCore` lives here. |
 | `persistent.py` | The single worker that owns the hosted connection. |
 | `connection.py` | The Streamable HTTP transport, headers, redirect refusal and result decoding. |
