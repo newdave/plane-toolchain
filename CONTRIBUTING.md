@@ -98,6 +98,8 @@ The self-hosted skill `skills/plane-tasks-selfhosted/SKILL.md` is recognised the
 
 The launcher `templates/project/plane.sh` and its helpers in `templates/project/lib/` follow a shorter rule. When you change `plane.sh`, record the outgoing template's `shim_digest` in `KNOWN_SHIM_SHA256` with a comment that names the version. That needs no fixture file. A digest is safe to record only when `shim_is_line_safe` is true for that template, so run `test_current_shim_is_line_safe` and the whitespace-guard tests on it first. Each helper has its own set in `KNOWN_HELPER_SHA256`, keyed by file name, which you extend the same way. The installed block of `templates/project/AGENTS.md` keeps each earlier text beside it as `AGENTS.md.v<N>` and loads it in `constants.py` under a named constant such as `BATCHING_BLOCK`, so that `update` and `revert` recognise it.
 
+`tests/test_skill_release_manifest.py` also checks these three against every release tag. It fails when `update` or `revert` does not recognise a launcher, a helper or a block that a release shipped, and when `constants.py` lists a digest twice.
+
 ## Landing a branch
 
 `mise run git:land-pr` lands a branch on `main` through its pull request. Commit everything in the branch first, then run it from the branch's worktree, or pass the branch name: `mise run git:land-pr -- worktree-my-change`. The task refuses to start if the branch worktree has uncommitted changes, if a merge or rebase is in progress in the main checkout, or if `origin` has commits on the branch that the local branch lacks.
@@ -176,3 +178,5 @@ The tests are chosen by the same rules that CI uses, described above, with one a
 The local check runs the whole suite, still without the coverage floor, when the change includes a path that no rule covers, `src/plane_toolchain/__init__.py`, a removed module, a module that no test reaches or a module that an unmapped file runs, and when `origin/main` cannot be found. When nothing has changed, or only documentation has changed, it runs the linters and no tests.
 
 Run a subset of tests with `mise run test:partial -- tests/test_x.py`. `mise run test` (and so `mise run check:full`) enforces the 96% coverage floor over the whole suite, so a subset run through it fails the floor. Run `mise run check:full` to lint everything and run the whole suite with the 96% floor, exactly as CI does for a push to `main`.
+
+Both test tasks run the tests in parallel with `pytest-xdist`. They start one worker process per processor, up to six, and combine the coverage of all workers before the floor is checked. A test must therefore not depend on the order of the tests or write to a path that another test uses; write to `tmp_path` instead. To run in one process, for example to use a debugger or to see whether a failure comes from running in parallel, add `-n 0`: `mise run test:partial -- -n 0 tests/test_x.py`.
