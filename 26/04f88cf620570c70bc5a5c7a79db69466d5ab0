@@ -1,0 +1,35 @@
+docs/benchmark-method.md
+  s_f42c0d22b1b52e::t_9492bc24760c9d 3
+docs/README.md
+  s_f42c0d22b1b52e::t_9492bc24760c9d 49
+docs/facade.md
+  s_f42c0d22b1b52e::t_9492bc24760c9d 3,15,203,294
+docs/benchmarks.md
+  s_f42c0d22b1b52e::t_9492bc24760c9d 3,28,36,42,45-46,48,52,56,76,142-143
+docs/cli.md
+  s_f42c0d22b1b52e::t_9492bc24760c9d 20,483,493
+docs/configuration.md
+  s_f42c0d22b1b52e::t_9492bc24760c9d 3,26,46
+docs/measure.md
+  s_f42c0d22b1b52e::t_9492bc24760c9d 1-141
+docs/troubleshooting.md
+  s_f42c0d22b1b52e::t_9492bc24760c9d 137
+docs/reference.md
+  s_f42c0d22b1b52e::t_9492bc24760c9d 40,67,103,106,150,152,155-158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2604f88cf620570c70bc5a5c7a79db69466d5ab0",
+  "prompts": {},
+  "sessions": {
+    "s_f42c0d22b1b52e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4e6ab08c-d0a0-4062-bc6d-61596982dd1e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
