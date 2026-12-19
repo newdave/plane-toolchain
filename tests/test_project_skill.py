@@ -1,5 +1,6 @@
 """The plane-tasks skill ships through the project installer (PTC-116)."""
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -82,12 +83,66 @@ def test_existing_skill_overwritten_with_force(tmp_path):
     apply(tmp_path, force=True)
     assert path.read_text() == TEMPLATE.read_text()
     receipt = json.loads((tmp_path / ".plane/install.json").read_text())
-    # The file already existed (with different content), so apply overwrote rather than
-    # created it; revert still removes it, since "created" only matters for other kinds.
-    assert receipt["entries"][PATHS[0]] == {"kind": "skill", "created": False}
+    # The receipt keeps the overwritten text, so revert puts it back (PTC-433).
+    assert receipt["entries"][PATHS[0]] == {
+        "kind": "skill",
+        "created": False,
+        "original": "mine\n",
+    }
+    installer["update"](tmp_path)
     drop_local(tmp_path)
     revert(tmp_path)
-    assert not list(tmp_path.rglob("SKILL.md"))
+    assert [p for p in tmp_path.rglob("*") if p.is_file()] == [path]
+    assert path.read_text() == "mine\n"
+
+
+def test_revert_restores_a_skill_overwritten_by_a_resumed_apply(tmp_path):
+    path = tmp_path / PATHS[0]
+    path.parent.mkdir(parents=True)
+    path.write_text("mine\n")
+    apply(tmp_path, force=True)
+    receipt_path = tmp_path / ".plane/install.json"
+    receipt = json.loads(receipt_path.read_text())
+    for rel, entry in receipt["entries"].items():
+        entry["done"] = rel != PATHS[0]
+    receipt["entries"][PATHS[0]]["before"] = hashlib.sha256(b"mine\n").hexdigest()
+    receipt_path.write_text(json.dumps({**receipt, "pending": True}))
+    path.write_text("newer\n")
+    apply(tmp_path, force=True)
+    assert path.read_text() == TEMPLATE.read_text()
+    revert(tmp_path)
+    assert path.read_text() == "newer\n"
+
+
+@pytest.mark.parametrize("command", ["revert", "uninstall"])
+def test_a_skill_overwritten_by_skills_install_is_restored(tmp_path, command):
+    skills = installer["skills"]
+    apply(tmp_path)
+    skills(tmp_path, "uninstall")
+    path = tmp_path / PATHS[0]
+    path.parent.mkdir(parents=True)
+    path.write_text("mine\n")
+    skills(tmp_path, "install", force=True)
+    entry = json.loads((tmp_path / ".plane/install.json").read_text())["entries"][PATHS[0]]
+    assert entry == {"kind": "skill", "created": False, "original": "mine\n"}
+    revert(tmp_path) if command == "revert" else skills(tmp_path, "uninstall")
+    assert path.read_text() == "mine\n"
+    assert not (tmp_path / PATHS[1]).exists()
+
+
+def test_skills_install_finishes_an_interrupted_overwrite(tmp_path):
+    skills = installer["skills"]
+    path = tmp_path / PATHS[0]
+    path.parent.mkdir(parents=True)
+    path.write_text("mine\n")
+    apply(tmp_path, force=True)
+    path.write_text("mine\n")  # the receipt was written, the file was not
+    skills(tmp_path, "install", force=True)
+    assert path.read_text() == TEMPLATE.read_text()
+    path.write_text("mine\n")  # an interrupted uninstall restored it already
+    skills(tmp_path, "uninstall")
+    assert path.read_text() == "mine\n"
+    assert PATHS[0] not in json.loads((tmp_path / ".plane/install.json").read_text())["entries"]
 
 
 def test_skills_install_leaves_unrecorded_copy_unless_forced(tmp_path):

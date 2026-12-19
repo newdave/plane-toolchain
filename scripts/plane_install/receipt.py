@@ -278,7 +278,9 @@ def reverted(target, receipt):
         if text is None:
             raise Changed(f"{rel}: removed since installation")
         try:
-            result[rel] = kinds[entry["kind"]][1](text, entry.get("created") is True)
+            left = kinds[entry["kind"]][1](text, entry.get("created") is True)
+            # A skill file that --force overwrote goes back to the text it had.
+            result[rel] = entry.get("original") if left is None else left
         except (ValueError, tomllib.TOMLDecodeError) as error:
             if unreached:
                 continue

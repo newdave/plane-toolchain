@@ -327,6 +327,45 @@ def test_install_with_force_overwrites_an_unrelated_existing_file(tmp_path):
     assert sorted(p.name for p in (tmp_path / ".github/workflows").iterdir()) == sorted(
         p.name for p in EXAMPLES.glob("*.yml")
     )
+    install("revert", tmp_path)
+    files = [p for p in tmp_path.rglob("*") if p.is_file()]
+    assert files == [tmp_path / ".github/workflows/plane-check.yml"]
+    assert files[0].read_text() == "mine: true\n"
+    assert not (tmp_path / ".agent-state").exists()
+
+
+def test_an_interrupted_revert_still_restores_an_overwritten_workflow(tmp_path, monkeypatch):
+    workflow = tmp_path / ".github/workflows/plane-check.yml"
+    workflow.parent.mkdir(parents=True)
+    workflow.write_bytes(b"mine: \xff\n")
+    install("apply", tmp_path, force=True)
+    receipt = tmp_path / ".agent-state/plane-toolchain/workflows.json"
+    saved = receipt.read_bytes()
+    unlink = Path.unlink
+
+    def fail(path, missing_ok=False):
+        if path == receipt:
+            raise OSError("disk")
+        unlink(path, missing_ok=missing_ok)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "unlink", fail)
+        with pytest.raises(OSError, match="disk"):
+            install("revert", tmp_path)
+    assert receipt.read_bytes() == saved
+    install("revert", tmp_path)
+    assert workflow.read_bytes() == b"mine: \xff\n"
+    assert not (tmp_path / ".agent-state").exists()
+
+
+def test_a_leftover_copy_from_an_earlier_install_is_never_restored(tmp_path):
+    stale = tmp_path / ".agent-state/plane-toolchain/replaced/plane-check.yml"
+    stale.parent.mkdir(parents=True)
+    stale.write_text("stale\n")
+    install("apply", tmp_path)
+    install("revert", tmp_path)
+    assert not (tmp_path / ".github").exists()
+    assert not stale.exists()
 
 
 def test_revert_leaves_a_still_occupied_parent_directory_in_place(tmp_path):

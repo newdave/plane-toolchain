@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .constants import RECEIPT
 from .doctor import main_checkout
-from .receipt import guard, write
+from .receipt import fingerprint, guard, read, write
 
 KEY_FILE = "config/plane.enc.env"
 
@@ -189,12 +189,24 @@ def offer_key(target, interactive):
     if created:
         receipt_path = guard(target, RECEIPT)
         receipt = json.loads(receipt_path.read_text())
-        write(receipt_path, json.dumps({**receipt, "encrypted_key": KEY_FILE}, indent=2) + "\n")
+        receipt |= {
+            "encrypted_key": KEY_FILE,
+            "encrypted_key_sha256": fingerprint(read(guard(target, KEY_FILE))),
+        }
+        write(receipt_path, json.dumps(receipt, indent=2) + "\n")
 
 
 def remove_created_key(target, receipt):
-    """Delete the encrypted key only when the receipt says the installer created it."""
-    if receipt.get("encrypted_key") == KEY_FILE:
-        path = guard(target, KEY_FILE)
-        if path.is_file() and not path.is_symlink():
-            path.unlink()
+    """Delete the encrypted key only when it is still the file the installer created.
+
+    A key replaced since then is the user's. Receipts from before the digest was recorded
+    cannot tell, so those keep the file too."""
+    if receipt.get("encrypted_key") != KEY_FILE:
+        return
+    path = guard(target, KEY_FILE)
+    if not path.is_file() or path.is_symlink():
+        return
+    if fingerprint(read(path)) == receipt.get("encrypted_key_sha256"):
+        path.unlink()
+    else:
+        print(f"Kept {KEY_FILE}: it is not known to be unchanged since installation")
