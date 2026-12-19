@@ -340,16 +340,28 @@ MCP_ENTRY = {"command": "bash", "args": [".plane/plane.sh", "mcp"]}
 # The hosted OAuth entry (PTC-75 to PTC-198); revert still recognises it.
 HOSTED_MCP_ENTRY = {"type": "http", "url": "https://mcp.plane.so/http/mcp"}
 
-HOOK_GROUP = {
-    "hooks": [
-        {
-            "type": "command",
-            "command": 'f="$(git rev-parse --show-toplevel)/.plane/plane.sh"; '
-            '[ ! -f "$f" ] || bash "$f" session',
-            "timeout": 5,
-        }
-    ]
-}
+
+def hook_group(command):
+    return {"hooks": [{"type": "command", "command": command, "timeout": 5}]}
+
+
+# Runs the nearest launcher from the current directory up to the top of the git checkout, so an
+# installation in a subdirectory is found. It never looks above the checkout, where another user
+# could have placed a file, and outside git it looks only in the current directory.
+HOOK_GROUP = hook_group(
+    'd="$(pwd -P)"; t="$(git rev-parse --show-toplevel 2>/dev/null)" || t="$d"; '
+    'while [ ! -f "$d/.plane/plane.sh" ] && [ "$d" != "$t" ] && [ "$d" != / ]; '
+    'do d="$(dirname "$d")"; done; '
+    '[ ! -f "$d/.plane/plane.sh" ] || bash "$d/.plane/plane.sh" session'
+)
+
+# The hook up to v0.29.0, which looked only at the top of the checkout (PTC-436). Update replaces
+# it and revert removes it.
+KNOWN_HOOK_GROUPS = (
+    hook_group(
+        'f="$(git rev-parse --show-toplevel)/.plane/plane.sh"; [ ! -f "$f" ] || bash "$f" session'
+    ),
+)
 
 LEGACY_CODEX_BLOCK = (
     "# plane-toolchain:begin\n"
