@@ -12,7 +12,8 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
-from plane_toolchain.cli_commands import ReadbackError, UsageError
+from plane_toolchain.errors import UsageError
+from plane_toolchain.write_outcome import ReadbackError
 from plane_toolchain.ids import IDENTIFIER, canonical
 
 Call = Callable[[str, dict], Awaitable[Any]]

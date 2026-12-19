@@ -514,7 +514,7 @@ def lossy(monkeypatch, error, *, stored):
 
 
 def settle_state():
-    from plane_toolchain.cli_commands import settled_write
+    from plane_toolchain.write_outcome import settled_write
 
     ids = {"project_id": PROJECT, "workitem_id": TASK}
 
@@ -529,7 +529,11 @@ def settle_state():
 @pytest.mark.parametrize("kind", LOST)
 def test_a_lost_answer_to_a_stored_write_is_settled_by_one_read(monkeypatch, kind):
     transport = lossy(monkeypatch, LOST[kind], stored=True)
-    assert settle_state() is None
+    from plane_toolchain.write_outcome import unconfirmed
+
+    # The object that settled the write is returned, so the caller need not read it again.
+    stored = settle_state()
+    assert stored["id"] == TASK and not unconfirmed(stored, {"state": NEW})
     assert [arguments["action"] for _, arguments in transport.calls] == ["update", "retrieve"]
 
 
@@ -603,8 +607,9 @@ def test_an_endpoint_403_is_an_access_refusal(monkeypatch):
     failing(
         monkeypatch, [conn.httpx2.HTTPStatusError("secret", request=request, response=response)]
     )
-    with pytest.raises(conn.AccessError):
+    with pytest.raises(conn.EndpointRefused) as caught:
         run_call(arguments={"action": "update"})
+    assert isinstance(caught.value, conn.AccessError)
 
 
 def test_an_unknown_action_counts_as_a_write():

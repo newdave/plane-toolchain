@@ -94,7 +94,7 @@ The GitHub examples follow the same boundary for pull requests. The write workfl
 | Control | What it prevents | Where it is enforced |
 | --- | --- | --- |
 | `PLANE_ENABLED` | Any hosted call from a checkout that is not switched on | `persistent.py`, `settings.py`, `session.py`, `cli.py` |
-| `destructive` flag | Archive, delete, unlink and removals through `raw` without an explicit request | `cli_commands.py` (`require_destructive`), `verbs.py` (`raw`) |
+| `destructive` flag | Archive, delete, unlink and removals through `raw` without an explicit request | `command_support.py` (`require_destructive`), `verbs.py` (`raw`) |
 | `PLANE_AGENT_CONFIG_WRITES` | State, label, project and Intake triage changes by an agent | `owner_gate.py`, `config_writes.py`, `intake.py`, `verbs.py` (`raw`) |
 | Protected states and label | Breaking the lifecycle verbs or the `block` label | `config_writes.py`, `cli_commands.py`, `names.py` |
 | Write verification | Reporting success for a change Plane did not store | `connection.py`, `config_writes.py`, `lifecycle.py` |

@@ -6,7 +6,8 @@ from contextlib import asynccontextmanager
 import pytest
 from plane_toolchain import relation_plan as rp
 from plane_toolchain.cli import main
-from plane_toolchain.cli_commands import ReadbackError, UsageError
+from plane_toolchain.errors import UsageError
+from plane_toolchain.write_outcome import ReadbackError
 
 
 async def validate_remote(call, project, plan):

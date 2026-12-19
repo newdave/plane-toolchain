@@ -71,7 +71,7 @@ The facade is one process per client session.
 
 The enable switch is checked on every call. `PersistentSession` in `persistent.py` reads the environment again for each operation, and a project with `PLANE_ENABLED` not set to `true` gets `Plane integration disabled` and makes no hosted call. A disabled facade still starts and still answers `help`, which is served locally. Turning the switch off needs no restart. Turning it on needs none when the facade already holds an API key. The launcher decrypts `config/plane.enc.env` only when it starts an enabled facade, so restart the client after enabling a project whose facade started while the switch was off, unless `PLANE_API_KEY` was already in its environment.
 
-The connection opens on demand. The first enabled operation opens the hosted connection and runs the MCP initialise and tool-listing handshake once. Later operations reuse it. If the settings change between calls, the owner closes the connection and opens a new one. If a transport failure ends it, the next call reconnects. Refusals that come from the toolchain's own checks, a settled answer or a rate limit keep the connection open, because reconnecting would spend more requests.
+The connection opens on demand. The first enabled operation opens the hosted connection and runs the MCP initialise and tool-listing handshake once. Later operations reuse it. If the settings change between calls, the owner closes the connection and opens a new one. If a transport failure ends it, the next call reconnects. Refusals that come from the toolchain's own checks, a settled answer such as an access refusal for one object, or a rate limit keep the connection open, because reconnecting would spend more requests. An HTTP 403 from the endpoint itself counts as a transport failure, so the next call reconnects.
 
 One connection owner serialises operations. The MCP transport uses cancellation scopes that one task must open and close, so `persistent.py` runs a single worker task that takes operations from a queue. Concurrent tool calls wait their turn. After a failure the worker reports that the outcome must be checked and does not retry the operation. `session.py` is separate: it reports the checkout's non-secret enable switch for the launcher and the shell prompt without evaluating any shell text. `connection.py` holds the transport and decodes hosted results.
 
@@ -90,6 +90,7 @@ All modules are in `src/plane_toolchain/`.
 | `facade.py` | The stdio MCP server and its eight tools. |
 | `facade_help.py` | Per-action help text served by each tool's `help` action. |
 | `cli.py`, `cli_commands.py` | The argument parser and the command handlers behind the CLI. |
+| `command_support.py`, `errors.py` | What several verb groups share: task references, bodies, the check for destructive requests, and the error classes. |
 | `verbs.py` | Argument tables, dispatch and the hosted contracts; `FacadeCore` lives here. |
 | `persistent.py` | The single worker that owns the hosted connection. |
 | `connection.py` | The Streamable HTTP transport, headers, redirect refusal and result decoding. |
@@ -100,6 +101,7 @@ All modules are in `src/plane_toolchain/`.
 | `lifecycle.py` | Task lifecycle transitions such as start, pause and finish. |
 | `lean_reads.py`, `markdown.py` | Reads that fetch only needed fields, and the Markdown subset used in both directions. |
 | `write_commands.py` | Validated task, comment and Page writes. |
+| `write_outcome.py` | The shared rules that decide whether a task, Page or `raw` write was confirmed, refused or left uncertain, and the read that settles it. |
 | `intake.py`, `relation_plan.py` | Intake verbs, and bulk blocked-by relation plans. |
 | `config_writes.py`, `owner_gate.py` | Creating states and labels, and the owner's switch that guards them. |
 | `names.py`, `ids.py` | Name resolution for states, labels and members, and identifier helpers. |

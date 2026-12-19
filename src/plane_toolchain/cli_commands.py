@@ -6,145 +6,33 @@ import os
 import re
 import sys
 from datetime import date
-from html.parser import HTMLParser
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 from plane_toolchain.connection import AccessError, ClientRefused, paginated
 from plane_toolchain.ids import IDENTIFIER, canonical, is_uuid
-
-Call = Callable[[str, dict], Awaitable[Any]]
-PAGE_SIZE = 100
-
-
-class UsageError(Exception):
-    """Invalid arguments; exit code 2."""
-
-
-class ReadbackError(Exception):
-    """A write was not confirmed by rereading; exit code 5."""
-
-
-class PartialWriteError(ReadbackError):
-    """A valid task identity is available after an incomplete create workflow."""
-
-    def __init__(self, task_id: str, failed=None, pending=()):
-        self.task_id = canonical(task_id)
-        detail = ""
-        if failed:
-            detail = f" Outcome unknown for {', '.join(failed)}."
-        if pending:
-            detail += f" Not attempted: {', '.join(pending)}."
-        super().__init__(
-            f"Task created with id {self.task_id}; verification or follow-up failed.{detail}"
-            " Inspect it before retrying"
-        )
-
-
-class PartialUpdateError(ReadbackError):
-    """A combined task update stopped part way; the message names each change by option only."""
-
-    def __init__(self, applied, failed=None, outcome=None, pending=(), unconfirmed=()):
-        parts = ["applied " + (", ".join(applied) or "nothing")]
-        if failed:
-            how = "refused, not applied" if outcome == "refused" else "outcome unknown"
-            parts.append(f"{', '.join(failed)} {how}")
-        if pending:
-            parts.append("not attempted " + ", ".join(pending))
-        if outcome == "unreadable":
-            parts.append("the readback failed, so nothing is confirmed")
-        if unconfirmed:
-            parts.append("not confirmed by readback " + ", ".join(unconfirmed))
-        super().__init__(
-            "Task update incomplete: " + "; ".join(parts) + ". Inspect the task before retrying"
-        )
-
-
-def task_reference(ref: str) -> None:
-    """Raise UsageError unless ref is a UUID or an identifier such as PTC-12."""
-    if not (is_uuid(ref) or IDENTIFIER.fullmatch(ref)):
-        raise UsageError("Task must be a UUID or an identifier such as PTC-12")
-
-
-async def resolve_task(
-    call: Call, project: str, ref: str, explicit: str | None = None
-) -> tuple[str, str]:
-    """Return (project_id, workitem_id) for a UUID or identifier reference.
-
-    An identifier carries its own project. If --project was given (explicit) and
-    names a different project, refuse instead of silently picking one.
-    """
-    task_reference(ref)
-    if is_uuid(ref):
-        return canonical(project), canonical(ref)
-    found = await call(
-        "workitem",
-        {"action": "retrieve_by_identifier", "workitem_identifier": ref.upper()},
-    )
-    found_project = canonical(found["project"])
-    if explicit and canonical(explicit) != found_project:
-        raise UsageError("Task is not in the --project given")
-    return found_project, canonical(found["id"])
-
-
-class _Text(HTMLParser):
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.parts: list[str] = []
-
-    def handle_data(self, data: str) -> None:
-        self.parts.append(data)
-
-
-def body_text(html: Any) -> str:
-    """Return the text nodes of an HTML fragment with whitespace collapsed.
-
-    A stray "<" that does not start a tag (as in "a < b") is escaped first so it
-    stays text, matching how Plane stores it (&lt;).
-    """
-    source = re.sub(r"<(?![A-Za-z/!?])", "&lt;", str(html or ""))
-    parser = _Text()
-    parser.feed(source)
-    parser.close()
-    # Tags separate words: join nodes with a space, then collapse.
-    return " ".join(" ".join(parser.parts).split())
-
-
-def html_body(namespace: argparse.Namespace) -> str:
-    """Return --html or --file text compacted, so Plane's editor adds no empty blocks."""
-    from plane_toolchain.markdown import compact
-
-    return compact(read_body(namespace, "--html or --file"))
-
-
-def read_body(namespace: argparse.Namespace, option: str) -> str:
-    """Return text from --html or --file (- is stdin); exactly one is required."""
-    html, path = namespace.html, namespace.file
-    if html is None and path is None:
-        raise UsageError(f"{option} is required")
-    if html is not None and path is not None:
-        raise UsageError(f"Cannot read {option}")
-    if html is not None:
-        text = html
-    else:
-        try:
-            if path == "-":
-                text = sys.stdin.buffer.read().decode("utf-8")
-            else:
-                with open(path, "rb") as handle:
-                    text = handle.read().decode("utf-8")
-        except (OSError, UnicodeDecodeError, AttributeError):
-            raise UsageError(f"Cannot read {option}") from None
-    if not text.strip():
-        raise UsageError("--html or --file must not be empty")
-    return text
-
-
-def markdown_body(namespace: argparse.Namespace) -> str | None:
-    md, path = getattr(namespace, "md", None), getattr(namespace, "md_file", None)
-    if md is None and path is None:
-        return None
-    return read_body(argparse.Namespace(html=md, file=path), "--md or --md-file")
+from plane_toolchain.write_outcome import (
+    Call,
+    ReadbackError,
+    failed,
+    read_back,
+    same,
+    settled_write,
+    unconfirmed,
+)
+from plane_toolchain.command_support import (
+    ARCHIVABLE,
+    current_member,
+    deletion_status,
+    html_body,
+    markdown_body,
+    member_view,
+    reader,
+    require_destructive,
+    resolve_task,
+    task_reference,
+)
+from plane_toolchain.errors import PartialUpdateError, UsageError
 
 
 def validate(namespace: argparse.Namespace) -> None:
@@ -430,14 +318,6 @@ async def measure_run(call: Call, project: str, namespace: argparse.Namespace) -
         namespace.child_page,
         baseline_only=namespace.baseline_only,
     )
-
-
-def reader(call: Call, namespace: argparse.Namespace):
-    from plane_toolchain.lean_reads import ReadSession
-
-    if not hasattr(namespace, "reader"):
-        namespace.reader = ReadSession(call, getattr(namespace, "names", None))
-    return namespace.reader
 
 
 async def task_list(call: Call, project: str, namespace: argparse.Namespace) -> Any:
@@ -760,43 +640,20 @@ async def task_update_parent(
         else await resolve_parent(call, ids["project_id"], namespace.parent, ids["workitem_id"])
     )
 
-    def stored(item: Any) -> str | None:
-        if not isinstance(item, dict) or "parent" not in item:
-            raise ReadbackError
-        value = identifier(item["parent"])
-        return canonical(value) if value else None
-
-    before = await call("workitem", {"action": "retrieve", **ids, "fields": "id,parent"})
-    item = before
-    if stored(before) != target:
+    wanted = {"parent": target}
+    fields = {**ids, "fields": "id,parent"}
+    item = await call("workitem", {"action": "retrieve", **fields})
+    if not isinstance(item, dict) or "parent" not in item:
+        raise ReadbackError
+    if unconfirmed(item, wanted):
+        old = {"parent": identifier(item["parent"])}
         written = await settled_write(
-            call,
-            {"action": "update", **ids, "parent": target},
-            ids,
-            {"parent": stored(before)},
-            {"parent": target},
+            call, {"action": "update", **ids, "parent": target}, ids, old, wanted
         )
-        if response_holds(written, {"parent": target}):
-            return {"id": written.get("id") or ids["workitem_id"], "parent": target}
-        item = await call("workitem", {"action": "retrieve", **ids, "fields": "id,parent"})
-    if stored(item) != target:
-        raise ReadbackError
-    return {"id": item.get("id"), "parent": target}
-
-
-def member_view(value: Any) -> Any:
-    """Reduce a stored assignee to its id and display name, dropping the email address."""
-    if not isinstance(value, dict):
-        return value
-    return {"id": value.get("id"), "display_name": value.get("display_name")}
-
-
-async def current_member(call: Call) -> dict:
-    """Return the authenticated member's id and display name, never the email address."""
-    me = await call("member", {"action": "me"})
-    if not isinstance(me, dict) or not me.get("id"):
-        raise ReadbackError
-    return {"id": me["id"], "display_name": me.get("display_name") or me.get("first_name")}
+        item, missing = await read_back(call, "workitem", fields, written, wanted)
+        if missing:
+            raise ReadbackError
+    return {"id": item.get("id") or ids["workitem_id"], "parent": target}
 
 
 async def task_update_assignees(
@@ -814,19 +671,20 @@ async def task_update_assignees(
         raise ReadbackError
     current = {identifier(value) for value in before["assignees"] or []}
     wanted = current | {member} if assign is not None else current - {member}
+    written = None
     if wanted != current:
         key = "add_user_id" if assign is not None else "remove_user_id"
-        await settled_write(
+        written = await settled_write(
             call,
             {"action": "manage_assignee", **ids, key: member},
             ids,
             {"assignees": current},
             {"assignees": wanted},
         )
-    item = await call("workitem", {"action": "retrieve", **ids, "fields": "id,assignees"})
-    if not isinstance(item, dict) or "assignees" not in item:
-        raise ReadbackError
-    if {identifier(value) for value in item["assignees"] or []} != wanted:
+    item, missing = await read_back(
+        call, "workitem", {**ids, "fields": "id,assignees"}, written, {"assignees": wanted}
+    )
+    if missing:
         raise ReadbackError
     return {"id": item.get("id"), "assignees": [member_view(v) for v in item["assignees"] or []]}
 
@@ -850,116 +708,22 @@ async def task_update_labels(
     if not isinstance(before, dict) or "labels" not in before:
         raise ReadbackError
     wanted = (labels(before) - {remove_id}) | ({add_id} - {None})
+    written = None
     if wanted != labels(before):
         sent = {"add_label_id": add_id, "remove_label_id": remove_id}
-        await settled_write(
+        written = await settled_write(
             call,
             {"action": "manage_label", **ids, **{k: v for k, v in sent.items() if v}},
             ids,
             {"labels": labels(before)},
             {"labels": wanted},
         )
-    item = await call("workitem", {"action": "retrieve", **ids, "fields": "id,labels"})
-    if not isinstance(item, dict) or "labels" not in item or labels(item) != wanted:
-        raise ReadbackError
-    return item
-
-
-def stored_matches(field: str, item: dict, wanted: Any) -> bool:
-    """Compare one stored task field with the value a combined update asked for."""
-    from plane_toolchain.lifecycle import identifier
-
-    if field in ("labels", "assignees"):
-        return {identifier(value) for value in item[field] or []} == wanted
-    value = item[field]
-    if field == "name":
-        return str(value or "").strip() == wanted.strip()
-    if field == "priority" and wanted == "none":
-        return value in (None, "none")
-    if field in ("state", "parent"):
-        value = identifier(value)
-        if value is None or wanted is None:
-            return value == wanted
-        return canonical(str(value)) == canonical(str(wanted))
-    return value == wanted
-
-
-def response_holds(item: Any, wanted: dict) -> bool:
-    """Say whether a write response proves every wanted task field by itself.
-
-    Decision 0007 makes a response that returns the stored object the verification of the
-    write. A hosted response that omits a written field proves nothing, so one read limited to
-    the written fields decides. A null counts as proof only for a wanted value that is itself
-    null, such as a cleared parent or priority none, because stored_matches compares the two.
-    """
-    return (
-        isinstance(item, dict)
-        and all(field in item for field in wanted)
-        and all(stored_matches(field, item, value) for field, value in wanted.items())
+    item, missing = await read_back(
+        call, "workitem", {**ids, "fields": "id,labels"}, written, {"labels": wanted}
     )
-
-
-SETTLE_WAIT_LIMIT = 60
-
-
-def uncertain_write(error: Exception) -> bool:
-    """Report whether a failed write may still have been stored.
-
-    A tool failure counts unless Plane definitely refused the request (a 4xx answer other than
-    the ambiguous ones, or an access refusal). A rate limit that asks for more than a minute is
-    not worth waiting for, so it is returned to the caller as it is.
-    """
-    from plane_toolchain.connection import AccessError, ClientRefused, RateLimited, ToolError
-
-    if not isinstance(error, ToolError) or isinstance(error, (AccessError, ClientRefused)):
-        return False
-    return not (isinstance(error, RateLimited) and (error.retry_after or 0) > SETTLE_WAIT_LIMIT)
-
-
-def old_value(field: str, before: dict) -> Any:
-    """The stored value of a state or parent field in the form ``stored_matches`` compares."""
-    from plane_toolchain.lifecycle import identifier
-
-    return identifier(before[field])
-
-
-def verdict(item: Any, old: dict, new: dict) -> str | None:
-    """Say whether a stored task shows the new values, the old values, or neither."""
-    if not isinstance(item, dict) or any(field not in item for field in new):
-        return None
-    if all(stored_matches(field, item, value) for field, value in new.items()):
-        return "applied"
-    if all(stored_matches(field, item, old[field]) for field in new):
-        return "unchanged"
-    return None
-
-
-async def settled_write(
-    call: Call, write: dict, ids: dict, old: dict[str, Any], new: dict[str, Any]
-) -> Any:
-    """Send one state, label, assignee or parent write and settle an uncertain outcome itself.
-
-    After an uncertain failure the field is read again through the shared rate budget. A stored
-    new value counts as success, and only a stored old value allows the write to be sent once
-    more. Any other result, or a failed read, raises the original uncertain error.
-    """
-    try:
-        return await call("workitem", write)
-    except Exception as error:
-        if not uncertain_write(error):
-            raise
-        try:
-            stored = await call(
-                "workitem", {"action": "retrieve", **ids, "fields": ",".join(["id", *new])}
-            )
-            outcome = verdict(stored, old, new)
-        except Exception:
-            raise error from None
-        if outcome == "applied":
-            return None
-        if outcome != "unchanged":
-            raise error from None
-    return await call("workitem", write)
+    if missing:
+        raise ReadbackError
+    return {"id": item.get("id") or ids["workitem_id"], "labels": item["labels"]}
 
 
 async def task_update_combined(call: Call, namespace: argparse.Namespace, ids: dict) -> Any:
@@ -971,7 +735,6 @@ async def task_update_combined(call: Call, namespace: argparse.Namespace, ids: d
     fails, PartialUpdateError names what was applied, what failed and what was not tried. A
     rate limit counts as an unknown outcome, because a hosted tool may make several requests.
     """
-    from plane_toolchain.connection import AccessError, ClientRefused
     from plane_toolchain.lifecycle import identifier, labels
     from plane_toolchain.names import NameResolver
 
@@ -1008,11 +771,11 @@ async def task_update_combined(call: Call, namespace: argparse.Namespace, ids: d
         raise ReadbackError
     wanted: dict[str, Any] = dict(fields)
     steps: list[tuple[list[str], dict | None, tuple[dict, dict] | None]] = []
-    sent = {f: v for f, v in fields.items() if not stored_matches(f, before, v)}
+    sent = {f: v for f, v in fields.items() if not same(f, before[f], v)}
     if fields:
         # Only state and parent changes can be settled by reading them back.
         settle = (
-            ({f: old_value(f, before) for f in sent}, dict(sent))
+            ({f: identifier(before[f]) for f in sent}, dict(sent))
             if sent and set(sent) <= {"state", "parent"}
             else None
         )
@@ -1077,28 +840,22 @@ async def task_update_combined(call: Call, namespace: argparse.Namespace, ids: d
                     written = await settled_write(call, payload, ids, *settle)
                 else:
                     written = await call("workitem", payload)
-            except (ClientRefused, AccessError):
-                raise PartialUpdateError(applied, changes, "refused", pending) from None
-            except Exception:
-                raise PartialUpdateError(applied, changes, "unknown", pending) from None
+            except Exception as error:
+                raise PartialUpdateError(applied, changes, failed(error), pending) from None
         applied.extend(changes)
 
-    # Decision 0007: when the only write was the field update and its response holds every
-    # written field, that response is the verification and no read follows it. The label and
-    # assignee writes return nothing, so any task that used them is read once.
-    item = written if not label and not member and fields else None
-    if not (item and response_holds(item, wanted)):
-        try:
-            item = await call(
-                "workitem", {"action": "retrieve", **ids, "fields": ",".join(["id", *read])}
-            )
-        except Exception:
-            raise PartialUpdateError(applied, outcome="unreadable") from None
+    # Decision 0007: one read limited to the written fields decides unless the last answer holds
+    # them all. Only the field update returns the task, so any other combination is read once.
+    try:
+        item, missing = await read_back(
+            call, "workitem", {**ids, "fields": ",".join(["id", *read])}, written, wanted
+        )
+    except Exception:
+        raise PartialUpdateError(applied, outcome="unreadable") from None
     if not isinstance(item, dict) or any(field not in item for field in read):
         raise PartialUpdateError(applied, outcome="unreadable")
-    unconfirmed = [f for f in read if not stored_matches(f, item, wanted[f])]
-    if unconfirmed:
-        raise PartialUpdateError(applied, unconfirmed=unconfirmed)
+    if missing:
+        raise PartialUpdateError(applied, unconfirmed=missing)
     result = {"id": item.get("id") or ids["workitem_id"], **{field: item[field] for field in read}}
     if "parent" in result:
         result["parent"] = fields["parent"]
@@ -1123,6 +880,7 @@ async def task_update(call: Call, project: str, namespace: argparse.Namespace) -
     project_id, workitem_id = await resolve_task(
         call, project, namespace.ref, getattr(namespace, "project", None)
     )
+    from plane_toolchain.lifecycle import identifier
     from plane_toolchain.names import NameResolver
 
     if combined_update(namespace):
@@ -1162,38 +920,17 @@ async def task_update(call: Call, project: str, namespace: argparse.Namespace) -
             call,
             {"action": "update", **ids, **sent},
             ids,
-            {"state": old_value("state", before)},
+            {"state": identifier(before["state"])},
             {"state": sent["state"]},
         )
     else:
         written = await call("workitem", {"action": "update", **ids, **sent})
 
-    def confirmed(item: Any) -> bool:
-        if not isinstance(item, dict):
-            return False
-        for field, value in sent.items():
-            found = item.get(field)
-            if field == "description_html":
-                # Plane may normalise HTML (e.g. wrap in <p>), so compare the text.
-                if found is None or body_text(found) != body_text(value):
-                    return False
-            elif field == "priority" and value == "none":
-                # Plane stores "no priority" as null, but an absent key proves nothing.
-                if field not in item or found not in (None, "none"):
-                    return False
-            elif found is None or not stored_matches(field, item, value):
-                return False
-        return True
-
-    # Decision 0007: a response that holds every written field is the verification, so no read
-    # follows it. Otherwise one read limited to the written fields decides.
-    item = written
-    if not confirmed(item):
-        item = await call(
-            "workitem", {"action": "retrieve", **ids, "fields": ",".join(["id", *sent])}
-        )
-        if not confirmed(item):
-            raise ReadbackError
+    item, missing = await read_back(
+        call, "workitem", {**ids, "fields": ",".join(["id", *sent])}, written, sent
+    )
+    if missing:
+        raise ReadbackError
     from plane_toolchain.markdown import result_markdown
 
     result = {"id": item.get("id") or workitem_id, **{f: item.get(f) for f in sent}}
@@ -1593,20 +1330,6 @@ def lean_relations(listing: Any) -> Any:
     return grouped
 
 
-PQL_HINT = "The PQL query was rejected; call task pql for the syntax."
-
-
-def trim_pql_error(result: Any) -> Any:
-    """Replace the PQL reference a failed query carries with the error and a short hint."""
-    if not isinstance(result, dict) or "pql_reference" not in result:
-        return result
-    trimmed = {key: value for key, value in result.items() if key != "pql_reference"}
-    trimmed["hint"] = PQL_HINT
-    if not trimmed.get("results"):
-        trimmed.pop("results", None)
-    return trimmed
-
-
 def lean_page_write(page: Any) -> Any:
     """Keep a written Page's identity and a short body check instead of every body encoding."""
     if not isinstance(page, dict) or not isinstance(page.get("description_html"), str):
@@ -1651,21 +1374,6 @@ async def relation_add(call: Call, project: str, namespace: argparse.Namespace) 
         raise UsageError("Relation tasks must be in one project")
     await write_relations(call, project_id, workitem_id, targets, namespace.type)
     return {"id": workitem_id, "relation_type": namespace.type, "related": targets}
-
-
-def require_destructive(destructive: Any) -> None:
-    """Refuse a delete verb that was not given destructive true, before any hosted request.
-
-    The wording matches the refusal raw gives, so every delete verb refuses the same way."""
-    if destructive is not True:
-        raise UsageError("Destructive hosted action; pass destructive true only when asked")
-
-
-def deletion_status(present_before: bool, present_after: bool) -> str:
-    """Name a verified delete as deleted or already absent; a stored object is a failed delete."""
-    if present_after:
-        raise ReadbackError
-    return "deleted" if present_before else "already absent"
 
 
 async def relation_delete(call: Call, project: str, namespace: argparse.Namespace) -> Any:
@@ -2045,9 +1753,6 @@ async def module_archived(call: Call, project: str, module: str) -> dict | None:
         if isinstance(row, dict) and canonical(str(row.get("id") or "")) == module:
             return row if row.get("archived_at") else None
     return None
-
-
-ARCHIVABLE = ("completed", "cancelled")
 
 
 async def module_archive(call: Call, project: str, namespace: argparse.Namespace) -> Any:

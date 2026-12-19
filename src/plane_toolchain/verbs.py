@@ -7,9 +7,9 @@ from urllib.parse import urlsplit
 
 from jsonschema import Draft202012Validator
 
-from plane_toolchain import cli_commands, relation_plan
+from plane_toolchain import cli_commands, command_support, lean_reads, relation_plan
 from plane_toolchain.cli import PRIORITIES, classify, environment
-from plane_toolchain.cli_commands import UsageError
+from plane_toolchain.errors import UsageError
 from plane_toolchain.contract_text import action_arguments
 from plane_toolchain.connection import PendingWriteError, ToolError, connection, paginated
 from plane_toolchain.ids import RELATION_TYPES, canonical
@@ -661,7 +661,7 @@ class VerbSession:
             result = cli_commands.lean_page_write(verified)
         else:
             result = verified
-        return result_markdown(cli_commands.trim_pql_error(result))
+        return result_markdown(lean_reads.trim_pql_error(result))
 
     async def task_update(
         self,
@@ -714,7 +714,7 @@ class VerbSession:
         return {key: result[key] for key in keys if key in result}
 
     async def task_me(self, project):
-        return await cli_commands.current_member(self.call)
+        return await command_support.current_member(self.call)
 
     async def page_list(self, project):
         rows = await paginated(self.call, "page", {"action": "list", "project_id": project})
@@ -747,7 +747,7 @@ class VerbSession:
         return await self.page_removal("unlink", project, page_id, destructive, explicit, task)
 
     async def page_removal(self, verb, project, page_id, destructive, explicit, task=None):
-        cli_commands.require_destructive(destructive)
+        command_support.require_destructive(destructive)
         return await cli_commands.HANDLERS[("page", verb)](
             self.call,
             project,
@@ -773,11 +773,11 @@ class VerbSession:
         return await cli_commands.task_repair(self.call, project, namespace)
 
     async def comment_list(self, project, ref, *, explicit=None, **options):
-        project, item = await cli_commands.resolve_task(self.call, project, ref, explicit)
+        project, item = await command_support.resolve_task(self.call, project, ref, explicit)
         return await self.reader.comment_list(project, item, **options)
 
     async def task_history(self, project, ref, *, explicit=None, **options):
-        project, item = await cli_commands.resolve_task(self.call, project, ref, explicit)
+        project, item = await command_support.resolve_task(self.call, project, ref, explicit)
         return await self.reader.history(project, item, **options)
 
     async def comment_show(self, project, ref, comment_id, *, explicit=None):
@@ -786,7 +786,7 @@ class VerbSession:
         )
 
     async def comment_delete(self, project, ref, comment_id, *, destructive=False, explicit=None):
-        cli_commands.require_destructive(destructive)
+        command_support.require_destructive(destructive)
         return await cli_commands.comment_delete(
             self.call,
             project,
@@ -812,7 +812,7 @@ class VerbSession:
     async def relation_delete(
         self, project, ref, others, *, type="blocked_by", destructive=False, explicit=None
     ):
-        cli_commands.require_destructive(destructive)
+        command_support.require_destructive(destructive)
         if type not in RELATION_TYPES:
             raise UsageError("Invalid relation type")
         return await cli_commands.relation_delete(
@@ -839,7 +839,7 @@ class VerbSession:
         return await cli_commands.HANDLERS[("task", "unarchive")](self.call, project, namespace)
 
     async def task_removal(self, project, ref, *, action, destructive=False, explicit=None):
-        cli_commands.require_destructive(destructive)
+        command_support.require_destructive(destructive)
         namespace = argparse.Namespace(
             group="task", action=action, ref=ref, destructive=destructive, project=explicit
         )

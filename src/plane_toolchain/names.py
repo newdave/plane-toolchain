@@ -2,7 +2,8 @@
 
 from typing import Any
 
-from plane_toolchain.cli_commands import Call, UsageError
+from plane_toolchain.errors import UsageError
+from plane_toolchain.write_outcome import Call
 from plane_toolchain.connection import paginated
 from plane_toolchain.ids import canonical, is_uuid
 
@@ -150,7 +151,7 @@ class NameResolver:
         """Resolve `me`, an email address or a display name to one member of this project.
 
         Messages name members by display name only, so no email address is ever reported."""
-        from plane_toolchain.cli_commands import current_member
+        from plane_toolchain.command_support import current_member
 
         rows = await self.rows(project, "assignees", fresh=True)
         text = value.strip().casefold()
