@@ -370,6 +370,13 @@ def test_raw_is_action_aware_and_cannot_bypass_verbs(tmp_path):
                     {"comment_html": "<p>New</p>"},
                     "Use comment update",
                 ),
+                ("workitem", "update", {"parent": ITEM}, "Use task update"),
+                (
+                    "workitem",
+                    "update",
+                    {"parent": ITEM, "target_date": "2026-01-02"},
+                    "Separate verb-covered",
+                ),
                 (
                     "workitem",
                     "update",

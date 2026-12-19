@@ -103,7 +103,7 @@ def test_pql_error_drops_the_reference_and_points_at_it():
     result = trim_pql_error(PQL_ERROR)
     assert "pql_reference" not in result and "results" not in result
     assert result["error"] == PQL_ERROR["error"] and result["failed_pql"] == "flavour = 1"
-    assert "get_pql_reference" in result["hint"]
+    assert "task pql" in result["hint"]
     assert size(result) < size(PQL_ERROR) / 10
     assert trim_pql_error({"results": [1]}) == {"results": [1]}
     assert trim_pql_error([1]) == [1]
@@ -116,7 +116,7 @@ def test_task_list_and_count_return_the_trimmed_pql_error():
             return dict(PQL_ERROR)
 
         result = asyncio.run(getattr(ReadSession(call), method)(PROJECT, pql="flavour = 1"))
-        assert "pql_reference" not in result and "get_pql_reference" in result["hint"]
+        assert "pql_reference" not in result and "task pql" in result["hint"]
 
 
 def test_raw_workitem_list_trims_the_pql_error_unless_full():
