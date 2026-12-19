@@ -526,11 +526,11 @@ def test_a_null_echo_proves_priority_none_without_a_read(tmp_path):
 
 
 def test_a_null_echo_proves_a_cleared_parent_without_a_second_read(tmp_path):
-    from plane_toolchain.cli_commands import response_holds
+    from plane_toolchain.write_outcome import unconfirmed
 
-    assert response_holds({"id": OTHER, "parent": None}, {"parent": None})
-    assert response_holds({"id": OTHER, "priority": None}, {"priority": "none"})
-    assert not response_holds({"id": OTHER}, {"parent": None})
+    assert not unconfirmed({"id": OTHER, "parent": None}, {"parent": None})
+    assert not unconfirmed({"id": OTHER, "priority": None}, {"priority": "none"})
+    assert unconfirmed({"id": OTHER}, {"parent": None}) == ["parent"]
 
 
 def test_task_update_prints_description_as_markdown_not_html(tmp_path):
@@ -552,7 +552,7 @@ def test_task_update_prints_description_as_markdown_not_html(tmp_path):
     ],
 )
 def test_raw_same_accepts_null_forms_and_object_subsets(sent, stored):
-    from plane_toolchain.raw_readback import same
+    from plane_toolchain.write_outcome import same
 
     ((field, value),) = sent.items()
     assert same(field, stored[field], value)
