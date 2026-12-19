@@ -1,0 +1,19 @@
+.agents/skills/github-workflow-automation/SKILL.md
+  s_ddc29e9c115a7a::t_f2c7937924452c 35-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7dc5863161eeac226ea2ccd3d3200a849b63d148",
+  "prompts": {},
+  "sessions": {
+    "s_ddc29e9c115a7a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6e1541cf-34cb-4eaf-aba8-9ccab37b8c48",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
