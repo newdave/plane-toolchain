@@ -62,7 +62,7 @@ mise run plane:cli -- task me
 
 `--fields description` returns the task body as Markdown in a `description` field. `--section acceptance` returns only that heading and its contents. The command refuses `--section` together with `--fields`, so it never ignores `--fields` silently.
 
-Lists request at most 100 rows and return pagination metadata. Pass `--all` to follow every page. `--all` and `--cursor` cannot be combined. `task count` accepts `--pql` and `--group-by` without retrieving task bodies. When the count is zero, `task count` makes one minimal project-scoped list read, because the hosted count returns zero for a project the API key cannot see. An inaccessible project then fails with the access error below, so you never see a false zero.
+Lists request at most 100 rows and return pagination metadata. Pass `--all` to follow every page. `--all` and `--cursor` cannot be combined. `task count` accepts `--pql` and `--group-by` without retrieving task bodies. [Task counts](usage.md) lists the values `--group-by` accepts, and `task count --help` prints them. When the count is zero, `task count` makes one minimal project-scoped list read, because the hosted count returns zero for a project the API key cannot see. An inaccessible project then fails with the access error below, so you never see a false zero.
 
 When the hosted service rejects a PQL query, `task list` and `task count` print the error, the failed query and a short hint that names `task pql`. The hosted error carries the whole PQL reference, about 9,000 characters, and the CLI leaves it out. Run `task pql` to read the syntax reference on purpose.
 
@@ -246,7 +246,7 @@ mise run plane:cli -- comment show PTC-12 00000000-0000-0000-0000-000000000000
 mise run plane:cli -- comment update PTC-12 00000000-0000-0000-0000-000000000000 --md "**Deployed** and verified."
 mise run plane:cli -- comment delete PTC-12 00000000-0000-0000-0000-000000000000 --destructive
 ```
-`comment list` takes `--per-page`, `--cursor` and `--all`.
+`comment list` takes `--per-page`, `--cursor` and `--all`. Each row holds `id`, the Markdown `comment`, `created_at` and `author`. The author is the commenter's display name, which is looked up once in the project's member list for the whole call. If the project does not list that member, `author` is the member's id.
 
 `comment show` takes the task reference and the comment UUID and prints that comment's `id`, Markdown `comment`, `created_at` and `author`, never HTML. Plane answers HTTP 404 both for a comment that does not exist and for one that belongs to another task. The command reports that answer as "Comment not found on this task" and does not claim the comment exists nowhere.
 
@@ -293,7 +293,7 @@ A failed update exits non-zero and prints the pending Markdown for recovery. The
 
 `page delete PAGE_ID` deletes a Page with the official `page` `delete` action. The hosted service deletes only a Page that is archived first, so the command exits 2, before any delete request, when the Page read does not show `archived_at`. Run `page archive` first and then `page delete`. They are separate commands because each makes one change. A Page that cannot be found in this project is reported as `already absent` and nothing is sent. After the delete the command reads the Page again, and the delete counts only when that read no longer finds the Page. HTTP 403 and 404 both count as not found for that read. In the live check on 12 December 2026, Plane Cloud deleted an archived Page and the follow-up read answered 404. If Plane refuses the delete and the Page is still stored, the command fails with a message saying that nothing changed, and it never reports success. Plane Cloud has refused Page deletion for at least one workspace ("the service refuses Page deletion"), so a delete may fail until the owner removes the Page in the Plane interface.
 
-`page unlink PAGE_ID --task REF` detaches a Page from a task, given as a UUID or an identifier such as `PTC-12`. It reads the task's attached Pages with `list_workitem_pages`, finds the link for that Page and sends `detach_from_workitem` with the link id, which is the `id` of the attached-Page row and differs from the Page id. A Page that the task does not list is reported as `already unlinked` and nothing is sent. After the detach it reads the task's attached Pages again, as `page attached` does, and requires the Page to be absent. The command does not archive or delete the Page itself.
+`page unlink PAGE_ID --task REF` detaches a Page from a task, given as a UUID or an identifier such as `PTC-12`. It reads the task's attached Pages with `list_workitem_pages`, finds the link for that Page and sends `detach_from_workitem` with the link id, which is the `id` of the attached-Page row and differs from the Page id. A Page that the task does not list is reported as `already unlinked` and nothing is sent. After the detach it reads the task's attached Pages again, as `page attached` does, and requires the Page to be absent. It then reports `unlinked`. The command does not archive or delete the Page itself.
 
 ### Relations
 
@@ -329,7 +329,7 @@ mise run plane:cli -- module tasks MODULE_ID --all
 - `task labels` prints its labels as `id` and `name`.
 - `task members` prints each project member's `id`, `name` and `role` (such as `admin`) and never prints an email address.
 - `task projects`, `task states`, `task labels` and `task members` follow every page of results.
-- `task state_show STATE` and `task label_show LABEL` print one state or label, found by name or UUID, as its `id` plus the `name`, `color`, `group`, `description` or `parent` that hold a value. They are reads, so the owner's switch does not apply, and an unknown name exits 2 with a message that lists the project's states or labels. [The facade documentation](facade.md#project-states-and-labels) describes them.
+- `task state_show STATE` and `task label_show LABEL` print one state or label as its `id` plus the `name`, `color`, `group`, `description` or `parent` that hold a value. A state is found by name, compared without regard to case, or by UUID, and a label by exact name or UUID. They are reads, so the owner's switch does not apply. An unknown or ambiguous name exits 2 before the object is read, with a message that lists the project's states or labels.
 - `task label_tasks LABEL` lists the tasks that carry one label. It finds the label by exact name or UUID the way `task label_show` does, then lists the project's tasks with a hosted PQL filter on that label's UUID. The output has the same shape as `task list`, and the command takes the same `--fields`, `--per-page`, `--cursor` and `--all` options. It is a read, so the owner's switch does not apply, and an unknown label exits 2 with a message that lists the project's labels. For any other filter, use `task list --pql`.
 - `task types` prints the project's work item types as `id`, `name`, `is_active` and, when one is set, `description`, following every page. A project with none prints `[]`.
 - `task history REF` lists one task's change history, where `REF` is a UUID or an identifier such as `ABC-12`. It takes `--per-page`, `--cursor` and `--all`, and prints the same paged shape as `task list`. Each row has `id`, `created_at`, `verb` and `comment`, plus `field`, `old_value` and `new_value` when the change touched a field, and `actor`, which is the member's name or, when the project's members do not include them, their UUID.
@@ -398,9 +398,11 @@ task state_update STATE [--name NAME] [--color '#RRGGBB'] [--group GROUP] [--des
 task label_create --name NAME [--color '#RRGGBB'] [--description TEXT] [--parent LABEL]
 task label_update LABEL [--name NAME] [--color '#RRGGBB'] [--description TEXT] [--parent LABEL]
 ```
-`GROUP` is `backlog`, `unstarted`, `started`, `completed` or `cancelled`. `STATE` is a state name or UUID, and `LABEL` and `--parent` are an exact label name or a UUID. Each command refuses a name that would make the lifecycle verbs ambiguous, such as a second state called Done in another group or a label that differs from `awaiting-decision` only by case. It prints `warnings` when the change touches a state or label that the lifecycle verbs use, and it confirms the change by reading every changed field back. [The facade documentation](facade.md#project-states-and-labels) describes the rules in full.
+`GROUP` is `backlog`, `unstarted`, `started`, `completed` or `cancelled`. `STATE` is a state name or UUID, and `LABEL` and `--parent` are an exact label name or a UUID.
 
-`task state_delete STATE --destructive` and `task label_delete LABEL --destructive` delete one state or label. They run only while the owner's switch is on, and each also exits 2, before any request, unless you pass `--destructive` to confirm that the owner asked for that exact deletion. They refuse the states and the `awaiting-decision` label that the lifecycle verbs use, and a state that still holds work items, whose number the message gives. They read the catalogue again afterwards and print the `id`, `name`, a `status` of `deleted` or `already absent`, and a `verified` sentence. If the catalogue still lists the object, the command exits 5. The facade documentation gives the [full rules](facade.md#project-states-and-labels).
+`task state_delete STATE --destructive` and `task label_delete LABEL --destructive` delete one state or label. They run only while the owner's switch is on, and each also exits 2, before any request, unless you pass `--destructive` to confirm that the owner asked for that exact deletion. If the catalogue still lists the object afterwards, the command exits 5.
+
+[The facade documentation](facade.md#project-states-and-labels) describes the names and deletions that are refused, the `warnings` and the results of all six commands.
 
 ### Project settings
 
@@ -420,18 +422,12 @@ The `project` group changes the project itself. It acts on the project from `PLA
 
 - `project create` needs `--name` and `--identifier`, the short key such as `ABC`, and accepts `--description` as plain text. The identifier cannot be changed afterwards.
 - `project update` takes `--name` and `--description` and needs at least one. It has no `--identifier` option.
-- `project update_features` takes `--cycles`, `--modules`, `--views`, `--pages` and `--intakes`, each with a `--no-` form to turn the feature off, and needs at least one. It prints the project and each changed feature as stored.
-- `project list` is a read. It prints the workspace's projects as `id`, `identifier` and `name`, the same as `task projects`.
-- `project show` is a read. It prints the project's `id` with the `name`, `identifier`, `description` and `archived_at` that hold a value.
-- `project features` is a read. It prints the project and each feature switch the hosted `get_features` action reports as `true` or `false`.
-- `project members` is a read. It prints each member's `id`, `name` and `role` without email addresses, the same list as `task members`.
-- `project worklog_summary` is a read. It prints the project's logged time totals.
+- `project update_features` takes `--cycles`, `--modules`, `--views`, `--pages` and `--intakes` to turn a feature on, and `--no-cycles`, `--no-modules`, `--no-views`, `--no-pages` and `--no-intakes` to turn it off. It needs at least one. It prints the project and each changed feature as stored.
+- `project list`, `project show`, `project features`, `project members` and `project worklog_summary` are reads and take no options of their own.
 - `project archive` needs `--destructive`, only when the owner asks, and exits 2 without it. It is not behind the owner's switch.
 - `project unarchive` is behind the owner's switch.
 
-`project create`, `update`, `update_features` and `unarchive` run only while the owner has set `PLANE_AGENT_CONFIG_WRITES=true`. With the switch off each exits 2 before the CLI opens a connection. Empty `--name` or `--identifier` values are usage errors. [The facade documentation](facade.md#project) describes the other fields and the actions that stay behind `raw`.
-
-Each write is confirmed from the stored response when that response holds every sent value. Otherwise the command reads the project once. A create response without a project id cannot be read back, so it exits 5. `archive` and `unarchive` check `archived_at` on the stored object and print the project, a `status` of `archived` or `unarchived`, and the lean project fields. If Plane answers `archive` without `archived_at` and then refuses the read with HTTP 403 or 404, the command exits 5, because the archive may have happened. A live check on Plane Cloud on 13 December 2026 showed that `retrieve` still returns an archived project with `archived_at` set, so a successful `project archive` reports success.
+`project create`, `update`, `update_features` and `unarchive` run only while the owner has set `PLANE_AGENT_CONFIG_WRITES=true`. With the switch off each exits 2 before the CLI opens a connection. Empty `--name` or `--identifier` values are usage errors. A write that the stored project does not confirm exits 5. [The facade documentation](facade.md#project) describes what each command returns, how a write is verified and the actions that stay behind `raw`.
 
 ### Intake
 
@@ -445,17 +441,11 @@ mise run plane:cli -- intake snooze PTC-12 --until 2027-01-05
 mise run plane:cli -- intake duplicate PTC-12 --of PTC-3
 mise run plane:cli -- intake delete PTC-12 --destructive
 ```
-`intake list` prints lean rows with the status as a word (`pending`, `declined`, `snoozed`, `accepted` or `duplicate`), and `--status` keeps one status after following every page. `intake show` prints the item with its body as Markdown. A task reference here is an identifier or a work item UUID in the configured project.
+`intake list` takes `--status`, `--per-page`, `--cursor` and `--all`. `intake add` needs `--name`, `--priority` and Markdown in the task description layout, and `--force` skips only the duplicate check. A task reference here is an identifier or a work item UUID in the configured project. [Intake in the facade documentation](facade.md#intake) describes the statuses, the duplicate rule, the checks and the results.
 
-`intake add` needs `--name`, `--priority` and Markdown in the task description layout. It checks the body before it opens a connection, confirms that Intake is enabled, refuses with the names of any matching tasks or pending Intake items, and then creates the item and reads back what was stored. `--force` skips only the duplicate check. [Intake in the facade documentation](facade.md#intake) describes the duplicate rule.
+`intake accept`, `decline`, `snooze` and `duplicate` run only while the owner has set `PLANE_AGENT_CONFIG_WRITES=true` in `config/local.env`, as [the owner's switch](configuration.md#the-owners-switch-for-agent-writes) describes. With the switch off, they exit 2 with a message that names it, before the CLI reads any other setting or opens a connection.
 
-`intake accept`, `decline`, `snooze` and `duplicate` run only while the owner has set `PLANE_AGENT_CONFIG_WRITES=true` in `config/local.env`, as [the owner's switch](configuration.md#the-owners-switch-for-agent-writes) describes. With the switch off, they exit 2 with a message that names it, before the CLI reads any other setting or opens a connection. With it on, each one confirms the change by reading the item back, and `duplicate` also checks the stored duplicate target.
-
-`intake delete` removes one Intake item, which is also a triage decision, so it needs two things. The owner must have set `PLANE_AGENT_CONFIG_WRITES=true`, as for the four triage verbs, and you must pass `--destructive` to confirm that the owner asked for this exact removal. Without `--destructive` the command exits 2 with `Destructive hosted action; pass destructive true only when asked`. With the owner's switch off it exits 2 with a message that names the switch. In both cases it opens no connection.
-
-Otherwise the command confirms that Intake is enabled, resolves the task reference to the work item, reads the item, sends the hosted `intake` `delete` action and reads the item again. It prints the item's `id`, `issue`, `sequence_id` and `name`, an `outcome` of `deleted` or `already absent`, and a `verified` sentence. Plane answers a read of a deleted item with HTTP 403 or 404, and the `verified` sentence says which one confirmed the deletion. An item that is already absent is left unchanged, no delete request is sent, and the `verified` sentence says that nothing was sent. Repeating the command with the work item UUID is therefore safe.
-
-Whether a task identifier such as `PTC-12` still resolves after its Intake item is deleted has not been confirmed against Plane, so use the UUID to check an item that may already be gone. If the item is still found after the delete, the command fails. The connection's own confirming read fails the call with `Plane delete not confirmed: the object still exists; check the remote state` and exit 4. If that read were ever skipped, the follow-up read of this command would exit 5.
+`intake delete` needs the owner's switch too, and you must also pass `--destructive` to confirm that the owner asked for this exact removal. Without either it exits 2 and opens no connection. If the item is still found after the delete, the connection's own confirming read fails the call with `Plane delete not confirmed: the object still exists; check the remote state` and exit 4. If that read were ever skipped, the follow-up read of this command would exit 5.
 
 ### Relation plans
 

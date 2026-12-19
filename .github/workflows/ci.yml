@@ -113,6 +113,8 @@ jobs:
       issues: write
       actions: write
       checks: read
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/release.yml
     secrets:
       RELEASE_PLEASE_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}

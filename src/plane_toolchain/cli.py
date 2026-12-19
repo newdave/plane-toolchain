@@ -16,7 +16,7 @@ from plane_toolchain.cli_commands import ReadbackError, UsageError, PartialWrite
 from plane_toolchain.connection import ACCESS_REFUSED, PendingWriteError, ToolError, connection
 from plane_toolchain.lifecycle import ConflictError
 from plane_toolchain.config_writes import GROUPS as STATE_GROUPS
-from plane_toolchain.ids import RELATION_TYPES
+from plane_toolchain.ids import COUNT_GROUPS, RELATION_TYPES
 from plane_toolchain.intake import STATUS_CODES
 from plane_toolchain.session import ROOT
 from plane_toolchain.settings import Settings
@@ -139,7 +139,11 @@ def parser() -> argparse.ArgumentParser:
     listing.add_argument("--all", dest="complete", action="store_true", help="follow all pages")
     count = task.add_parser("count", parents=[common], help="count tasks")
     count.add_argument("--pql", default=None)
-    count.add_argument("--group-by", default=None)
+    count.add_argument(
+        "--group-by",
+        default=None,
+        help=f"group the count by one of: {', '.join(COUNT_GROUPS)}; state means state_id",
+    )
     search = task.add_parser("search", parents=[common], help="search task names in the project")
     search.add_argument("query", help="text to look for in task names")
     for name, text in (

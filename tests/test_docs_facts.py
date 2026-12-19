@@ -5,7 +5,7 @@ import tomllib
 from pathlib import Path
 
 from plane_toolchain.facade_help import HELP, actions
-from plane_toolchain.verbs import CONTRACT
+from plane_toolchain.verbs import CONTRACT, COVERED
 
 ROOT = Path(__file__).parents[1]
 STACK = (ROOT / "docs/technology-stack.md").read_text()
@@ -52,6 +52,28 @@ def test_contract_counts_match_the_code():
     actions = sum(len(entry) for entry in CONTRACT.values())
     assert f"names {len(CONTRACT)} hosted tools and {actions} actions" in text
     assert f'{{"actions": {actions}, "status": "ok", "tools": {len(CONTRACT)}}}' in text
+
+
+def hosted_pairs(text):
+    """Each (tool, action) named in text, where a tool is followed by its actions."""
+    pairs, tool = set(), None
+    for name in re.findall(r"`(\w+)`", text):
+        if name in CONTRACT and not (tool and name in CONTRACT[tool]):
+            tool = name
+        elif tool:
+            pairs.add((tool, name))
+    return pairs
+
+
+def test_hosted_action_lists_match_the_code():
+    text = (ROOT / "docs/tool-coverage.md").read_text()
+    covered = {(tool, action) for tool, entry in COVERED.items() for action in entry}
+    rows = [line.strip("|").split("|") for line in text.splitlines() if line.startswith("| ")]
+    documented = {pair for row in rows if len(row) == 2 for pair in hosted_pairs(row[1])}
+    assert covered <= documented
+    (listed,) = re.findall(r"no entry in `COVERED`, so `raw` accepts them: (.*?)\. ", text)
+    hosted = {(tool, action) for tool, entry in CONTRACT.items() for action in entry}
+    assert hosted_pairs(listed) == hosted - covered
 
 
 def test_facade_action_table_matches_the_code():

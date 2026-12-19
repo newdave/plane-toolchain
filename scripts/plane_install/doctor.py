@@ -17,18 +17,7 @@ from .update import installed_receipt, outdated, platform_skill, update
 
 def main_checkout(target):
     """The main checkout when target is a linked git worktree, else None."""
-    argv = ["git", "-C", str(target), "rev-parse", "--absolute-git-dir", "--git-common-dir"]
-    try:
-        result = subprocess.run(argv, capture_output=True, text=True, check=False)  # noqa: S603
-    except OSError:
-        return None
-    lines = result.stdout.splitlines()
-    if result.returncode != 0 or len(lines) != 2:
-        return None
-    gitdir, common = Path(lines[0]).resolve(), (target / lines[1]).resolve()
-    if gitdir == common or common.name != ".git":
-        return None
-    return common.parent
+    return session_reader().main_checkout(target)
 
 
 def plane_like(name, entry):

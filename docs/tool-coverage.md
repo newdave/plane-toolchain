@@ -72,7 +72,7 @@ Each verb may send more hosted requests than the one named here, for name resolu
 | `module tasks` | `module` `list_workitems` |
 | `module create`, `update` | `module` `create`, `update` |
 | `module add`, `module remove` | `module` `manage_workitems` |
-| `module archive`, `module delete` | `module` `archive`, `module` `delete` |
+| `module archive`, `unarchive`, `delete` | `module` `archive`, `unarchive`, `delete` |
 | `intake list`, `show`, `add`, `delete` | `intake` `list`, `retrieve`, `create`, `delete` |
 | `intake accept`, `decline`, `snooze`, `duplicate` | `intake` `update` |
 
@@ -80,7 +80,7 @@ Each verb may send more hosted requests than the one named here, for name resolu
 
 ## What raw still reaches
 
-These hosted actions are in `CONTRACT` but have no entry in `COVERED`, so `raw` accepts them: `workitem` `manage_assignee`, `manage_label` and `search`, `project` `get_features`, `list` and `retrieve`, `page` `list_workitem_pages`, `state` `list`, `label` `list`, `member` `list_project` and `me`, and `module` `list_workitems`. Several of them have a verb that uses them internally, such as `task search`.
+These hosted actions are in `CONTRACT` but have no entry in `COVERED`, so `raw` accepts them: `workitem` `manage_assignee`, `manage_label` and `search`, `project` `get_features`, `list` and `retrieve`, `page` `list_workitem_pages`, `state` `list`, `label` `list`, `member` `list_project` and `me`, `workitem_type` `list`, `workitem_activity` `list`, and `module` `list_workitems`. Several of them have a verb that uses them internally, such as `task search`.
 
 `raw` also reaches hosted tools that `CONTRACT` does not name, such as the `cycle` tool. The hosted listing decides what exists. Some covered tools leave part of their actions to `raw`: any `workitem` `update` that sets only fields the verbs do not cover, such as `target_date`. A `project` `update` or `update_features` call with fields the project verbs do not cover is accepted only when the owner's switch (`PLANE_AGENT_CONFIG_WRITES`) is on.
 
