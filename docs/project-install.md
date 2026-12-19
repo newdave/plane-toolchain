@@ -238,7 +238,7 @@ Revert removes what apply and update installed and restores the files apply chan
 Revert removes only files that are still as installed. If anything was edited, it refuses and changes nothing, so reconcile the file by hand first.
 
 - JSON files (`.mcp.json`, hook files, the receipt) are parsed and only the installed entries are removed, so a prettier reformat does not block revert.
-- The launcher is accepted byte for byte. It is also accepted as shfmt v3.14.1 formats it with `-i 0` (tabs, the defaults), `-i 2`, `-i 2 -ci` or `-i 4`, for the current launcher and every earlier version. Any other shfmt style, and any other edit, is refused. Run `git checkout` on `.plane/plane.sh`, or reconcile it by hand, before revert.
+- The launcher is accepted byte for byte. It is also accepted as shfmt indents it, with tabs, with any `-i` width or with `-ci`, for the current launcher and every earlier version. A shfmt option that changes more than the indentation, and any other edit, is refused. Run `git checkout` on `.plane/plane.sh`, or reconcile it by hand, before revert.
 - Revert keeps ignored local files under `.plane/`, together with the `.gitignore` that protects them, and lists them.
 - Revert never deletes the deployed toolchain copy, because other projects may use it, and it never deletes the `awaiting-decision` label in Plane.
 

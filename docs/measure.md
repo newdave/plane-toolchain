@@ -67,24 +67,11 @@ Each direct path is reported for three variants of the same recorded responses: 
 
 ### Scenarios
 
-The nine writes of the first benchmark (task create, section edit, comment and status change; Page create and edit; module create, edit and status change) are joined by these scenarios.
-
-- `task_state_update`, a plain state update, so that status changes are compared like for like with the facade's `task start`.
-- Reads: `task_show`, `task_list_pql` and `task_count`.
-- The lifecycle verbs: `task_start`, `task_pause`, `task_block`, `task_unblock` and `task_finish`.
-- `relation_add` and `module_add_task`.
-- `page_edit_large`, a Page of about four kilobytes.
-- `invalid_pql`, whose error response is the thing measured and is never counted as a failure.
-
-A scenario that depends on an object that failed to be created is skipped and counted.
+The scenarios are the writes of the first benchmark, common reads, the lifecycle verbs, a relation, a module membership, an edit of a large Page and one query that is meant to fail. [Requests of each scenario](benchmark-method.md#requests-of-each-scenario) is the only list of them. It gives the name of every scenario and the calls each path makes for it, including the scenarios of the next two sections.
 
 ### Workflow scenarios
 
 Three scenarios measure whole jobs, so that combined calls show their savings. Every path runs them.
-
-- `workflow_task_setup` creates a task and sets it up with a label, the authenticated member as assignee and a start.
-- `workflow_task_finish` finishes a task with an evidence comment and checks that it finished. The harness creates a task of its own for it as unmeasured setup.
-- `workflow_page_for_task` creates a Page and links it to a task.
 
 The expert and typical direct paths use separate hosted calls, the typical one with its usual lookups and re-reads. The facade first tries the combined form: `task create` with the label, assignee and `start`, `task finish` with an evidence `comment`, and `page create` with a `task`. Those combined arguments may not exist in the running facade, so the harness decides at run time. If the facade refuses the arguments before acting, the harness drops that refused call from the figures, remembers the answer for the rest of the run and does the same work with separate calls. Those are `task create`, one `task update` that adds the label and assigns, and `task start`; or `comment add`, `task finish` and a `task show` to check the result; or `page create` followed by `page link`. A `task finish` that returns the stored fields counts as checked and needs no `task show`. Any other failure of a combined call is an uncertain write and fails the scenario as usual.
 
@@ -93,13 +80,6 @@ The report has a section named "Facade workflow forms" that states, for each com
 ### Newer verbs, cold and warm
 
 Twelve further scenarios cover the verbs that shipped after the first benchmark.
-
-- `search` (task search), `module_tasks`, `projects`, `states`, `labels`, `members` and `task_me` (the current member).
-- `parent`, a task created with a parent, then its parent cleared and set again.
-- `state_name`, a state set by name and then by name again.
-- `label_name`, a label other than `awaiting-decision` added and removed by name, because the facade leaves that label to `task block` and `task unblock`.
-- `assignee`, the authenticated member assigned and unassigned.
-- `page_attached`, the Pages attached to a task.
 
 Each one is measured through the facade verb and through the equivalent direct hosted calls, with sparse `fields` wherever the hosted action accepts them. The typical profile still sends none and reads before and after every write. Each verb is run twice and appears as two scenarios, `<verb>_cold` and `<verb>_warm`. Before every cold scenario the harness restarts the facade, so its per-session name cache of states, labels and members is empty, and the warm scenario then repeats the same work in that same session with the cache filled. Direct calls keep no cache, so their cold and warm figures only show how much a repeat varies.
 

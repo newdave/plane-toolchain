@@ -7,7 +7,7 @@ This page lists what the toolchain depends on, for contributors and anyone audit
 | Language | Where it is used |
 | --- | --- |
 | Python | The facade, the CLI, the verb core, the installer and the example GitHub scripts. `pyproject.toml` requires Python 3.12 or newer, and `mise.toml` pins the version for development and CI, listed [below](#mise-and-the-pinned-tools). |
-| Bash | The project launcher `templates/project/plane.sh`, its helpers in `templates/project/lib/` and `scripts/git-land-pr.sh`. |
+| Bash | The project launcher `templates/project/plane.sh`, its helpers in `templates/project/lib/`, `scripts/git-land-pr.sh` and `scripts/release-tag-commit.sh`. |
 | zsh | `scripts/plane-prompt.zsh`, an optional prompt segment, and the mise enter and leave hooks that load it. |
 
 The launcher's session reader and the installer run under whatever `python3` is on the path, and they need Python 3.11 or newer, because they read TOML with `tomllib`. The facade and the CLI run in the project's locked environment under the interpreter that `pyproject.toml` requires.
@@ -79,7 +79,7 @@ The API key is never stored in plain text in a project. `key.sh` takes it from t
 | Tests and coverage | pytest, pytest-xdist and pytest-cov | The whole suite in parallel, with the 96 per cent floor over the combined coverage |
 | Workflow syntax | actionlint | `.github/workflows/*.yml` and `examples/github/*.yml` |
 | Workflow security | zizmor | The same workflows and `.github/actions`, run offline |
-| Shell | shellcheck | The launcher, its helpers and `scripts/git-land-pr.sh` |
+| Shell | shellcheck | The launcher, its helpers, `scripts/git-land-pr.sh` and `scripts/release-tag-commit.sh` |
 
 Releases use release-please, configured by `release-please-config.json` and `.release-please-manifest.json`. After `check` passes on a push to the default branch, `ci.yml` calls `.github/workflows/release.yml`. It keeps one release pull request open and, when that is merged, declares a draft release, tags it and attaches the archives built by `scripts/build-release-archives.sh`. The procedure is in [../CONTRIBUTING.md](../CONTRIBUTING.md).
 

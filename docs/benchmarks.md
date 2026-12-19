@@ -29,7 +29,7 @@ The hosted figure in the `help` row is still the one measured at `fbe74d1`.
 
 Decision [0011](decisions/0011-progressive-disclosure-of-facade-arguments.md) records an earlier size of the facade listing, 5,889 bytes at revision `713f219`, which grew to 7,048 bytes at `fbe74d1`.
 
-The smaller listing costs a turn. An agent that does not yet know an action's arguments makes one `help` call first. The help for one action is between 118 and 564 bytes. The `help` result for every action of the `task` tool is 4,707 bytes.
+The smaller listing costs a turn. An agent that does not yet know an action's arguments makes one `help` call first. On 19 December 2026 the help for one action was between 118 and 613 bytes, and the `help` result for every action of the `task` tool was 6,543 bytes.
 
 ### Listing size while verbs were added
 

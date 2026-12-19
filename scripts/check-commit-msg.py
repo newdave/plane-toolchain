@@ -10,14 +10,25 @@ import sys
 
 TOOLS = r"(?:claude|codex|chatgpt|openai|anthropic|copilot|cursor|gemini|aider|devin)"
 # Optional suffix words (product/model names) after the tool name, e.g. "Claude Opus 4".
-SUFFIX = r"(?:\s+(?:code|cli|agent|ai|bot|opus|sonnet|haiku|pro|flash|ultra|[\d.]+|\([^)]*\)))*"
-AI_NAME = re.compile(rf"^(?:github\s+)?{TOOLS}{SUFFIX}$", re.I)
+SUFFIX = (
+    r"(?:\s+(?:code|cli|agent|ai|bot|opus|sonnet|haiku|fable|pro|flash|ultra|[\d.]+|\([^)]*\)))*"
+)
+# These names are never a person's, so any words may follow them. Claude, Gemini and Devin are also
+# first names, so an unknown word after them counts only when a version number ends the name.
+NEVER_PEOPLE = r"(?:codex|chatgpt|openai|anthropic|copilot|cursor|aider)"
+AI_NAME = re.compile(
+    rf"^(?:github\s+)?(?:{TOOLS}{SUFFIX}|{NEVER_PEOPLE}\s.*|{TOOLS}\s.*\s?v?\d+(?:\.\d+)*)$", re.I
+)
 AI_EMAIL = re.compile(
     r"@(?:[\w-]+\.)*(?:anthropic\.com|openai\.com|cursor\.com|cursoragent\.com)$"
     r"|^(?:\d+\+)?(?:copilot|cursor|claude|devin-ai-integration)[\w\[\]-]*@users\.noreply\.github\.com$",
     re.I,
 )
-TRAILER = re.compile(r"^\s*co-authored-by:\s*(?P<name>.*?)\s*(?:<(?P<email>[^>]*)>)?\s*$", re.I)
+TRAILER = re.compile(
+    r"^\s*(?:co-authored|authored|co-developed|assisted|generated|created|written|made|suggested"
+    r"|reviewed|tested|signed-off)-by:\s*(?P<name>.*?)\s*(?:<(?P<email>[^>]*)>)?\s*$",
+    re.I,
+)
 CONVENTIONAL = re.compile(
     r"^(?:feat|fix|perf|refactor|docs|build|chore|ci|style|test|revert)(?:\([^()\s]+\))?!?: \S"
 )
