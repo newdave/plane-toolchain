@@ -841,12 +841,22 @@ async def stdio_calls(env, cases, stderr, *, command=None, args=None, cwd=ROOT, 
             return results
 
 
+def clear_rate_budget():
+    """Give the next call a fresh rate window, so a long list of cases never waits for one.
+
+    The facade reads the shared state file again for every hosted call, and it is idle here.
+    """
+    for state in Path(os.environ["XDG_CACHE_HOME"]).glob("plane-toolchain/rate-*.json"):
+        state.unlink()
+
+
 def test_real_stdio_covers_every_verb_and_rejects_unsafe_json(live_host, tmp_path):
     env, log = live_host
     path = tmp_path / "facade.stderr"
     with path.open("w") as stderr:
 
         def before_call(index):
+            clear_rate_budget()
             if index == len(CASES):
                 completed = [json.loads(line) for line in log.read_text().splitlines()]
                 assert sum(call.get("initialize", False) for call in completed) == 1
@@ -856,6 +866,8 @@ def test_real_stdio_covers_every_verb_and_rejects_unsafe_json(live_host, tmp_pat
         (case[:2], result.content) for case, result in zip(CASES, results) if result.is_error
     ]
     assert all(result.is_error for result in results[len(CASES) :])
+    # A response carries a rate note when its call waited or the window was nearly spent.
+    assert not [case[:2] for case, result in zip(CASES, results) if '"waited"' in str(result)]
     assert KEY not in path.read_text()
     assert KEY not in log.read_text()
 
@@ -1110,6 +1122,11 @@ def test_normal_project_registration_startup(live_host, tmp_path, subdir):
     env, _ = live_host
     config = tomllib.loads((ROOT / ".codex/config.toml").read_text())["mcp_servers"]["plane"]
     forwarded = {name: env[name] for name in config["env_vars"] if name in env}
+    # The launcher runs `uv run` with the Python version that mise pins. In the checkout's own
+    # environment that would rebuild .venv while this test run uses it.
+    forwarded["UV_PROJECT_ENVIRONMENT"] = str(tmp_path / "venv")
+    checkout = ROOT / ".venv/pyvenv.cfg"
+    before = checkout.read_bytes() if checkout.exists() else None
     path = tmp_path / "facade.stderr"
     with path.open("w") as stderr:
         results = asyncio.run(
@@ -1123,6 +1140,8 @@ def test_normal_project_registration_startup(live_host, tmp_path, subdir):
             )
         )
     assert not results[0].is_error
+    assert (tmp_path / "venv/pyvenv.cfg").is_file()
+    assert (checkout.read_bytes() if checkout.exists() else None) == before
     assert KEY not in path.read_text()
 
 
