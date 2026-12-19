@@ -6,7 +6,6 @@ list is read from the running toolchain, which works from a clone and from an ex
 alike (an extracted release has no .git)."""
 
 import os
-import re
 import shutil
 import subprocess
 import tempfile
@@ -14,6 +13,7 @@ import tomllib
 from pathlib import Path
 
 from .constants import SOURCE
+from .localenv import release_key
 
 MANIFEST = "scripts/release-files.txt"
 
@@ -168,23 +168,16 @@ def place(platform, target, replace=False, env=None, home=None):
     return destination
 
 
-def release_key(path):
-    """Numeric sort key of a release directory's version, so 0.10.0 sorts after 0.9.0.
-
-    Like the shim, it ignores non-digits inside a part."""
-    version = Path(str(path)).name.rpartition("-v")[2]
-    return tuple(int(re.sub(r"\D", "", part) or 0) for part in version.split("."))
-
-
 def search_order(env=None, home=None):
     """(path, description) of each location the shim tries when PLANE_TOOLCHAIN is not set."""
     data = data_directory(env, home)
     home = home_directory(env, home)
     candidates = [(data / "plane-toolchain", f"plane-toolchain in {data}")]
     for platform in PLATFORMS:
+        # Sorted, so that of two equal versions the first one wins, as in the shim.
         usable = [
             p
-            for p in data.glob(f"plane-mcp-{platform}-v*")
+            for p in sorted(data.glob(f"plane-mcp-{platform}-v*"))
             if (p / "src/plane_toolchain/session.py").is_file()
         ]
         if usable:

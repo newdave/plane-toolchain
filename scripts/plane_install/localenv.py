@@ -45,13 +45,26 @@ def relative_toolchain(toolchain, target):
     return os.path.relpath(Path(toolchain).resolve(), target)
 
 
-RELEASE_DIRECTORY = re.compile(r"plane-mcp-[a-z]+-v(\d+(?:\.\d+)*)")
+RELEASE_DIRECTORY = re.compile(r"plane-mcp-[a-z]+-v\d+(?:\.\d+)*")
+
+
+def release_key(path):
+    """Sort key of a release directory's version, so 0.10.0 sorts after 0.9.0.
+
+    It orders versions as plane_newer does in templates/project/lib/release.sh, which must work
+    before Python is available: non-digits inside a part are ignored, and a missing part counts
+    as 0. tests/test_shared_rules.py runs both against the same cases."""
+    version = Path(str(path)).name.rpartition("-v")[2]
+    key = [int(re.sub(r"[^0-9]", "", part) or 0) for part in version.split(".")]
+    while key and key[-1] == 0:
+        key.pop()
+    return tuple(key)
 
 
 def release_version(path):
     """The numeric version of a plane-mcp-<platform>-v<version> directory name, else None."""
     found = RELEASE_DIRECTORY.fullmatch(Path(str(path)).name)
-    return tuple(int(part) for part in found[1].split(".")) if found else None
+    return release_key(path) if found else None
 
 
 def with_relative_toolchain(text, target, notes=None):
