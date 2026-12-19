@@ -1,0 +1,40 @@
+CONTRIBUTING.md
+  s_f42c0d22b1b52e::t_9078709028dddc 78-80,86,97
+docs/benchmark-method.md
+  s_f42c0d22b1b52e::t_9078709028dddc 34,157,256
+scripts/select-checks.py
+  s_f42c0d22b1b52e::t_9078709028dddc 192-197,332
+docs/project-install.md
+  s_f42c0d22b1b52e::t_cfbd9c3d01893b 207
+scripts/release-files.txt
+  s_f42c0d22b1b52e::t_9078709028dddc 25-26
+docs/measure.md
+  s_f42c0d22b1b52e::t_9078709028dddc 34
+tests/test_project_skill.py
+  s_f42c0d22b1b52e::t_9078709028dddc 16
+tests/test_skill_release_manifest.py
+  s_f42c0d22b1b52e::t_cfbd9c3d01893b 34
+  s_f42c0d22b1b52e::t_9078709028dddc 24-25,33,35-38,69,93,140
+src/plane_toolchain/measure_live.py
+  s_f42c0d22b1b52e::t_9078709028dddc 43
+scripts/plane_install/constants.py
+  s_f42c0d22b1b52e::t_9078709028dddc 9-11,67,69,79,162
+src/plane_toolchain/measure.py
+  s_f42c0d22b1b52e::t_9078709028dddc 175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7da98ac8d07e84d2bdbfea4fb01c8e1c538ec988",
+  "prompts": {},
+  "sessions": {
+    "s_f42c0d22b1b52e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4e6ab08c-d0a0-4062-bc6d-61596982dd1e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
