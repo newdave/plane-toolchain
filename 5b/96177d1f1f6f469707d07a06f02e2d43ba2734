@@ -1,0 +1,33 @@
+src/plane_toolchain/persistent.py
+  s_4fc0200901fb6b::t_c5266394feea55 8-16,18,27-30,70,81-82,105,123
+tests/test_facade.py
+  s_4fc0200901fb6b::t_c4f7ffb4a1c081 1256-1332,1475-1476
+docs/facade.md
+  s_4fc0200901fb6b::t_c4f7ffb4a1c081 392
+tests/test_connection_transport.py
+  s_4fc0200901fb6b::t_c4f7ffb4a1c081 606,608
+src/plane_toolchain/facade.py
+  s_4fc0200901fb6b::t_c5266394feea55 19,89-90,96
+src/plane_toolchain/connection.py
+  s_4fc0200901fb6b::t_c5266394feea55 164-167,442
+docs/architecture.md
+  s_4fc0200901fb6b::t_c4f7ffb4a1c081 74
+src/plane_toolchain/rate_budget.py
+  s_4fc0200901fb6b::t_c5266394feea55 16,49,65-67,88,145-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5b96177d1f1f6f469707d07a06f02e2d43ba2734",
+  "prompts": {},
+  "sessions": {
+    "s_4fc0200901fb6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fb321e28-6a63-49b6-b201-381a4cb2b63f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
