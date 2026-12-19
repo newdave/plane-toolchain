@@ -14,6 +14,7 @@ import math
 import os
 import re
 import statistics
+import tempfile
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -105,6 +106,26 @@ def parse(text: str):
         return text
 
 
+def save_private(path: Path, data, **options) -> None:
+    """Replace a private JSON file in one step, so an interrupted save keeps the previous file.
+
+    mkstemp creates the temporary file with mode 0600, whatever mode an older file had."""
+    descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=".plane-measure-")
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, **options)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(name, path)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
+def runs_path(ledger_path: Path) -> Path:
+    """Return the call record that belongs to a ledger."""
+    return ledger_path.with_suffix(".runs.json")
+
+
 class Ledger:
     """Names and identifiers of everything created, written to a private file as they appear."""
 
@@ -116,9 +137,23 @@ class Ledger:
     def _save(self) -> None:
         if self.path is None:
             return
-        descriptor = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            json.dump({"names": self.names, "items": self.items}, handle, indent=1)
+        save_private(self.path, {"names": self.names, "items": self.items}, indent=1)
+
+    @classmethod
+    def create(cls, path: Path) -> "Ledger":
+        """Start the ledger of a new run, refusing a path that an earlier run has used."""
+        if runs_path(path).exists():
+            raise ToolError(f"The call record {runs_path(path)} exists; choose another --ledger")
+        try:
+            os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+        except FileExistsError:
+            raise ToolError(
+                f"The ledger {path} exists and may list objects that still need cleaning up; "
+                "choose another --ledger, or clean it up with --cleanup-ledger"
+            ) from None
+        ledger = cls(path)
+        ledger._save()
+        return ledger
 
     @classmethod
     def load(cls, path: Path) -> "Ledger":
@@ -321,9 +356,7 @@ async def run_scenarios(d: Driver, names=SCENARIO_NAMES) -> PathRun:
 
 def save_runs(runs, path: Path, extra=None) -> None:
     """Keep the recorded calls (private, mode 0600) so a report can be rebuilt without Plane."""
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-        json.dump({"runs": [dataclasses.asdict(r) for r in runs], "extra": extra or {}}, handle)
+    save_private(path, {"runs": [dataclasses.asdict(r) for r in runs], "extra": extra or {}})
 
 
 def load_runs(path: Path):

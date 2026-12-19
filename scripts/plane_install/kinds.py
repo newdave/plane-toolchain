@@ -25,6 +25,7 @@ from .constants import (
     MARKER,
     MCP_ENTRY,
     PRE_CONFIG_BLOCK,
+    SELFHOSTED_BLOCK,
     SHIM,
     HELPERS,
     KNOWN_HELPER_SHA256,
@@ -195,6 +196,7 @@ def remove_block(text, created):
         MERGE_NOT_DONE_BLOCK,
         HOSTED_BLOCK,
         PRE_CONFIG_BLOCK,
+        SELFHOSTED_BLOCK,
         LEGACY_BLOCK,
     ):
         if any(found in text for found in variants(block)):

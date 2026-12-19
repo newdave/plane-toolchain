@@ -40,6 +40,8 @@ The two write examples, `plane-comment.yml` and `plane-complete.yml`, start with
 
 The allowed events are `workflow_dispatch`, `push` and `schedule`. Everything else is refused, including `release` (its runs use a tag ref, so the default-branch check can never pass), `pull_request`, `pull_request_target`, `issue_comment`, `workflow_run` and `pull_request_review`. In a reusable workflow `github.event_name` is the event of the calling workflow, so the allow-list checks the caller. `examples/github/plane_event.py` repeats the allow-list from `GITHUB_EVENT_NAME` and fails closed when that variable is missing.
 
+Before it writes, the script reads the task's comments to find one that already links the same workflow run, so running a workflow again does not post the evidence twice. If it cannot read the comments to the end, it stops with an error and creates no comment.
+
 Jobs that hold `PLANE_API_KEY` install with `uv sync --locked --no-dev`. The workflows bootstrap uv itself with `pip install --require-hashes` from `examples/github/uv-requirements.txt`. When you bump uv, regenerate the hashes from the PyPI release files.
 
 ## Install or remove the examples

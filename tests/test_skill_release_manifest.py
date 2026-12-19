@@ -5,10 +5,13 @@ digest and the release tags that shipped it. The first two tests need no git his
 test compares the skill in every release tag with the manifest and is skipped when the checkout
 has no release tags, for example in a shallow clone. The self-hosted skill has its own manifest,
 tests/fixtures/plane-tasks-selfhosted-skill-releases.json, checked the same way.
+
+The launcher, its helpers and the AGENTS.md block of every release tag must be recognised too.
 """
 
 import hashlib
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -148,3 +151,53 @@ def test_every_released_selfhosted_skill_has_a_fixture():
         "KNOWN_SELFHOSTED_SKILL_SHA256 and an entry in "
         "tests/fixtures/plane-tasks-selfhosted-skill-releases.json."
     )
+
+
+def released(path):
+    """(tag, text) for every release tag that ships the template."""
+    tags = release_tags()
+    if not tags:
+        pytest.skip("no release tags in this checkout (shallow clone); run git fetch --tags")
+    shown = ((tag, git("show", f"{tag}:templates/project/{path}")) for tag in tags)
+    return [(tag, done.stdout.decode()) for tag, done in shown if done.returncode == 0]
+
+
+def assert_replaced_and_removed(kind, path, current):
+    """update brings each released text to the current one, and revert removes it."""
+    kinds = installer["KINDS"]
+    found = released(path)
+    unknown = []
+    for tag, text in found:
+        try:
+            removed = kinds[kind][1](text, True)
+            new = installer["refreshed"](kind, text, True, kinds)
+        except ValueError:
+            unknown.append(tag)
+            continue
+        assert removed is None, tag
+        assert new == current, tag
+    assert not unknown, (
+        f"Release tags {unknown} ship a templates/project/{path} that the installer does not "
+        "recognise. CONTRIBUTING.md (Recognising earlier releases) says how to record it."
+    )
+    return found
+
+
+def test_every_released_launcher_updates_and_reverts():
+    assert assert_replaced_and_removed("shim", "plane.sh", installer["SHIM"])
+
+
+@pytest.mark.parametrize("name", sorted(installer["HELPERS"]))
+def test_every_released_launcher_helper_updates_and_reverts(name):
+    assert_replaced_and_removed(f"helper/{name}", f"lib/{name}", installer["HELPERS"][name])
+
+
+def test_every_released_agents_block_updates_and_reverts():
+    assert assert_replaced_and_removed("block", "AGENTS.md", installer["BLOCK"])
+
+
+def test_no_digest_is_recorded_twice():
+    source = (ROOT / "scripts/plane_install/constants.py").read_text()
+    digests = re.findall(r'"([0-9a-f]{64})"', source)
+    assert digests
+    assert sorted({d for d in digests if digests.count(d) > 1}) == []

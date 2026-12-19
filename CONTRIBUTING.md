@@ -98,6 +98,8 @@ The self-hosted skill `skills/plane-tasks-selfhosted/SKILL.md` is recognised the
 
 The launcher `templates/project/plane.sh` and its helpers in `templates/project/lib/` follow a shorter rule. When you change `plane.sh`, record the outgoing template's `shim_digest` in `KNOWN_SHIM_SHA256` with a comment that names the version. That needs no fixture file. A digest is safe to record only when `shim_is_line_safe` is true for that template, so run `test_current_shim_is_line_safe` and the whitespace-guard tests on it first. Each helper has its own set in `KNOWN_HELPER_SHA256`, keyed by file name, which you extend the same way. The installed block of `templates/project/AGENTS.md` keeps each earlier text beside it as `AGENTS.md.v<N>` and loads it in `constants.py` under a named constant such as `BATCHING_BLOCK`, so that `update` and `revert` recognise it.
 
+`tests/test_skill_release_manifest.py` also checks these three against every release tag. It fails when `update` or `revert` does not recognise a launcher, a helper or a block that a release shipped, and when `constants.py` lists a digest twice.
+
 ## Landing a branch
 
 `mise run git:land-pr` lands a branch on `main` through its pull request. Commit everything in the branch first, then run it from the branch's worktree, or pass the branch name: `mise run git:land-pr -- worktree-my-change`. The task refuses to start if the branch worktree has uncommitted changes, if a merge or rebase is in progress in the main checkout, or if `origin` has commits on the branch that the local branch lacks.
