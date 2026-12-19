@@ -102,9 +102,16 @@ decrypts it with sops from config/plane.enc.env.
 See docs/facade.md for the verb reference and hosted contract check.
 INSTALL
 )
+# The repository's own registrations and mise.toml also serve contributors, so this archive gets
+# reduced copies of them.
+reduced=()
+for file in mise.toml .mcp.json .codex/config.toml; do
+  content=$(git show "$revision:$file" | python3 scripts/stdio_archive_files.py "$file")
+  reduced+=("--add-virtual-file=$name/$file:$content"$'\n')
+done
 git archive --format=zip --prefix="$name/" --add-virtual-file="$name/INSTALL.md:$install" \
-  -o "$staging/$name.zip" "$revision" "${runtime[@]}" .mcp.json .codex/config.toml \
-  templates/project/plane.sh templates/project/lib docs/configuration.md docs/cli.md docs/facade.md
+  "${reduced[@]}" -o "$staging/$name.zip" "$revision" "${runtime[@]}" ':(exclude)mise.toml' \
+  templates/project/plane.sh templates/project/lib
 
 # Secrets must never ship: refuse any archive that lists an env or key file.
 for archive in "$staging/"*.zip; do

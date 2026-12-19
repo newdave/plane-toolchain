@@ -8,7 +8,7 @@ For a first install, follow the [Cloud quickstart](../README.md#quickstart). For
 
 ## Install from a release archive
 
-Release archives are published on the [GitHub releases page](https://github.com/newdave/plane-toolchain/releases). The build script `scripts/build-release-archives.sh` makes three archives for each version: `plane-mcp-cloud-v<version>.zip`, `plane-mcp-selfhosted-v<version>.zip` and `plane-mcp-stdio-v<version>.zip`. The Cloud and self-hosted archives hold the toolchain and the installer. The stdio archive holds only the toolchain, for running the facade from the extracted directory without installing it into a project.
+Release archives are published on the [GitHub releases page](https://github.com/newdave/plane-toolchain/releases). The build script `scripts/build-release-archives.sh` makes three archives for each version: `plane-mcp-cloud-v<version>.zip`, `plane-mcp-selfhosted-v<version>.zip` and `plane-mcp-stdio-v<version>.zip`. The Cloud and self-hosted archives hold the toolchain and the installer. The stdio archive holds only the toolchain, for running the facade from the extracted directory without installing it into a project. It registers only the `plane` server, and its `mise.toml` installs only Python and uv. Every archive contains the complete documentation, so you can read it without a network connection.
 
 ### Check the download
 

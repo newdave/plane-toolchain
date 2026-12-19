@@ -1,9 +1,17 @@
 # The files of the release archives, one per line as "<set> <path>". A path with * is a glob.
 # scripts/build-release-archives.sh reads this list for the archives, and the installer reads it
 # (scripts/plane_install/release.py) to deploy the same files into the user data directory.
-# The runtime set is the toolchain itself. The installer set adds what apply and update need.
+# The runtime set is the toolchain itself and all its documentation, so no link between the
+# packaged pages is broken. The installer set adds what apply and update need.
 runtime LICENSE
 runtime README.md
+runtime CHANGELOG.md
+runtime CODE_OF_CONDUCT.md
+runtime CONTRIBUTING.md
+runtime SECURITY.md
+runtime SUPPORT.md
+runtime docs/*.md
+runtime docs/decisions/*.md
 runtime pyproject.toml
 runtime uv.lock
 runtime mise.toml
@@ -26,4 +34,3 @@ installer templates/project/AGENTS.md.v9
 installer templates/project/AGENTS.md.v10
 installer skills/plane-tasks/*.md
 installer skills/plane-tasks-selfhosted/SKILL.md
-installer docs/project-install.md
