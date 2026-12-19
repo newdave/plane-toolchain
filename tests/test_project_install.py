@@ -628,7 +628,7 @@ def test_repeat_apply_on_legacy_install_reports_outdated_without_rewriting(tmp_p
 def test_repeat_apply_reports_a_block_without_the_batching_rule(tmp_path, capsys):
     apply(tmp_path)
     agents = tmp_path / "AGENTS.md"
-    old = installer["BATCHING_BLOCK"]
+    old = (ROOT / "templates/project/AGENTS.md.v9").read_text()
     assert "batch" not in old and "in one turn" in installer["BLOCK"]
     agents.write_text(agents.read_text().replace(installer["BLOCK"], old, 1))
     before = snapshot(tmp_path)
@@ -643,7 +643,7 @@ def test_repeat_apply_reports_a_block_without_the_batching_rule(tmp_path, capsys
 def test_repeat_apply_reports_a_block_that_keeps_merged_work_open(tmp_path, capsys):
     apply(tmp_path)
     agents = tmp_path / "AGENTS.md"
-    old = installer["MERGE_NOT_DONE_BLOCK"]
+    old = (ROOT / "templates/project/AGENTS.md.v8").read_text()
     assert "A merged PR alone is not Done." in old
     assert "--release" in installer["BLOCK"]
     agents.write_text(agents.read_text().replace(installer["BLOCK"], old, 1))
@@ -1557,7 +1557,9 @@ def hosted_install(path):
         codex.read_text().replace(installer["CODEX_BLOCK"], installer["HOSTED_CODEX_BLOCK"])
     )
     (path / "AGENTS.md").write_text(
-        (path / "AGENTS.md").read_text().replace(installer["BLOCK"], installer["HOSTED_BLOCK"])
+        (path / "AGENTS.md")
+        .read_text()
+        .replace(installer["BLOCK"], (ROOT / "templates/project/AGENTS.md.v7").read_text())
     )
     (path / SKILL_PATH).write_text(known_skill_forms(SKILL_FIXTURES[8])[0])
     (path / ".agents/skills/plane-tasks/SKILL.md").write_text(
