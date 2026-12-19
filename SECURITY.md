@@ -5,6 +5,10 @@
 The latest release and the latest commit on `main` are supported. Security fixes land on `main`
 and ship in the next release. Earlier releases receive no fixes.
 
+## Verifying a release
+The release workflow signs a build provenance attestation for each release archive after v0.29.0.
+[Check the download](docs/project-install.md#check-the-download) gives the command that verifies it.
+
 ## Reporting a vulnerability
 
 Please do not open a public issue for a vulnerability.

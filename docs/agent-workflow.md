@@ -75,14 +75,14 @@ Reconcile status at start, pause, handoff and finish, and before a session ends.
 
 1. Read and establish ownership. Read the task, then check recent sessions, PRs and worktrees. A branch or an open chat does not show current activity. If you cannot establish who is working on it, leave its state unchanged and report that.
 2. Start. Set In Progress when implementation or verification starts. Do not promote a backlog task or every child of an umbrella task.
-3. Pause or hand off. In Progress is for active work only. If nobody continues the task, move it to Backlog and record the completed work, the remaining acceptance, the blockers and the next step. A handoff stays In Progress only when another session has taken over.
+3. Pause or hand off. In Progress is for active work only. It never marks related work or process that still has to happen, such as a pull request, a check, a merge or another task. If nobody continues the task, move it to Backlog and record the completed work, the remaining acceptance, the blockers and the next step. A handoff stays In Progress only when another session has taken over.
 4. Block on a human decision. Post a comment with the exact question and the options. Add the `awaiting-decision` label. Move the task out of In Progress unless other work on it continues. Verify both writes. When the answer arrives, remove the label and resume. The installer's optional `label` step creates the label in the project (see [project install](project-install.md)).
-5. Finish. Move a task to Done once its acceptance evidence, its green PR and main-branch checks and the merge are in place. A merged PR alone does not prove acceptance.
+5. Finish. Move a task to Done as soon as its acceptance criteria are met and its code change is committed. Do not wait for the pull request, its checks or the merge. A commit alone does not prove acceptance. If a later check or review finds a fault in the change, start the task again while you fix it.
 6. Write and verify. Reread the task right before an update, patch only the changed fields and check the response. Read again only when the call returns nothing. If another session changed the task, reconcile again.
 
 ### Release linking
 
-Releasing or deploying a change is separate work, and it does not keep the code-change task open. Either run the release or deployment yourself, or hand it to the open task that owns the next release or deployment. Create that task if none exists. `task finish --done --release REF` links that task as blocked by the finished one, without starting it. Never leave merged work In Progress, and never finish it without `--done`, to wait for a release. An idle In Progress task misstates what is being worked on.
+Releasing or deploying a change is separate work, and it does not keep the code-change task open. Either run the release or deployment yourself, or hand it to the open task that owns the next release or deployment. Create that task if none exists. `task finish --done --release REF` links that task as blocked by the finished one, without starting it. Never leave committed work In Progress, and never finish it without `--done`, to wait for a release. An idle In Progress task misstates what is being worked on.
 
 ## Dependencies
 
