@@ -23,8 +23,8 @@ def skills(target, action, force=False):
 
     Every copy is recorded in the receipt, so revert stays exact. Uninstall removes only
     unchanged copies and records the choice, so update does not add the skill back. Install
-    leaves a pre-existing, unrecorded file alone unless force is set, which overwrites and
-    records it like a fresh copy."""
+    leaves a pre-existing, unrecorded file alone unless force is set, which overwrites it and
+    keeps its text in the receipt; uninstall and revert put that text back."""
     if action not in ("install", "uninstall", "update"):
         raise ValueError("skills action must be install, uninstall or update")
     target = target.resolve(strict=True)
@@ -35,17 +35,19 @@ def skills(target, action, force=False):
     changes, notes = {}, []
     if action == "install":
         receipt.pop("skills", None)
-        added = []
+        added, originals = [], {}
         for rel in skill_paths(target, paths):
             text = read(guard(target, rel))
             if rel in entries:
-                if text is None:  # removed by hand, or an interrupted install
+                # Removed by hand, or an interrupted install.
+                if text is None or text == entries[rel].get("original"):
                     changes[rel] = kinds[skill_kind(rel, kind)][0](None)
             elif text is not None:
                 if not force:
                     notes.append(f"{rel}: exists but is not recorded; left unchanged.")
                     continue
                 notes.append(f"{rel}: existed but was not recorded; overwritten (--force).")
+                originals[rel] = text
                 changes[rel] = kinds[skill_kind(rel, kind)][0](None)
                 added.append(rel)
             else:
@@ -53,7 +55,9 @@ def skills(target, action, force=False):
                 added.append(rel)
         receipt["directories"] = new_directories(target, receipt, added)
         for rel in added:
-            entries[rel] = {"kind": skill_kind(rel, kind), "created": True}
+            entries[rel] = {"kind": skill_kind(rel, kind), "created": rel not in originals}
+            if rel in originals:
+                entries[rel]["original"] = originals[rel]
         # The receipt goes first: a rerun restores any recorded copy it cannot find.
         write_receipt(receipt_path, receipt)
         for rel, text in changes.items():
@@ -66,11 +70,17 @@ def skills(target, action, force=False):
         for rel in recorded:
             path = target / rel
             text = read(guard(target, rel))
-            if text is not None:
+            original = entries[rel].get("original")
+            if text is not None and text != original:
                 try:
                     kinds[entries[rel]["kind"]][1](text, True)
                 except ValueError:
                     notes.append(f"{rel}: changed since installation; left in place.")
+                    continue
+                if original is not None:
+                    write(path, original)
+                    print(f"Restored {rel}")
+                    removed.append(rel)
                     continue
                 path.unlink()
                 print(f"Removed {rel}")
