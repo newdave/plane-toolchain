@@ -80,6 +80,12 @@ The skills that the installer ships to other projects live in `skills/` at the r
 
 The skills used for work on this repository live in `.agents/skills/`, and Claude Code finds them through the symlinks in `.claude/skills/`. The `plane-tasks` entry links to `skills/plane-tasks`, so this repository uses the same skill that it ships. A skill script is Python like the rest of the repository, so `mise run check` lints it.
 
+### Optional agent tools
+You do not need either of these tools to work on this repository, and it does not install or configure them. If you use one, keep its configuration in your own user-level or git-ignored settings, not in the shared files.
+
+- [Hindsight](https://github.com/hindsightai/hindsight) is a memory server that records past sessions and decisions. The `project-memory` skill reads it. To use the skill, run a Hindsight server and register it with your agent as an MCP server named `hindsight`. Without it, the skill reports that memory is unavailable and the agent works from the repository, the decision records in `docs/decisions/` and Plane.
+- [Superpowers](https://github.com/obra/superpowers) is a Claude Code plugin with general workflow skills. To turn it on for yourself in this repository, run `claude plugin install superpowers@claude-plugins-official --scope local`, which writes to the git-ignored `.claude/settings.local.json`. Without it, the skills in `.agents/skills/` still work.
+
 ### Recognising earlier releases of installed templates
 
 The installer recognises earlier copies of the templates it installs by SHA-256 digest, so that `update` and `revert` can replace or remove a copy that an earlier release installed. Every digest constant lives in `scripts/plane_install/constants.py`. When you change a template, record the outgoing version before you merge, or `update` will refuse the old copy as modified.
