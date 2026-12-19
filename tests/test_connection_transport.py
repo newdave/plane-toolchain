@@ -482,3 +482,134 @@ def test_a_hosted_429_blocks_the_shared_window_until_retry_after(monkeypatch, tm
         run_call(env=env)
     blocked = _state(env)["blocked_until"]
     assert before + 39 <= blocked <= time.time() + 41
+
+
+# Transport failures become one project error type (PTC-417).
+
+TASK = "3f2504e0-4f89-41d3-9a0c-0305e82c3301"
+OLD, NEW = "3f2504e0-4f89-41d3-9a0c-0305e82c3302", "3f2504e0-4f89-41d3-9a0c-0305e82c3303"
+LOST = {
+    "read timeout": conn.httpx2.ReadTimeout("secret detail"),
+    "SDK error": conn.MCPError(code=-32000, message="secret detail"),
+    "plain timeout": TimeoutError("secret detail"),
+}
+
+
+def lossy(monkeypatch, error, *, stored):
+    """A transport that loses the answer to every write, after storing it or not."""
+    transport = Transport(monkeypatch)
+    state = {"id": TASK, "state_id": OLD}
+    session = conn.ClientSession
+
+    async def call_tool(self, name, arguments):
+        transport.calls.append((name, arguments))
+        if arguments["action"] == "update":
+            if stored:
+                state["state_id"] = arguments["state"]
+            raise error
+        return result(structured=dict(state))
+
+    monkeypatch.setattr(session, "call_tool", call_tool)
+    return transport
+
+
+def settle_state():
+    from plane_toolchain.cli_commands import settled_write
+
+    ids = {"project_id": PROJECT, "workitem_id": TASK}
+
+    async def go():
+        async with conn.connection({**ENV, "PLANE_MCP_PACING_SECONDS": "0"}) as call:
+            write = {"action": "update", **ids, "state": NEW}
+            return await settled_write(call, write, ids, {"state": OLD}, {"state": NEW})
+
+    return asyncio.run(go())
+
+
+@pytest.mark.parametrize("kind", LOST)
+def test_a_lost_answer_to_a_stored_write_is_settled_by_one_read(monkeypatch, kind):
+    transport = lossy(monkeypatch, LOST[kind], stored=True)
+    assert settle_state() is None
+    assert [arguments["action"] for _, arguments in transport.calls] == ["update", "retrieve"]
+
+
+@pytest.mark.parametrize("kind", LOST)
+def test_a_lost_write_is_repeated_only_after_the_old_value_is_read(monkeypatch, kind):
+    transport = lossy(monkeypatch, LOST[kind], stored=False)
+    with pytest.raises(conn.TransportError) as caught:
+        settle_state()
+    actions = [arguments["action"] for _, arguments in transport.calls]
+    assert actions == ["update", "retrieve", "update"]
+    assert str(caught.value) == "Plane MCP request failed; remote outcome must be checked"
+
+
+def failing(monkeypatch, outcomes):
+    """A transport whose calls give the outcomes in turn; an exception is raised."""
+    Transport(monkeypatch)
+
+    async def call_tool(self, name, arguments):
+        outcome = outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(conn.ClientSession, "call_tool", call_tool)
+
+
+SERVER_ERROR = result(error=True, content=[text("HTTP 502: secret detail")])
+TOOL_ERROR = result(error=True, content=[text("secret detail")])
+
+
+@pytest.mark.parametrize("outcome", [*LOST.values(), SERVER_ERROR, TOOL_ERROR])
+def test_a_failed_read_does_not_mention_a_remote_outcome(monkeypatch, outcome):
+    failing(monkeypatch, [outcome])
+    with pytest.raises(conn.ToolError) as caught:
+        run_call(arguments={"action": "retrieve"})
+    assert str(caught.value).endswith("on a read; it can be repeated")
+    assert "remote" not in str(caught.value) and "secret" not in str(caught.value)
+
+
+@pytest.mark.parametrize("outcome", [*LOST.values(), SERVER_ERROR, TOOL_ERROR])
+def test_a_failed_read_after_a_write_still_asks_for_a_check(monkeypatch, outcome):
+    failing(monkeypatch, [result(structured={"id": TASK}), outcome])
+
+    async def go():
+        async with conn.connection({**ENV, "PLANE_MCP_PACING_SECONDS": "0"}) as call:
+            await call("workitem", {"action": "update"})
+            await call("workitem", {"action": "retrieve"})
+
+    with pytest.raises(conn.ToolError, match="check the remote state before repeating the write"):
+        asyncio.run(go())
+
+
+def test_an_earlier_write_does_not_mark_the_next_operation(monkeypatch):
+    from plane_toolchain.persistent import PersistentSession
+
+    failing(monkeypatch, [result(structured={"id": TASK}), SERVER_ERROR])
+
+    async def go():
+        env = {**ENV, "PLANE_MCP_PACING_SECONDS": "0"}
+        async with PersistentSession(lambda: env) as session:
+            await session.run(lambda call, project: call("workitem", {"action": "update"}))
+            await session.run(lambda call, project: call("workitem", {"action": "retrieve"}))
+
+    with pytest.raises(conn.ServerError, match="it can be repeated"):
+        asyncio.run(go())
+
+
+def test_an_endpoint_403_is_an_access_refusal(monkeypatch):
+    request = conn.httpx2.Request("POST", "https://plane.example.com/mcp")
+    response = conn.httpx2.Response(403, request=request)
+    failing(
+        monkeypatch, [conn.httpx2.HTTPStatusError("secret", request=request, response=response)]
+    )
+    with pytest.raises(conn.AccessError):
+        run_call(arguments={"action": "update"})
+
+
+def test_an_unknown_action_counts_as_a_write():
+    assert conn.is_read("workitem", {"action": "retrieve_by_identifier"})
+    assert conn.is_read("member", {"action": "me"})
+    assert not conn.is_read("workitem", {"action": "merge"})
+    assert not conn.is_read("workitem", {"action": "manage_label"})
+    assert not conn.is_read("workitem", {})

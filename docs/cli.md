@@ -134,8 +134,9 @@ A hosted `HTTP 403: Forbidden` on any verb exits 4 with `Plane refused access (H
 
 Other remote errors keep fixed messages, and the CLI never echoes remote text.
 
-- A general failure prints `Plane MCP request failed; remote outcome must be checked`, or `Plane MCP tool failed; remote outcome must be checked` when a hosted tool call failed.
-- A tool error that begins with an `HTTP 5xx` status prints `Plane MCP tool failed (HTTP <status>); remote outcome must be checked`. The status stays in the message so the GitHub evidence driver can recognise a server error and retry its reads.
+- A write that fails without a clear answer prints `Plane MCP request failed; remote outcome must be checked` when the request or its answer was lost, for example after a timeout, or `Plane MCP tool failed; remote outcome must be checked` when the hosted tool reported the failure.
+- A read that fails in the same way ends with `on a read; it can be repeated`, because a read changes nothing. If the same command had already sent a write, the message says `on a read that followed a write; check the remote state before repeating the write` instead.
+- A tool error that begins with an `HTTP 5xx` status prints `Plane MCP tool failed (HTTP <status>)`, followed by one of the endings above. The status stays in the message so the GitHub evidence driver can recognise a server error and retry its reads.
 - A definite client refusal is a tool error that begins with an `HTTP 4xx` status other than 403, 408, 425 and 429, optionally after Plane's `Error calling tool '<name>':` prefix. It exits 4 with `Plane refused the request (HTTP <status>); nothing was changed on the remote`, because Plane rejected the request before it changed anything.
 - A tool error whose text says a feature `is not enabled for this project` prints `Plane refused the request (HTTP <status>): this feature is not enabled for the project; nothing was changed on the remote`.
 

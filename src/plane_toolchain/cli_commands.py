@@ -968,9 +968,10 @@ async def task_update_combined(call: Call, namespace: argparse.Namespace, ids: d
     Every name resolves before the first write, so an unknown name changes nothing. The
     writes go in a fixed order: one update for the fields and parent, one manage_label,
     then manage_assignee to assign and to unassign. A write is never retried; when one
-    fails, PartialUpdateError names what was applied, what failed and what was not tried.
+    fails, PartialUpdateError names what was applied, what failed and what was not tried. A
+    rate limit counts as an unknown outcome, because a hosted tool may make several requests.
     """
-    from plane_toolchain.connection import AccessError, ClientRefused, RateLimited
+    from plane_toolchain.connection import AccessError, ClientRefused
     from plane_toolchain.lifecycle import identifier, labels
     from plane_toolchain.names import NameResolver
 
@@ -1076,7 +1077,7 @@ async def task_update_combined(call: Call, namespace: argparse.Namespace, ids: d
                     written = await settled_write(call, payload, ids, *settle)
                 else:
                     written = await call("workitem", payload)
-            except (ClientRefused, RateLimited, AccessError):
+            except (ClientRefused, AccessError):
                 raise PartialUpdateError(applied, changes, "refused", pending) from None
             except Exception:
                 raise PartialUpdateError(applied, changes, "unknown", pending) from None

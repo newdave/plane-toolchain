@@ -18,7 +18,13 @@ from urllib.parse import urlsplit
 
 import httpx2
 from plane_toolchain import github_evidence as ge
-from plane_toolchain.connection import RateLimited, StatusError, ToolError, connection
+from plane_toolchain.connection import (
+    RateLimited,
+    StatusError,
+    ToolError,
+    TransportError,
+    connection,
+)
 
 
 class Failure(Exception):
@@ -288,6 +294,9 @@ def inputs(env: Mapping[str, str], mode: Literal["gate", "evidence", "commits"])
 def _leaf(error: BaseException) -> BaseException:
     while isinstance(error, BaseExceptionGroup) and error.exceptions:
         error = error.exceptions[0]
+    # The connection wraps a lost request; the retry rules need the failure behind it.
+    if isinstance(error, TransportError) and error.__cause__ is not None:
+        return error.__cause__
     return error
 
 
