@@ -209,7 +209,7 @@ RULES = [
     ),
     (
         "scripts/plane-prompt.zsh",
-        False,
+        True,
         [
             "tests/test_project_prompt_shim.py",
             "tests/test_review_gaps_prompt_cache.py",

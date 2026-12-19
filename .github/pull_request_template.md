@@ -19,8 +19,3 @@
 - [ ] No secrets, credentials, private endpoints or private task contents in code, docs or commits.
 - [ ] No AI attribution trailers or "Generated with" lines in commits or this description.
 - [ ] Docs are updated for any changed behaviour.
-- [ ] Deploy impact is noted below. A payload digest change needs an owner redeploy.
-
-## Deploy impact
-
-<!-- None, or describe the change and the owner action required. -->
