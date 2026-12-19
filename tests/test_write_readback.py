@@ -354,7 +354,7 @@ def test_a_raw_write_without_a_retrieve_counterpart_is_returned_as_answered():
 
 
 def test_a_module_create_whose_response_omits_a_sent_value_is_confirmed_by_one_retrieve():
-    from plane_toolchain.cli_commands import module_create
+    from plane_toolchain.module_verbs import module_create
     import argparse
 
     stored = {"id": CYCLE, "name": "Sprint", "status": "planned"}
@@ -498,7 +498,7 @@ def test_module_update_confirmed_empty_and_contradicted(tmp_path):
 
 
 def test_module_holds_tolerates_null_values_and_nested_ids():
-    from plane_toolchain.cli_commands import module_holds
+    from plane_toolchain.module_verbs import module_holds
 
     assert module_holds(
         {"lead": {"id": OTHER}, "description": None}, {"lead": OTHER, "description": ""}
