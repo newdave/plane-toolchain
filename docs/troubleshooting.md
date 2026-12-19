@@ -85,12 +85,16 @@ Plane Cloud allows 60 requests a minute for each API key. The toolchain keeps a 
 ```text
 Plane MCP request failed; remote outcome must be checked
 Plane MCP tool failed (HTTP 500); remote outcome must be checked
+Plane MCP request failed on a read that followed a write; check the remote state before repeating the write
 Task created with id ABC-12; verification or follow-up failed. ... Inspect it before retrying
 Task update incomplete: applied ...; ... Inspect the task before retrying
 write not confirmed by readback; check the remote state
+Plane workitem <id>: target_date not confirmed by readback; check the remote state before repeating the write
 ```
 
 The request left the machine but the toolchain could not prove what happened. The CLI exits with code 4 for a failed request and 5 when the readback did not confirm the write. Read the object before you repeat the command, because a blind retry can duplicate a task or a comment. Where one task update or create changes several fields, the message lists what was applied and what was not attempted. The toolchain settles some uncertain writes itself by reading the field back, as [decision 0009](decisions/0009-settle-uncertain-writes-by-reading-back.md) describes. [Request translation and verification](request-translation.md) explains how each write is checked. A failed Page update also prints `Pending Markdown:` followed by your unsent text, so you can repeat it without retyping.
+
+A message that ends with `on a read; it can be repeated` is not an uncertain write. Only a read failed, nothing was changed, and you can repeat the command.
 
 `plane: interrupted; remote outcome must be checked` (exit code 130) means you stopped a write with Ctrl-C. Check the remote state the same way.
 
