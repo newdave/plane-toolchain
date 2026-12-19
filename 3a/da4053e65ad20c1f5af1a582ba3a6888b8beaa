@@ -1,0 +1,53 @@
+AGENTS.md
+  s_ddc29e9c115a7a::t_64191f72ad0e1f 15
+docs/agent-workflow.md
+  s_ddc29e9c115a7a::t_8e37c1bd22e98d 78,80,85
+docs/cli.md
+  s_ddc29e9c115a7a::t_457a3e84977b39 214-215,223
+docs/github-actions.md
+  s_ddc29e9c115a7a::t_f8e177d5befb99 12
+docs/usage.md
+  s_ddc29e9c115a7a::t_151bc8a7b26133 179,182,186,189
+scripts/plane_install/constants.py
+  s_ddc29e9c115a7a::t_1327f50d314379 41-45,132-137,199-202
+scripts/release-files.txt
+  s_ddc29e9c115a7a::t_d9b97cd633f9a9 26
+skills/plane-tasks-selfhosted/SKILL.md
+  s_ddc29e9c115a7a::t_6002bbceec7f66 40,42
+skills/plane-tasks/lifecycle.md
+  s_ddc29e9c115a7a::t_1df6aab2c79395 2,6-7
+src/plane_toolchain/facade.py
+  s_ddc29e9c115a7a::t_209c8d55cfeca4 22
+templates/project/AGENTS.md
+  s_ddc29e9c115a7a::t_4efdf0f49c7831 11-12
+templates/project/AGENTS.md.v10
+  s_ddc29e9c115a7a::t_e2f5417c1ec071 1-17
+tests/fixtures/plane-tasks-lifecycle.md.v1
+  s_ddc29e9c115a7a::t_9b337d3f1db583 1-12
+tests/fixtures/plane-tasks-selfhosted-SKILL.md.v2
+  s_ddc29e9c115a7a::t_cabb55c1c5fee0 1-59
+tests/fixtures/plane-tasks-selfhosted-skill-releases.json
+  s_ddc29e9c115a7a::t_b2aa438d91e64c 37-49
+tests/test_project_install.py
+  s_ddc29e9c115a7a::t_af0e5bd6673898 628-640
+tests/test_project_skill.py
+  s_ddc29e9c115a7a::t_e781c7cfebca90 382-384
+tests/test_project_update.py
+  s_ddc29e9c115a7a::t_a8cddd8ca92fc6 161,163,165,168
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3ada4053e65ad20c1f5af1a582ba3a6888b8beaa",
+  "prompts": {},
+  "sessions": {
+    "s_ddc29e9c115a7a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6e1541cf-34cb-4eaf-aba8-9ccab37b8c48",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
