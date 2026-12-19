@@ -89,6 +89,29 @@ def test_tty_prompt_saves_an_encrypted_key_and_never_leaks_it(env, capsys, monke
     assert "*.enc.env" in (target / "config/.gitignore").read_text()
 
 
+@pytest.mark.parametrize("case", ["unchanged", "rotated", "older receipt"])
+def test_revert_deletes_only_the_key_file_it_created(env, capsys, monkeypatch, case):
+    target, _, home = env
+    age_key(home)
+    install(target, capsys, monkeypatch)
+    saved = target / "config/plane.enc.env"
+    receipt_path = target / ".plane/install.json"
+    if case == "rotated":
+        saved.write_text("ENC:PLANE_API_KEY=rotated\n")
+    elif case == "older receipt":
+        receipt = json.loads(receipt_path.read_text())
+        del receipt["encrypted_key_sha256"]
+        receipt_path.write_text(json.dumps(receipt))
+    before = saved.read_text()
+    installer["revert"](target)
+    out = capsys.readouterr().out
+    assert saved.exists() == (case != "unchanged")
+    assert ("Kept config/plane.enc.env" in out) == (case != "unchanged")
+    if case != "unchanged":
+        assert saved.read_text() == before
+        assert "*.enc.env" in (target / "config/.gitignore").read_text()
+
+
 def test_enter_skips_with_a_note(env, capsys, monkeypatch):
     target, _, home = env
     age_key(home)
