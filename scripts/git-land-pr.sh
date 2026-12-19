@@ -105,6 +105,19 @@ ci_run_found() {
         --json databaseId --jq '.[0].databaseId // empty')"
     [ -n "$run_id" ]
 }
+# Watch the run. The watch command can also fail by itself, for example when a request to GitHub
+# does, so the recorded conclusion decides whether CI failed. A run still going is watched again.
+ci_run_passed() {
+    gh run watch "$run_id" --exit-status --compact --interval "$poll" >&2 && return 0
+    local state
+    state="$(gh run view "$run_id" --json status,conclusion --jq '.status + " " + .conclusion')" ||
+        return 1
+    case "$state" in
+        "completed success") return 0 ;;
+        completed*) die "${workflow} run ${run_id} failed; pull request #${pr}, ${branch} and its worktree are kept" ;;
+        *) return 1 ;;
+    esac
+}
 
 # When main moves while CI runs, GitHub refuses the merge because the branch is no longer up to
 # date. Merge origin/main again and repeat, up to $attempts times.
@@ -125,8 +138,7 @@ while :; do
     until_true "pull request head at ${sha}" pr_head_is_sha
     until_true "${workflow} run for ${sha}" ci_run_found
     log "watching ${workflow} run ${run_id} for ${sha}"
-    gh run watch "$run_id" --exit-status --compact --interval "$poll" >&2 ||
-        die "${workflow} run ${run_id} failed; pull request #${pr}, ${branch} and its worktree are kept"
+    until_true "result of ${workflow} run ${run_id}" ci_run_passed
     if gh pr merge "$pr" --squash --match-head-commit "$sha"; then
         break
     fi
