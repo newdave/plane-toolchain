@@ -62,7 +62,7 @@ mise run plane:cli -- task me
 
 `--fields description` returns the task body as Markdown in a `description` field. `--section acceptance` returns only that heading and its contents. The command refuses `--section` together with `--fields`, so it never ignores `--fields` silently.
 
-Lists request at most 100 rows and return pagination metadata. Pass `--all` to follow every page. `--all` and `--cursor` cannot be combined. `task count` accepts `--pql` and `--group-by` without retrieving task bodies. When the count is zero, `task count` makes one minimal project-scoped list read, because the hosted count returns zero for a project the API key cannot see. An inaccessible project then fails with the access error below, so you never see a false zero.
+Lists request at most 100 rows and return pagination metadata. Pass `--all` to follow every page. `--all` and `--cursor` cannot be combined. `task count` accepts `--pql` and `--group-by` without retrieving task bodies. [Task counts](usage.md) lists the values `--group-by` accepts, and `task count --help` prints them. When the count is zero, `task count` makes one minimal project-scoped list read, because the hosted count returns zero for a project the API key cannot see. An inaccessible project then fails with the access error below, so you never see a false zero.
 
 When the hosted service rejects a PQL query, `task list` and `task count` print the error, the failed query and a short hint that names `task pql`. The hosted error carries the whole PQL reference, about 9,000 characters, and the CLI leaves it out. Run `task pql` to read the syntax reference on purpose.
 

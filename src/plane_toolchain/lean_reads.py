@@ -4,7 +4,7 @@ from typing import Any
 
 from plane_toolchain.cli_commands import Call, UsageError, task_reference, trim_pql_error
 from plane_toolchain.connection import ToolError, TransportError, paginated
-from plane_toolchain.ids import canonical, is_uuid
+from plane_toolchain.ids import COUNT_GROUPS, canonical, is_uuid
 from plane_toolchain.markdown import to_markdown
 from plane_toolchain.names import NameResolver
 
@@ -222,7 +222,13 @@ class ReadSession:
         if pql:
             arguments["pql"] = pql
         if group_by:
-            arguments["group_by"] = group_by
+            # Other verbs call this field state, so accept that name here too.
+            group = "state_id" if group_by == "state" else group_by
+            if group not in COUNT_GROUPS:
+                raise UsageError(
+                    f"Unknown group_by {group_by!r}. Use one of: {', '.join(COUNT_GROUPS)}"
+                )
+            arguments["group_by"] = group
         result = trim_pql_error(await self.call("workitem", arguments))
         if isinstance(result, dict) and "hint" in result:
             return result
