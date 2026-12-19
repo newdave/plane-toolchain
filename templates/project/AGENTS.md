@@ -8,8 +8,8 @@ Plane is the authoritative system for this project's scope, acceptance criteria,
 - Do not keep a parallel backlog in repository files, TODO comments or agent todo lists.
 - Treat "tasks" or "the queue" as this project's Plane work items.
 - Set a priority (`urgent`, `high`, `medium` or `low`) on every work item you create, never `none`.
-- Move a work item to In Progress only while it is actively worked on.
-- Move it to Done once its acceptance criteria are met and its change is merged. Releasing or deploying is separate work: ship it, or link the open release task with `task finish --done --release`. Never keep merged work In Progress to wait for a release.
+- Move a work item to In Progress only while it is actively worked on. In Progress never marks related work or process that still has to happen, such as a pull request, a check or a merge.
+- Move it to Done as soon as its acceptance criteria are met and its code change is committed. Do not wait for the merge. Releasing or deploying is separate work: ship it, or link the open release task with `task finish --done --release`. Never keep committed work In Progress to wait for a release.
 - Store specs, plans and other planning narratives as project Pages, not repository files.
 - When blocked on a human decision, post a comment with the exact question and options, add the `awaiting-decision` label, and move the task out of In Progress unless other work on it continues; the verbs verify both writes. Remove the label when answered and resume.
 - Keep Plane endpoints, project IDs and credentials out of committed files. Non-secret values go in ignored `config/local.env`. The API key comes from the environment or SOPS-encrypted `config/plane.enc.env`.
