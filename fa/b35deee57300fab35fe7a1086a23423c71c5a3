@@ -1,0 +1,52 @@
+docs/configuration.md
+  s_ddc29e9c115a7a::t_3edf2f342619b0 22,72
+docs/project-install.md
+  s_ddc29e9c115a7a::t_3edf2f342619b0 121,262,282,321
+  s_83da13faa625d4::t_f689f75b4d01d7 317
+docs/safety-model.md
+  s_ddc29e9c115a7a::t_3edf2f342619b0 35,76,84
+scripts/plane_install/constants.py
+  s_ddc29e9c115a7a::t_3edf2f342619b0 66-69
+src/plane_toolchain/session.py
+  s_ddc29e9c115a7a::t_3edf2f342619b0 175-185,203
+  s_83da13faa625d4::t_415af558b684c2 32-37,41-42,48,54,67
+templates/project/lib/localenv.sh
+  s_ddc29e9c115a7a::t_3edf2f342619b0 12,20,37,48-49
+  s_83da13faa625d4::t_8469ec67b673bd 13-15,58-71,75,77-80,89-90
+tests/test_project_launcher_helpers.py
+  s_ddc29e9c115a7a::t_0b16f88d871267 105-113,115-122,124-127
+  s_ddc29e9c115a7a::t_28b3f821cb9dac 114,123
+tests/test_session.py
+  s_ddc29e9c115a7a::t_0b16f88d871267 8,216-275
+  s_ddc29e9c115a7a::t_47818d1233c1e0 276-277
+src/plane_toolchain/owner_gate.py
+  s_ddc29e9c115a7a::t_3edf2f342619b0 6-7,15,46
+scripts/plane_install/localenv.py
+  s_83da13faa625d4::t_faa32df34cdf27 12-24,30,81-84
+tests/test_project_env_parser.py
+  s_ddc29e9c115a7a::t_0bdd01d8fb28b0 19,32-39,48-50,61-62,75-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fab35deee57300fab35fe7a1086a23423c71c5a3",
+  "prompts": {},
+  "sessions": {
+    "s_83da13faa625d4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1abc34e1-d8e0-467a-b3c3-aead8ec0058b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    },
+    "s_ddc29e9c115a7a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6e1541cf-34cb-4eaf-aba8-9ccab37b8c48",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
