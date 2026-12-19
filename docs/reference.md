@@ -37,7 +37,7 @@ These tables list the entry points, launcher modes, installer commands, exit cod
 | `check:full` | `lint`, `lint:ci` and the full `test` task |
 | `git:land-pr` | `scripts/git-land-pr.sh` |
 | `plane:cli` | `python -m plane_toolchain.cli` |
-| `plane:measure` | `python -m plane_toolchain.cli measure` |
+| `plane:measure` | `python -m plane_toolchain.cli measure`. See [the measure command](measure.md) |
 | `plane:recount` | `python -m plane_toolchain.raw_recount` |
 | `plane:enable` and `plane:disable` | `python -m plane_toolchain.config enable` and `disable` |
 | `plane:status` | `python3 src/plane_toolchain/session.py status` |
@@ -64,7 +64,7 @@ The launcher is `.plane/plane.sh MODE` in an installed project and `templates/pr
 
 Any other first word, or a malformed `doctor` or `skills` call, prints a usage line to standard error and exits 2.
 
-The `mcp` and `cli` modes need Python 3.11 or newer as `python3` on the path. They skip the key lookup while the switch reads `disabled`. Otherwise they look for `PLANE_API_KEY` in the environment, then in `config/plane.enc.env` and `.plane/plane.enc.env` of the project, then in those of the main checkout when the project is a linked worktree, then in `plane-toolchain/plane.enc.env` under `XDG_CONFIG_HOME` (default `~/.config`). sops decrypts the first file that holds the key. The launcher removes `VIRTUAL_ENV`, `SOPS_AGE_KEY` and `SOPS_AGE_KEY_FILE` before it starts the toolchain.
+The `mcp` and `cli` modes need Python 3.11 or newer as `python3` on the path. They skip the key lookup while the switch reads `disabled`. [How the launcher finds the key](project-install.md#how-the-launcher-finds-the-key) gives the order they search in. The launcher removes `VIRTUAL_ENV`, `SOPS_AGE_KEY` and `SOPS_AGE_KEY_FILE` before it starts the toolchain.
 
 ## Installer commands
 
@@ -100,10 +100,10 @@ The parser accepts every flag with every operation and does not reject one that 
 | Code | Meaning |
 | --- | --- |
 | 0 | Success. |
-| 2 | Usage error, including an argument the parser rejects, a missing `--destructive`, and a gated verb while the owner's switch is off. |
+| 2 | Usage error, including an argument the parser rejects, a missing `--destructive`, a gated verb while the owner's switch is off, and an object that is not found. |
 | 3 | Configuration error: Plane disabled, an invalid `PLANE_ENABLED`, `PLANE_MCP_URL`, `PLANE_WORKSPACE` or `PLANE_PROJECT`, or a missing or invalid `PLANE_API_KEY`. |
 | 4 | MCP, tool or transport failure, including a missing server tool, an HTTP 403 or other refusal, a rate limit and an unconfirmed delete. |
-| 5 | A write that the response or a readback did not confirm. The write may still have happened. |
+| 5 | A write that the response or a readback did not confirm, or a multi-step write that stopped part way. The write may still have happened. |
 | 6 | The task or Page changed since your snapshot or read. |
 | 130 | Interrupted. |
 
@@ -147,15 +147,15 @@ Exported values win over files. [Configuration](configuration.md#connection-valu
 
 | Variable | Default | Read by |
 | --- | --- | --- |
-| `PLANE_ENABLED` | `false` from the local switch | The facade, the CLI and the session reader. `true` permits remote access. |
+| `PLANE_ENABLED` | `false` from the local switch | The facade, the CLI and the session reader. `true` permits remote access. Any value other than `true` or `false` stops the CLI with `Invalid PLANE_ENABLED` and shows as `invalid` in `status`. |
 | `PLANE_MCP_URL` | `https://mcp.plane.so/http/api-key/mcp` | The facade and the CLI. The facade accepts only that endpoint, or a `localhost`, `127.0.0.1` or `::1` address. |
-| `PLANE_WORKSPACE` | None | The facade and the CLI. The workspace slug. |
+| `PLANE_WORKSPACE` | None | The facade and the CLI. The workspace slug: letters, digits, hyphens and underscores only. |
 | `PLANE_PROJECT` | None | The facade and the CLI. The default project UUID. The facade needs it in its own environment, and the launcher exports it. |
 | `PLANE_API_KEY` | None | The facade, the CLI, the installer's `label` step and the GitHub driver. Environment only, never a file value or an argument. |
-| `PLANE_RATE_BUDGET` | `45` | The facade and the CLI. A whole number from 1 to 60, in requests per minute. |
-| `PLANE_MCP_PACING_SECONDS` | `1.0` | The connection. A test hook that can only shorten the pause between tool starts, to a value from 0 to 1. |
-| `PLANE_TOOLCHAIN` | Found by the launcher | The launcher. The toolchain checkout to run. The launcher also reads it from `config/local.env`. |
-| `PLANE_CONFIG_ROOT` | Set by the launcher | The facade, the CLI and the session reader. The project's checkout. |
+| `PLANE_RATE_BUDGET` | `45` | The facade and the CLI. A whole number from 1 to 60, in requests per minute. Any other value keeps the default. See [the rate budget](facade.md#the-rate-budget). |
+| `PLANE_MCP_PACING_SECONDS` | `1.0` | The connection. A test hook that can only shorten the pause between tool starts, to a value from 0 to 1. Any other value keeps the default. |
+| `PLANE_TOOLCHAIN` | Found by the launcher | The launcher. The toolchain checkout to run. The launcher also reads it from `config/local.env`, and this repository's `mise.toml` sets it to the checkout root. See [Toolchain location](project-install.md#toolchain-location). |
+| `PLANE_CONFIG_ROOT` | Set by the launcher | The facade, the CLI and the session reader. The project's checkout. Set it yourself only when you start the toolchain without the launcher. |
 | `PLANE_AGENT_CONFIG_WRITES` | Off | The owner's switch. It is read from `config/local.env` only, never from the environment. |
 
 ### Search paths and key handling

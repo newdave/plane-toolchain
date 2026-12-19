@@ -1,6 +1,6 @@
 # Local Plane facade
 
-This page lists the facade's eight tools with the arguments and rules of each verb, and describes how the facade verifies writes, the published benchmark figures, connection and rate-limit behaviour, and how to start and check the facade. It is for people who configure the facade and for anyone who needs to know exactly what its tools do. For the lookup tables see the [reference](reference.md#facade-tools).
+This page lists the facade's eight tools with the arguments and rules of each verb, and describes how the facade verifies writes, connection and rate-limit behaviour, and how to start and check the facade. It is for people who configure the facade and for anyone who needs to know exactly what its tools do. For the lookup tables see the [reference](reference.md#facade-tools).
 
 The facade is a local stdio MCP server that gives coding agents a small, project-aware interface to Plane Cloud. It sends requests to the hosted API-key MCP server and returns compact JSON, with task descriptions, Page bodies and comments in Markdown. Its eight tools share one implementation with the [CLI](cli.md).
 
@@ -12,7 +12,7 @@ flowchart LR
     B -->|"HTTPS with Plane API key"| C["Plane Cloud MCP server"]
 ```
 
-[Quickstart](https://github.com/newdave/plane-toolchain#quickstart) · [Project installation](project-install.md) · [Benchmark results](#benchmark-results)
+[Quickstart](https://github.com/newdave/plane-toolchain#quickstart) · [Project installation](project-install.md) · [Benchmarks](benchmarks.md)
 
 ## Tools and actions
 
@@ -200,7 +200,7 @@ When the switch is off, the verb is refused before the facade opens a connection
 
 The result carries the item's `id`, `issue`, `sequence_id` and `name`, an `outcome` of `deleted` or `already absent`, and a `verified` sentence. The sentence says the follow-up read no longer finds the item, or that Plane answered it with HTTP 403, which the transport already treats as confirmation. An item that is already absent is left unchanged, nothing is deleted, and the sentence says that nothing was sent. Pass the work item UUID to check an item that may already be gone, because nobody has confirmed against Plane whether a task identifier still resolves after the Intake item is deleted. If the item is still found after the delete, the call fails. The connection's own confirming read reports that the delete was not confirmed and the object still exists. The verb's follow-up read reports a write-not-confirmed error if that read were ever skipped. In both cases the caller must check the item before retrying.
 
-`intake` is a tool of its own, not a set of actions on `task`. The compact `tools/list` response, measured with `measure.facade_listing` and `result_bytes`, was 4,614 bytes for six tools. With the `intake` tool it is 5,341 bytes for seven, which is 727 bytes more: 463 for the description and 264 for the tool entry itself. The same text added to the `task` description under `intake_` action names would have made it 5,025 bytes, which is 316 bytes less. The project kept the separate tool, because the owner asked for one tool for each hosted area, the verbs keep the hosted names, and the saving is about 79 tokens for each session.
+`intake` is a tool of its own, not a set of actions on `task`. Adding the same text to `task` would have made the tool listing slightly smaller. The project kept the separate tool, because the owner asked for one tool for each hosted area and the verbs keep the hosted names. [Benchmarks](benchmarks.md#listing-size-while-verbs-were-added) has the sizes.
 
 ### Modules
 
@@ -291,7 +291,7 @@ Deleting also refuses some objects after the verb reads the catalogue, and the m
 
 A hosted refusal, such as an HTTP 400, is reported with the statement that nothing was changed on the remote. A state or label that the catalogue does not list is already absent, and then no delete request is sent. Otherwise the verb sends the hosted `delete` action once and reads the project's state or label catalogue again. The result holds the `id` and `name`, a `status` of `deleted` or `already absent`, and a `verified` sentence that states the follow-up read no longer lists it. If the catalogue still lists the object, the call fails with a write-not-confirmed error. Nobody has confirmed live what Plane does when you delete the project's default state or a label that has child labels, so treat any refusal as a sign that nothing changed.
 
-The four write verbs are actions on the `task` tool, not new tools. The compact `tools/list` response, measured with `measure.facade_listing` and `result_bytes`, was 5,427 bytes for seven tools before these verbs. Adding the four actions to the `task` description made it 5,838 bytes, which is 411 bytes more. A single new `config` tool would have made it 6,105 bytes (678 more), and separate `state` and `label` tools about 6,441 bytes (about 1,014 more). The project kept the actions on `task`, which is the smallest of the three and keeps the existing `task states` and `task labels` reads beside the writes.
+The four write verbs are actions on the `task` tool, not new tools. The project compared this with one new `config` tool and with separate `state` and `label` tools. Actions on `task` gave the smallest listing, as [Benchmarks](benchmarks.md#listing-size-while-verbs-were-added) shows, and keep the existing `task states` and `task labels` reads beside the writes.
 
 ### The raw tool
 
@@ -377,40 +377,6 @@ For a request, `raw` treats every argument whose name ends in `_html`, at any de
 For a result, `raw` recursively replaces every `*_html` field with a Markdown field of the same base name, so `description_html` becomes `description` and `comment_html` becomes `comment`. A hosted field that already had the base name, such as the legacy document copy of a Page body, is replaced by the Markdown. Unless `full` is `true`, `raw` leaves out the redundant copies of the same body (`description_stripped`, `description_binary`, `description_json` and the matching `comment` copies). A Page `create` or `update` keeps the lean shape with `body_length` and `body_sha256` and carries no body at all.
 
 With `full` set to `true`, `raw` still converts the HTML fields, because the owner's rule is that agents work in Markdown. It keeps every other hosted field unchanged, including those body copies and a Page write's complete result. The facade verbs read the hosted HTML internally to check what they wrote and return only Markdown. A test runs recorded hosted results for work items, comments, Pages and Intake items through the verbs and `raw`, and asserts that no result contains an `_html` field or a tag.
-
-## Benchmark results
-
-The [benchmarks page](benchmarks.md) collects the published measurements and explains how to read them. The figures below stay as they were published, with the date and revision of each run.
-
-### Tool listing size
-
-A read-only comparison on 12 December 2026 used revision `fbe74d1` (release 0.24.0). The measurement compared Plane Cloud's live `tools/list` result with the same listing from the seven-tool facade, built locally.
-
-| Tool listing | Compact JSON bytes |
-| --- | ---: |
-| Direct Plane Cloud MCP | 73,679 |
-| Local facade at `fbe74d1` | 7,048 |
-| Local facade with the `help` action (PTC-388) | 3,188 |
-| Reduction at `fbe74d1` | 90.4% |
-| Reduction with the `help` action | 95.7% |
-
-The row for the facade with the `help` action was measured offline with `measure.facade_listing` and `result_bytes` after PTC-388 moved each action's arguments out of the listing. The hosted figure is still the one from revision `fbe74d1`. That smaller listing has a cost of its own. An agent that does not yet know an action's arguments makes one `help` call first, which is one more turn. The help for one action is between 118 and 564 bytes, and `task` help for every action is 4,707 bytes. An agent that asks only for the actions it uses therefore still sends and receives far less than the full listing used to cost.
-
-The measurement counts decoded results serialised as compact UTF-8 JSON and excludes transport envelopes. A client that loads only the schemas it uses sees a different impact on its model context. In the same measurement, a fixed example task-create request was 323 bytes direct and 236 bytes through the facade, a 26.9% reduction. The example sized the requests without creating a task. The [read-only measurement method](cli.md#measurement) describes the command.
-
-### Workflow token estimates
-
-The repeatable write benchmark ran once against Plane Cloud on 12 December 2026 with the six-tool facade. It covered 22 scenarios, including task reads and edits, lifecycle changes, Page edits, module changes and an invalid PQL query. The expert direct profile used sparse fields where available, resolved identifiers in setup and skipped rereads after writes. The typical direct profile fetched full results and performed lookups and verification during the scenario.
-
-| Path | Agent-facing calls | Turns | Estimated request + response tokens |
-| --- | ---: | ---: | ---: |
-| Local facade | 22 | 22 | 1,992 |
-| Direct hosted MCP, expert | 28 | 28 | 37,302 |
-| Direct hosted MCP, typical | 65 | 61 | 75,773 |
-
-The figures use bytes divided by four. The totals exclude setup, tool definitions, skill text and conversation context re-sent on later turns. Calls count requests from the benchmark driver to its MCP endpoint. A single facade call may send several requests to Plane.
-
-Editing a section of a roughly 6 KB Page used 81 estimated tokens through the facade, 22,741 with the direct expert profile and 34,218 with the direct typical profile. Adding a task to a module cost the direct expert profile 53 estimated tokens and the facade 69. Individual facade calls in this run took roughly 2 to 12 seconds, while direct calls generally took 1 to 2 seconds with occasional rate-budget delays. The harness paced calls and ran each scenario once, so these figures describe this run. The [benchmark command, profiles and safety requirements](cli.md#write-benchmark) are in the CLI documentation, and the [benchmark method](benchmark-method.md) explains how to repeat the run.
 
 ## Connection and recovery
 

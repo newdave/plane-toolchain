@@ -134,16 +134,4 @@ The facade accepts only `https://mcp.plane.so/http/api-key/mcp` or a loopback ad
 
 ## Exit codes
 
-The CLI uses these exit codes:
-
-| Code | Meaning |
-| --- | --- |
-| 0 | Success |
-| 2 | Usage error or refusal: bad arguments, a missing `destructive` flag, the owner's switch, or an object that is not found |
-| 3 | Configuration: the integration is disabled or a setting is invalid or missing |
-| 4 | Host failure: a refused or failed hosted request, including HTTP 403 and 429 |
-| 5 | A write was not confirmed by readback, or a multi-step write stopped part way |
-| 6 | A conflict: the object changed since it was read |
-| 130 | Interrupted |
-
-The launcher exits with 1 when it cannot start (a missing helper, toolchain or key) and with 2 for a usage error. `doctor` exits with 1 while a problem remains. `facade --check-contract` exits with 1 on a missing contract. The full table is in [reference](reference.md).
+The [reference](reference.md#exit-codes) explains every exit code of the CLI, the launcher, the facade and the installer.
