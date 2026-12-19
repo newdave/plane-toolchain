@@ -1,0 +1,40 @@
+scripts/release-tag-commit.sh
+  s_4fc0200901fb6b::t_d249514994f06c 1-18
+tests/test_release_tag.py
+  s_4fc0200901fb6b::t_d249514994f06c 1-82
+scripts/git-land-pr.sh
+  s_4fc0200901fb6b::t_d249514994f06c 180,182
+scripts/select-checks.py
+  s_4fc0200901fb6b::t_d249514994f06c 202
+  s_4fc0200901fb6b::t_0f34aa2b686c66 66
+docs/reference.md
+  s_4fc0200901fb6b::t_d249514994f06c 20
+tests/test_release_config.py
+  s_4fc0200901fb6b::t_d249514994f06c 107-108
+mise.toml
+  s_4fc0200901fb6b::t_d249514994f06c 34
+.github/workflows/release.yml
+  s_4fc0200901fb6b::t_d249514994f06c 132,178,180
+CONTRIBUTING.md
+  s_4fc0200901fb6b::t_d249514994f06c 117-119,158,160
+docs/technology-stack.md
+  s_4fc0200901fb6b::t_d249514994f06c 10,81
+tests/test_git_land_pr.py
+  s_4fc0200901fb6b::t_08a4378c81981d 6,211-227
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "22de142db7c60a326fd744732080acb79ace3d47",
+  "prompts": {},
+  "sessions": {
+    "s_4fc0200901fb6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fb321e28-6a63-49b6-b201-381a4cb2b63f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
