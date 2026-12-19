@@ -1,0 +1,23 @@
+CONTRIBUTING.md
+  s_ddc29e9c115a7a::t_6f564d6185b0dd 26
+scripts/check-commit-msg.py
+  s_ddc29e9c115a7a::t_264879e7e295fe 13-21,27-31
+tests/test_check_commit_msg.py
+  s_ddc29e9c115a7a::t_84fe921b0c737c 32-41,54-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "694ec1ffe9686f55338775f0af02bca7f9cc9627",
+  "prompts": {},
+  "sessions": {
+    "s_ddc29e9c115a7a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6e1541cf-34cb-4eaf-aba8-9ccab37b8c48",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
