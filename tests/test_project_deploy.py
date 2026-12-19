@@ -217,8 +217,8 @@ def fake_release(directory, platform, version):
 
 
 def test_versions_order_numerically():
-    keys = [release_key(f"plane-mcp-cloud-v{v}") for v in ("0.9.0", "0.10.0", "0.2.12", "1.0.0")]
-    assert sorted(keys) == [(0, 2, 12), (0, 9, 0), (0, 10, 0), (1, 0, 0)]
+    names = [f"plane-mcp-cloud-v{v}" for v in ("0.9.0", "0.10.0", "0.2.12", "1.0.0")]
+    assert sorted(names, key=release_key) == [names[2], names[0], names[1], names[3]]
 
 
 def test_the_shim_picks_the_numerically_newest_release(tmp_path):
