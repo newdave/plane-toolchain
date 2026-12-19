@@ -94,6 +94,7 @@ All modules are in `src/plane_toolchain/`.
 | `persistent.py` | The single worker that owns the hosted connection. |
 | `connection.py` | The Streamable HTTP transport, headers, redirect refusal and result decoding. |
 | `settings.py` | Validation of the connection settings and the default endpoint. |
+| `atomic.py` | The one atomic file writer, shared with the installer scripts. |
 | `config.py`, `session.py` | The enable switch and the read-only status report. |
 | `rate_budget.py` | The shared sliding-window call budget. |
 | `lifecycle.py` | Task lifecycle transitions such as start, pause and finish. |
