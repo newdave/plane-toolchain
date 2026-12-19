@@ -63,6 +63,10 @@ HELPER_PATHS = tuple(f".plane/lib/{name}" for name in HELPERS)
 # replaces an unmodified older copy. TO ADD A VERSION: record the outgoing helper's `shim_digest`
 # here with a comment naming the release, as KNOWN_SHIM_SHA256 does for plane.sh.
 KNOWN_HELPER_SHA256 = {name: set() for name in HELPERS}
+# v0.24.0 to v0.29.0, before a local.env behind a symlinked directory was refused (PTC-431).
+KNOWN_HELPER_SHA256["localenv.sh"].add(
+    "71a9810fa9348f4760acb4da4f90d72b12c0337edfafae7b4956195ccdf33c21"
+)
 
 SKILL = (SKILLS / "plane-tasks/SKILL.md").read_text(encoding="utf-8")
 

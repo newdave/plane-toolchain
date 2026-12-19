@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 import pytest
+from plane_toolchain import owner_gate
 from plane_toolchain import session as plane_session
 
 
@@ -210,6 +211,68 @@ def test_real_git_case_variant_of_a_committed_file_does_not_supply_url(real_repo
     _real_git(real_repo, "add", "-f", ".Env")
     _real_git(real_repo, "commit", "-q", "-m", "x")
     assert plane_session.literal(real_repo, ("PLANE_MCP_URL",)) == {}
+
+
+@pytest.mark.parametrize("rel", ["config", ".plane"])
+@pytest.mark.parametrize("inside", [True, False])
+@pytest.mark.parametrize("committed", [True, False])
+def test_real_git_linked_directory_supplies_no_url_and_no_owner_switch(
+    tmp_path, rel, inside, committed
+):
+    """The file behind a linked directory looks untracked, so the directory itself is checked."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _real_git(repo, "init", "-q", ".")
+    target = (repo if inside else tmp_path) / "elsewhere"
+    target.mkdir()
+    (target / "local.env").write_text(URL_LINE + "PLANE_AGENT_CONFIG_WRITES=true\n")
+    (target / "plane.sh").write_text("")  # marks an installed project when rel is .plane
+    (repo / rel).symlink_to(target)
+    if committed:
+        _real_git(repo, "add", rel)
+        _real_git(repo, "commit", "-q", "-m", "x")
+    assert plane_session.connection(repo, {}) == {}
+    assert not owner_gate.enabled(repo)
+
+
+def test_real_git_linked_main_directory_supplies_no_url_to_a_worktree(tmp_path):
+    repo, tree = tmp_path / "repo", tmp_path / "tree"
+    repo.mkdir()
+    _real_git(repo, "init", "-q", ".")
+    _real_git(repo, "commit", "-q", "--allow-empty", "-m", "x")
+    _real_git(repo, "worktree", "add", "-q", str(tree))
+    (repo / "elsewhere").mkdir()
+    local = repo / "elsewhere/local.env"
+    local.write_text(URL_LINE + "PLANE_AGENT_CONFIG_WRITES=true\n")
+    (repo / "config").symlink_to(repo / "elsewhere")
+    assert plane_session.connection(tree, {}) == {}
+    assert not owner_gate.enabled(tree)
+    (repo / "config").unlink()
+    (repo / "elsewhere").rename(repo / "config")
+    assert "PLANE_MCP_URL" in plane_session.connection(tree, {})
+    assert owner_gate.enabled(tree)
+
+
+def test_real_git_checkout_reached_through_a_link_still_supplies_values(real_repo, tmp_path):
+    (real_repo / "config").mkdir()
+    (real_repo / "config/local.env").write_text(URL_LINE + "PLANE_AGENT_CONFIG_WRITES=true\n")
+    link = tmp_path / "link"
+    link.symlink_to(real_repo)
+    assert "PLANE_MCP_URL" in plane_session.connection(link, {})
+    assert owner_gate.enabled(link)
+
+
+def test_real_git_tracked_or_linked_file_does_not_turn_on_the_owner_switch(real_repo):
+    (real_repo / "config").mkdir()
+    local = real_repo / "config/local.env"
+    local.write_text("PLANE_AGENT_CONFIG_WRITES=true\n")
+    assert owner_gate.enabled(real_repo)
+    _real_git(real_repo, "add", "-f", "config/local.env")
+    assert not owner_gate.enabled(real_repo)
+    _real_git(real_repo, "rm", "-q", "--cached", "config/local.env")
+    local.rename(real_repo / "real.env")
+    local.symlink_to(real_repo / "real.env")
+    assert not owner_gate.enabled(real_repo)
 
 
 def test_both_clients_register_same_startup_hook():
