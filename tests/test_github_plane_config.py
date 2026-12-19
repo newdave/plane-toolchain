@@ -228,8 +228,8 @@ def test_enterprise_port_is_passed_through(world):
         '{"repo": "-x/y", "variables": {}, "secret": true}',
         '{"repo": "example/demo", "variables": {}, "secret": "yes"}',
         '{"repo": "example/demo", "variables": {}}',
-        '{"repo": "example/demo", "variables": {"PLANE_ENABLED": "%s", "PLANE_ENABLED": "%s"},'
-        ' "secret": true}' % ("a" * 64, "b" * 64),
+        '{{"repo": "example/demo", "variables": {{"PLANE_ENABLED": "{}", "PLANE_ENABLED": "{}"}},'
+        ' "secret": true}}'.format("a" * 64, "b" * 64),
         "[]",
         "not json",
     ],

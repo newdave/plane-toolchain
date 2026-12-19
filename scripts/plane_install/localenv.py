@@ -1,5 +1,6 @@
 """The local environment file and the toolchain path recorded for a project."""
 
+import contextlib
 import os
 import re
 import sys
@@ -91,10 +92,9 @@ def with_relative_toolchain(text, target, notes=None):
         resolved = Path(value) if os.path.isabs(value) else target / value
         if os.path.isabs(value) and resolved.resolve() == SOURCE:
             ending = line[len(line.rstrip("\r\n")) :]
-            try:
+            # The absolute value works, so keep it when the relative one could not be read back.
+            with contextlib.suppress(ValueError):
                 line = toolchain_line(relative_toolchain(SOURCE, target)) + ending
-            except ValueError:
-                pass  # The absolute value works, and the relative one could not be read back.
         kept.append(line)
     return "".join(kept)
 

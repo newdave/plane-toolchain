@@ -1,5 +1,6 @@
 """The skills-install, skills-uninstall and skills-update commands."""
 
+import contextlib
 import json
 
 from .constants import SELFHOSTED_SKILL_PATHS, SKILL_PATHS
@@ -85,10 +86,8 @@ def skills(target, action, force=False):
                 path.unlink()
                 print(f"Removed {rel}")
                 if path.parent.relative_to(target).as_posix() in receipt.get("directories", []):
-                    try:
+                    with contextlib.suppress(OSError):
                         path.parent.rmdir()
-                    except OSError:
-                        pass
             removed.append(rel)
         # Files go first: a rerun drops any recorded copy that is already gone.
         for rel in removed:

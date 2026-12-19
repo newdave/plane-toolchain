@@ -37,7 +37,7 @@ These are in the `dev` group of `pyproject.toml`.
 | `pytest` | `>=8,<10` | The test runner. `filterwarnings = ["error"]` turns any warning into a failure. |
 | `pytest-cov` | `>=6,<8` | Coverage. The report fails below 96 per cent (`fail_under`), and the comment in `pyproject.toml` says to raise the floor and never lower it. |
 | `pytest-xdist` | `>=3.8,<4` | Runs the tests in several worker processes. The mise test tasks start one worker per processor, up to six. |
-| `ruff` | `>=0.14,<1` | Linting and format checking, with a line length of 100. The enabled rule sets are `E4`, `E7`, `E9`, `F` and `S`. |
+| `ruff` | `>=0.14,<1` | Linting and format checking, with a line length of 100. The enabled rule sets are `B` (bugbear), `E4`, `E7`, `E9`, `F`, `S` (security), `SIM` (simplify) and `UP` (pyupgrade). |
 | `pyyaml` | `>=6,<7` | Reads workflow and configuration files in tests. |
 
 ## Build and packaging

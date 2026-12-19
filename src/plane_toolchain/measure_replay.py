@@ -7,12 +7,13 @@ is a stdio MCP server whose ``replay`` tool returns the recorded responses by in
 
 import json
 import sys
+from pathlib import Path
 
 from mcp.server import MCPServer
 
 
 def serve(path: str) -> None:
-    texts = json.load(open(path, encoding="utf-8"))
+    texts = json.loads(Path(path).read_text(encoding="utf-8"))
     server = MCPServer("replay")
 
     @server.tool(structured_output=False)

@@ -824,21 +824,23 @@ async def stdio_calls(env, cases, stderr, *, command=None, args=None, cwd=ROOT, 
         env={**env, "XDG_CACHE_HOME": os.environ["XDG_CACHE_HOME"]},
         cwd=cwd,
     )
-    async with stdio_client(params, errlog=stderr) as streams:
-        async with ClientSession(*streams) as session:
-            initialization = await session.initialize()
-            listing = await session.list_tools()
-            assert len(listing.model_dump_json(by_alias=True).encode()) < 8000
-            assert len(initialization.instructions.encode()) < 1500
-            results = []
-            for index, (group, action, arguments) in enumerate(cases):
-                if before_call:
-                    before_call(index)
-                data = dict(action=action, arguments=arguments)
-                if group == "raw":
-                    data = dict(action=action, **arguments)
-                results.append(await session.call_tool(group, data))
-            return results
+    async with (
+        stdio_client(params, errlog=stderr) as streams,
+        ClientSession(*streams) as session,
+    ):
+        initialization = await session.initialize()
+        listing = await session.list_tools()
+        assert len(listing.model_dump_json(by_alias=True).encode()) < 8000
+        assert len(initialization.instructions.encode()) < 1500
+        results = []
+        for index, (group, action, arguments) in enumerate(cases):
+            if before_call:
+                before_call(index)
+            data = dict(action=action, arguments=arguments)
+            if group == "raw":
+                data = dict(action=action, **arguments)
+            results.append(await session.call_tool(group, data))
+        return results
 
 
 def clear_rate_budget():
@@ -863,11 +865,15 @@ def test_real_stdio_covers_every_verb_and_rejects_unsafe_json(live_host, tmp_pat
 
         results = asyncio.run(stdio_calls(env, CASES + BAD, stderr, before_call=before_call))
     assert all(not result.is_error for result in results[: len(CASES)]), [
-        (case[:2], result.content) for case, result in zip(CASES, results) if result.is_error
+        (case[:2], result.content)
+        for case, result in zip(CASES, results, strict=False)
+        if result.is_error
     ]
     assert all(result.is_error for result in results[len(CASES) :])
     # A response carries a rate note when its call waited or the window was nearly spent.
-    assert not [case[:2] for case, result in zip(CASES, results) if '"waited"' in str(result)]
+    assert not [
+        case[:2] for case, result in zip(CASES, results, strict=False) if '"waited"' in str(result)
+    ]
     assert KEY not in path.read_text()
     assert KEY not in log.read_text()
 

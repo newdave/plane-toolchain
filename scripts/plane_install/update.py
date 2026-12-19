@@ -110,19 +110,21 @@ def outdated(target, receipt):
                     f"{rel}: SessionStart hook does not find an installation in a subdirectory. "
                     "Run update to update this installation."
                 )
-        if entry["kind"] == "shim" and text != SHIM:
-            if shim_digest(text) in SHIM_DIGESTS:
-                notes.append(
-                    f"{rel}: shim is not the current version. Run update "
-                    "to update this installation."
-                )
+        if entry["kind"] == "shim" and text != SHIM and shim_digest(text) in SHIM_DIGESTS:
+            notes.append(
+                f"{rel}: shim is not the current version. Run update to update this installation."
+            )
         name = entry["kind"].removeprefix("helper/")
-        if entry["kind"].startswith("helper/") and name in HELPERS and text != HELPERS[name]:
-            if shim_digest(text) in HELPER_DIGESTS[name]:
-                notes.append(
-                    f"{rel}: launcher helper is not the current version. Run update "
-                    "to update this installation."
-                )
+        if (
+            entry["kind"].startswith("helper/")
+            and name in HELPERS
+            and text != HELPERS[name]
+            and shim_digest(text) in HELPER_DIGESTS[name]
+        ):
+            notes.append(
+                f"{rel}: launcher helper is not the current version. Run update "
+                "to update this installation."
+            )
         if (
             rel == ".claude/settings.json"
             and entry["kind"] == "hooks-json"

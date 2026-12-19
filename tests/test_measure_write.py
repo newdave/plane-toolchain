@@ -92,9 +92,7 @@ def test_every_scenario_runs_against_a_dry_server(profile):
     done = {c.scenario for c in d.run.calls}
     assert set(sc.SCENARIO_NAMES) <= done
     assert all(c.request.count(mw.PREFIX) == 0 or c.write for c in d.run.calls)
-    assert len({c.scenario for c in d.run.calls if not c.scenario == "setup"}) == len(
-        sc.SCENARIO_NAMES
-    )
+    assert len({c.scenario for c in d.run.calls if c.scenario != "setup"}) == len(sc.SCENARIO_NAMES)
 
 
 def test_report_covers_every_newer_verb_cold_and_warm_for_every_path():

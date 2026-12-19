@@ -1614,10 +1614,12 @@ def test_facade_starts_from_an_installed_project_with_plane_disabled(tmp_path):
             command=entry["command"], args=entry["args"], env=env, cwd=tmp_path
         )
         with (tmp_path / "facade.stderr").open("w") as err:
-            async with stdio_client(params, errlog=err) as streams:
-                async with ClientSession(*streams) as session:
-                    await session.initialize()
-                    return {tool.name for tool in (await session.list_tools()).tools}
+            async with (
+                stdio_client(params, errlog=err) as streams,
+                ClientSession(*streams) as session,
+            ):
+                await session.initialize()
+                return {tool.name for tool in (await session.list_tools()).tools}
 
     assert {"task", "page", "comment", "relation", "raw"} <= asyncio.run(tools())
     (tmp_path / "facade.stderr").unlink()
