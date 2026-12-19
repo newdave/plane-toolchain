@@ -5,7 +5,7 @@ import sys
 from contextlib import AsyncExitStack, suppress
 
 from plane_toolchain.cli_commands import ReadbackError, UsageError
-from plane_toolchain.connection import ClientRefused, RateLimited, ToolError, connection
+from plane_toolchain.connection import ClientRefused, RateLimited, ToolError, connection, write_sent
 from plane_toolchain.lifecycle import ConflictError
 from plane_toolchain.settings import Settings
 
@@ -69,6 +69,7 @@ class PersistentSession:
                     operation, future, given = await self.queue.get()
                     current = future
                     sent = False
+                    write_sent.set(False)
                     if future.cancelled():
                         continue
                     try:

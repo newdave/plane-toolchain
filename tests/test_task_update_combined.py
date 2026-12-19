@@ -430,3 +430,21 @@ def test_names_and_bodies_are_not_settled(tmp_path):
     assert code != 0
     assert len(attempts(host)) == 1
     assert not any(a.get("action") == "retrieve" for _, a in host.calls[-1:])
+
+
+def test_an_unresolved_rate_limit_in_a_combined_update_is_an_unknown_outcome(tmp_path):
+    host = Host()
+    real = host.call
+
+    async def call(tool, args):
+        if args.get("action") == "manage_label":
+            host.calls.append((tool, deepcopy(args)))
+            raise RateLimited(1)
+        return await real(tool, args)
+
+    host.call = call
+    code, _, err = run(host, tmp_path, "--state", "Doing", "--add-label", "beta")
+    assert code == 5
+    assert "applied state" in err and "add_label outcome unknown" in err
+    # The read proved the old value, so the write was repeated once and then given up.
+    assert [w["action"] for w in host.writes()] == ["update", "manage_label", "manage_label"]

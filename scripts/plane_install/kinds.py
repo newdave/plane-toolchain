@@ -11,6 +11,7 @@ from .constants import (
     GITIGNORE,
     GROK_BLOCK,
     HOOK_GROUP,
+    KNOWN_HOOK_GROUPS,
     HOSTED_BLOCK,
     HOSTED_CODEX_BLOCK,
     HOSTED_MCP_ENTRY,
@@ -24,6 +25,7 @@ from .constants import (
     MARKER,
     MCP_ENTRY,
     PRE_CONFIG_BLOCK,
+    SELFHOSTED_BLOCK,
     SHIM,
     HELPERS,
     KNOWN_HELPER_SHA256,
@@ -194,6 +196,7 @@ def remove_block(text, created):
         MERGE_NOT_DONE_BLOCK,
         HOSTED_BLOCK,
         PRE_CONFIG_BLOCK,
+        SELFHOSTED_BLOCK,
         LEGACY_BLOCK,
     ):
         if any(found in text for found in variants(block)):
@@ -246,19 +249,40 @@ def remove_server(text, created):
 def insert_hook(old):
     data = load(old)
     groups = member(member(data, "hooks", dict, default={}), "SessionStart", list, default=[])
-    if HOOK_GROUP in groups:
+    if any(group in groups for group in (HOOK_GROUP, *KNOWN_HOOK_GROUPS)):
         raise ValueError("already has the Plane SessionStart hook")
     groups.append(HOOK_GROUP)
     return dump(data)
+
+
+def refresh_hook(text):
+    """The settings text with an earlier Plane hook replaced; None without any Plane hook."""
+    data = load(text)
+    hooks = data.get("hooks")
+    groups = hooks.get("SessionStart") if isinstance(hooks, dict) else None
+    if not isinstance(groups, list):
+        return None
+    if HOOK_GROUP in groups:
+        return text
+    for old in KNOWN_HOOK_GROUPS:
+        if old in groups:
+            groups[groups.index(old)] = HOOK_GROUP
+            return dump(data)
+    return None
 
 
 def remove_hook(text, created, data=None):
     data = load(text) if data is None else data
     hooks = data.get("hooks", {})
     groups = hooks.get("SessionStart", []) if isinstance(hooks, dict) else None
-    if not isinstance(groups, list) or HOOK_GROUP not in groups:
+    installed = [
+        group
+        for group in (HOOK_GROUP, *KNOWN_HOOK_GROUPS)
+        if isinstance(groups, list) and group in groups
+    ]
+    if not installed:
         raise Changed("Plane SessionStart hook changed since installation")
-    groups.remove(HOOK_GROUP)
+    groups.remove(installed[0])
     if not groups:
         del data["hooks"]["SessionStart"]
     if not data["hooks"]:

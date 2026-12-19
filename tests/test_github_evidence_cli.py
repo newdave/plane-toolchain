@@ -9,6 +9,7 @@ import httpx2
 import pytest
 from plane_toolchain import github_evidence as ge
 from plane_toolchain import github_evidence_cli as cli
+from plane_toolchain.connection import TransportError
 
 SHA = "a" * 40
 
@@ -350,6 +351,22 @@ def test_retrying_connection_error_on_create_is_single_shot():
     with pytest.raises(httpx2.ConnectError):
         run(cli.retrying(create, sleep=sleep)("workitem_comment", {"action": "create"}))
     assert (calls, sleeps) == (["workitem_comment"], [])
+
+
+def test_a_wrapped_connection_error_is_still_retried_on_reads():
+    calls = []
+
+    async def call(name, arguments):
+        calls.append(arguments)
+        if len(calls) == 1:
+            raise TransportError("lost") from httpx2.ConnectError("x")
+        return {"ok": True}
+
+    async def sleep(_):
+        pass
+
+    assert asyncio.run(cli.retrying(call, sleep=sleep)("workitem", {"action": "list"}))
+    assert len(calls) == 2
 
 
 def test_preflight_connection_error_named():
