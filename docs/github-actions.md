@@ -146,7 +146,7 @@ The gate runs on `pull_request_target` only and checks out nothing. Replace `<40
 ```yaml
 on:
   pull_request_target:
-    types: [opened, edited, synchronize, reopened, ready_for_review, closed]
+    types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft, closed]
 permissions:
   statuses: write
   pull-requests: read
@@ -164,7 +164,11 @@ jobs:
           comment-source: example-github
 ```
 
-The gate handles the actions `opened`, `edited`, `synchronize`, `reopened`, `ready_for_review` and `closed`, and skips any other action with a notice. GitHub starts `pull_request_target` workflows only for `opened`, `synchronize` and `reopened` unless the workflow lists more types, so a consumer workflow must list every action above. Without `ready_for_review` in that list, marking a draft pull request ready does not rerun the gate.
+The gate handles the actions `opened`, `edited`, `synchronize`, `reopened`, `ready_for_review`, `converted_to_draft` and `closed`, and skips any other action with a notice. GitHub starts `pull_request_target` workflows only for `opened`, `synchronize` and `reopened` unless the workflow lists more types, so a consumer workflow must list every action above. Without `ready_for_review` in that list, marking a draft pull request ready does not rerun the gate, and without `converted_to_draft` a pull request that passed through the maintenance exemption keeps its `success` status after it becomes a draft.
+
+The gate evaluates the pull request and posts the status again for every one of these actions, including an edit that changes only the title or the base branch, because the maintenance exemption depends on both. Evidence comments follow a separate rule, so a new evaluation does not repeat a comment: an edit adds one only when it changes the reference field or the maintenance marker in the body, and a conversion to draft adds none.
+
+GitHub attaches a commit status to the commit and not to the pull request. When two open pull requests have the same head commit, they share one `Plane task references` status, and the most recent evaluation decides it for both. The gate does not try to separate them. Give each pull request its own head commit when the status is a required check.
 
 The maintenance exemption applies only to an open pull request that is not a draft. A draft or closed pull request that carries the maintenance marker is refused the exemption, so its status is `failure` until the pull request is ready and open. A merged or closed Renovate pull request that still carries the marker therefore gets a `failure` status on its head commit, and a draft one stays failed until someone marks it ready for review, which reruns the gate.
 
