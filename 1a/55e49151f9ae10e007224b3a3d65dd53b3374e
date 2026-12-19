@@ -1,0 +1,175 @@
+.agents/skills/github-workflow-automation/SKILL.md
+  s_4fc0200901fb6b::t_de6c22f57a7415 35-37
+.github/workflows/ci.yml
+  s_4fc0200901fb6b::t_2bea9b440c01c8 109-110
+.github/workflows/release.yml
+  s_4fc0200901fb6b::t_27ab19a8a4fdb6 67-69,146-163
+CONTRIBUTING.md
+  s_43518a2adb1050::t_dc2a46bbcb7a87 26,68,75,100,120,142,185-186
+README.md
+  s_4fc0200901fb6b::t_bfb0e0a358773b 21
+SECURITY.md
+  s_4fc0200901fb6b::t_7d493727c97385 8-11
+SUPPORT.md
+  s_4fc0200901fb6b::t_82d6ac7720d6d4 9,11
+docs/architecture.md
+  s_4fc0200901fb6b::t_fb4a55c07cdd61 74,97
+docs/benchmarks.md
+  s_4fc0200901fb6b::t_372f0402fb8501 32
+docs/cli.md
+  s_4fc0200901fb6b::t_a0d97b96b897f8 65,249,296,332,401,403-405,425-426,430,444,446,448
+docs/decisions/0012-ship-our-own-cli.md
+  s_4fc0200901fb6b::t_75bf01ed6c17e0 1,3-8,22,36
+docs/decisions/README.md
+  s_4fc0200901fb6b::t_6b0c47bb6ddf5a 20
+docs/facade.md
+  s_4fc0200901fb6b::t_fabad0710dbd72 19,43,64,75,80-82,84,90,92,96-98,100,114,116,118,122,128,132-134,136,183,193,195,197,209,227,229,368
+docs/github-actions.md
+  s_4fc0200901fb6b::t_086fde1ce94c26 56
+docs/measure.md
+  s_4fc0200901fb6b::t_ad2b9142647b3f 70
+docs/project-install.md
+  s_4fc0200901fb6b::t_78ffed906a7845 13-28,54,78,154,204,233,257,265
+docs/reference.md
+  s_4fc0200901fb6b::t_799cd05826fb9b 35-36,93
+docs/technology-stack.md
+  s_4fc0200901fb6b::t_e0fc88ba9d0173 39,79
+docs/tool-coverage.md
+  s_4fc0200901fb6b::t_6f8ae1a13b55e2 75,83
+docs/troubleshooting.md
+  s_4fc0200901fb6b::t_ae5b76e76dd569 99
+docs/usage.md
+  s_4fc0200901fb6b::t_9a0a9cc61e1da1 67
+mise.toml
+  s_4fc0200901fb6b::t_066a640b1f5cea 36-37,39,43
+pyproject.toml
+  s_4fc0200901fb6b::t_bfad09ff2368a2 28
+scripts/check-commit-msg.py
+  s_4fc0200901fb6b::t_81aa5d880ffaf3 13-21,27-31
+scripts/github_examples.py
+  s_4fc0200901fb6b::t_c0909d709f7f3a 9-13,16-17,62,93-100,114-115,120-121,125-130,132-133,136-142
+scripts/github_plane_config.py
+  s_4fc0200901fb6b::t_7ef391594648f1 25,125,128
+scripts/install_project.py
+  s_4fc0200901fb6b::t_0f904e0daba1e6 23-24
+scripts/plane_install/apply.py
+  s_4fc0200901fb6b::t_6a8509fc02abee 14,80-81,110-111
+scripts/plane_install/constants.py
+  s_4fc0200901fb6b::t_9960333b33e35b 19,37-68
+scripts/plane_install/doctor.py
+  s_4fc0200901fb6b::t_197f393966ac50 20
+scripts/plane_install/key.py
+  s_4fc0200901fb6b::t_f5af49b825ce48 13,192-196,200-212
+scripts/plane_install/kinds.py
+  s_4fc0200901fb6b::t_1f2b10b8ae1c78 10,188
+scripts/plane_install/localenv.py
+  s_4fc0200901fb6b::t_e5fcf641d0f9c1 48-61,67
+scripts/plane_install/receipt.py
+  s_4fc0200901fb6b::t_53c6f7b607e27c 9-10,41-43,274-276
+scripts/plane_install/release.py
+  s_4fc0200901fb6b::t_b5e9ac483c3994 16,177,180
+scripts/plane_install/skills.py
+  s_4fc0200901fb6b::t_26b4fda59f621e 26-27,38,42-43,50,58-60,73-74,80-84
+scripts/plane_install/update.py
+  s_4fc0200901fb6b::t_3ced51b795b0fc 11,85-90,152-204,208,211-212
+src/plane_toolchain/atomic.py
+  s_4fc0200901fb6b::t_02abc3b84a29e1 1-39
+src/plane_toolchain/cli.py
+  s_4fc0200901fb6b::t_446688546ae991 19,29,48-50,55-58,64-98,142-146,767-769
+src/plane_toolchain/cli_commands.py
+  s_4fc0200901fb6b::t_bf2d57e69835fc 1393-1411,1415-1416,1552-1553
+src/plane_toolchain/config.py
+  s_4fc0200901fb6b::t_748463ce573f95 9,32-33,46
+src/plane_toolchain/connection.py
+  s_4fc0200901fb6b::t_32855badebe542 164-167,442
+src/plane_toolchain/facade.py
+  s_4fc0200901fb6b::t_5addc2e87b5738 19,89-90,96
+src/plane_toolchain/facade_help.py
+  s_4fc0200901fb6b::t_c7187e751d7464 8,73-76
+src/plane_toolchain/github_evidence.py
+  s_4fc0200901fb6b::t_0be1ef1cbb7a1a 174-190,324-332
+src/plane_toolchain/github_evidence_cli.py
+  s_4fc0200901fb6b::t_14658ea0937e37 518-519,529-532,535-543,547-552,582-583,589-592,636
+src/plane_toolchain/ids.py
+  s_4fc0200901fb6b::t_a40cf5b295b881 7-23
+src/plane_toolchain/lean_reads.py
+  s_4fc0200901fb6b::t_88ce5f2ce886ce 7,225-231
+src/plane_toolchain/measure_write.py
+  s_4fc0200901fb6b::t_f809b9859237c5 22,110-111
+src/plane_toolchain/names.py
+  s_4fc0200901fb6b::t_2f050f9db2ae6b 16-31,58
+src/plane_toolchain/persistent.py
+  s_4fc0200901fb6b::t_f1a9516d77f51b 8-16,18,27-30,70,81-82,105,123
+src/plane_toolchain/rate_budget.py
+  s_4fc0200901fb6b::t_c70c2e14153201 16,49,65-67,88,145-149
+src/plane_toolchain/session.py
+  s_4fc0200901fb6b::t_4abef0fcd1f343 110-112
+src/plane_toolchain/write_commands.py
+  s_4fc0200901fb6b::t_cec7e6de6b4a1d 98-100,149
+tests/test_atomic.py
+  s_4fc0200901fb6b::t_9dbc2aeb7fd378 1-61
+tests/test_check_commit_msg.py
+  s_4fc0200901fb6b::t_b47f9415b0deda 32-41,54-56
+tests/test_cli.py
+  s_4fc0200901fb6b::t_f76ebf6fd6bf3f 803-809,817-824,1589-1602
+tests/test_connection_transport.py
+  s_4fc0200901fb6b::t_be6195bd18bb2b 606,608
+tests/test_docs_coverage.py
+  s_4fc0200901fb6b::t_7b631c9e1fb40c 1-79
+tests/test_docs_facts.py
+  s_4fc0200901fb6b::t_49af9a7287446a 8,47-68
+tests/test_facade.py
+  s_4fc0200901fb6b::t_ec685b57a0bab0 1256-1332,1475-1476
+tests/test_github_evidence.py
+  s_4fc0200901fb6b::t_e50a1e0924768a 152-195
+tests/test_github_examples.py
+  s_4fc0200901fb6b::t_448bb1856304b8 332-370
+tests/test_lean_reads.py
+  s_4fc0200901fb6b::t_c305d30a0930b1 3,10-11,176,182-203,540-583
+tests/test_measure_write.py
+  s_4fc0200901fb6b::t_d531645c4e8293 466,469
+tests/test_project_deploy.py
+  s_4fc0200901fb6b::t_55efe9ed21cec6 220-221
+tests/test_project_install.py
+  s_4fc0200901fb6b::t_ae7321081bdd72 631,646,1560-1562
+tests/test_project_key_prompt.py
+  s_4fc0200901fb6b::t_07a8f91982ee7a 90-112
+tests/test_project_launcher_helpers.py
+  s_4fc0200901fb6b::t_90889b71cf6628 559-560
+tests/test_project_skill.py
+  s_4fc0200901fb6b::t_e51483e7fd3874 3,86-92,95-145
+tests/test_project_update.py
+  s_4fc0200901fb6b::t_733cbc2e68f85f 17,204-210,214
+tests/test_release_config.py
+  s_4fc0200901fb6b::t_b4fe9b560dd97e 110-137
+tests/test_shared_rules.py
+  s_4fc0200901fb6b::t_3f71b658538c0a 1-120
+tests/test_task_create_setup.py
+  s_4fc0200901fb6b::t_10806fac768e54 209-215
+uv.lock
+  s_4fc0200901fb6b::t_9a750181daee38 341-349,562,582,782-795
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1a55e49151f9ae10e007224b3a3d65dd53b3374e",
+  "prompts": {},
+  "sessions": {
+    "s_43518a2adb1050": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ce57f860-2707-4361-ab92-5983f1404bda",
+        "model": "unknown"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    },
+    "s_4fc0200901fb6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fb321e28-6a63-49b6-b201-381a4cb2b63f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
