@@ -22,6 +22,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from plane_toolchain.atomic import write_atomic
 from plane_toolchain.settings import Settings
 
 RECEIPT = Path(".agent-state/plane-toolchain/github-config.json")
@@ -121,15 +122,10 @@ def receipt_path(target):
 
 
 def write_private(path, text):
-    """Write text to path through an exclusive temp file (never a symlink), mode 0600."""
+    """Write text to path, mode 0600; refuse a symlink."""
     if path.is_symlink():
         raise ValueError("Refusing symlinked receipt paths")
-    temporary = path.with_name(f".{path.name}.tmp")
-    temporary.unlink(missing_ok=True)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
-    with os.fdopen(os.open(temporary, flags, 0o600), "w") as output:
-        output.write(text)
-    os.replace(temporary, path)
+    write_atomic(path, text.encode(), 0o600)
 
 
 def save(path, saved):
