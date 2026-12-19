@@ -117,7 +117,9 @@ Releases come from [release-please](https://github.com/googleapis/release-please
 
 Merging the release pull request declares a draft release and tags the release commit with `vX.Y.Z` at once. The tag has to exist so that release-please can find the previous release when it builds the next release pull request. Without it, the changelog lists the whole history. The draft stays invisible to users until it is published.
 
-The `publish` job runs next. It requires the release commit to be on the default branch and to match the `pyproject.toml` version, and it requires a successful `check` run from GitHub Actions on that commit. It resolves the release tag (following an annotated tag to its commit) and requires the tag to point at that same commit before it builds the archives. Then it attaches the archives, adds the `Pin:` line and publishes the release. Only the release and publish jobs hold write permissions. A failed `publish` leaves an unpublished draft release, so fix the cause and re-run the job.
+The `publish` job runs next. It requires the release commit to be on the default branch and to match the `pyproject.toml` version, and it requires a successful `check` run from GitHub Actions on that commit. It resolves the release tag (following an annotated tag to its commit) and requires the tag to point at that same commit before it builds the archives. Then it attaches the archives, adds the `Pin:` line and publishes the release. Only the release and publish jobs hold write permissions. A failure in any step up to and including `Publish release` leaves an unpublished draft, so fix the cause and re-run the job.
+
+The last step, `Verify the published release`, runs when the release is already public. It checks that the release is not a draft, has its three archives and has a tag that still points at the release commit, which it resolves in the same way as the earlier check. If this step fails, re-running the job cannot repair the release, because the job only looks for a draft. Compare the release with the `Pin:` line in its notes. If the tag has moved or an archive is missing, turn the release back into a draft with `gh release edit vX.Y.Z --draft`, correct the tag, and re-run the job, which then attaches the archives and publishes the release again.
 
 ### The release pull request token
 
@@ -156,9 +158,9 @@ The ruff lint always runs. Documentation-only changes run nothing else. Document
 
 Changes with a known, narrow effect run only the tests that cover them, without the coverage floor:
 
-- Workflow files, rulesets and the actionlint and zizmor configuration run `mise run lint:ci` and the tests in `tests/test_ci_config.py` and `tests/test_release_config.py`. Changes to `release.yml` also run `tests/test_release_archives.py`, and changes to workflows or to actions in `.github/actions/` also run the GitHub evidence and action tests.
+- Workflow files, rulesets and the actionlint and zizmor configuration run `mise run lint:ci` and the tests in `tests/test_ci_config.py` and `tests/test_release_config.py`. Changes to `release.yml` also run `tests/test_release_archives.py` and `tests/test_release_tag.py`, and changes to workflows or to actions in `.github/actions/` also run the GitHub evidence and action tests.
 - Changes under `scripts/plane_install/`, `scripts/install_project.py`, `tests/support_installer.py`, everything under `templates/` and, if they exist, `apply.sh` and `update.sh` run installer tests. A change to a shared installer module (`constants`, `kinds`, `receipt`, `apply`, `revert`, `cli` or `__init__`), to the entry script or to `templates/` runs every `tests/test_project_*.py` file, and also `tests/test_release_archives.py`, because the release archives contain the installer. A change to one command module (`key`, `skills`, `update`, `doctor`, `label` or `localenv`) runs only the tests for that command and for the commands that call it. Changes under `templates/` also run `tests/test_facade.py` and `tests/test_session.py`, because those tests start `templates/project/plane.sh` as their launcher.
-- `scripts/build-release-archives.sh` runs `tests/test_release_archives.py`.
+- `scripts/build-release-archives.sh` runs `tests/test_release_archives.py`, and `scripts/release-tag-commit.sh` runs `tests/test_release_tag.py`.
 - The remaining scripts under `scripts/` and the files under `examples/github/` run the test files named for them in the `RULES` table of the selection script.
 - A changed test file under `tests/` runs that file. A removed test file runs everything.
 

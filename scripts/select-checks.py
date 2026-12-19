@@ -63,6 +63,7 @@ RULES = [
             "tests/test_ci_config.py",
             "tests/test_release_config.py",
             "tests/test_release_archives.py",
+            "tests/test_release_tag.py",
         ],
     ),
     (
@@ -198,6 +199,7 @@ RULES = [
     ("apply.sh", True, ["tests/test_project_*.py"]),
     ("update.sh", True, ["tests/test_project_*.py"]),
     ("scripts/build-release-archives.sh", True, ["tests/test_release_archives.py"]),
+    ("scripts/release-tag-commit.sh", True, ["tests/test_release_tag.py"]),
     # Smaller scripts with their own tests.
     (
         "scripts/check-commit-msg.py",
