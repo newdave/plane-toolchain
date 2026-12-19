@@ -16,16 +16,7 @@ flowchart LR
 
 ## Tools and actions
 
-| Tool | Actions |
-| --- | --- |
-| `task` | `show`, `list`, `count`, `search`, `projects`, `states`, `labels`, `state_show`, `label_show`, `label_tasks`, `members`, `types`, `history`, `pql`, `me`, `create`, `update`, `repair`, `archive`, `unarchive`, `archived`, `delete`, `start`, `pause`, `block`, `unblock`, `finish`, `state_create`, `state_update`, `state_delete`, `label_create`, `label_update`, `label_delete` |
-| `page` | `list`, `show`, `create`, `patch`, `link`, `attached`, `archive`, `delete`, `unlink` |
-| `comment` | `list`, `show`, `add`, `update`, `delete` |
-| `relation` | `list`, `add`, `delete`, `plan` |
-| `project` | `list`, `show`, `features`, `members`, `create`, `update`, `archive`, `unarchive`, `worklog_summary`, `update_features` |
-| `module` | `list`, `show`, `tasks`, `create`, `update`, `add`, `remove`, `archive`, `unarchive`, `delete` |
-| `intake` | `list`, `show`, `add`, `accept`, `decline`, `snooze`, `duplicate`, `delete` |
-| `raw` | One supported hosted action |
+The [reference](reference.md#facade-tools) lists every tool with its actions. The sections below describe the arguments and rules.
 
 Each tool takes `action` and an `arguments` object. The descriptions that `tools/list` returns give each tool's purpose and the names of its actions, but not their arguments. Every tool also has a `help` action that returns the arguments and rules. With `arguments` set to `{"action": "create"}` it describes one action, and with `{}` it describes every action of the tool. `raw` with `action` set to `help` returns the rules for `raw`. An action that a tool does not have fails with the tool's list of actions. When the name is a common guess for a verb the tool has, such as `get` or `retrieve` for `show`, the error also names that verb.
 

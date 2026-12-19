@@ -45,7 +45,7 @@ Two further measurements were taken while verbs were added. No date or revision 
 | Alternative: the four verbs in one new `config` tool | 6,105 |
 | Alternative: the four verbs in separate `state` and `label` tools | About 6,441 |
 
-The 5,341-byte and 5,427-byte rows both describe seven tools. They were measured at different points in development and how they relate was not recorded, so they are shown as published.
+The 5,341-byte and 5,427-byte rows both describe seven tools. They were measured at different points in development and how they relate was not recorded, so they are shown as published. The `intake` tool added 727 bytes: 463 for its description and 264 for the tool entry itself.
 
 ### Request example
 
