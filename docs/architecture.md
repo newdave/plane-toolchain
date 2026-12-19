@@ -100,6 +100,7 @@ All modules are in `src/plane_toolchain/`.
 | `lifecycle.py` | Task lifecycle transitions such as start, pause and finish. |
 | `lean_reads.py`, `markdown.py` | Reads that fetch only needed fields, and the Markdown subset used in both directions. |
 | `write_commands.py` | Validated task, comment and Page writes. |
+| `write_outcome.py` | The shared rules that decide whether a task, Page or `raw` write was confirmed, refused or left uncertain, and the read that settles it. |
 | `intake.py`, `relation_plan.py` | Intake verbs, and bulk blocked-by relation plans. |
 | `config_writes.py`, `owner_gate.py` | Creating states and labels, and the owner's switch that guards them. |
 | `names.py`, `ids.py` | Name resolution for states, labels and members, and identifier helpers. |
