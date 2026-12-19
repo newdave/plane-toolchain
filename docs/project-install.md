@@ -39,7 +39,7 @@ Without mise, run `python3 /path/to/plane-toolchain/scripts/install_project.py a
 
 Apply never accepts the API key as an argument. When it finishes, it lists the `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` values that are still missing from `config/local.env`, then points at `.plane/plane.sh enable`. On Plane Cloud you can leave `PLANE_MCP_URL` unset, because the default is `https://mcp.plane.so/http/api-key/mcp`. Only a self-hosted setup needs its own endpoint. The installer and the owner tasks run `uv` with `VIRTUAL_ENV` cleared, so an active unrelated virtualenv gives no uv warning.
 
-After apply, set the connection values, run `bash .plane/plane.sh enable`, restart your Codex or Claude sessions and run [`doctor`](#diagnosing-conflicting-configuration). `bash .plane/plane.sh status` reports the local switch without contacting Plane. If `enable` or `disable` is refused, for example because `config/local.env` is a symlink, it prints one line that names the reason, exits with a non-zero status and leaves the file unchanged.
+After apply, set the connection values, run `bash .plane/plane.sh enable`, restart your Codex or Claude sessions and run [`doctor`](#diagnosing-conflicting-configuration). Create the [`awaiting-decision` label](#provisioning-the-awaiting-decision-label) before an agent first uses `task block`. `bash .plane/plane.sh status` reports the local switch without contacting Plane. If `enable` or `disable` is refused, for example because `config/local.env` is a symlink, it prints one line that names the reason, exits with a non-zero status and leaves the file unchanged.
 
 ## What a consumer machine needs
 
@@ -52,6 +52,10 @@ The installed `plane` MCP entry runs `bash .plane/plane.sh mcp`. That launcher i
 The launcher, `doctor`, `skills`, `apply.sh`, `update.sh` and the release build script also run the system `python3`, which must be 3.11 or newer, because the installer reads TOML with `tomllib`. The toolchain itself runs under uv. With an older or missing `python3`, each of these prints one line saying that Python 3.11 or newer is needed and stops, without a traceback. The session hook reports the same problem as `Plane: invalid (...)` and still exits cleanly.
 
 mise is not required. The skill's shell form is `bash .plane/plane.sh cli <group> <action>`. When mise is installed, apply and update trust the deployed toolchain's `mise.toml` for you, as [Toolchain location](#toolchain-location) describes.
+
+### Finding the workspace slug and project UUID
+
+Open the project in the Plane web app and read both values from the address. It has the form `https://app.plane.so/WORKSPACE_SLUG/projects/PROJECT_UUID/issues/`. The toolchain cannot look the UUID up for a first install, because it needs a configured project before it makes a request. After that, `bash .plane/plane.sh cli project list` shows the workspace's other projects.
 
 ### Saving the key during apply
 
@@ -267,7 +271,7 @@ Revert never deletes the label, because work items may still use it. It drops th
 
 The launcher sets `PLANE_CONFIG_ROOT` to the target project. The session reader then reads `PLANE_ENABLED`, `PLANE_MCP_URL`, `PLANE_WORKSPACE` and `PLANE_PROJECT` only from the target's `config/local.env`, and exported values still take precedence. It does not read the target's `.env` or its other `config/` files.
 
-Before it starts the facade, `.plane/plane.sh mcp` exports `PLANE_PROJECT` from that same file when it is not already exported, because the enabled facade accepts the project only from its own environment. An exported value, including one set in the MCP client's configuration, takes precedence over the file, and an exported empty value is replaced by the file value. The agent's MCP client needs no key of its own, because `.plane/plane.sh mcp` resolves `PLANE_API_KEY` as described above. Owner tasks that call Plane (`owner:project:label`) take `PLANE_API_KEY` from the environment. The full list of variables is in [configuration](configuration.md#connection-values).
+Before it starts the facade, `.plane/plane.sh mcp` exports `PLANE_PROJECT` from that same file when it is not already exported, because the enabled facade accepts the project only from its own environment. An exported value, including one set in the MCP client's configuration, takes precedence over the file, and an exported empty value is replaced by the file value. The agent's MCP client needs no key of its own, because `.plane/plane.sh mcp` resolves `PLANE_API_KEY` as described above. Owner tasks that call Plane (`owner:project:label`) take `PLANE_API_KEY` from the environment. The full list of variables is in the [reference](reference.md#environment-variables).
 
 ## The launcher and its helpers
 

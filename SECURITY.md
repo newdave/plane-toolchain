@@ -27,6 +27,7 @@ In scope:
 
 - The Plane CLI and MCP transport (`src/plane_toolchain/`).
 - The project installer and its shim (`scripts/install_project.py`, `templates/project/`).
+- The composite GitHub Actions (`.github/actions/`), which receive the Plane API key.
 - GitHub Actions examples (`examples/github/`).
 
 Out of scope:
