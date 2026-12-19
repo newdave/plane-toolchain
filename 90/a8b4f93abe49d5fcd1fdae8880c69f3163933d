@@ -1,0 +1,35 @@
+docs/measure.md
+  s_4fc0200901fb6b::t_b4b9eb247229ad 131
+tests/test_measure_write.py
+  s_4fc0200901fb6b::t_b4b9eb247229ad 447-487,636-637,645
+tests/test_github_examples.py
+  s_4fc0200901fb6b::t_b4b9eb247229ad 445-446,448,453-454,456-468,470-478,481-483
+  s_4fc0200901fb6b::t_8eccfd8b80b3a6 103-104,416,469
+src/plane_toolchain/measure_live.py
+  s_4fc0200901fb6b::t_f6719900d415eb 38
+  s_4fc0200901fb6b::t_b4b9eb247229ad 533,536-537,583
+docs/github-actions.md
+  s_4fc0200901fb6b::t_b4b9eb247229ad 43-44
+docs/benchmark-method.md
+  s_4fc0200901fb6b::t_b4b9eb247229ad 288
+examples/github/plane_event.py
+  s_4fc0200901fb6b::t_b4b9eb247229ad 19-28,91-94,98,104-106,108,114-117,130-131
+src/plane_toolchain/measure_write.py
+  s_4fc0200901fb6b::t_b4b9eb247229ad 17,109-128,140-156,359
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "90a8b4f93abe49d5fcd1fdae8880c69f3163933d",
+  "prompts": {},
+  "sessions": {
+    "s_4fc0200901fb6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fb321e28-6a63-49b6-b201-381a4cb2b63f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
