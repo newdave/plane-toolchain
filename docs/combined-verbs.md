@@ -42,7 +42,7 @@ A state or parent change is settled by reading it back when it fails with an unc
 Task update incomplete: applied state; add_label refused, not applied; not attempted assign. Inspect the task before retrying
 ```
 
-The parts are `applied`, then the failed change as `refused, not applied` for a definite refusal or `outcome unknown` otherwise, then `not attempted`. If the final read fails the message says `the readback failed, so nothing is confirmed`, and if a field does not match it says `not confirmed by readback` with the field names. Earlier steps stay applied.
+The parts are `applied`, then the failed change as `refused, not applied` for a definite refusal or `outcome unknown` otherwise, which includes a rate limit that the facade could not settle, then `not attempted`. If the final read fails the message says `the readback failed, so nothing is confirmed`, and if a field does not match it says `not confirmed by readback` with the field names. Earlier steps stay applied.
 
 ## page create with task
 
