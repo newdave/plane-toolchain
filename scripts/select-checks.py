@@ -63,6 +63,7 @@ RULES = [
             "tests/test_ci_config.py",
             "tests/test_release_config.py",
             "tests/test_release_archives.py",
+            "tests/test_release_tag.py",
         ],
     ),
     (
@@ -198,6 +199,8 @@ RULES = [
     ("apply.sh", True, ["tests/test_project_*.py"]),
     ("update.sh", True, ["tests/test_project_*.py"]),
     ("scripts/build-release-archives.sh", True, ["tests/test_release_archives.py"]),
+    ("scripts/stdio_archive_files.py", False, ["tests/test_release_archives.py"]),
+    ("scripts/release-tag-commit.sh", True, ["tests/test_release_tag.py"]),
     # Smaller scripts with their own tests.
     (
         "scripts/check-commit-msg.py",
@@ -231,6 +234,17 @@ def expand(patterns):
     return out
 
 
+# The tests that build the release archives and deploy the same files.
+ARCHIVE_TESTS = ["tests/test_release_archives.py", "tests/test_project_deploy.py"]
+
+
+def packaged_patterns():
+    """The paths and globs that the release archives ship, from scripts/release-files.txt."""
+    listing = ROOT / "scripts/release-files.txt"
+    lines = [line.split() for line in listing.read_text().splitlines()] if listing.is_file() else []
+    return [fields[1] for fields in lines if len(fields) == 2 and fields[0] != "#"]
+
+
 def is_test_file(path):
     return path.startswith("tests/test_") and path.endswith(".py") and path.count("/") == 1
 
@@ -242,9 +256,17 @@ def select(paths):
     tests = set()
     reasons = []
     full = False
+    packaged = packaged_patterns()
     for path in paths:
+        # The rules below cover packaged code. A packaged document, or any packaged file that is
+        # gone, can break the archives without any other test noticing.
+        if any(fnmatch.fnmatch(path, p) for p in packaged) and (
+            is_doc(path) or not (ROOT / path).is_file()
+        ):
+            tests.update(ARCHIVE_TESTS)
+            reasons.append(f"{path}: shipped in the release archives, run the archive tests")
         if is_doc(path) and not any(fnmatch.fnmatch(path, r[0]) for r in RULES):
-            reasons.append(f"{path}: documentation, lint only")
+            reasons.append(f"{path}: documentation, no tests of its own")
             continue
         if is_test_file(path):
             if (ROOT / path).is_file():
@@ -256,18 +278,24 @@ def select(paths):
             continue
         for pattern, wants_lint_ci, files in RULES:
             if fnmatch.fnmatch(path, pattern):
-                tests.update(expand(files))
                 lint_ci = lint_ci or wants_lint_ci
                 reasons.append(f"{path}: matches {pattern}")
+                for wanted in files:
+                    found = expand([wanted])
+                    tests.update(found)
+                    if not found:
+                        # The test file was deleted or renamed: run everything rather than skip it.
+                        full = True
+                        reasons.append(
+                            f"{path}: rule {pattern} names {wanted}, which matches no file, "
+                            "run everything"
+                        )
                 break
         else:
             full = True
             reasons.append(f"{path}: no rule for this path, run everything")
     if full:
         return True, "full", [], reasons
-    # A rule may select a test file that was deleted or renamed: fall back rather than skip.
-    if any(not (ROOT / t).is_file() for t in tests):
-        return True, "full", [], [*reasons, "a selected test file is missing, run everything"]
     return lint_ci, ("partial" if tests else "none"), sorted(tests), reasons
 
 
