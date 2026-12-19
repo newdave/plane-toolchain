@@ -13,7 +13,7 @@ from plane_toolchain.verbs import ARGUMENTS
 ROOT = Path(__file__).resolve().parents[1]
 installer = load_installer()
 apply, revert = installer["apply"], installer["revert"]
-SKILL_DIR = ROOT / "templates/project/skills/plane-tasks"
+SKILL_DIR = ROOT / "skills/plane-tasks"
 TEMPLATE = SKILL_DIR / "SKILL.md"
 SECTIONS = sorted(path for path in SKILL_DIR.iterdir() if path.name != "SKILL.md")
 FILES = [TEMPLATE, *SECTIONS]

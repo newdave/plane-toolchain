@@ -21,13 +21,19 @@ MANIFEST = json.loads((FIXTURES / "plane-tasks-skill-releases.json").read_text()
 SELFHOSTED_MANIFEST = json.loads(
     (FIXTURES / "plane-tasks-selfhosted-skill-releases.json").read_text()
 )["releases"]
-SKILL_FILE = "templates/project/skills/plane-tasks/SKILL.md"
-SELFHOSTED_SKILL_FILE = "templates/project/skills/plane-tasks-selfhosted/SKILL.md"
+SKILL_FILE = "skills/plane-tasks/SKILL.md"
+SELFHOSTED_SKILL_FILE = "skills/plane-tasks-selfhosted/SKILL.md"
 installer = load_installer()
 
 
 def git(*args):
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True)  # noqa: S603, S607
+
+
+def show(tag, path):
+    """The file in a tag. Earlier releases kept the skills under templates/project/."""
+    shown = git("show", f"{tag}:{path}")
+    return shown if shown.returncode == 0 else git("show", f"{tag}:templates/project/{path}")
 
 
 def test_manifest_digests_match_their_fixtures():
@@ -60,7 +66,7 @@ def test_every_released_skill_has_a_fixture():
     recognised.add(hashlib.sha256(installer["SKILL"].encode()).hexdigest())
     missing = []
     for tag in tags:
-        shown = git("show", f"{tag}:{SKILL_FILE}")
+        shown = show(tag, SKILL_FILE)
         if shown.returncode != 0:
             continue
         if hashlib.sha256(shown.stdout).hexdigest() not in recognised:
@@ -84,7 +90,7 @@ def test_every_released_skill_section_file_is_recognised():
             hashlib.sha256(current.encode()).hexdigest()
         }
         for tag in tags:
-            shown = git("show", f"{tag}:templates/project/skills/plane-tasks/{name}")
+            shown = show(tag, f"skills/plane-tasks/{name}")
             if shown.returncode == 0 and hashlib.sha256(shown.stdout).hexdigest() not in recognised:
                 missing.append(f"{tag}:{name}")
     assert not missing, (
@@ -131,7 +137,7 @@ def test_every_released_selfhosted_skill_has_a_fixture():
     recognised.add(hashlib.sha256(installer["SELFHOSTED_SKILL"].encode()).hexdigest())
     missing = []
     for tag in tags:
-        shown = git("show", f"{tag}:{SELFHOSTED_SKILL_FILE}")
+        shown = show(tag, SELFHOSTED_SKILL_FILE)
         if shown.returncode != 0 or not shown.stdout:
             continue
         if hashlib.sha256(shown.stdout).hexdigest() not in recognised:

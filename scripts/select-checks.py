@@ -189,6 +189,12 @@ RULES = [
             "tests/test_session.py",
         ],
     ),
+    # The shipped skills, which the installer reads and the archives carry.
+    (
+        "skills/*",
+        False,
+        ["tests/test_project_*.py", "tests/test_skill_*.py", "tests/test_release_archives.py"],
+    ),
     ("apply.sh", True, ["tests/test_project_*.py"]),
     ("update.sh", True, ["tests/test_project_*.py"]),
     ("scripts/build-release-archives.sh", True, ["tests/test_release_archives.py"]),
@@ -323,7 +329,7 @@ def affected_modules(changed):
 
 # Files outside the package and the tests that run package modules. Their own rules above
 # say which tests cover them, so a change to a module they reach selects those tests too.
-OUTSIDE = ["scripts/**/*", "examples/**/*", "templates/**/*"]
+OUTSIDE = ["scripts/**/*", "examples/**/*", "templates/**/*", "skills/**/*"]
 # Modules a file starts by a name that the text does not spell out in full.
 LAUNCHES = {"templates/project/plane.sh": {"facade", "cli"}}
 
