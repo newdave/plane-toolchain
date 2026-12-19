@@ -17,6 +17,7 @@ These tables list the entry points, launcher modes, installer commands, exit cod
 | `scripts/install_project.py` | This repository and the release archives | The installer. See [installer commands](#installer-commands). |
 | `apply.sh` and `update.sh` | The `plane-mcp-cloud-v<version>` and `plane-mcp-selfhosted-v<version>` release archives | Wrappers around `scripts/install_project.py`. `sh apply.sh /path/to/project` runs `apply` for the archive's platform and `sh update.sh /path/to/project` runs `update`. Both stop with one line when `python3` is older than 3.11. The `plane-mcp-stdio-v<version>` archive carries neither. |
 | `scripts/build-release-archives.sh OUTPUT_DIRECTORY` | This repository | Builds the three release archives from the committed files of the checked-out revision. It refuses an archive that lists an env or key file. |
+| `scripts/release-tag-commit.sh OWNER/REPO TAG` | This repository | Prints the commit that a tag names, following an annotated tag. The release workflow runs it before and after it publishes. |
 | `scripts/git-land-pr.sh` | This repository | Lands a branch through a pull request. Run it as `mise run git:land-pr`. |
 | `scripts/github_examples.py` | This repository | `apply` or `revert` the example GitHub Actions workflows in a checkout, with an optional `--force`. |
 | `scripts/github_plane_config.py` | This repository | `apply`, `revert` or `check` the Plane variables and secret on a GitHub repository. |
@@ -31,8 +32,8 @@ These tables list the entry points, launcher modes, installer commands, exit cod
 | `setup` | `uv sync --locked` |
 | `lint` | `ruff check` and `ruff format --check` |
 | `lint:ci` | `actionlint`, `zizmor` and `shellcheck` over the workflows, examples and shell scripts |
-| `test` | The full test suite with coverage |
-| `test:partial` | The test suite without coverage |
+| `test` | The full test suite in parallel with coverage |
+| `test:partial` | The test suite in parallel without coverage |
 | `check` | `lint`, `lint:ci`, then the tests that `scripts/select-checks.py` picks for the changed paths |
 | `check:full` | `lint`, `lint:ci` and the full `test` task |
 | `git:land-pr` | `scripts/git-land-pr.sh` |

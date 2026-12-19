@@ -107,9 +107,9 @@ def shared_file(main: Path | None, rel: str) -> list[Path]:
 def local_layers(root: Path) -> list[Path]:
     """Return local settings files, lowest precedence first.
 
-    A worktree's own config/local.env overrides the main checkout's key by key. The main
-    checkout is consulted only when the worktree has neither config/local.env nor .deploy/env.
-    .deploy/env is a legacy layer kept for older checkouts: used only when config/local.env is absent.
+    A worktree's own config/local.env overrides the main checkout's key by key. .deploy/env is
+    a legacy file kept for older checkouts. It is used only when config/local.env is absent, and
+    then the main checkout is not consulted.
     """
     local = root / "config/local.env"
     legacy = root / ".deploy/env"

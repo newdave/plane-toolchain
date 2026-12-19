@@ -161,6 +161,10 @@ class AccessError(ToolError):
     """Plane refused access; the fixed message contains no remote values."""
 
 
+class EndpointRefused(AccessError):
+    """The endpoint answered a request with HTTP 403, before any Plane tool ran."""
+
+
 class StatusError(ToolError):
     """A hosted tool error whose text began with an HTTP status; the message stays fixed.
 
@@ -435,7 +439,7 @@ async def transported(request, what: str, *, read: bool):
         return await request
     except TRANSPORT_FAILURES as error:
         if getattr(getattr(error, "response", None), "status_code", None) == 403:
-            raise AccessError(ACCESS_REFUSED) from None
+            raise EndpointRefused(ACCESS_REFUSED) from None
         raise TransportError(failure_text(what, read=read)) from error
 
 

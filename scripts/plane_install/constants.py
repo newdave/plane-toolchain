@@ -16,24 +16,7 @@ MARKER = "<!-- plane-toolchain:begin"
 
 BLOCK = (TEMPLATES / "AGENTS.md").read_text()
 
-# Block as installed before the values moved from .plane/ to config/. Revert accepts it, and
-# apply reports it as outdated without rewriting it.
-PRE_CONFIG_BLOCK = (TEMPLATES / "AGENTS.md.pre-config").read_text()
-
-# Block as installed from v0.2.0 to v0.5.1, for a self-hosted Plane (PTC-432).
-SELFHOSTED_BLOCK = (TEMPLATES / "AGENTS.md.v6").read_text()
-
-# Block as installed before the verification rule of decision 0007 (PTC-199).
-HOSTED_BLOCK = (TEMPLATES / "AGENTS.md.v7").read_text()
-
-# Block as installed up to v0.22.0, which kept merged work open until a release (PTC-367).
-MERGE_NOT_DONE_BLOCK = (TEMPLATES / "AGENTS.md.v8").read_text()
-
-# Block as installed in v0.23.0, before it told agents to batch independent calls (PTC-364).
-BATCHING_BLOCK = (TEMPLATES / "AGENTS.md.v9").read_text()
-
-# Plane block as installed by PTC-48, before the awaiting-decision rule. Installs made then
-# still carry it: revert accepts it, and apply reports it as outdated without rewriting it.
+# Plane block as installed by PTC-48, before the awaiting-decision rule.
 LEGACY_BLOCK = (
     "<!-- plane-toolchain:begin (managed by scripts/install_project.py; edit outside this block) -->\n"
     "## Task management: Plane\n"
@@ -49,6 +32,38 @@ LEGACY_BLOCK = (
     "- Keep Plane endpoints, project IDs and credentials out of committed files. Non-secret values go in ignored `.plane/local.env`. The API key comes from the environment or SOPS-encrypted `.plane/plane.enc.env`.\n"
     "- Check the local switch with `.plane/plane.sh status`. Change it with `.plane/plane.sh enable` or `disable`.\n"
     "<!-- plane-toolchain:end -->\n"
+)
+
+# Every earlier Plane block, newest first, with what doctor and a repeated apply say about it.
+# Update replaces these blocks and revert removes them. To support another one, save its text
+# beside the template and add an entry here.
+EARLIER_BLOCKS = (
+    # v0.23.0 (PTC-364).
+    (
+        (TEMPLATES / "AGENTS.md.v9").read_text(),
+        "Plane block does not yet tell agents to batch independent calls.",
+    ),
+    # Up to v0.22.0 (PTC-367).
+    (
+        (TEMPLATES / "AGENTS.md.v8").read_text(),
+        "Plane block keeps merged work open until a release.",
+    ),
+    # Before the verification rule of decision 0007 (PTC-199).
+    (
+        (TEMPLATES / "AGENTS.md.v7").read_text(),
+        "Plane block predates the local facade and its write-verification rule.",
+    ),
+    # Before the values moved from .plane/ to config/.
+    (
+        (TEMPLATES / "AGENTS.md.pre-config").read_text(),
+        "Plane block still names .plane/ for local values (now config/).",
+    ),
+    # v0.2.0 to v0.5.1, for a self-hosted Plane (PTC-432).
+    (
+        (TEMPLATES / "AGENTS.md.v6").read_text(),
+        "Plane block is from a release before v0.6.0.",
+    ),
+    (LEGACY_BLOCK, "Plane block predates the awaiting-decision rule."),
 )
 
 SHIM = (TEMPLATES / "plane.sh").read_text()

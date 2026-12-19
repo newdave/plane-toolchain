@@ -800,11 +800,26 @@ def test_library_logging_stays_off_stderr(tmp_path, capfd):
         (["comment", "add", OTHER, "--html", "x"], []),
         (["page", "create", "--name", "P", "--html", "x"], []),
         (["relation", "add", OTHER, PROJECT], []),
+        (["module", "create", "--name", "M"], []),
+        (["module", "update", OTHER, "--name", "M"], []),
+        (["module", "add", OTHER, "PTC-1"], []),
+        (["module", "remove", OTHER, "PTC-1"], []),
+        (["page", "archive", OTHER, "--destructive"], []),
+        (["page", "delete", OTHER, "--destructive"], []),
+        (["page", "unlink", OTHER, "--task", OTHER, "--destructive"], []),
     ],
 )
 def test_interrupt_during_write_says_outcome_unknown(tmp_path, argv, results):
     code, _, err = run(argv, Fake(error=KeyboardInterrupt()), tmp_path)
     assert (code, err) == (130, "plane: interrupted; remote outcome must be checked\n")
+
+
+def test_every_verb_is_classified_as_a_read_or_a_write():
+    from plane_toolchain.cli import READS, WRITES
+    from plane_toolchain.cli_commands import HANDLERS
+
+    assert set(HANDLERS) == READS | WRITES
+    assert not READS & WRITES
 
 
 def test_interrupt_during_read_is_silent(tmp_path):
@@ -1569,6 +1584,20 @@ def test_page_unlink_detaches_by_link_id_and_rereads(tmp_path):
         {"action": "detach_from_workitem", **LINK_IDS, "workitem_page_id": "wp1"},
     )
     assert json.loads(out)["status"] == "unlinked"
+
+
+@pytest.mark.parametrize("reply", [None, {"detail": "x"}])
+def test_page_unlink_without_a_list_of_pages_sends_no_write(tmp_path, reply):
+    fake = Fake([reply])
+    code, out, err = run(["page", "unlink", PAGE, "--task", OTHER, "--destructive"], fake, tmp_path)
+    assert (code, out) == (5, "") and "nothing is confirmed" in err
+    assert len(fake.calls) == 1
+
+
+def test_page_unlink_is_not_confirmed_by_a_null_reread(tmp_path):
+    fake = Fake([ATTACHED, None, None])
+    code, out, err = run(["page", "unlink", PAGE, "--task", OTHER, "--destructive"], fake, tmp_path)
+    assert (code, out) == (5, "") and "nothing is confirmed" in err
 
 
 @pytest.mark.parametrize(

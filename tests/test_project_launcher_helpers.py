@@ -556,7 +556,8 @@ def test_an_earlier_helper_version_is_reported_and_replaced_by_update(
     old = installer["HELPERS"]["release.sh"] + "# an earlier release\n"
     helper.write_text(old)
     digest = installer["shim_digest"](old)
-    monkeypatch.setitem(installer["KNOWN_HELPER_SHA256"], "release.sh", {digest})
+    refresh, current, _ = installer["REFRESHES"]["helper/release.sh"]
+    monkeypatch.setitem(installer["REFRESHES"], "helper/release.sh", (refresh, current, {digest}))
     monkeypatch.setitem(
         installer["HELPER_DIGESTS"],
         "release.sh",
