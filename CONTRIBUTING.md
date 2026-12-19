@@ -8,9 +8,10 @@ Install [mise](https://mise.jdx.dev/), then run `mise run setup`, which runs `uv
 
 `mise.toml` sets `UV_PYTHON` from the Python version that mise pins, so uv builds `.venv` on the same interpreter as CI. Run `mise run setup` again after you pull a change to that pin, and uv recreates a `.venv` that uses another version. Run uv through `mise run` or `mise exec`, or with mise activated. A bare shell without mise falls back to any Python that satisfies `requires-python`.
 
-Install the git hooks once per clone:
+Install the git hooks once per clone. `mise run setup` does not provide [pre-commit](https://pre-commit.com/), so install it first if you do not have it:
 
 ```sh
+uv tool install pre-commit
 pre-commit install --hook-type pre-commit --hook-type commit-msg
 ```
 
@@ -146,6 +147,7 @@ The ruff lint always runs. Documentation-only changes run nothing else. Document
 - `CHANGELOG.md` is read by `tests/test_version.py`, which compares the released version with `pyproject.toml`, so that file runs alone.
 - `docs/github-actions.md` and the `docs/decisions/0002-*` record are read by `tests/test_github_actions.py`, so changing either runs that file.
 - `docs/agent-workflow.md` is read by `tests/test_project_skill.py`, so it runs that file.
+- `docs/technology-stack.md` and `docs/tool-coverage.md` are read by `tests/test_docs_facts.py`, which fails when a version or count no longer matches `pyproject.toml`, `mise.toml` or the code.
 
 Changes with a known, narrow effect run only the tests that cover them, without the coverage floor:
 
