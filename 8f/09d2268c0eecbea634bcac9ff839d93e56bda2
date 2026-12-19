@@ -1,0 +1,36 @@
+templates/project/skills/plane-tasks/verbs.md
+  s_f42c0d22b1b52e::t_4f5e6e8becbb8e 24
+  s_f42c0d22b1b52e::t_d12ef5a27c545c 11
+tests/fixtures/plane-tasks-SKILL.md.v19
+  s_f42c0d22b1b52e::t_5d78bfa175f6a2 1-31
+scripts/plane_install/constants.py
+  s_f42c0d22b1b52e::t_4f5e6e8becbb8e 180
+  s_f42c0d22b1b52e::t_5d78bfa175f6a2 181-183,464-468
+  s_f42c0d22b1b52e::t_4991cd47bc0a91 469
+tests/fixtures/plane-tasks-skill-releases.json
+  s_f42c0d22b1b52e::t_5d78bfa175f6a2 137-146
+scripts/plane_install/skills.py
+  s_f42c0d22b1b52e::t_d12ef5a27c545c 1
+tests/test_project_update.py
+  s_f42c0d22b1b52e::t_5d78bfa175f6a2 16
+tests/test_project_install.py
+  s_f42c0d22b1b52e::t_5d78bfa175f6a2 739
+templates/project/skills/plane-tasks/SKILL.md
+  s_f42c0d22b1b52e::t_4f5e6e8becbb8e 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8f09d2268c0eecbea634bcac9ff839d93e56bda2",
+  "prompts": {},
+  "sessions": {
+    "s_f42c0d22b1b52e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4e6ab08c-d0a0-4062-bc6d-61596982dd1e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
