@@ -41,6 +41,7 @@ from .kinds import (
     dump,
     eol,
     load,
+    refresh_hook,
     sha256_text,
     shim_digest,
     variants,
@@ -128,6 +129,16 @@ def outdated(target, receipt):
                 f"{rel}: plane entry is the hosted OAuth server, not the local facade. "
                 "Run update to update this installation."
             )
+        if entry["kind"] in ("hooks-json", "settings-json"):
+            try:
+                stale = refresh_hook(text) not in (None, text)
+            except ValueError:
+                stale = False  # an unreadable file is reported below or by doctor
+            if stale:
+                notes.append(
+                    f"{rel}: SessionStart hook does not find an installation in a subdirectory. "
+                    "Run update to update this installation."
+                )
         if entry["kind"] == "shim" and text != SHIM:
             if shim_digest(text) in SHIM_DIGESTS:
                 notes.append(
@@ -226,6 +237,8 @@ def refreshed(kind, text, created, kinds):
         if entry == HOSTED_MCP_ENTRY:
             servers["plane"] = MCP_ENTRY
             result = dump(data)
+    elif kind in ("hooks-json", "settings-json"):
+        result = refresh_hook(text)
     else:
         kinds[kind][1](text, created)  # raises when edited; nothing known to upgrade
         return text

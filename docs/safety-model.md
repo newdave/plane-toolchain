@@ -32,7 +32,7 @@ The `raw` tool applies the same rule to hosted actions that have no verb. Before
 
 ## The owner's switch
 
-`PLANE_AGENT_CONFIG_WRITES=true` lets agents change shared project configuration and triage the Intake queue. Without it, the verbs below are refused before any connection opens, with a message that names the switch and ends `Nothing was sent to Plane`.
+`PLANE_AGENT_CONFIG_WRITES=true` lets agents change shared project configuration and triage the Intake queue. Without it, the verbs below are refused before any connection opens, with a message that names the switch and ends `Nothing was sent to Plane`. The switch is ignored in a file that git tracks, that is a symlink or that sits in a symlinked `config` or `.plane` directory, so a commit cannot turn it on (`session.trusted`).
 
 | Group | Gated verbs |
 | --- | --- |
@@ -73,7 +73,7 @@ The API key comes from the environment or from a sops-encrypted file, and nowher
 
 ## Local configuration is read as text
 
-The launcher reads `config/local.env` as literal text and never sources it, because its content is not trusted to run code with the API key in the environment (`templates/project/lib/localenv.sh`). It accepts only lines of the form `KEY=value`, optionally indented or prefixed with `export`, and drops a trailing ` # comment` and one pair of quotes. It reads a file only if it is a regular file, not a symlink, that git does not track, and it treats any git failure as tracked. A file a commit can change therefore cannot name the toolchain to run. The Python reader in `session.py` follows the same rules, and `tests/test_project_env_parser.py` feeds both the same file.
+The launcher reads `config/local.env` as literal text and never sources it, because its content is not trusted to run code with the API key in the environment (`templates/project/lib/localenv.sh`). It accepts only lines of the form `KEY=value`, optionally indented or prefixed with `export`, and drops a trailing ` # comment` and one pair of quotes. It reads a file only if it is a regular file, not a symlink, that git does not track, and it treats any git failure as tracked. It also ignores the file when its directory, `config` or `.plane`, is a symlink, because a repository can commit such a link and point it at a file that git does not track. A file a commit can change therefore cannot name the toolchain to run. The Python reader in `session.py` follows the same rules, and `tests/test_project_env_parser.py` feeds both the same file.
 
 ## The endpoint allow-list
 
@@ -81,7 +81,7 @@ The key goes only to the endpoint the project configures, and the two entry poin
 
 The facade accepts the Plane Cloud endpoint `https://mcp.plane.so/http/api-key/mcp` (an unset `PLANE_MCP_URL` means the same) or a loopback address (`localhost`, `127.0.0.1`, `::1`), and refuses every other URL with `Facade requires the hosted Plane API-key endpoint` (`verbs.py`). The agent client starts the facade and controls part of its environment, so the facade does not let that environment point the key at another host.
 
-The CLI accepts any URL that passes `Settings.from_env`, because you run it yourself. That check requires HTTPS, except for plain HTTP on a loopback host, and refuses credentials, a query, a fragment, whitespace, a backslash and `.` or `..` path segments. A `PLANE_MCP_URL` that a tracked file supplies is dropped: `config/defaults.env` and any file git tracks cannot set it, because the key is sent there (`session.literal`).
+The CLI accepts any URL that passes `Settings.from_env`, because you run it yourself. That check requires HTTPS, except for plain HTTP on a loopback host, and refuses credentials, a query, a fragment, whitespace, a backslash and `.` or `..` path segments. A `PLANE_MCP_URL` that a tracked file supplies is dropped: `config/defaults.env` and any file git tracks cannot set it, because the key is sent there (`session.literal`). The same applies to a file that is a symlink or sits in a symlinked `config` or `.plane` directory.
 
 ## Text from Plane is untrusted
 

@@ -9,14 +9,25 @@ from .constants import SETTING_NAMES, SOURCE
 from .receipt import guard
 
 
+def toolchain_line(toolchain):
+    """The PLANE_TOOLCHAIN line for a path; ValueError when a reader would see another path."""
+    line = f"PLANE_TOOLCHAIN={toolchain}"
+    if any(ord(c) < 32 or ord(c) == 127 for c in str(toolchain)):
+        raise ValueError("toolchain: control characters are not allowed")
+    if env_values(line) != {"PLANE_TOOLCHAIN": str(toolchain)}:
+        raise ValueError(
+            f"toolchain: {toolchain} cannot be read back from local.env. Use a path without "
+            'surrounding spaces or quotes and without a space followed by "#"'
+        )
+    return line
+
+
 def local_env(toolchain, values):
     """New local.env text. A toolchain of None writes no PLANE_TOOLCHAIN line, so the shim finds
     the toolchain deployed in the user data directory at run time."""
     lines = ["PLANE_ENABLED=false"]
     if toolchain is not None:
-        if any(ord(c) < 32 or ord(c) == 127 for c in str(toolchain)):
-            raise ValueError("toolchain: control characters are not allowed")
-        lines.insert(0, f"PLANE_TOOLCHAIN={toolchain}")
+        lines.insert(0, toolchain_line(toolchain))
     for name, value in values.items():
         if value is not None:
             if not value or any(c.isspace() or c in "\"'#$`\\" for c in value):
@@ -67,7 +78,10 @@ def with_relative_toolchain(text, target, notes=None):
         resolved = Path(value) if os.path.isabs(value) else target / value
         if os.path.isabs(value) and resolved.resolve() == SOURCE:
             ending = line[len(line.rstrip("\r\n")) :]
-            line = f"PLANE_TOOLCHAIN={relative_toolchain(SOURCE, target)}{ending}"
+            try:
+                line = toolchain_line(relative_toolchain(SOURCE, target)) + ending
+            except ValueError:
+                pass  # The absolute value works, and the relative one could not be read back.
         kept.append(line)
     return "".join(kept)
 
