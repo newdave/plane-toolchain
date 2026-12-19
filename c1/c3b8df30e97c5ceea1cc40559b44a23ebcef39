@@ -1,0 +1,31 @@
+scripts/git-land-pr.sh
+  s_4fc0200901fb6b::t_1fc396386d476b 108-120,141
+tests/test_git_land_pr.py
+  s_4fc0200901fb6b::t_1fc396386d476b 28-34,129-144
+  s_4fc0200901fb6b::t_6607e726df6a79 145-148
+CONTRIBUTING.md
+  s_4fc0200901fb6b::t_1fc396386d476b 109,151,153,169
+scripts/select-checks.py
+  s_4fc0200901fb6b::t_67a8067755624e 236-256,268,270-276,278,292-301
+tests/test_select_checks.py
+  s_4fc0200901fb6b::t_1fc396386d476b 290,465
+  s_4fc0200901fb6b::t_6363e7fd667030 291
+  s_4fc0200901fb6b::t_67a8067755624e 50-97
+  s_4fc0200901fb6b::t_e6d0d602b4e8d6 98-99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c1c3b8df30e97c5ceea1cc40559b44a23ebcef39",
+  "prompts": {},
+  "sessions": {
+    "s_4fc0200901fb6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fb321e28-6a63-49b6-b201-381a4cb2b63f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
