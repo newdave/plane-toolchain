@@ -29,9 +29,10 @@ run = ["uv run --locked ruff check .", "uv run --locked ruff format --check ."]
 env = { VIRTUAL_ENV = false }
 [tasks."lint:ci"]
 run = [
-  "actionlint .github/workflows/*.yml examples/github/*.yml",
-  "zizmor --offline .github/workflows .github/actions examples/github/*.yml",
-  "shellcheck templates/project/*.sh templates/project/lib/*.sh scripts/git-land-pr.sh scripts/release-tag-commit.sh",
+  "actionlint .github/workflows/*.yml $(git ls-files 'examples/github/*.yml' '.agents/skills/*/examples/*.yml')",
+  "zizmor --offline .github/workflows .github/actions $(git ls-files 'examples/github/*.yml' '.agents/skills/*/examples/*.yml')",
+  "shellcheck $(git ls-files '*.sh')",
+  "zsh -n scripts/plane-prompt.zsh",
 ]
 # The tests run in one worker per processor, up to six, so CI uses all four of its processors and
 # a local run leaves some free. Add `-n 0` to run in one process, for example to use a debugger.
@@ -42,6 +43,11 @@ env = { VIRTUAL_ENV = false }
 [tasks."test:partial"]
 run = "uv run --locked pytest -q -n auto --maxprocesses 6 --no-cov"
 env = { VIRTUAL_ENV = false }
+# The oldest Python that pyproject.toml supports, in an environment of its own. CI runs this after
+# the full suite.
+[tasks."test:oldest"]
+run = "uv run --locked pytest -q -n auto --maxprocesses 6 --no-cov"
+env = { VIRTUAL_ENV = false, UV_PYTHON = "3.12", UV_PROJECT_ENVIRONMENT = ".venv-oldest" }
 # Local check: both linters, then only the tests for what differs from origin/main (commits,
 # edits and untracked files), without the coverage floor. See "Checking a change locally" in
 # CONTRIBUTING.md. CI and `check:full` run the whole suite and enforce the floor.
