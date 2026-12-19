@@ -1,0 +1,37 @@
+src/plane_toolchain/config.py
+  s_ddc29e9c115a7a::t_71c098a12aa6ec 9,32-33,46
+src/plane_toolchain/atomic.py
+  s_ddc29e9c115a7a::t_c8c6602b91b9bf 1-39
+scripts/plane_install/receipt.py
+  s_ddc29e9c115a7a::t_cc032ce2daf946 9-10,41-43
+docs/architecture.md
+  s_ddc29e9c115a7a::t_b8cef8cb297198 97
+scripts/install_project.py
+  s_ddc29e9c115a7a::t_ae949288c61424 23-24
+tests/test_atomic.py
+  s_ddc29e9c115a7a::t_f7fafd8c429b2e 1-61
+scripts/github_examples.py
+  s_ddc29e9c115a7a::t_1e7eb7e08fdaab 9-13
+scripts/github_plane_config.py
+  s_ddc29e9c115a7a::t_8887783070c3ae 25,125,128
+src/plane_toolchain/measure_write.py
+  s_ddc29e9c115a7a::t_a18dcf2fb45715 22,110-111
+tests/test_measure_write.py
+  s_ddc29e9c115a7a::t_15f15ac8cafc4b 466,469
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4a6a8aa3f629792d244d15d68c0b96516eb8a20a",
+  "prompts": {},
+  "sessions": {
+    "s_ddc29e9c115a7a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6e1541cf-34cb-4eaf-aba8-9ccab37b8c48",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
