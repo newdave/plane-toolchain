@@ -1,0 +1,21 @@
+.agents/skills/github-workflow-automation/SKILL.md
+  s_f42c0d22b1b52e::t_9078709028dddc 33
+.agents/skills/plane-tasks
+  s_f42c0d22b1b52e::t_7f8a748275d452 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7dda8f5aaef6419f20e5849e3a691785fa8e59a7",
+  "prompts": {},
+  "sessions": {
+    "s_f42c0d22b1b52e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4e6ab08c-d0a0-4062-bc6d-61596982dd1e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
