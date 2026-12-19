@@ -87,7 +87,7 @@ class WriteSession:
         assignees=(),
         start=False,
     ):
-        from plane_toolchain.cli_commands import validate_create_setup
+        from plane_toolchain.task_writes import validate_create_setup
         from plane_toolchain.lifecycle import LifecycleSession
 
         # Plane trims a name before it stores it, so the same trimmed name is sent and compared.
@@ -106,7 +106,7 @@ class WriteSession:
         validate_create_setup(state, labels, assignees, start)
         parent_id = None
         if parent is not None:
-            from plane_toolchain.cli_commands import resolve_parent
+            from plane_toolchain.task_writes import resolve_parent
 
             parent_id = await resolve_parent(self.call, canonical(project), parent)
         targets = []
@@ -163,7 +163,7 @@ class WriteSession:
                 raise ReadbackError
 
         async def add_relations():
-            from plane_toolchain.cli_commands import write_relations
+            from plane_toolchain.relation_verbs import write_relations
 
             await write_relations(self.call, project, uuid, targets, "blocked_by")
 

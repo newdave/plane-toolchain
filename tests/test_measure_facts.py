@@ -161,9 +161,9 @@ def stub_session(monkeypatch):
     from plane_toolchain import cli
 
     async def run(namespace, merged, project, connect):
-        from plane_toolchain import cli_commands
+        from plane_toolchain import measure_verbs
 
-        return await cli_commands.measure_run(None, project, namespace)
+        return await measure_verbs.measure_run(None, project, namespace)
 
     monkeypatch.setattr(cli, "run", run)
 

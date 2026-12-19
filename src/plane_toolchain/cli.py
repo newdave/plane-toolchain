@@ -11,7 +11,15 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from plane_toolchain import cli_commands, command_support, lean_reads, owner_gate, session
+from plane_toolchain import (
+    cli_commands,
+    command_support,
+    lean_reads,
+    module_verbs,
+    owner_gate,
+    project_verbs,
+    session,
+)
 from plane_toolchain.errors import UsageError, PartialWriteError
 from plane_toolchain.write_outcome import ReadbackError
 from plane_toolchain.connection import ACCESS_REFUSED, PendingWriteError, ToolError, connection
@@ -591,7 +599,7 @@ def parser() -> argparse.ArgumentParser:
     features = project.add_parser(
         "update_features", parents=[common], help="turn project features on or off"
     )
-    for feature in cli_commands.PROJECT_FEATURES:
+    for feature in project_verbs.PROJECT_FEATURES:
         features.add_argument(f"--{feature}", action=argparse.BooleanOptionalAction, default=None)
 
     module = groups.add_parser("module", help="project modules").add_subparsers(
@@ -610,7 +618,7 @@ def parser() -> argparse.ArgumentParser:
     module_change.add_argument("--name", default=None)
     for command in (module_new, module_change):
         command.add_argument("--description", default=None, help="plain-text description")
-        command.add_argument("--status", choices=cli_commands.MODULE_STATUSES, default=None)
+        command.add_argument("--status", choices=module_verbs.MODULE_STATUSES, default=None)
         command.add_argument("--start-date", default=None, metavar="YYYY-MM-DD")
         command.add_argument("--target-date", default=None, metavar="YYYY-MM-DD")
         command.add_argument("--lead", default=None, help="member UUID")
