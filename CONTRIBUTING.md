@@ -75,13 +75,15 @@ Imports run in one direction. The shared modules (`constants`, `kinds`, `receipt
 
 ## Agent skills
 
-The agent skills this repository uses live in `.agents/skills/`. Claude Code finds them through the symlinks in `.claude/skills/`, and Grok Build through `.grok/skills/`. The `plane-tasks` link points at `templates/project/skills/plane-tasks`, so this repository uses the same skill that the installer ships to other projects. `git-commit` comes from `github/awesome-copilot`, and `skills-lock.json` records its source and hash. A skill script is Python like the rest of the repository, so `mise run check` lints it.
+The skills that the installer ships to other projects live in `skills/` at the repository root, where skill tools look for them. Keep real files there, because some of those tools do not follow symlinks. `templates/project/skills` links to that folder.
+
+The skills used for work on this repository live in `.agents/skills/`, and Claude Code finds them through the symlinks in `.claude/skills/`. The `plane-tasks` entry links to `skills/plane-tasks`, so this repository uses the same skill that it ships. A skill script is Python like the rest of the repository, so `mise run check` lints it.
 
 ### Recognising earlier releases of installed templates
 
 The installer recognises earlier copies of the templates it installs by SHA-256 digest, so that `update` and `revert` can replace or remove a copy that an earlier release installed. Every digest constant lives in `scripts/plane_install/constants.py`. When you change a template, record the outgoing version before you merge, or `update` will refuse the old copy as modified.
 
-For the `plane-tasks` skill, every version that a release tag has shipped must keep a fixture under `tests/fixtures/` named `plane-tasks-SKILL.md.v<N>`. When you change `templates/project/skills/plane-tasks/SKILL.md`, follow these steps:
+For the `plane-tasks` skill, every version that a release tag has shipped must keep a fixture under `tests/fixtures/` named `plane-tasks-SKILL.md.v<N>`. When you change `skills/plane-tasks/SKILL.md`, follow these steps:
 
 1. Save the outgoing text as a new fixture.
 2. Add its LF and CRLF digests to `KNOWN_SKILL_SHA256`.
@@ -92,7 +94,7 @@ The section files beside `SKILL.md` are tracked separately. When you change a re
 
 `tests/test_skill_release_manifest.py` compares the skill in every release tag with that manifest and fails when a tag carries a version without a fixture. It needs no network access. It reads the tags from the local checkout and skips itself when the checkout has none, which is the case in a shallow clone, so run `git fetch --tags` first when you want the check to run.
 
-The self-hosted skill `templates/project/skills/plane-tasks-selfhosted/SKILL.md` is recognised the same way, through `KNOWN_SELFHOSTED_SKILL_SHA256`, the fixtures named `plane-tasks-selfhosted-SKILL.md.v<N>` and the manifest `tests/fixtures/plane-tasks-selfhosted-skill-releases.json`. Unlike the cloud list, the self-hosted list holds only digests that differ from the current template, because the current text is recognised by comparison. When you change the self-hosted skill, add the outgoing text as a new fixture, add its LF and CRLF digests to the list and add a manifest entry. `tests/test_skill_release_manifest.py` compares the self-hosted skill in every release tag with its manifest in the same way.
+The self-hosted skill `skills/plane-tasks-selfhosted/SKILL.md` is recognised the same way, through `KNOWN_SELFHOSTED_SKILL_SHA256`, the fixtures named `plane-tasks-selfhosted-SKILL.md.v<N>` and the manifest `tests/fixtures/plane-tasks-selfhosted-skill-releases.json`. Unlike the cloud list, the self-hosted list holds only digests that differ from the current template, because the current text is recognised by comparison. When you change the self-hosted skill, add the outgoing text as a new fixture, add its LF and CRLF digests to the list and add a manifest entry. `tests/test_skill_release_manifest.py` compares the self-hosted skill in every release tag with its manifest in the same way.
 
 The launcher `templates/project/plane.sh` and its helpers in `templates/project/lib/` follow a shorter rule. When you change `plane.sh`, record the outgoing template's `shim_digest` in `KNOWN_SHIM_SHA256` with a comment that names the version. That needs no fixture file. A digest is safe to record only when `shim_is_line_safe` is true for that template, so run `test_current_shim_is_line_safe` and the whitespace-guard tests on it first. Each helper has its own set in `KNOWN_HELPER_SHA256`, keyed by file name, which you extend the same way. The installed block of `templates/project/AGENTS.md` keeps each earlier text beside it as `AGENTS.md.v<N>` and loads it in `constants.py` under a named constant such as `BATCHING_BLOCK`, so that `update` and `revert` recognise it.
 

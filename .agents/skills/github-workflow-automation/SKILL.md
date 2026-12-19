@@ -30,7 +30,6 @@ check names and delivery gates.
 - For mention bots, stale issues, Git operations, deployment, rollback, branch cleanup or
   CODEOWNERS and branch protection, read [maintenance guidance](references/maintenance.md).
 
-Review the result with `gha-workflow-review` when available. Use `github-workflow-optimizer`
-when the requested scope includes CI performance.
+Review the result with `gha-workflow-review` when available.
 
 Adapted from [LuisSambrano/antigravity-config](https://github.com/LuisSambrano/antigravity-config/tree/main/skills/tools/cicd/github-workflow-automation).

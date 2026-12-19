@@ -172,7 +172,7 @@ async def measure(
 ) -> list[dict]:
     """Run every scenario against one project; task is an identifier such as PTC-12."""
     schemas = await Meter(call)("tools/list", {})
-    skill = Path(__file__).resolve().parents[2] / "templates/project/skills/plane-tasks/SKILL.md"
+    skill = Path(__file__).resolve().parents[2] / "skills/plane-tasks/SKILL.md"
     skill_bytes = len(skill.read_bytes())
     lean_schemas = await facade_listing()
     create_markdown = (

@@ -40,7 +40,7 @@ from plane_toolchain.measure_write import (
 from plane_toolchain.rate_budget import RateBudget, budget_size, state_path
 from plane_toolchain.settings import Settings
 
-SKILL = Path("templates/project/skills/plane-tasks/SKILL.md")
+SKILL = Path("skills/plane-tasks/SKILL.md")
 COUNT_URL = "https://api.anthropic.com/v1/messages/count_tokens"
 DEFAULT_COUNT_MODEL = "claude-sonnet-5-5"
 FACADE_USED = {"task", "comment", "page", "module", "relation", "raw"}

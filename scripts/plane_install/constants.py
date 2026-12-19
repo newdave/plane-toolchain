@@ -6,6 +6,9 @@ from pathlib import Path
 SOURCE = Path(__file__).resolve().parents[2]
 
 TEMPLATES = SOURCE / "templates/project"
+# The shipped skills live in the root skills folder; templates/project/skills links to it. Read
+# the real path, because the release archives carry the files and not the link.
+SKILLS = SOURCE / "skills"
 
 RECEIPT = ".plane/install.json"
 
@@ -61,11 +64,9 @@ HELPER_PATHS = tuple(f".plane/lib/{name}" for name in HELPERS)
 # here with a comment naming the release, as KNOWN_SHIM_SHA256 does for plane.sh.
 KNOWN_HELPER_SHA256 = {name: set() for name in HELPERS}
 
-SKILL = (TEMPLATES / "skills/plane-tasks/SKILL.md").read_text(encoding="utf-8")
+SKILL = (SKILLS / "plane-tasks/SKILL.md").read_text(encoding="utf-8")
 
-SELFHOSTED_SKILL = (TEMPLATES / "skills/plane-tasks-selfhosted/SKILL.md").read_text(
-    encoding="utf-8"
-)
+SELFHOSTED_SKILL = (SKILLS / "plane-tasks-selfhosted/SKILL.md").read_text(encoding="utf-8")
 
 SELFHOSTED_SKILL_PATHS = (
     ".claude/skills/plane-tasks-selfhosted/SKILL.md",
@@ -75,7 +76,7 @@ SELFHOSTED_SKILL_PATHS = (
 # The section files that sit beside the plane-tasks SKILL.md. Each one is installed, recorded
 # and refreshed on its own, under the receipt kind "skill/<name>"; SKILL.md keeps the kind "skill".
 SKILL_SECTIONS = {
-    name: (TEMPLATES / "skills/plane-tasks" / name).read_text(encoding="utf-8")
+    name: (SKILLS / "plane-tasks" / name).read_text(encoding="utf-8")
     for name in (
         "verbs.md",
         "lifecycle.md",
@@ -158,7 +159,7 @@ KNOWN_SKILL_SECTION_SHA256["config.md"] |= {
 # TO ADD A VERSION: keep the outgoing template here in both forms and add it to the manifest.
 # Earlier plane-tasks skill versions, so revert and the outdated notice still recognise an
 # installation from an earlier release. Each is the SHA-256 of a previously committed
-# templates/project/skills/plane-tasks/SKILL.md (git log --follow on main), in LF and CRLF
+# skills/plane-tasks/SKILL.md (git log --follow on main), in LF and CRLF
 # form; the current template is excluded (it matches by text). TO ADD A VERSION: when SKILL.md
 # changes, keep the outgoing template here (both forms) with a fixture under tests/fixtures;
 # the test checks the set equals exactly the digests of the fixture forms. Every released tag is
