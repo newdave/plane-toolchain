@@ -1,0 +1,23 @@
+src/plane_toolchain/connection.py
+  s_7272c4d809574d::t_eccc80107d15c2 200-201,204-207,222-223,342-356,358-364,366,368,371-372,396,399-405,409
+src/plane_toolchain/github_evidence_cli.py
+  s_7272c4d809574d::t_6b548fb59ed0e6 22-23,26,30,312-317,321-322,332
+tests/test_connection_transport.py
+  s_7272c4d809574d::t_361341d16a1045 668-678
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f3affcd654c1d7b816ceb355540bf7ba5a288093",
+  "prompts": {},
+  "sessions": {
+    "s_7272c4d809574d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c7985d4-784b-4ee7-a241-c139f27266ac",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
