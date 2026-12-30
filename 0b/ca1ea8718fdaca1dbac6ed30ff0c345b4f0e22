@@ -1,0 +1,48 @@
+tests/test_github_evidence.py
+  s_7272c4d809574d::t_8d84e51bd83c81 7,389-393,404-407,413,417,502-503,509,532-544
+  s_7272c4d809574d::t_4aadb908c65019 409-411,500-501
+  s_7272c4d809574d::t_b49255c0237f55 545-546
+tests/test_lifecycle.py
+  s_7272c4d809574d::t_52a54818e87502 20-24,54-55,57-60,64
+  s_7272c4d809574d::t_82c8656ca7de96 806-823
+  s_7272c4d809574d::t_4aadb908c65019 61-62,420-421,440,449,459
+src/plane_toolchain/lifecycle.py
+  s_7272c4d809574d::t_c727d19e183b92 10,140-156,164,178-180
+tests/test_parent.py
+  s_7272c4d809574d::t_4aadb908c65019 201,203
+tests/test_write_outcome.py
+  s_7272c4d809574d::t_4aadb908c65019 99-100
+tests/test_github_evidence_cli.py
+  s_7272c4d809574d::t_7b7c173c8e6bf4 584,590-597
+tests/test_task_create_setup.py
+  s_7272c4d809574d::t_52a54818e87502 71-73
+src/plane_toolchain/write_outcome.py
+  s_7272c4d809574d::t_c727d19e183b92 157-169
+tests/test_write_commands.py
+  s_7272c4d809574d::t_4aadb908c65019 166,171,313-314
+  s_7272c4d809574d::t_8d84e51bd83c81 58-87
+src/plane_toolchain/github_evidence.py
+  s_7272c4d809574d::t_b826a681f26b14 16-17
+  s_7272c4d809574d::t_c727d19e183b92 406-421,433-444
+  s_7272c4d809574d::t_e375e781119a3a 422-426,429,431
+src/plane_toolchain/write_commands.py
+  s_7272c4d809574d::t_c727d19e183b92 144,189-199,206-207,397-405
+docs/decisions/0009-settle-uncertain-writes-by-reading-back.md
+  s_7272c4d809574d::t_98ae7b4dfcb554 52-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0bca1ea8718fdaca1dbac6ed30ff0c345b4f0e22",
+  "prompts": {},
+  "sessions": {
+    "s_7272c4d809574d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c7985d4-784b-4ee7-a241-c139f27266ac",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
