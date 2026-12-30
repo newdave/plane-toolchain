@@ -1,0 +1,19 @@
+tests/test_review_findings.py
+  s_7272c4d809574d::t_ca34e58fd1673c 1-249
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6502bab2a226d969181d29ad0a82c1622ab345d9",
+  "prompts": {},
+  "sessions": {
+    "s_7272c4d809574d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c7985d4-784b-4ee7-a241-c139f27266ac",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
