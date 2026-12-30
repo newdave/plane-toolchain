@@ -1,0 +1,26 @@
+src/plane_toolchain/connection.py
+  s_7272c4d809574d::t_7df6e8d77f4978 268-294,296-299,304,309-310,312,345,547
+  s_7272c4d809574d::t_c135e7ec614c13 168-171,295,313
+src/plane_toolchain/lean_reads.py
+  s_7272c4d809574d::t_7df6e8d77f4978 494-496
+tests/test_hosted_refusals.py
+  s_7272c4d809574d::t_c135e7ec614c13 8,31,40
+  s_7272c4d809574d::t_a9158b49113cd3 9,81
+  s_7272c4d809574d::t_b1a315beddf425 1-7,10-30,32-39,41-80,82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a969b47e4fee68cb2a0102b6ba687cb0d560b94d",
+  "prompts": {},
+  "sessions": {
+    "s_7272c4d809574d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c7985d4-784b-4ee7-a241-c139f27266ac",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
