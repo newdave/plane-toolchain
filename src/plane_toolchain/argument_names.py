@@ -47,6 +47,8 @@ SHOWN = 6
 def apply_aliases(group: str, action: str, arguments: dict) -> None:
     """Rename guessed arguments in place; refuse two values for one argument."""
     aliases = ALIASES.get((group, action), {})
+    if (group, action) == ("task", "list") and "limit" in arguments and arguments.get("complete"):
+        raise UsageError("limit caps one page and complete: true reads every page; give only one")
     for guessed in [name for name in arguments if name in aliases]:
         real = aliases[guessed]
         if real in arguments:

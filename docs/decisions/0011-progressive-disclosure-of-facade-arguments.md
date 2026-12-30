@@ -20,7 +20,7 @@ The facade's `tools/list` result is loaded by many clients at the start of every
 Session logs showed agents guessing the same names repeatedly, such as `description` for the
 `markdown` of `task create` and `markdown` for the `body` of `comment add`. A guess that has only
 one possible meaning for that verb is now taken as the real argument. Giving both names is refused,
-so no value is silently dropped. Any other unknown name is refused with a message that names it,
+so no value is silently dropped. For the same reason `limit`, which means `per_page` on `task list`, is refused together with `complete: true`, which reads every page. Any other unknown name is refused with a message that names it,
 lists the arguments the verb accepts and, where the intent is clear, says what to do instead. The
 table is in `src/plane_toolchain/argument_names.py` and is keyed by verb. Help and documentation
 name only the real arguments.
