@@ -221,7 +221,10 @@ def test_unexpected_error_hides_key_and_traceback(tmp_path):
     fake = Fake(error=RuntimeError(f"boom {KEY}"))
     code, out, err = run(["task", "list"], fake, tmp_path)
     assert code == 4
-    assert err == "plane: Plane MCP request failed; remote outcome must be checked\n"
+    assert (
+        err
+        == "plane: Plane MCP request failed; remote outcome must be checked. Cause: RuntimeError\n"
+    )
     assert KEY not in out + err
 
 
@@ -306,7 +309,10 @@ def test_grouped_usage_error_is_exit_2(tmp_path):
 def test_grouped_cancelled_error_is_exit_4_without_traceback(tmp_path):
     code, out, err = run(["task", "list"], grouped(asyncio.CancelledError()), tmp_path)
     assert code == 4
-    assert err == "plane: Plane MCP request failed; remote outcome must be checked\n"
+    assert (
+        err
+        == "plane: Plane MCP request failed; remote outcome must be checked. Cause: CancelledError\n"
+    )
     assert "Traceback" not in out + err
 
 
@@ -760,13 +766,19 @@ def test_pydantic_validation_error_does_not_leak_server_content(tmp_path):
     assert KEY in str(raised)
     code, out, err = run(["task", "list"], Fake(error=raised), tmp_path)
     assert code == 4
-    assert err == "plane: Plane MCP request failed; remote outcome must be checked\n"
+    assert (
+        err
+        == "plane: Plane MCP request failed; remote outcome must be checked. Cause: ValidationError\n"
+    )
     assert KEY not in out + err
 
 
-def test_other_value_error_uses_fixed_text(tmp_path):
+def test_other_value_error_shows_only_its_type(tmp_path):
     code, _, err = run(["task", "list"], Fake(error=ValueError(f"x {KEY}")), tmp_path)
-    assert (code, err) == (4, "plane: Plane MCP request failed; remote outcome must be checked\n")
+    assert (code, err) == (
+        4,
+        "plane: Plane MCP request failed; remote outcome must be checked. Cause: ValueError\n",
+    )
 
 
 def test_library_logging_stays_off_stderr(tmp_path, capfd):
@@ -788,7 +800,10 @@ def test_library_logging_stays_off_stderr(tmp_path, capfd):
     code, out, err = run(["task", "list"], Logging(), tmp_path)
     captured = capfd.readouterr()
     assert code == 4
-    assert err == "plane: Plane MCP request failed; remote outcome must be checked\n"
+    assert (
+        err
+        == "plane: Plane MCP request failed; remote outcome must be checked. Cause: RuntimeError\n"
+    )
     assert captured.err == "" and KEY not in captured.out
     assert logging.lastResort is before
 

@@ -492,5 +492,5 @@ class ReadSession:
         if detail not in PQL_DETAILS:
             raise UsageError("detail must be brief or full")
         found = await self.call("get_pql_reference", {"detail": detail})
-        # The hosted tool now answers with the Markdown alone.
-        return {"detail": detail, "reference": found} if isinstance(found, str) else found
+        # Hosted Plane has one reference and answers with the Markdown alone.
+        return {"reference": found} if isinstance(found, str) else found

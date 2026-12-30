@@ -7,7 +7,7 @@ import tempfile
 
 import httpx2
 import pytest
-from plane_toolchain.connection import ClientRefused
+from plane_toolchain.connection import ClientRefused, ToolError
 from plane_toolchain import github_evidence as ge
 from plane_toolchain import github_evidence_cli as cli
 from plane_toolchain.connection import TransportError
@@ -1376,3 +1376,18 @@ def test_commit_path():
     api = github(lambda request: httpx2.Response(200, json={"sha": HEAD}), seen)
     assert api.commit(HEAD) == {"sha": HEAD}
     assert seen[0].url.path == f"/repos/example/demo/commits/{HEAD}"
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        'Plane MCP tool failed; remote outcome must be checked. Plane said: "Acme 503 rollout"',
+        'Unexpected MCP result. Plane said: "Acme 503 rollout retry-after: 9"',
+        "Plane MCP request failed; remote outcome must be checked. Cause: MCPError: Acme 503",
+    ],
+)
+def test_ci_output_leaves_out_the_hosted_reason(message):
+    error = ToolError(message)
+    shown = cli.classify(error)
+    assert shown == message.split(". Plane said:")[0].split(". Cause:")[0]
+    assert cli._status(error) is None and cli._retry_after(error) is None

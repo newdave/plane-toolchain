@@ -58,11 +58,12 @@ def _error(text):
     )
 
 
-def test_forbidden_maps_to_fixed_access_message_without_remote_text():
+def test_forbidden_maps_to_the_access_message_and_says_why():
     with pytest.raises(AccessError) as caught:
-        decode(_error("HTTP 403: Forbidden: secret-project-detail"))
-    assert str(caught.value) == ACCESS_REFUSED
-    assert "secret" not in str(caught.value)
+        decode(_error("HTTP 403: Forbidden: guests cannot edit, token=s3cr3t"))
+    assert str(caught.value) == (
+        ACCESS_REFUSED + '. Plane said: "HTTP 403: Forbidden: guests cannot edit, token=[redacted]"'
+    )
 
 
 def test_unrecognised_error_keeps_generic_message():
@@ -71,11 +72,14 @@ def test_unrecognised_error_keeps_generic_message():
     assert not isinstance(caught.value, AccessError)
 
 
-def test_hosted_5xx_text_is_classified_with_a_fixed_message():
+def test_hosted_5xx_text_is_classified_and_says_why():
     with pytest.raises(ServerError) as caught:
         decode(_error("HTTP 503: upstream secret detail"))
     assert caught.value.status == 503
-    assert str(caught.value) == "Plane MCP tool failed (HTTP 503); remote outcome must be checked"
+    assert str(caught.value) == (
+        "Plane MCP tool failed (HTTP 503); remote outcome must be checked"
+        '. Plane said: "HTTP 503: upstream secret detail"'
+    )
 
 
 @pytest.mark.parametrize(
@@ -134,7 +138,7 @@ def test_paced_spaces_starts_by_the_interval():
     assert asyncio.run(go(0.5)) == [0.5]
 
 
-def test_definite_4xx_refusal_is_classified_with_a_fixed_message():
+def test_definite_4xx_refusal_is_classified_and_says_why():
     from plane_toolchain.connection import ClientRefused
 
     text = "Error calling tool 'module': HTTP 400: Bad Request: Intake name is invalid"
@@ -143,8 +147,8 @@ def test_definite_4xx_refusal_is_classified_with_a_fixed_message():
     assert caught.value.status == 400
     assert str(caught.value) == (
         "Plane refused the request (HTTP 400); nothing was changed on the remote"
+        '. Plane said: "HTTP 400: Bad Request: Intake name is invalid"'
     )
-    assert "Intake" not in str(caught.value)
 
 
 @pytest.mark.parametrize("status", [408, 425])
@@ -163,7 +167,7 @@ def test_empty_delete_result_is_success_but_other_empty_results_are_not():
         decode(empty)
 
 
-def test_a_disabled_project_feature_gets_a_known_message_without_remote_text():
+def test_a_disabled_project_feature_gets_a_known_message():
     from plane_toolchain.connection import ClientRefused
 
     text = (
@@ -174,5 +178,5 @@ def test_a_disabled_project_feature_gets_a_known_message_without_remote_text():
     assert str(caught.value) == (
         "Plane refused the request (HTTP 400): this feature is not enabled for the project; "
         "nothing was changed on the remote"
+        '. Plane said: "HTTP 400: Bad Request: Intake IS NOT ENABLED for this project"'
     )
-    assert "Intake" not in str(caught.value)

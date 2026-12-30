@@ -651,7 +651,7 @@ class TestEvidenceComment:
             )
         )
         assert result["outcome"] != "unchanged"
-        assert result["comment_posted"] is False and result["comment_error"] == "comment down"
+        assert result["comment_posted"] is False and result["comment_error"] == "RuntimeError"
         assert "do not repeat the change" in lifecycle.summary(result)
 
     def test_retry_after_failed_comment_posts_it_without_repeating_the_change(

@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 import httpx2
 from plane_toolchain import github_evidence as ge
 from plane_toolchain.connection import (
+    own_words,
     RateLimited,
     StatusError,
     ToolError,
@@ -310,7 +311,7 @@ def _status(error: BaseException) -> int | None:
     code = getattr(getattr(error, "response", None), "status_code", None)
     if isinstance(code, int) and 400 <= code <= 599:
         return code
-    found = re.search(r"(?<!\d)([45]\d\d)(?!\d)", str(error))
+    found = re.search(r"(?<!\d)([45]\d\d)(?!\d)", own_words(str(error)))
     return int(found[1]) if found else None
 
 
@@ -320,7 +321,7 @@ def _retry_after(error: BaseException) -> float | None:
         return float(error.retry_after)
     value = getattr(getattr(error, "response", None), "headers", {}).get("Retry-After")
     if value is None:
-        found = re.search(r"retry-after\W+(\d+(?:\.\d+)?)", str(error), re.I)
+        found = re.search(r"retry-after\W+(\d+(?:\.\d+)?)", own_words(str(error)), re.I)
         value = found[1] if found else None
     try:
         return float(value) if value is not None else None
@@ -406,10 +407,14 @@ def _register(*values: str) -> None:
 
 
 def classify(error: BaseException) -> str:
-    """Fixed, secret-free cause text; never a URL, header or response body."""
+    """Fixed, secret-free cause text; never a URL, header or response body.
+
+    This output reaches CI logs and job summaries, which others can read, so the hosted reason
+    a message carries elsewhere is left out here.
+    """
     error = _leaf(error)
     if type(error) in {Failure, ValueError, ToolError}:
-        text = str(error)
+        text = own_words(str(error))
         if not any(secret in text for secret in _SECRETS):
             return text
         return "Unexpected " + type(error).__name__

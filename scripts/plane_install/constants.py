@@ -509,6 +509,12 @@ KNOWN_SKILL_SECTION_SHA256["maintenance.md"] |= {
     "bf8d16037508736e71326de051387f9590029526f72bf228eccd896f443e3e09",
 }
 
+# maintenance.md released in v0.29.0 and v0.30.0, before the pql sentence lost its detail levels, LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["maintenance.md"] |= {
+    "98aa88f0ba393dfeec8504787e65c39e7dee7bddf27f9aeb56c3105beabdd9f0",
+    "b66f81239fae48f03ca6fe0067a1b195a866e34cee8d2ddf55a8cc10925b5c8d",
+}
+
 # verbs.md released in v0.28.0 and v0.29.0, before the conflict rule was corrected (PTC-410), LF and CRLF.
 KNOWN_SKILL_SECTION_SHA256["verbs.md"] |= {
     "cf0e20bf5f93a9d0a97b929ff2db82a940063936b6256ddede3de55d223de195",

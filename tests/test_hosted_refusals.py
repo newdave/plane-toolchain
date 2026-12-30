@@ -1,11 +1,12 @@
 """Hosted answers whose cause the facade used to hide."""
 
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 from mcp.types import CallToolResult, TextContent
 
-from plane_toolchain.connection import NameRefused, ToolError, decode, legacy_result
+from plane_toolchain.connection import NameRefused, ToolError, declared, decode, legacy_result
 from plane_toolchain.lean_reads import ReadSession
 
 # The hosted texts as recorded on 2026-12-30.
@@ -53,10 +54,13 @@ def test_an_argument_the_hosted_action_does_not_take_is_named():
         "Something else went wrong",
     ],
 )
-def test_other_hosted_text_is_never_repeated(text):
+def test_other_hosted_text_is_quoted_rather_than_read_as_a_refusal(text):
     with pytest.raises(ToolError) as error:
         decode(answer(text, is_error=True), read=True)
-    assert str(error.value) == "Plane MCP tool failed on a read; it can be repeated"
+    assert not isinstance(error.value, NameRefused)
+    message = str(error.value)
+    assert message.startswith('Plane MCP tool failed on a read; it can be repeated. Plane said: "')
+    assert len(message) < 400 and "<b>" not in message
 
 
 def test_the_pql_reference_is_text():
@@ -64,6 +68,30 @@ def test_the_pql_reference_is_text():
     result = answer(reference, structured={"result": reference})
     data = legacy_result("get_pql_reference", decode(result, read=True, text=True))
     assert data == reference
+
+
+def test_the_pql_reference_without_structured_content_is_the_text():
+    """The live facade client receives the Markdown as one text block and nothing else."""
+    assert decode(answer("# PQL"), read=True, text=True) == "# PQL"
+
+
+@pytest.mark.parametrize(
+    "properties, sent",
+    [({}, {}), ({"detail": {"type": "string"}}, {"detail": "full"})],
+    ids=["hosted-takes-nothing", "older-server-takes-detail"],
+)
+def test_the_pql_tool_is_sent_only_what_it_declares(properties, sent):
+    listing = [SimpleNamespace(name="get_pql_reference", input_schema={"properties": properties})]
+    assert declared(listing, "get_pql_reference", {"detail": "full"}) == sent
+
+
+def test_a_refusal_that_takes_no_arguments_is_named():
+    with pytest.raises(NameRefused, match="Plane does not take detail for read; it takes nothing"):
+        decode(
+            answer("Error: action 'read' does not take: detail. It takes: nothing else."),
+            read=True,
+            text=True,
+        )
 
 
 def test_text_is_still_unexpected_from_other_tools():
@@ -79,4 +107,6 @@ def test_task_pql_returns_the_documented_shape(hosted):
         return hosted
 
     result = asyncio.run(ReadSession(call).pql_reference(detail="full"))
-    assert result == {"detail": "full", "reference": "# PQL"}
+    # A server that answers with the Markdown alone offers one reference, so no level is claimed.
+    expected = {"reference": "# PQL"}
+    assert result == (hosted if isinstance(hosted, dict) else expected)

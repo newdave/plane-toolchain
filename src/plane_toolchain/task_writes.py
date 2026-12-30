@@ -424,7 +424,9 @@ async def task_update_combined(call: Call, namespace: argparse.Namespace, ids: d
                 else:
                     written = await call("workitem", payload)
             except Exception as error:
-                raise PartialUpdateError(applied, changes, failed(error), pending) from None
+                raise PartialUpdateError(
+                    applied, changes, failed(error), pending, cause=error
+                ) from None
         applied.extend(changes)
 
     # Decision 0007: one read limited to the written fields decides unless the last answer holds
@@ -433,8 +435,8 @@ async def task_update_combined(call: Call, namespace: argparse.Namespace, ids: d
         item, missing = await read_back(
             call, "workitem", {**ids, "fields": ",".join(["id", *read])}, written, wanted
         )
-    except Exception:
-        raise PartialUpdateError(applied, outcome="unreadable") from None
+    except Exception as error:
+        raise PartialUpdateError(applied, outcome="unreadable", cause=error) from None
     if not isinstance(item, dict) or any(field not in item for field in read):
         raise PartialUpdateError(applied, outcome="unreadable")
     if missing:

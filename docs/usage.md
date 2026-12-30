@@ -88,7 +88,7 @@ bash .plane/plane.sh cli task search "login timeout"
 
 ### Look up history, types and query syntax
 
-`task history` shows what changed on one task and who changed it. `task types` lists the project's work item types. `task pql` returns the PQL quick reference, which helps when Plane rejects a query. Ask for `full` only when the brief reference is not enough.
+`task history` shows what changed on one task and who changed it. `task types` lists the project's work item types. `task pql` returns the PQL syntax reference, which helps when Plane rejects a query.
 
 ```sh
 bash .plane/plane.sh cli task history ABC-12 --per-page 20

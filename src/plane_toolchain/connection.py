@@ -14,6 +14,7 @@ import httpx2
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.shared.exceptions import MCPError
+from plane_toolchain.remote_text import clean
 from plane_toolchain.rate_budget import RateBudget, budget_size, state_path
 from plane_toolchain.settings import Settings
 
@@ -84,7 +85,7 @@ def paced(call, *, clock=time.monotonic, sleep=asyncio.sleep, interval=PACING_SE
 
 
 class ToolError(ValueError):
-    """The code's own MCP tool failure; its message is fixed text, safe to print."""
+    """The code's own MCP tool failure; its message is safe to print."""
 
 
 READ_ACTION = re.compile(r"(?:list|retrieve|search|count|get)(?:_|$)|me$")
@@ -102,7 +103,7 @@ def is_read(name: str, arguments: Mapping[str, Any]) -> bool:
 
 
 def failure_text(what: str, *, read: bool) -> str:
-    """The fixed message for a failure whose outcome Plane did not settle.
+    """The toolchain's own words for a failure whose outcome Plane did not settle.
 
     A failed read changed nothing, so it says only that it can be repeated. A read that follows a
     write in the same operation was usually confirming that write, so it keeps the warning.
@@ -114,18 +115,66 @@ def failure_text(what: str, *, read: bool) -> str:
     return f"{what} on a read; it can be repeated"
 
 
+_TOOL_PREFIX = re.compile(r"\s*Error calling tool '[\w.-]{1,64}':\s*")
+
+
+def plane_said(result, secrets: tuple[str, ...] = ()) -> str:
+    """The hosted text as a quoted, sanitised suffix for a message, or nothing.
+
+    Double quotes in it become single ones, so it cannot end its own quotation.
+    """
+    texts = (b.text for b in getattr(result, "content", None) or [] if b.type == "text")
+    said = clean(_TOOL_PREFIX.sub("", " ".join(texts)), secrets).replace('"', "'")
+    return f'. Plane said: "{said}"' if said else ""
+
+
+def leaves(error: BaseException) -> list[BaseException]:
+    """Flatten exception groups, which anyio task groups wrap around session errors."""
+    if isinstance(error, BaseExceptionGroup):
+        return [leaf for inner in error.exceptions for leaf in leaves(inner)]
+    return [error]
+
+
+def cause_of(error: BaseException, secrets: tuple[str, ...] = ()) -> str:
+    """Why something failed, safe to show.
+
+    The toolchain's own messages are shown as they are. The MCP SDK's message is the server's
+    error, so it is sanitised and shown where the configured key is at hand to remove. Any other
+    exception may quote a reply, a URL or a key, so only its type and HTTP status are shown.
+    """
+    found = leaves(error)
+    # A group lists the cancellations the real failure caused, sometimes before the failure.
+    error = next((e for e in found if not isinstance(e, asyncio.CancelledError)), found[0])
+    kind = type(error)
+    if kind.__module__.startswith("plane_toolchain."):
+        return str(error) or kind.__name__
+    status = getattr(getattr(error, "response", None), "status_code", None)
+    if status:
+        return f"{kind.__name__}, HTTP {status}"
+    text = clean(str(error), secrets) if secrets and isinstance(error, MCPError) else ""
+    return f"{kind.__name__}: {text}" if text else kind.__name__
+
+
+_OUTSIDE_TEXT = re.compile(r"\. (?:Plane said|Cause): ")
+
+
+def own_words(message: str) -> str:
+    """The message without the hosted or library text it ends with, for logs others can read."""
+    return _OUTSIDE_TEXT.split(message, maxsplit=1)[0]
+
+
 class TransportError(ToolError):
     """The request or its answer was lost: a timeout, a broken connection or an SDK error.
 
-    The message is fixed text. The original error is kept as ``__cause__`` for callers that tell
-    one kind of failure from another, and it is never printed.
+    The message names the cause in sanitised form. The original error is kept as ``__cause__``
+    for callers that tell one kind of failure from another.
     """
 
 
 class PendingWriteError(Exception):
     """A failed write that hands the caller's own unsent text back.
 
-    This is deliberately not a ``ToolError``: that class promises a fixed message, while this one
+    This is deliberately not a ``ToolError``: that class promises a sanitised message, while this one
     carries user-supplied Markdown so the caller can retry without retyping it.
     """
 
@@ -158,7 +207,7 @@ UNREADABLE_BEFORE_DELETE = (
 
 
 class AccessError(ToolError):
-    """Plane refused access; the fixed message contains no remote values."""
+    """Plane refused access; any remote text in the message is quoted and sanitised."""
 
 
 class EndpointRefused(AccessError):
@@ -170,15 +219,15 @@ class NameRefused(ToolError):
 
 
 class StatusError(ToolError):
-    """A hosted tool error whose text began with an HTTP status; the message stays fixed.
+    """A hosted tool error whose text began with an HTTP status.
 
-    The status is kept as an attribute so retry logic can act on it without the remote text.
+    The status is kept as an attribute so retry logic can act on it without reading the message.
     """
 
     status: int
 
-    def __init__(self, status: int, *, read: bool = False):
-        super().__init__(failure_text(f"Plane MCP tool failed (HTTP {status})", read=read))
+    def __init__(self, status: int, *, read: bool = False, said: str = ""):
+        super().__init__(failure_text(f"Plane MCP tool failed (HTTP {status})", read=read) + said)
         self.status = status
 
 
@@ -186,14 +235,15 @@ class ClientRefused(StatusError):
     """The hosted server definitely refused the request with an HTTP 4xx status.
 
     A 4xx answer means the request was rejected before it changed anything, so unlike an
-    unclassified failure its message says that nothing changed. It stays fixed text.
+    unclassified failure its message says that nothing changed.
     """
 
-    def __init__(self, status: int, *, feature_disabled: bool = False):
+    def __init__(self, status: int, *, feature_disabled: bool = False, said: str = ""):
         reason = ": this feature is not enabled for the project" if feature_disabled else ""
         ToolError.__init__(
             self,
-            f"Plane refused the request (HTTP {status}){reason}; nothing was changed on the remote",
+            f"Plane refused the request (HTTP {status}){reason}; nothing was changed on the remote"
+            f"{said}",
         )
         self.status = status
 
@@ -215,7 +265,7 @@ def retry_seconds(value: str | None) -> int | None:
 class RateLimited(StatusError):
     """Plane reported HTTP 429, in a tool result or as the endpoint's own response.
 
-    The message is fixed text with at most the parsed number of seconds, never remote text.
+    The message is fixed text with at most the parsed number of seconds.
     ``retry_after`` keeps that number, or None when Plane did not give one.
     """
 
@@ -265,15 +315,15 @@ def _text_retry_after(result) -> int | None:
     return None
 
 
-# The two hosted refusals that name what was wrong. Only bare names are taken from them, so no
-# other remote text reaches a message.
+# The two hosted refusals that name what was wrong. Only bare names are taken from them.
 _NAMES = r"([a-z0-9_]{1,40}(?:, [a-z0-9_]{1,40}){0,59})"
 _UNKNOWN_FIELDS = re.compile(
     rf"(?:Error calling tool '[\w.-]{{1,64}}': )?Unknown field\(s\) for [\w.]{{1,64}}: {_NAMES}\. "
     rf"Allowed: {_NAMES}\.?"
 )
 _NOT_TAKEN = re.compile(
-    rf"Error: action '([a-z_]{{1,40}})' does not take: {_NAMES}\. It takes: {_NAMES}\.?"
+    rf"Error: action '([a-z_]{{1,40}})' does not take: {_NAMES}\. "
+    rf"It takes: (nothing else|{_NAMES[1:-1]})\.?"
 )
 
 
@@ -301,7 +351,14 @@ def _refused_names(result) -> str | None:
 AMBIGUOUS_CLIENT_STATUSES = frozenset({408, 425})
 
 
-def decode(result, *, page_write=False, delete=False, read=False, text=False) -> Any:
+def declared(tools, name: str, arguments: dict) -> dict:
+    """The arguments the listed tool declares; the PQL tool dropped the ones it once took."""
+    schema = next((tool.input_schema for tool in tools if tool.name == name), None) or {}
+    properties = schema.get("properties") or {}
+    return {key: value for key, value in arguments.items() if key in properties}
+
+
+def decode(result, *, page_write=False, delete=False, read=False, text=False, secrets=()) -> Any:
     """Unwrap FastMCP union results without mistaking an API error for data.
 
     ``delete`` marks a delete action: Plane answers a successful delete with an empty body,
@@ -320,30 +377,38 @@ def decode(result, *, page_write=False, delete=False, read=False, text=False) ->
             block.type == "text" and FORBIDDEN in block.text
             for block in getattr(result, "content", None) or []
         ):
-            raise AccessError(ACCESS_REFUSED)
+            raise AccessError(ACCESS_REFUSED + plane_said(result, secrets))
         status = _tool_status(result)
         if status == 429:
             raise RateLimited(_text_retry_after(result))
         if status is not None and 500 <= status <= 599:
-            raise ServerError(status, read=read)
+            raise ServerError(status, read=read, said=plane_said(result, secrets))
         if status is not None and 400 <= status <= 499 and status not in AMBIGUOUS_CLIENT_STATUSES:
-            raise ClientRefused(status, feature_disabled=_feature_disabled(result))
-        raise ToolError(failure_text("Plane MCP tool failed", read=read))
+            raise ClientRefused(
+                status,
+                feature_disabled=_feature_disabled(result),
+                said=plane_said(result, secrets),
+            )
+        raise ToolError(
+            failure_text("Plane MCP tool failed", read=read) + plane_said(result, secrets)
+        )
     data = result.structured_content
     if data is None:
         if delete and not result.content:
             return None
         blocks = [block.text for block in result.content if block.type == "text"]
         if len(blocks) != 1:
-            raise ToolError("Unexpected MCP result")
+            raise ToolError("Unexpected MCP result" + plane_said(result, secrets))
         try:
             data = json.loads(blocks[0])
         except ValueError:
-            raise ToolError("Unexpected MCP result") from None
+            if not text:
+                raise ToolError("Unexpected MCP result" + plane_said(result, secrets)) from None
+            data = blocks[0]
     elif isinstance(data, dict) and set(data) == {"result"}:
         data = data["result"]
     if not isinstance(data, (dict, list, str) if text else (dict, list)) and data is not None:
-        raise ToolError("Unexpected MCP result")
+        raise ToolError("Unexpected MCP result" + plane_said(result, secrets))
     return data
 
 
@@ -472,14 +537,15 @@ class Throttle:
 TRANSPORT_FAILURES = (MCPError, httpx2.HTTPError, httpx2.StreamError, OSError)
 
 
-async def transported(request, what: str, *, read: bool):
+async def transported(request, what: str, *, read: bool, secrets: tuple[str, ...] = ()):
     """Await one hosted request, giving every transport failure the project's own error type."""
     try:
         return await request
     except TRANSPORT_FAILURES as error:
         if getattr(getattr(error, "response", None), "status_code", None) == 403:
             raise EndpointRefused(ACCESS_REFUSED) from None
-        raise TransportError(failure_text(what, read=read)) from error
+        cause = cause_of(error, secrets)
+        raise TransportError(f"{failure_text(what, read=read)}. Cause: {cause}") from error
 
 
 @asynccontextmanager
@@ -517,8 +583,10 @@ async def connection(env: Mapping[str, str] | None = None):
         ClientSession(streams[0], streams[1]) as session,
     ):
         opening = "Plane MCP connection failed"
-        await transported(counted(session.initialize), opening, read=True)
-        listing = await transported(counted(session.list_tools), opening, read=True)
+        await transported(counted(session.initialize), opening, read=True, secrets=(settings.key,))
+        listing = await transported(
+            counted(session.list_tools), opening, read=True, secrets=(settings.key,)
+        )
         names = {tool.name for tool in listing.tools}
 
         async def call(name: str, arguments: dict) -> Any:
@@ -527,6 +595,8 @@ async def connection(env: Mapping[str, str] | None = None):
             if name not in names:
                 raise ToolError("Required MCP tool unavailable")
             sent = hosted_arguments(arguments)
+            if name == "get_pql_reference":
+                sent = declared(listing.tools, name, sent)
             read = is_read(name, arguments)
             if not read:
                 write_sent.set(True)
@@ -534,6 +604,7 @@ async def connection(env: Mapping[str, str] | None = None):
                 counted(lambda: session.call_tool(name, sent)),
                 "Plane MCP request failed",
                 read=read,
+                secrets=(settings.key,),
             )
             try:
                 return legacy_result(
@@ -545,6 +616,7 @@ async def connection(env: Mapping[str, str] | None = None):
                         delete=arguments.get("action") == "delete",
                         read=read,
                         text=name == "get_pql_reference",
+                        secrets=(settings.key,),
                     ),
                 )
             except RateLimited as limited:

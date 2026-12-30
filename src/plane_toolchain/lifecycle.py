@@ -5,6 +5,7 @@ from datetime import date
 from html import escape
 
 from plane_toolchain import relation_plan
+from plane_toolchain.connection import cause_of
 from plane_toolchain.command_support import body_text, task_reference
 from plane_toolchain.errors import UsageError
 from plane_toolchain.write_outcome import ReadbackError, with_identity
@@ -203,7 +204,7 @@ class LifecycleSession:
                 ids, action, html, item.get("updated_at"), reuse_existing=True
             )
         except Exception as error:
-            return {**fields, "comment_posted": False, "comment_error": str(error) or "failed"}
+            return {**fields, "comment_posted": False, "comment_error": cause_of(error)}
         return {**fields, "comment_posted": created, "comment_id": comment_id}
 
     @staticmethod
