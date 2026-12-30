@@ -15,6 +15,16 @@ The facade's `tools/list` result is loaded by many clients at the start of every
 5. An unknown action or an unsupported argument is refused with a message that ends with `see help`, so an agent that guessed wrongly is told where to look.
 6. A test fails when the compact listing grows past 4,000 bytes.
 
+## Guessed argument names
+
+Session logs showed agents guessing the same names repeatedly, such as `description` for the
+`markdown` of `task create` and `markdown` for the `body` of `comment add`. A guess that has only
+one possible meaning for that verb is now taken as the real argument. Giving both names is refused,
+so no value is silently dropped. Any other unknown name is refused with a message that names it,
+lists the arguments the verb accepts and, where the intent is clear, says what to do instead. The
+table is in `src/plane_toolchain/argument_names.py` and is keyed by verb. Help and documentation
+name only the real arguments.
+
 ## Consequences
 - The listing is 3,188 bytes, 55 percent smaller than at `fbe74d1`.
 - An agent that does not know an action's arguments makes one extra `help` call before it uses that action. The help for one action is between 118 and 564 bytes, so an agent that asks only for what it uses still sends and receives less than the full listing cost.

@@ -86,7 +86,10 @@ def validate_create_setup(state, labels, assignees, start) -> None:
         if not name.strip():
             raise UsageError("A label name must not be empty")
         if name.strip().casefold() == LIFECYCLE_LABEL:
-            raise UsageError(f"{LIFECYCLE_LABEL} belongs to task block and task unblock")
+            raise UsageError(
+                f"{LIFECYCLE_LABEL} belongs to task block and task unblock. Create the task "
+                "without it, then call task block with ref, question and at least two options"
+            )
     for name in assignees:
         if not name.strip():
             raise UsageError("A member name must not be empty")
@@ -131,11 +134,14 @@ def validate_update(namespace: argparse.Namespace) -> None:
         raise UsageError(
             "A label, assignee or parent change cannot be combined with a body or section change"
         )
-    for value in (add, remove):
+    for value, instead in (
+        (add, "call task block with ref, question and at least two options"),
+        (remove, "call task unblock with ref"),
+    ):
         if value is not None and not value.strip():
             raise UsageError("A label name must not be empty")
         if value is not None and value.strip().casefold() == LIFECYCLE_LABEL:
-            raise UsageError(f"{LIFECYCLE_LABEL} belongs to task block and task unblock")
+            raise UsageError(f"{LIFECYCLE_LABEL} belongs to task block and task unblock; {instead}")
     if add is not None and add == remove:
         raise UsageError("Add and remove name the same label")
     for value in (assign, unassign):
