@@ -1,0 +1,95 @@
+tests/test_hosted_refusals.py
+  s_7272c4d809574d::t_3126a6f0810f5c 4,9,78-96,110-112
+  s_7272c4d809574d::t_f0d701c4699fbc 57,60-63
+  s_7272c4d809574d::t_73623a862e78db 73-77
+src/plane_toolchain/write_commands.py
+  s_7272c4d809574d::t_ab2519218682bf 8,193,198-199,203-204,208,210,244-245,411,548,557,596
+src/plane_toolchain/errors.py
+  s_7272c4d809574d::t_4c3a7844d02925 3,15,22-23,33
+  s_7272c4d809574d::t_ab2519218682bf 44-45
+src/plane_toolchain/remote_text.py
+  s_7272c4d809574d::t_4c3a7844d02925 1-27,29-42
+  s_7272c4d809574d::t_ab2519218682bf 28
+src/plane_toolchain/cli.py
+  s_7272c4d809574d::t_ab2519218682bf 688
+  s_7272c4d809574d::t_532739fead54e1 23
+tests/test_connection.py
+  s_7272c4d809574d::t_7274b0dbb71ed6 61,63-66,75,79-82,141,150,170,181
+src/plane_toolchain/connection.py
+  s_7272c4d809574d::t_532739fead54e1 122-125,127,129-135,138,142-143,145-147,150,154,158-165,380,540,547,586-589,607
+  s_7272c4d809574d::t_5b8269453be359 139-141,144,148-149,153,155
+  s_7272c4d809574d::t_ab2519218682bf 354-360,598-599
+  s_7272c4d809574d::t_67bba294aa9b8a 88,106,177,210,222,224,238
+  s_7272c4d809574d::t_4c3a7844d02925 17,118-121,126,128,136-137,151-152,156-157,169-170,229-230,241,245-246,361,385,387-394,401,406,411,548,619
+  s_7272c4d809574d::t_3126a6f0810f5c 325-326
+  s_7272c4d809574d::t_73623a862e78db 405,407
+  s_7272c4d809574d::t_308e31290eebcd 268,318
+tests/test_connection_transport.py
+  s_7272c4d809574d::t_7274b0dbb71ed6 186,188-189,256-257,260-263,550-554,579-581
+  s_7272c4d809574d::t_a1080baf664f8c 252
+  s_7272c4d809574d::t_22ea99a9d59b69 629-657
+docs/cli.md
+  s_7272c4d809574d::t_67bba294aa9b8a 133,135-137,286
+  s_7272c4d809574d::t_ab2519218682bf 338
+tests/test_lifecycle.py
+  s_7272c4d809574d::t_7274b0dbb71ed6 654
+docs/troubleshooting.md
+  s_7272c4d809574d::t_67bba294aa9b8a 86-87,95
+skills/plane-tasks/maintenance.md
+  s_7272c4d809574d::t_ab2519218682bf 3
+tests/test_failure_reasons.py
+  s_7272c4d809574d::t_e7f5824100ef87 115
+  s_7272c4d809574d::t_2aca956298d414 1-9,11-12,15-26,35-51,55-114,116-119
+  s_7272c4d809574d::t_ab2519218682bf 27-34,52-54
+  s_7272c4d809574d::t_22ea99a9d59b69 10,13-14,121-125
+  s_7272c4d809574d::t_5b8269453be359 120
+src/plane_toolchain/lean_reads.py
+  s_7272c4d809574d::t_ab2519218682bf 495-496
+src/plane_toolchain/task_writes.py
+  s_7272c4d809574d::t_ab2519218682bf 427-429,438-439
+scripts/plane_install/constants.py
+  s_7272c4d809574d::t_c3f059a8e55c79 512-517
+docs/request-translation.md
+  s_7272c4d809574d::t_67bba294aa9b8a 71
+src/plane_toolchain/facade_help.py
+  s_7272c4d809574d::t_ab2519218682bf 116-118
+docs/decisions/0013-failure-messages-say-why.md
+  s_7272c4d809574d::t_07491f3b47cb18 1-18
+docs/decisions/README.md
+  s_7272c4d809574d::t_67bba294aa9b8a 21
+src/plane_toolchain/github_evidence_cli.py
+  s_7272c4d809574d::t_532739fead54e1 22,314,324,410-414,417
+tests/test_cli.py
+  s_7272c4d809574d::t_7274b0dbb71ed6 224-227,312-315,769-772,776,778-781,803-806
+docs/usage.md
+  s_7272c4d809574d::t_ab2519218682bf 91
+docs/safety-model.md
+  s_7272c4d809574d::t_67bba294aa9b8a 72
+src/plane_toolchain/lifecycle.py
+  s_7272c4d809574d::t_ab2519218682bf 8,207
+src/plane_toolchain/write_outcome.py
+  s_7272c4d809574d::t_532739fead54e1 16-22,50
+  s_7272c4d809574d::t_4c3a7844d02925 41-46
+tests/test_page_writes.py
+  s_7272c4d809574d::t_7274b0dbb71ed6 11-12,125-126,131,136
+tests/test_github_evidence_cli.py
+  s_7272c4d809574d::t_22ea99a9d59b69 10,1379-1393
+docs/facade.md
+  s_7272c4d809574d::t_67bba294aa9b8a 394
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c081f53477307fcbaf29c47e71bb35568d17cbce",
+  "prompts": {},
+  "sessions": {
+    "s_7272c4d809574d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c7985d4-784b-4ee7-a241-c139f27266ac",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
