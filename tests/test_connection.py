@@ -7,6 +7,7 @@ import pytest
 from plane_toolchain.connection import (
     ACCESS_REFUSED,
     AccessError,
+    PageWriteError,
     RateLimited,
     ServerError,
     ToolError,
@@ -181,3 +182,24 @@ def test_a_disabled_project_feature_gets_a_known_message():
         "nothing was changed on the remote"
         '. Plane said: "HTTP 400: Bad Request: Intake IS NOT ENABLED for this project"'
     )
+
+
+# Hosted Plane's wording since late December 2026: a code follows the status, with no colon.
+CODED_403 = (
+    "Error calling tool 'workitem': HTTP 403 forbidden: You do not have access to this resource, "
+    "or there is no such id. Check the ids you passed."
+)
+
+
+def test_the_coded_403_wording_is_an_access_refusal():
+    with pytest.raises(AccessError) as caught:
+        decode(_error(CODED_403))
+    assert str(caught.value).startswith(ACCESS_REFUSED)
+
+
+def test_the_coded_403_wording_of_the_page_document_refusal_is_recognised():
+    with pytest.raises(PageWriteError):
+        decode(
+            _error("HTTP 403 forbidden: Failed to update page document"),
+            page_write=True,
+        )

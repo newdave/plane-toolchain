@@ -415,7 +415,8 @@ async def _no_sleep(_seconds):
 
 # Plane answers a read of a deleted work item with 403 "permission to view", not 404.
 ABSENT = re.compile(
-    r"\b404\b|not found|does not exist|403: Forbidden: You don't have permission to view",
+    r"\b404\b|not found|does not exist|there is no such id"
+    r"|403: Forbidden: You don't have permission to view",
     re.IGNORECASE,
 )
 

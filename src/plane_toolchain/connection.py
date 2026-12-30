@@ -198,7 +198,9 @@ class PageWriteError(ToolError):
     """A known Page refusal whose fixed message contains no remote values."""
 
 
-FORBIDDEN = "HTTP 403: Forbidden"
+# Plane words this "HTTP 403: Forbidden" or "HTTP 403 forbidden:".
+_FORBIDDEN = re.compile(r"HTTP 403:? forbidden", re.I)
+_DOCUMENT_REFUSED = re.compile(_FORBIDDEN.pattern + r": Failed to update page document", re.I)
 ACCESS_REFUSED = (
     "Plane refused access (HTTP 403): check PLANE_PROJECT and that the API key can see that project"
 )
@@ -288,7 +290,7 @@ _TOOL_STATUS = re.compile(r"\s*(?:Error calling tool '[\w.-]{1,64}':\s*)?HTTP (\
 
 
 def _tool_status(result) -> int | None:
-    """The status a hosted tool error starts with, in its ``HTTP 403: Forbidden`` form."""
+    """The status a hosted tool error starts with, in its ``HTTP 403`` form."""
     for block in getattr(result, "content", None) or []:
         if block.type == "text":
             found = _TOOL_STATUS.match(block.text)
@@ -374,11 +376,12 @@ def decode(result, *, page_write=False, delete=False, read=False, text=False, se
         raise NameRefused(refused)
     if result.is_error:
         if page_write and any(
-            block.type == "text" and PAGE_DOCUMENT_REFUSED in block.text for block in result.content
+            block.type == "text" and _DOCUMENT_REFUSED.search(block.text)
+            for block in result.content
         ):
             raise PageWriteError(PAGE_DOCUMENT_REFUSED)
         if any(
-            block.type == "text" and FORBIDDEN in block.text
+            block.type == "text" and _FORBIDDEN.search(block.text)
             for block in getattr(result, "content", None) or []
         ):
             raise AccessError(ACCESS_REFUSED + plane_said(result, secrets))
