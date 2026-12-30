@@ -89,6 +89,7 @@ def test_hosted_5xx_text_is_classified_and_says_why():
         ("HTTP 429: Retry-After: 12 key=secret", 12),
         ("HTTP 429: Request was throttled. Expected available in 30 seconds.", 30),
         ("HTTP 429: retry-after=99999 secret", 3600),
+        ("HTTP 429 rate_limited: Rate limit exceeded. Retry after 3 seconds.", 3),
     ],
 )
 def test_hosted_rate_limit_names_the_limit_and_only_a_parsed_wait(text, wait):

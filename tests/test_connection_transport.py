@@ -263,7 +263,7 @@ def test_unrecognized_page_error_is_sanitized():
     )
 
 
-def hosted(monkeypatch, throttled, *, retry_after="7"):
+def hosted(monkeypatch, throttled, *, retry_after="7", status=429):
     """Run the real MCP client against a mock endpoint that answers 429 to ``throttled``."""
     real = conn.httpx2.AsyncClient
 
@@ -274,7 +274,7 @@ def hosted(monkeypatch, throttled, *, retry_after="7"):
         method = message.get("method")
         if method == throttled:
             headers = {} if retry_after is None else {"Retry-After": retry_after}
-            return conn.httpx2.Response(429, headers=headers, text="slow down key=secret")
+            return conn.httpx2.Response(status, headers=headers, text="slow down key=secret")
         if "id" not in message:
             return conn.httpx2.Response(202)
         answers = {
@@ -655,3 +655,13 @@ def test_a_forbidden_tool_result_says_why():
         conn.decode(refused)
     assert str(caught.value).startswith(conn.ACCESS_REFUSED)
     assert "guests cannot edit" in str(caught.value)
+
+
+@pytest.mark.parametrize("failing_request", ["tools/call", "initialize"])
+def test_an_endpoint_error_status_is_part_of_the_cause(monkeypatch, failing_request):
+    hosted(monkeypatch, failing_request, retry_after=None, status=502)
+    with pytest.raises(BaseException) as caught:
+        run_call()
+    found = [e for e in conn.leaves(caught.value) if isinstance(e, conn.ToolError)]
+    assert found and str(found[0]).endswith("(HTTP 502)")
+    assert "secret" not in str(found[0])

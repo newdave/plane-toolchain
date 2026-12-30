@@ -151,8 +151,12 @@ def cause_of(error: BaseException, secrets: tuple[str, ...] = ()) -> str:
     status = getattr(getattr(error, "response", None), "status_code", None)
     if status:
         return f"{kind.__name__}, HTTP {status}"
-    text = clean(str(error), secrets) if secrets and isinstance(error, MCPError) else ""
-    return f"{kind.__name__}: {text}" if text else kind.__name__
+    if not isinstance(error, MCPError):
+        return kind.__name__
+    text = clean(str(error), secrets) if secrets else ""
+    shown = f"{kind.__name__}: {text}" if text else kind.__name__
+    answered = getattr(error, "http_status", None)
+    return f"{shown} (HTTP {answered})" if answered else shown
 
 
 _OUTSIDE_TEXT = re.compile(r"\. (?:Plane said|Cause): ")
@@ -304,7 +308,7 @@ def _feature_disabled(result) -> bool:
     )
 
 
-_TEXT_RETRY = re.compile(r"retry-after\W+([0-9]+)|available in ([0-9]+) seconds?", re.I)
+_TEXT_RETRY = re.compile(r"retry[- ]after\W+([0-9]+)|available in ([0-9]+) seconds?", re.I)
 
 
 def _text_retry_after(result) -> int | None:
@@ -505,31 +509,32 @@ async def refuse_redirect(response: httpx2.Response) -> None:
 
 
 class Throttle:
-    """Notice an HTTP 429 answer to a request the client posted.
+    """Notice an HTTP error answer to a request the client posted.
 
-    The MCP client turns that status into a generic "Server returned an error response" error,
+    The MCP client turns such a status into a generic "Server returned an error response" error,
     so this response hook keeps the status and ``Retry-After`` for ``guard`` to report. The
-    standalone event stream uses GET; a 429 there belongs to no request, so it is ignored.
+    standalone event stream uses GET; a status there belongs to no request, so it is ignored.
     """
 
     def __init__(self):
-        self.seen = False
+        self.status: int | None = None
         self.retry_after: int | None = None
 
     async def __call__(self, response: httpx2.Response) -> None:
-        if response.status_code == 429 and response.request.method == "POST":
-            self.seen = True
+        if response.status_code >= 400 and response.request.method == "POST":
+            self.status = response.status_code
             self.retry_after = retry_seconds(response.headers.get("Retry-After"))
 
     async def guard(self, request):
         """Await one MCP request and raise ``RateLimited`` if Plane throttled it."""
-        self.seen = False
+        self.status = None
         self.retry_after = None
         try:
             return await request
-        except MCPError:
-            if self.seen:
+        except MCPError as error:
+            if self.status == 429:
                 raise RateLimited(self.retry_after) from None
+            error.http_status = self.status
             raise
 
 
