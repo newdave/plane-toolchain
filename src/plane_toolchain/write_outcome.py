@@ -13,7 +13,13 @@ from typing import Any
 
 from bs4 import BeautifulSoup, NavigableString
 
-from plane_toolchain.connection import AccessError, ClientRefused, RateLimited, ToolError
+from plane_toolchain.connection import (
+    AccessError,
+    ClientRefused,
+    NameRefused,
+    RateLimited,
+    ToolError,
+)
 from plane_toolchain.ids import canonical, is_uuid
 from plane_toolchain.markdown import structure
 
@@ -32,10 +38,16 @@ class Outcome(StrEnum):
 class ReadbackError(Exception):
     """A write was not confirmed by rereading; exit code 5."""
 
+    def __init__(self, message: str | None = None, *, fields=()):
+        if message is None:
+            differs = f" (stored {', '.join(fields)} differs from what was sent)" if fields else ""
+            message = f"write not confirmed by readback{differs}; check the remote state"
+        super().__init__(message)
+
 
 def failed(error: Exception) -> Outcome:
     """Classify a failed write: refused when Plane definitely stored nothing, else uncertain."""
-    refused = isinstance(error, (AccessError, ClientRefused))
+    refused = isinstance(error, (AccessError, ClientRefused, NameRefused))
     return Outcome.REFUSED if refused else Outcome.UNCERTAIN
 
 
@@ -152,6 +164,19 @@ async def read_back(
         return response, []
     stored = await call(tool, {"action": "retrieve", **retrieve})
     return stored, unconfirmed(stored, sent, target)
+
+
+async def with_identity(call: Call, ids: dict, comment: dict) -> dict:
+    """Return a comment with its external identity, reading it when the object leaves it out.
+
+    Hosted create responses and list rows carry no ``external_source`` or ``external_id``; only
+    a retrieve of one comment does.
+    """
+    if "external_source" in comment:
+        return comment
+    return await call(
+        "workitem_comment", {"action": "retrieve", **ids, "comment_id": comment["id"]}
+    )
 
 
 async def settled_write(

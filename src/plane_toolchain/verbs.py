@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 
 from jsonschema import Draft202012Validator
 
+from plane_toolchain.argument_names import apply_aliases, unsupported
 from plane_toolchain import (
     cli_commands,
     command_support,
@@ -401,8 +402,9 @@ def validate_arguments(group, action, arguments):
     allowed = ARGUMENTS.get((group, action))
     if allowed is None:
         raise unknown_verb(group, action)
+    apply_aliases(group, action, arguments)
     if set(arguments) - (allowed | {"project"}):
-        raise UsageError("Unsupported verb arguments; see help")
+        raise unsupported(group, action, arguments, allowed)
     if "fields" in arguments:
         arguments["fields"] = normalise_fields(arguments["fields"])
     if action == "finish" and type(arguments.get("done")) is str:
@@ -875,8 +877,8 @@ class VerbSession:
             "unarchive": {"module_id"},
             "delete": {"module_id"},
         }.get(action, set())
-        if required - arguments.keys():
-            raise UsageError("Invalid verb arguments; see help")
+        if missing := required - arguments.keys():
+            raise UsageError(f"Missing verb arguments: {', '.join(sorted(missing))}; see help")
         defaults = dict.fromkeys(module_verbs.MODULE_FIELDS)
         if action == "tasks":
             defaults |= {
@@ -1029,10 +1031,19 @@ class VerbSession:
         project = canonical(explicit or project)
         if "explicit" in inspect.signature(handler).parameters:
             parameters["explicit"] = explicit
+        signature = inspect.signature(handler)
         try:
-            inspect.signature(handler).bind(project, **parameters)
+            signature.bind(project, **parameters)
         except TypeError:
-            raise UsageError("Invalid verb arguments; see help") from None
+            missing = [
+                name
+                for name, parameter in signature.parameters.items()
+                if name in ARGUMENTS[(group, action)]
+                and name not in parameters
+                and parameter.default is parameter.empty
+            ]
+            what = f"Missing verb arguments: {', '.join(missing)}" if missing else ""
+            raise UsageError(f"{what or 'Invalid verb arguments'}; see help") from None
         return await handler(project, **parameters)
 
 

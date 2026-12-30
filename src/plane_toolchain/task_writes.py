@@ -86,7 +86,10 @@ def validate_create_setup(state, labels, assignees, start) -> None:
         if not name.strip():
             raise UsageError("A label name must not be empty")
         if name.strip().casefold() == LIFECYCLE_LABEL:
-            raise UsageError(f"{LIFECYCLE_LABEL} belongs to task block and task unblock")
+            raise UsageError(
+                f"{LIFECYCLE_LABEL} belongs to task block and task unblock. Create the task "
+                "without it, then call task block with ref, question and at least two options"
+            )
     for name in assignees:
         if not name.strip():
             raise UsageError("A member name must not be empty")
@@ -131,11 +134,14 @@ def validate_update(namespace: argparse.Namespace) -> None:
         raise UsageError(
             "A label, assignee or parent change cannot be combined with a body or section change"
         )
-    for value in (add, remove):
+    for value, instead in (
+        (add, "call task block with ref, question and at least two options"),
+        (remove, "call task unblock with ref"),
+    ):
         if value is not None and not value.strip():
             raise UsageError("A label name must not be empty")
         if value is not None and value.strip().casefold() == LIFECYCLE_LABEL:
-            raise UsageError(f"{LIFECYCLE_LABEL} belongs to task block and task unblock")
+            raise UsageError(f"{LIFECYCLE_LABEL} belongs to task block and task unblock; {instead}")
     if add is not None and add == remove:
         raise UsageError("Add and remove name the same label")
     for value in (assign, unassign):
@@ -418,7 +424,9 @@ async def task_update_combined(call: Call, namespace: argparse.Namespace, ids: d
                 else:
                     written = await call("workitem", payload)
             except Exception as error:
-                raise PartialUpdateError(applied, changes, failed(error), pending) from None
+                raise PartialUpdateError(
+                    applied, changes, failed(error), pending, cause=error
+                ) from None
         applied.extend(changes)
 
     # Decision 0007: one read limited to the written fields decides unless the last answer holds
@@ -427,8 +435,8 @@ async def task_update_combined(call: Call, namespace: argparse.Namespace, ids: d
         item, missing = await read_back(
             call, "workitem", {**ids, "fields": ",".join(["id", *read])}, written, wanted
         )
-    except Exception:
-        raise PartialUpdateError(applied, outcome="unreadable") from None
+    except Exception as error:
+        raise PartialUpdateError(applied, outcome="unreadable", cause=error) from None
     if not isinstance(item, dict) or any(field not in item for field in read):
         raise PartialUpdateError(applied, outcome="unreadable")
     if missing:

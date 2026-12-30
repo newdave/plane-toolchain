@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 
 import pytest
+from plane_toolchain.connection import ClientRefused
 from plane_toolchain import github_evidence as ge
 
 
@@ -385,6 +386,11 @@ def test_all_references_resolve_before_any_evidence_write():
     ]
 
 
+def sparse(comment):
+    """A comment as hosted create responses and list rows carry it: no external identity."""
+    return {k: v for k, v in comment.items() if k not in {"external_source", "external_id"}}
+
+
 class Comments:
     def __init__(self):
         self.rows = []
@@ -395,14 +401,20 @@ class Comments:
         assert name == "workitem_comment"
         assert "state" not in arguments
         if arguments["action"] == "list":
-            return {"results": self.rows, "next_page_results": False}
+            rows = [sparse(dict(row, id=str(i))) for i, row in enumerate(self.rows)]
+            return {"results": rows, "next_page_results": False}
+        if arguments["action"] == "retrieve":
+            return dict(self.rows[int(arguments["comment_id"])], id=arguments["comment_id"])
         assert arguments["action"] == "create"
+        identity = (arguments["external_source"], arguments["external_id"])
+        if any((r["external_source"], r["external_id"]) == identity for r in self.rows):
+            raise ClientRefused(409)
         self.creates += 1
-        self.rows.append(dict(arguments, id="comment"))
+        self.rows.append(dict(arguments))
         if self.uncertain:
             self.uncertain = False
             raise RuntimeError("Connection lost after create")
-        return self.rows[-1]
+        return sparse(dict(self.rows[-1], id=str(len(self.rows) - 1)))
 
 
 def publish(comments, content="<p>Evidence</p>", key="event", item="task"):
@@ -485,13 +497,16 @@ def test_one_event_can_publish_to_multiple_tasks_with_global_comment_identity_un
         assert name == "workitem_comment"
         task_rows = rows.setdefault(arguments["workitem_id"], [])
         if arguments["action"] == "list":
-            return {"results": task_rows, "next_page_results": False}
+            listed = [sparse(dict(row, id=str(i))) for i, row in enumerate(task_rows)]
+            return {"results": listed, "next_page_results": False}
+        if arguments["action"] == "retrieve":
+            return dict(task_rows[int(arguments["comment_id"])])
         identity = (arguments["external_source"], arguments["external_id"])
         if identity in identities:
             raise ValueError("HTTP 409: comment external identity already exists")
         identities.add(identity)
         task_rows.append(dict(arguments))
-        return task_rows[-1]
+        return sparse(dict(arguments, id=str(len(task_rows) - 1)))
 
     async def run():
         for _ in range(2):
@@ -512,6 +527,21 @@ def test_legacy_event_identity_is_verified_without_recreating_comment():
     assert comments.creates == 0
     with pytest.raises(ValueError, match="content"):
         publish(comments, "<p>Changed</p>")
+
+
+def test_replay_with_changed_content_reports_the_stored_evidence():
+    """A changed body matches no list row, so Plane's identity refusal is what finds it."""
+    stored = dict(external_source=SOURCE, external_id="event:task:task", comment_html="<p>Old</p>")
+
+    async def call(name, arguments):
+        if arguments["action"] == "list":
+            return [{"id": "0", "comment_html": stored["comment_html"]}]
+        if arguments["action"] == "retrieve":
+            return dict(stored, id="0")
+        raise ClientRefused(409)
+
+    with pytest.raises(ValueError, match="content differs"):
+        asyncio.run(ge.publish(call, "project", "task", "event", "<p>New</p>", source=SOURCE))
 
 
 def listing(rows, size=100):

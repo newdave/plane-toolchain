@@ -8,7 +8,8 @@ from contextlib import asynccontextmanager
 import pytest
 from test_cli import Fake, run, PAGE, PROJECT, OTHER
 from plane_toolchain.markdown import structure
-from plane_toolchain.connection import ToolError
+from mcp.types import CallToolResult, TextContent
+from plane_toolchain.connection import ToolError, decode
 
 OLD = '<div><h2>Risks</h2><p>Old</p><h3>Detail</h3><p>Nested</p><h2>Keep</h2><ul><li><b>Unchanged</b></li></ul><page-embed-component entity_identifier="child"></page-embed-component></div>'
 NEW = '<h2 class="editor-heading-block">Risks</h2><p data-id="new">New <strong>risk</strong>.</p><h2>Keep</h2><ul><li><p><strong>Unchanged</strong></p></li></ul><page-embed-component entity_identifier="child"></page-embed-component>'
@@ -121,17 +122,18 @@ class Refused(Fake):
             self.calls.append((name, args))
             if args["action"] == "retrieve":
                 return {"description_html": OLD}
-            raise ToolError("untrusted bearer secret response")
+            refusal = "the page is locked, Bearer abc.def.ghi"
+            decode(CallToolResult(content=[TextContent(type="text", text=refusal)], is_error=True))
 
         yield call
 
 
-def test_refused_patch_preserves_pending_markdown_without_untrusted_errors_or_retry(tmp_path):
+def test_refused_patch_preserves_pending_markdown_and_says_why_without_retry(tmp_path):
     fake = Refused()
     code, out, err = run(patch_args(), fake, tmp_path)
     assert code == 4 and out == "" and len(fake.calls) == 3
     assert "Pending Markdown:\n" + MD in err
-    assert "remote outcome" in err and "untrusted bearer" not in err
+    assert "remote outcome" in err and "the page is locked" in err and "abc.def" not in err
 
 
 def test_patch_reads_markdown_file_and_stdin(tmp_path, monkeypatch):

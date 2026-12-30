@@ -7,6 +7,7 @@ import tempfile
 
 import httpx2
 import pytest
+from plane_toolchain.connection import ClientRefused, ToolError
 from plane_toolchain import github_evidence as ge
 from plane_toolchain import github_evidence_cli as cli
 from plane_toolchain.connection import TransportError
@@ -581,13 +582,23 @@ class Server:
             assert action == "list" and arguments.get("per_page") == 1, "no directory scan"
             return {"results": self.rows[:1], "next_page_results": False}
         assert name == "workitem_comment"
+        # As hosted Plane does: only a retrieve carries the external identity of a comment.
         if action == "create":
+            identity = (arguments["external_source"], arguments["external_id"])
+            if any((c["external_source"], c["external_id"]) == identity for c in self.comments):
+                raise ClientRefused(409)
             self.creates += 1
             self.comments.append(
                 {k: v for k, v in arguments.items() if k.startswith(("ext", "co"))}
             )
-            return {}
-        return {"results": self.comments, "next_page_results": False}
+            number = str(len(self.comments) - 1)
+            return {"id": number, "comment_html": arguments["comment_html"]}
+        if action == "retrieve":
+            return {"id": arguments["comment_id"], **self.comments[int(arguments["comment_id"])]}
+        rows = [
+            {"id": str(i), "comment_html": c["comment_html"]} for i, c in enumerate(self.comments)
+        ]
+        return {"results": rows, "next_page_results": False}
 
 
 def configure(tmp_path, event, mode, **changes):
@@ -1365,3 +1376,18 @@ def test_commit_path():
     api = github(lambda request: httpx2.Response(200, json={"sha": HEAD}), seen)
     assert api.commit(HEAD) == {"sha": HEAD}
     assert seen[0].url.path == f"/repos/example/demo/commits/{HEAD}"
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        'Plane MCP tool failed; remote outcome must be checked. Plane said: "Acme 503 rollout"',
+        'Unexpected MCP result. Plane said: "Acme 503 rollout retry-after: 9"',
+        "Plane MCP request failed; remote outcome must be checked. Cause: MCPError: Acme 503",
+    ],
+)
+def test_ci_output_leaves_out_the_hosted_reason(message):
+    error = ToolError(message)
+    shown = cli.classify(error)
+    assert shown == message.split(". Plane said:")[0].split(". Cause:")[0]
+    assert cli._status(error) is None and cli._retry_after(error) is None

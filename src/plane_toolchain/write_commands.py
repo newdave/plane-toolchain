@@ -5,6 +5,7 @@ import sys
 from typing import Any
 from html import escape
 from bs4 import BeautifulSoup
+from plane_toolchain.connection import cause_of
 from plane_toolchain.command_support import body_text, resolve_task
 from plane_toolchain.errors import UsageError, PartialWriteError
 from plane_toolchain.write_outcome import Call, ReadbackError
@@ -140,16 +141,10 @@ class WriteSession:
         uuid = created.get("id") if isinstance(created, dict) else None
         if not uuid or not is_uuid(uuid):
             raise ReadbackError
-        if unconfirmed(created, {k: v for k, v in sent.items() if k != "parent"}):
-            raise PartialWriteError(uuid)
         ids = {"project_id": project, "workitem_id": uuid}
+        stored = created
 
         async def check_parent():
-            stored = created
-            if "parent" not in created:
-                stored = await self.call(
-                    "workitem", {"action": "retrieve", **ids, "fields": "id,parent"}
-                )
             if unconfirmed(stored, {"parent": parent_id}):
                 raise ReadbackError
 
@@ -192,13 +187,29 @@ class WriteSession:
             ("start", start, lambda: lifecycle.start(project, uuid)),
         ]
         steps = [(name, run) for name, wanted, run in steps if wanted]
+        # The hosted create answers with a summary, so one read of the sent fields decides. The
+        # parent is judged by its own step, which names it when it was not stored.
+        fields = ",".join(["id", *sent])
+        unread = None
+        try:
+            stored, missing = await read_back(
+                self.call, "workitem", {**ids, "fields": fields}, created, sent, uuid
+            )
+        except Exception as error:
+            missing, unread = ["readback"], error
+        if set(missing) - {"parent"}:
+            # The parent travelled in the create, so it is not among the steps still to run.
+            later = [step for step, _ in steps if step != "parent"]
+            cause = unread or ReadbackError(fields=sorted(set(missing) - {"parent"}))
+            raise PartialWriteError(uuid, pending=later, cause=cause)
         for index, (name, run) in enumerate(steps):
             try:
                 await run()
-            except Exception:
+            except Exception as error:
                 pending = [later for later, _ in steps[index + 1 :]]
-                raise PartialWriteError(uuid, [name], pending) from None
-        result = {"id": uuid, "sequence_id": created.get("sequence_id")}
+                raise PartialWriteError(uuid, [name], pending, cause=error) from None
+        names = ("identifier", "sequence_id")
+        result = {"id": uuid} | {k: created[k] for k in names if created.get(k) is not None}
         if parent_id:
             result["parent"] = parent_id
         if state_id or label_ids or member_ids or start:
@@ -230,8 +241,8 @@ class WriteSession:
                 raise ReadbackError
             if start and not item.get("start_date"):
                 raise ReadbackError
-        except Exception:
-            raise PartialWriteError(ids["workitem_id"], ["readback"]) from None
+        except Exception as error:
+            raise PartialWriteError(ids["workitem_id"], ["readback"], cause=error) from None
         stored = {field: item[field] for field in fields}
         if "state" in stored:
             stored["state"] = identifier(stored["state"])
@@ -388,9 +399,17 @@ class WriteSession:
             raise ConflictError(
                 "Task description changed since it was read; read it again and repeat the edit"
             )
-        result = await call("workitem", {"action": "update", **ids, "description_html": updated})
-        if unconfirmed(result, {"description_html": updated}):
-            raise ReadbackError
+        written = await call("workitem", {"action": "update", **ids, "description_html": updated})
+        result, missing = await read_back(
+            call,
+            "workitem",
+            {**ids, "fields": "id,description_html"},
+            written,
+            {"description_html": updated},
+            ids["workitem_id"],
+        )
+        if missing:
+            raise ReadbackError(fields=missing)
         return result
 
     async def comment_add(self, project: str, ref: str, body: str, *, markdown=True, explicit=None):
@@ -527,7 +546,7 @@ class WriteSession:
             reason = (
                 str(error)
                 if isinstance(error, PageWriteError) or failed(error) is Outcome.REFUSED
-                else "Page update failed, remote outcome must be checked"
+                else f"Page update failed, remote outcome must be checked. Cause: {cause_of(error)}"
             )
             raise PendingWriteError(reason, body) from None
 
@@ -536,7 +555,7 @@ class WriteSession:
             self.call, "page", ids, result, {"description_html": updated}, ids["page_id"]
         )
         if missing:
-            raise ReadbackError
+            raise ReadbackError(fields=missing)
         stored = result["description_html"]
         return (
             f"Page {ids['page_id']} patched: {len(html.encode())} -> {len(stored.encode())} bytes"
@@ -575,7 +594,7 @@ class WriteSession:
         retrieve = {"project_id": project, "page_id": canonical(found)}
         result, missing = await read_back(self.call, "page", retrieve, result, sent, found)
         if missing:
-            raise ReadbackError
+            raise ReadbackError(fields=missing)
         page_id = result["id"]
         return {
             "id": canonical(page_id),

@@ -49,6 +49,21 @@ A plain `task update --state` did not, so it now makes one read of the state fie
 write. That is one more request than before for this call, and it is what makes the later check
 possible.
 
+### A successful response that proves less than was sent
+Since late December 2026 the hosted server answers several successful writes with a summary. A work
+item create or update response carries no `description_html`, and a comment create response and
+comment list rows carry no `external_source` or `external_id`. A response that does not prove a
+sent field is not a failure. The toolchain reads the one object once and judges the write from that
+read. This is a read after an accepted write, so it never sends the write again.
+
+Where the toolchain already knows which object it wrote, the object it reads back must carry that
+identifier. An object that carries another one, or none, proves nothing.
+
+Lifecycle and GitHub evidence comments find an earlier comment by its text or its link, and then
+read that one comment to check its external identity. This keeps a retried `block`, `pause` or
+evidence run from posting the comment twice. A read that does not show the comment it asked for is
+reported as unconfirmed, because treating it as not posted would post it again.
+
 ## Consequences
 - Agents see fewer uncertain-outcome errors and spend fewer turns on them.
 - A changed field that lands after a rate limit is reported as stored, with no second write.

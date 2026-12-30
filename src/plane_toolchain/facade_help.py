@@ -113,9 +113,9 @@ HELP = {
         "is a plain list of rows."
     ),
     ("task", "pql"): (
-        "pql(detail?) returns the hosted PQL syntax reference as detail and reference. detail is "
-        "brief, the default compact field and operator list, or full, which adds functions, common "
-        "mistakes and worked examples. Read it before composing a pql filter for list or count."
+        "pql(detail?) returns the hosted PQL syntax reference as reference. Hosted Plane has one "
+        "reference and ignores detail; a server that offers brief and full also returns detail. "
+        "Read it before composing a pql filter for list or count."
     ),
     ("task", "me"): "me() returns the member that the API key belongs to.",
     ("task", "create"): (

@@ -20,6 +20,7 @@ from plane_toolchain import (
     project_verbs,
     session,
 )
+from plane_toolchain.connection import cause_of, leaves
 from plane_toolchain.errors import UsageError, PartialWriteError
 from plane_toolchain.write_outcome import ReadbackError
 from plane_toolchain.connection import ACCESS_REFUSED, PendingWriteError, ToolError, connection
@@ -666,13 +667,6 @@ def environment(env: Mapping[str, str], root: Path) -> dict[str, str]:
     return merged
 
 
-def leaves(error: BaseException) -> list[BaseException]:
-    """Flatten exception groups, which anyio task groups wrap around session errors."""
-    if isinstance(error, BaseExceptionGroup):
-        return [leaf for inner in error.exceptions for leaf in leaves(inner)]
-    return [error]
-
-
 def classify(error: BaseException) -> tuple[int, str | None]:
     """Map a raised error, possibly a group, to (exit code, message)."""
     found = leaves(error)
@@ -691,7 +685,7 @@ def classify(error: BaseException) -> tuple[int, str | None]:
         return 130, None
     if any(getattr(getattr(leaf, "response", None), "status_code", None) == 403 for leaf in found):
         return 4, ACCESS_REFUSED
-    return 4, FAILED
+    return 4, f"{FAILED}. Cause: {cause_of(error)}"
 
 
 async def execute(namespace: argparse.Namespace, call, project: str) -> Any:

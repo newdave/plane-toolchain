@@ -491,4 +491,6 @@ class ReadSession:
         """Return the hosted PQL syntax reference; brief is the compact quick reference."""
         if detail not in PQL_DETAILS:
             raise UsageError("detail must be brief or full")
-        return await self.call("get_pql_reference", {"detail": detail})
+        found = await self.call("get_pql_reference", {"detail": detail})
+        # Hosted Plane has one reference and answers with the Markdown alone.
+        return {"reference": found} if isinstance(found, str) else found

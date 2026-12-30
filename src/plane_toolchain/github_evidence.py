@@ -13,7 +13,8 @@ from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 
-from plane_toolchain.connection import paginated
+from plane_toolchain.connection import ClientRefused, paginated
+from plane_toolchain.write_outcome import with_identity
 
 
 @dataclass(frozen=True)
@@ -402,20 +403,42 @@ async def publish(
     identity = f"{event_key}:task:{item}"
     expected = dict(external_source=source, external_id=identity, comment_html=content)
     rows = await paginated(call, "workitem_comment", dict(arguments, action="list"))
-    matches = [
+
+    async def recorded(candidates) -> bool:
+        """Say whether one of these comments already holds this event, with the same body."""
+        found = [await with_identity(call, arguments, row) for row in candidates]
+        matches = [
+            comment
+            for comment in found
+            if comment.get("external_source") == source
+            and comment.get("external_id") in {event_key, identity}
+        ]
+        if len(matches) > 1:
+            raise ValueError("Duplicate Plane evidence identity")
+        if matches and matches[0].get("comment_html") != content:
+            raise ValueError("Existing evidence content differs; inspect before retry")
+        return bool(matches)
+
+    # List rows carry no external identity, so a comment must be read to know its event. Every
+    # evidence body links to its commit, pull request or run, so only comments with that link
+    # are read. A body without a link cannot be narrowed, so then every comment is read.
+    link = re.search(r'href="[^"]*"', content)
+    related = [
         row
         for row in rows
-        if row.get("external_source") == source and row.get("external_id") in {event_key, identity}
+        if "external_source" in row or not link or link[0] in str(row.get("comment_html"))
     ]
-    if len(matches) > 1:
-        raise ValueError("Duplicate Plane evidence identity")
-    if matches:
-        if matches[0].get("comment_html") != content:
-            raise ValueError("Existing evidence content differs; inspect before retry")
+    if await recorded(related):
         return False
-    await call("workitem_comment", dict(arguments, action="create", **expected))
-    rows = await paginated(call, "workitem_comment", dict(arguments, action="list"))
-    matches = [row for row in rows if all(row.get(key) == value for key, value in expected.items())]
-    if len(matches) != 1:
-        raise ValueError("Plane evidence write not verified")
-    return True
+    try:
+        created = await call("workitem_comment", dict(arguments, action="create", **expected))
+    except ClientRefused as refused:
+        # Plane refuses a repeated identity, so this event is stored under a different body.
+        if refused.status == 409 and await recorded(rows):
+            return False
+        raise
+    if isinstance(created, dict) and created.get("id"):
+        stored = await with_identity(call, arguments, created)
+        if all(stored.get(key) == value for key, value in expected.items()):
+            return True
+    raise ValueError("Plane evidence write not verified")

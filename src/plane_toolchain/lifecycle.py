@@ -5,9 +5,10 @@ from datetime import date
 from html import escape
 
 from plane_toolchain import relation_plan
+from plane_toolchain.connection import cause_of
 from plane_toolchain.command_support import body_text, task_reference
 from plane_toolchain.errors import UsageError
-from plane_toolchain.write_outcome import ReadbackError
+from plane_toolchain.write_outcome import ReadbackError, with_identity
 from plane_toolchain.connection import paginated
 from plane_toolchain.ids import canonical, is_uuid
 from plane_toolchain.names import NameResolver
@@ -137,6 +138,32 @@ class LifecycleSession:
                 return False
         return None if unproven else True
 
+    async def posted(self, ids, source, digest, html, reuse_existing=False):
+        """Return the comment this transition already posted, or None.
+
+        List rows carry no external identity, so only a comment with the same text is read. A read
+        that does not show that comment raises, because "not posted" would post it again.
+        """
+        wanted = body_text(html)
+        rows = await paginated(self.call, "workitem_comment", {"action": "list", **ids})
+        for row in rows:
+            if body_text(row.get("comment_html")) != wanted:
+                continue
+            comment = await with_identity(self.call, ids, row)
+            if (
+                not isinstance(comment, dict)
+                or str(comment.get("id")) != str(row.get("id"))
+                or comment.get("comment_html") is None
+            ):
+                raise ReadbackError
+            if body_text(comment["comment_html"]) != wanted:
+                continue
+            if comment.get("external_source") == source and (
+                reuse_existing or comment.get("external_id") == digest
+            ):
+                return comment
+        return None
+
     async def comment(self, ids, action, html, snapshot, reuse_existing=False):
         # A snapshot identifies a new occurrence. A pending label or completed state
         # also lets retries reuse the comment after a partial transition.
@@ -144,22 +171,8 @@ class LifecycleSession:
             (ids["workitem_id"] + action + html + str(snapshot)).encode()
         ).hexdigest()
         source = f"plane-toolchain-lifecycle-{action}"
-        rows = await paginated(self.call, "workitem_comment", {"action": "list", **ids})
-        existing = next(
-            (
-                row
-                for row in rows
-                if row.get("external_source") == source
-                and (
-                    row.get("external_id") == digest
-                    or (reuse_existing and body_text(row.get("comment_html")) == body_text(html))
-                )
-            ),
-            None,
-        )
+        existing = await self.posted(ids, source, digest, html, reuse_existing)
         if existing is not None:
-            if body_text(existing.get("comment_html")) != body_text(html):
-                raise ReadbackError
             return False, existing.get("id")
         result = await self.call(
             "workitem_comment",
@@ -172,15 +185,9 @@ class LifecycleSession:
             },
         )
         if result is None:
-            rows = await paginated(self.call, "workitem_comment", {"action": "list", **ids})
-            result = next(
-                (
-                    row
-                    for row in rows
-                    if row.get("external_source") == source and row.get("external_id") == digest
-                ),
-                None,
-            )
+            result = await self.posted(ids, source, digest, html)
+        elif isinstance(result, dict) and result.get("id"):
+            result = await with_identity(self.call, ids, result)
         if (
             not isinstance(result, dict)
             or not result.get("id")
@@ -206,7 +213,7 @@ class LifecycleSession:
                 ids, action, html, item.get("updated_at"), reuse_existing=True
             )
         except Exception as error:
-            return {**fields, "comment_posted": False, "comment_error": str(error) or "failed"}
+            return {**fields, "comment_posted": False, "comment_error": cause_of(error)}
         return {**fields, "comment_posted": created, "comment_id": comment_id}
 
     @staticmethod

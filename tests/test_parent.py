@@ -198,9 +198,9 @@ def test_create_sets_the_parent_and_trusts_the_write_response(tmp_path):
 
 
 def test_create_reads_back_once_when_the_response_omits_the_parent(tmp_path):
-    fake = Fake([node(W1), created(), {"id": OTHER, "parent": W1}])
+    fake = Fake([node(W1), created(), created(parent=W1)])
     assert create(fake, tmp_path, "--parent", W1)[0] == 0
-    assert fake.calls[-1][1]["fields"] == "id,parent"
+    assert fake.calls[-1][1]["fields"] == "id,name,priority,description_html,parent"
 
 
 def test_create_with_a_lost_parent_reports_the_created_task(tmp_path):

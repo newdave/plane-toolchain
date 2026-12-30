@@ -17,6 +17,11 @@ STATES = [
 ]
 
 
+def sparse(comment):
+    """A comment as hosted create responses and list rows carry it: no external identity."""
+    return {k: v for k, v in comment.items() if k not in {"external_source", "external_id"}}
+
+
 class Hosted:
     def __init__(self, **changes):
         self.item = dict(
@@ -46,11 +51,17 @@ class Hosted:
                 "next_page_results": False,
             }
         if name == "workitem_comment":
+            # Hosted Plane leaves the external identity out of create responses and list rows,
+            # and returns it only from a retrieve of one comment.
             if action == "list":
-                return {"results": self.comments, "next_page_results": False}
-            comment = dict(args, id="comment")
+                rows = [sparse(comment) for comment in self.comments]
+                return {"results": rows, "next_page_results": False}
+            if action == "retrieve":
+                return next(c for c in self.comments if c["id"] == args["comment_id"])
+            number = len(self.comments) + 1
+            comment = dict(args, id="comment" if number == 1 else f"comment-{number}")
             self.comments.append(comment)
-            return comment
+            return sparse(comment)
         if action == "manage_label":
             self.revision += 1
             self.item["updated_at"] = f"snapshot-{self.revision}"
@@ -406,8 +417,8 @@ def test_comment_response_must_confirm_retry_metadata():
 
     async def call(name, args):
         result = await host.call(name, args)
-        if name == "workitem_comment" and args["action"] == "create":
-            result.pop("external_id")
+        if name == "workitem_comment" and args["action"] == "retrieve":
+            result = {k: v for k, v in result.items() if k != "external_id"}
         return result
 
     with pytest.raises(ReadbackError):
@@ -426,6 +437,7 @@ CALLS = {
         ("state", "list"),
         ("workitem_comment", "list"),
         ("workitem_comment", "create"),
+        ("workitem_comment", "retrieve"),
         ("workitem", "update"),
     ],
     "block": [
@@ -434,6 +446,7 @@ CALLS = {
         ("state", "list"),
         ("workitem_comment", "list"),
         ("workitem_comment", "create"),
+        ("workitem_comment", "retrieve"),
         ("workitem", "manage_label"),
         ("workitem", "update"),
         ("workitem", "retrieve"),
@@ -443,6 +456,7 @@ CALLS = {
         ("label", "list"),
         ("workitem_comment", "list"),
         ("workitem_comment", "create"),
+        ("workitem_comment", "retrieve"),
         ("workitem", "manage_label"),
         ("workitem", "retrieve"),
     ],
@@ -637,7 +651,7 @@ class TestEvidenceComment:
             )
         )
         assert result["outcome"] != "unchanged"
-        assert result["comment_posted"] is False and result["comment_error"] == "comment down"
+        assert result["comment_posted"] is False and result["comment_error"] == "RuntimeError"
         assert "do not repeat the change" in lifecycle.summary(result)
 
     def test_retry_after_failed_comment_posts_it_without_repeating_the_change(
@@ -789,3 +803,21 @@ def test_finish_with_release_and_comment_links_then_changes_state_then_comments(
     update = actions.index(("workitem", "update"))
     post = actions.index(("workitem_comment", "create"))
     assert link < update < post
+
+
+def test_a_block_retried_after_its_comment_was_posted_reuses_it_and_completes():
+    """The comment is found by its text and proved by a read, as list rows carry no identity."""
+    host = Hosted(state="active")
+    failures = [RuntimeError("interrupted label write")]
+
+    async def call(name, args):
+        if args["action"] == "manage_label" and failures:
+            raise failures.pop()
+        return await host.call(name, args)
+
+    session = lifecycle.LifecycleSession(call)
+    with pytest.raises(RuntimeError):
+        run(session.block(PROJECT, TASK, question="Q?", options=["A", "B"]))
+    result = run(session.block(PROJECT, TASK, question="Q?", options=["A", "B"]))
+    assert result["outcome"] == "blocked" and result["comment_posted"] is False
+    assert len(host.comments) == 1 and "waiting" in host.item["labels"]

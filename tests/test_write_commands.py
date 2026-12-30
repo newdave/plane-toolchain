@@ -55,10 +55,55 @@ def test_create_stores_layout_and_confirms_response(tmp_path):
     assert "sequence_id" in out
 
 
+def test_create_reads_the_task_back_when_the_response_omits_the_body(tmp_path):
+    """Hosted Plane answers a create with a summary that has no description."""
+    summary = {"id": OTHER, "identifier": "PTC-7", "name": "Task", "priority": "high"}
+    fake = Fake([summary, dict(summary, description_html=to_html(BODY))])
+    code, out, err = run(
+        ["task", "create", "--name", "Task", "--priority", "high", "--md", BODY], fake, tmp_path
+    )
+    assert code == 0, err
+    assert [a["action"] for _, a in fake.calls] == ["create", "retrieve"]
+    assert "PTC-7" in out
+
+
+def test_a_failed_create_readback_never_calls_the_sent_parent_unattempted(tmp_path):
+    """The parent travels in the create itself, so only later steps were not attempted."""
+    summary = {"id": OTHER, "name": "Other", "priority": "high"}
+    fake = Fake([{"id": W1, "project": PROJECT, "parent": None}, summary, summary])
+    argv = ["task", "create", "--name", "Task", "--priority", "high", "--md", BODY]
+    code, _, err = run([*argv, "--parent", W1], fake, tmp_path)
+    assert code == 5 and OTHER in err and "parent" not in err
+
+
+def test_section_update_reads_the_body_back_when_the_response_omits_it(tmp_path):
+    old = to_html(BODY)
+    new = old.replace("<li>Works</li>", "<li>Better</li>")
+    fake = Fake(
+        [
+            {"description_html": old},
+            {"description_html": old},
+            {"id": OTHER},
+            {"id": OTHER, "description_html": new},
+        ]
+    )
+    code, _, err = run(
+        ["task", "update", OTHER, "--section", "Acceptance", "--md", "* Better"], fake, tmp_path
+    )
+    assert code == 0, err
+    assert [a["action"] for _, a in fake.calls] == ["retrieve", "retrieve", "update", "retrieve"]
+
+
 def test_section_update_preserves_other_structure_and_only_converts_changed_section(tmp_path):
     old = to_html(BODY)
     new = old.replace("<li>Works</li>", "<li>Better</li>")
-    fake = Fake([{"description_html": old}, {"description_html": old}, {"description_html": new}])
+    fake = Fake(
+        [
+            {"description_html": old},
+            {"description_html": old},
+            {"id": OTHER, "description_html": new},
+        ]
+    )
     code, _, err = run(
         ["task", "update", OTHER, "--section", "Acceptance", "--md", "* Better"], fake, tmp_path
     )
@@ -133,12 +178,12 @@ def test_create_mismatched_response_reports_created_id(tmp_path, changed):
         "description_html": to_html(BODY),
         **changed,
     }
-    fake = Fake([result])
+    fake = Fake([result, result])
     code, _, err = run(
         ["task", "create", "--name", "Task", "--priority", "high", "--md", BODY], fake, tmp_path
     )
     assert code == 5 and OTHER in err
-    assert len(fake.calls) == 1
+    assert [a["action"] for _, a in fake.calls] == ["create", "retrieve"]
 
 
 def test_create_missing_id_fails_verification(tmp_path):
@@ -280,9 +325,8 @@ def test_update_detects_changed_untouched_structure(tmp_path):
     updated = old.replace("<li>Works</li>", "<li>Better</li>").replace(
         "<p>Why.</p>", "<blockquote>Why.</blockquote>"
     )
-    fake = Fake(
-        [{"description_html": old}, {"description_html": old}, {"description_html": updated}]
-    )
+    changed = {"description_html": updated}
+    fake = Fake([{"description_html": old}, {"description_html": old}, changed, changed])
     assert (
         run(
             ["task", "update", OTHER, "--section", "Acceptance", "--md", "* Better"], fake, tmp_path
@@ -442,7 +486,7 @@ def test_repair_removes_empty_items_and_verifies(tmp_path):
         [
             {"description_html": DAMAGED},
             {"description_html": DAMAGED},
-            {"description_html": repaired},
+            {"id": OTHER, "description_html": repaired},
         ]
     )
     code, out, err = run(["task", "repair", OTHER], fake, tmp_path)
@@ -463,7 +507,11 @@ def test_repair_of_a_clean_task_writes_nothing(tmp_path):
 def test_section_update_also_repairs_other_sections(tmp_path):
     new = to_html(BODY.replace("* Works", "* Better"))
     fake = Fake(
-        [{"description_html": DAMAGED}, {"description_html": DAMAGED}, {"description_html": new}]
+        [
+            {"description_html": DAMAGED},
+            {"description_html": DAMAGED},
+            {"id": OTHER, "description_html": new},
+        ]
     )
     code, _, err = run(
         ["task", "update", OTHER, "--section", "Acceptance", "--md", "* Better"], fake, tmp_path
@@ -487,7 +535,7 @@ def test_repair_compacts_a_body_whose_only_damage_is_whitespace(tmp_path):
         [
             {"description_html": SPACED},
             {"description_html": SPACED},
-            {"description_html": clean(SPACED)},
+            {"id": OTHER, "description_html": clean(SPACED)},
         ]
     )
     code, out, err = run(["task", "repair", OTHER], fake, tmp_path)
@@ -499,7 +547,7 @@ def test_repair_compacts_a_body_whose_only_damage_is_whitespace(tmp_path):
 
 
 def test_repair_refuses_a_stored_body_that_still_has_whitespace(tmp_path):
-    fake = Fake([{"description_html": SPACED}] * 3)
+    fake = Fake([{"id": OTHER, "description_html": SPACED}] * 3)
     code, _, _ = run(["task", "repair", OTHER], fake, tmp_path)
     assert code != 0
     assert [a["action"] for _, a in fake.calls] == ["retrieve", "retrieve", "update"]
@@ -536,12 +584,17 @@ class Scripted:
         return result
 
 
+def bulk_id(project_id, number):
+    """A task UUID that carries its project number, as hosted task ids are UUIDs."""
+    return f"0000000{project_id[1]}-0000-4000-8000-00000000000{number}"
+
+
 def bulk_tasks(project_id):
     return {
         "results": [
-            {"id": f"{project_id}-1", "sequence_id": 1, "description_html": SPACED},
-            {"id": f"{project_id}-2", "sequence_id": 2, "description_html": to_html(BODY)},
-            {"id": f"{project_id}-3", "sequence_id": 3, "description_html": DAMAGED},
+            {"id": bulk_id(project_id, 1), "sequence_id": 1, "description_html": SPACED},
+            {"id": bulk_id(project_id, 2), "sequence_id": 2, "description_html": to_html(BODY)},
+            {"id": bulk_id(project_id, 3), "sequence_id": 3, "description_html": DAMAGED},
         ],
         "next_page_results": False,
     }
@@ -589,16 +642,16 @@ def test_bulk_repair_applies_across_the_workspace_and_reports_failures():
             return bulk_tasks(args["project_id"])
         task = args["workitem_id"]
         if args["action"] == "update":
-            if task == "p1-1" and not limited:
+            if task == bulk_id("p1", 1) and not limited:
                 limited.append(count)
                 return RateLimited(retry_after=7)
             stored[task] = args["description_html"]
-            return {"description_html": args["description_html"]}
-        if task == "p2-3":
+            return {"id": task, "description_html": args["description_html"]}
+        if task == bulk_id("p2", 3):
             # Another client edits p2-3 between repair's read and its pre-write reread.
             reads = [a for _, a in call.calls if a.get("workitem_id") == task]
             return {"description_html": DAMAGED if len(reads) == 1 else SPACED}
-        source = bulk_tasks(task.split("-")[0])["results"]
+        source = bulk_tasks(f"p{task[7]}")["results"]
         return {"description_html": next(r for r in source if r["id"] == task)["description_html"]}
 
     call = Scripted(handler)
@@ -617,4 +670,4 @@ def test_bulk_repair_applies_across_the_workspace_and_reports_failures():
     assert [f["task"] for f in result["failed"]] == ["BB-3"]
     assert "changed since it was read" in result["failed"][0]["error"]
     assert waits == [7]
-    assert stored["p1-1"] == clean(SPACED) and ">\n<" not in stored["p1-1"]
+    assert stored[bulk_id("p1", 1)] == clean(SPACED) and ">\n<" not in stored[bulk_id("p1", 1)]

@@ -38,6 +38,11 @@ LEGACY_BLOCK = (
 # Update replaces these blocks and revert removes them. To support another one, save its text
 # beside the template and add an entry here.
 EARLIER_BLOCKS = (
+    # v0.30.0.
+    (
+        (TEMPLATES / "AGENTS.md.v11").read_text(),
+        "Plane block adds the awaiting-decision label by hand.",
+    ),
     # Up to v0.29.0 (PTC-459).
     (
         (TEMPLATES / "AGENTS.md.v10").read_text(),
@@ -502,6 +507,12 @@ KNOWN_SKILL_SECTION_SHA256["config.md"] |= {
 KNOWN_SKILL_SECTION_SHA256["maintenance.md"] |= {
     "8f809b4234a86cba714875a86529cb61aaf08cef4a7d5a6c91b5affea3d59b28",
     "bf8d16037508736e71326de051387f9590029526f72bf228eccd896f443e3e09",
+}
+
+# maintenance.md released in v0.29.0 and v0.30.0, before the pql sentence lost its detail levels, LF and CRLF.
+KNOWN_SKILL_SECTION_SHA256["maintenance.md"] |= {
+    "98aa88f0ba393dfeec8504787e65c39e7dee7bddf27f9aeb56c3105beabdd9f0",
+    "b66f81239fae48f03ca6fe0067a1b195a866e34cee8d2ddf55a8cc10925b5c8d",
 }
 
 # verbs.md released in v0.28.0 and v0.29.0, before the conflict rule was corrected (PTC-410), LF and CRLF.
