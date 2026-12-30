@@ -1,0 +1,27 @@
+docs/cli.md
+  s_7272c4d809574d::t_5b49096aeafe65 133
+src/plane_toolchain/connection.py
+  s_7272c4d809574d::t_5b49096aeafe65 201-203,293,379-380,384
+src/plane_toolchain/measure_live.py
+  s_7272c4d809574d::t_5b49096aeafe65 418-419
+tests/test_connection.py
+  s_7272c4d809574d::t_5b49096aeafe65 10,185-205
+README.md
+  s_7272c4d809574d::t_e9c8fb33fd7740 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "325d94084c5eabde9c3c5836a16b6b1d02d70dc9",
+  "prompts": {},
+  "sessions": {
+    "s_7272c4d809574d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c7985d4-784b-4ee7-a241-c139f27266ac",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
