@@ -1,0 +1,21 @@
+docs/decisions/0011-progressive-disclosure-of-facade-arguments.md
+  s_7272c4d809574d::t_52ef2dfd467484 23
+src/plane_toolchain/argument_names.py
+  s_7272c4d809574d::t_8ff60b17de18e9 50-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d400426895f135b4b52e1fe78542f6764eff5a2d",
+  "prompts": {},
+  "sessions": {
+    "s_7272c4d809574d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c7985d4-784b-4ee7-a241-c139f27266ac",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
