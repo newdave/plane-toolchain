@@ -141,7 +141,8 @@ class LifecycleSession:
     async def posted(self, ids, source, digest, html, reuse_existing=False):
         """Return the comment this transition already posted, or None.
 
-        List rows carry no external identity, so only a comment with the same text is read.
+        List rows carry no external identity, so only a comment with the same text is read. A read
+        that does not show that comment raises, because "not posted" would post it again.
         """
         wanted = body_text(html)
         rows = await paginated(self.call, "workitem_comment", {"action": "list", **ids})
@@ -149,6 +150,14 @@ class LifecycleSession:
             if body_text(row.get("comment_html")) != wanted:
                 continue
             comment = await with_identity(self.call, ids, row)
+            if (
+                not isinstance(comment, dict)
+                or str(comment.get("id")) != str(row.get("id"))
+                or comment.get("comment_html") is None
+            ):
+                raise ReadbackError
+            if body_text(comment["comment_html"]) != wanted:
+                continue
             if comment.get("external_source") == source and (
                 reuse_existing or comment.get("external_id") == digest
             ):

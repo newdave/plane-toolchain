@@ -193,7 +193,7 @@ class WriteSession:
         unread = None
         try:
             stored, missing = await read_back(
-                self.call, "workitem", {**ids, "fields": fields}, created, sent
+                self.call, "workitem", {**ids, "fields": fields}, created, sent, uuid
             )
         except Exception as error:
             missing, unread = ["readback"], error
@@ -403,9 +403,10 @@ class WriteSession:
         result, missing = await read_back(
             call,
             "workitem",
-            {**ids, "fields": "description_html"},
+            {**ids, "fields": "id,description_html"},
             written,
             {"description_html": updated},
+            ids["workitem_id"],
         )
         if missing:
             raise ReadbackError(fields=missing)

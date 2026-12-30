@@ -56,9 +56,13 @@ comment list rows carry no `external_source` or `external_id`. A response that d
 sent field is not a failure. The toolchain reads the one object once and judges the write from that
 read. This is a read after an accepted write, so it never sends the write again.
 
+Where the toolchain already knows which object it wrote, the object it reads back must carry that
+identifier. An object that carries another one, or none, proves nothing.
+
 Lifecycle and GitHub evidence comments find an earlier comment by its text or its link, and then
 read that one comment to check its external identity. This keeps a retried `block`, `pause` or
-evidence run from posting the comment twice.
+evidence run from posting the comment twice. A read that does not show the comment it asked for is
+reported as unconfirmed, because treating it as not posted would post it again.
 
 ## Consequences
 - Agents see fewer uncertain-outcome errors and spend fewer turns on them.
