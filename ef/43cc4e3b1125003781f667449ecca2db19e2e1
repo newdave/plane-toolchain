@@ -1,0 +1,27 @@
+README.md
+  s_7272c4d809574d::t_6f0a48a00a6bb7 13
+docs/cli.md
+  s_7272c4d809574d::t_8206168d005dbd 135
+docs/decisions/0013-failure-messages-say-why.md
+  s_7272c4d809574d::t_c75eecad38529f 12,18
+docs/safety-model.md
+  s_7272c4d809574d::t_ceddfdf0f0c90b 72
+src/plane_toolchain/remote_text.py
+  s_7272c4d809574d::t_363901336131da 12-13,17,19,22,26-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ef43cc4e3b1125003781f667449ecca2db19e2e1",
+  "prompts": {},
+  "sessions": {
+    "s_7272c4d809574d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c7985d4-784b-4ee7-a241-c139f27266ac",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
