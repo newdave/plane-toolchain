@@ -665,3 +665,14 @@ def test_an_endpoint_error_status_is_part_of_the_cause(monkeypatch, failing_requ
     found = [e for e in conn.leaves(caught.value) if isinstance(e, conn.ToolError)]
     assert found and str(found[0]).endswith("(HTTP 502)")
     assert "secret" not in str(found[0])
+
+
+def test_a_server_error_that_mentions_403_does_not_confirm_a_delete(monkeypatch):
+    mentions = {
+        "content": [{"type": "text", "text": "HTTP 503: proxy said HTTP 403 forbidden"}],
+        "isError": True,
+    }
+    delete_endpoint(monkeypatch, actions=["delete", "retrieve"], answers=[FOUND, EMPTY, mentions])
+    with pytest.raises(BaseException) as caught:
+        delete_call()
+    assert [type(e) for e in conn_leaves(caught.value)] == [conn.ServerError]

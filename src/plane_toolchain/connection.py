@@ -197,10 +197,14 @@ PAGE_DOCUMENT_REFUSED = "HTTP 403: Forbidden: Failed to update page document"
 class PageWriteError(ToolError):
     """A known Page refusal whose fixed message contains no remote values."""
 
+    status = 403
+
 
 # Plane words this "HTTP 403: Forbidden" or "HTTP 403 forbidden:".
-_FORBIDDEN = re.compile(r"HTTP 403:? forbidden", re.I)
-_DOCUMENT_REFUSED = re.compile(_FORBIDDEN.pattern + r": Failed to update page document", re.I)
+# Only the start of a hosted error counts, so text that mentions a 403 is not taken for one.
+_FORBIDDEN = re.compile(r"\s*(?:Error calling tool '[\w.-]{1,64}':\s*)?HTTP 403:? forbidden", re.I)
+# This one may follow other text, so it is ruled out only by a different leading status.
+_DOCUMENT_REFUSED = re.compile(r"HTTP 403:? forbidden: Failed to update page document", re.I)
 ACCESS_REFUSED = (
     "Plane refused access (HTTP 403): check PLANE_PROJECT and that the API key can see that project"
 )
@@ -214,6 +218,8 @@ UNREADABLE_BEFORE_DELETE = (
 
 class AccessError(ToolError):
     """Plane refused access; any remote text in the message is quoted and sanitised."""
+
+    status = 403
 
 
 class EndpointRefused(AccessError):
@@ -333,22 +339,37 @@ _NOT_TAKEN = re.compile(
 )
 
 
-def _refused_names(result) -> str | None:
+def _refusal_texts(result) -> list[str]:
+    """The text that may state a refusal: an error, or a reply that carries no object.
+
+    Plane has sent a refusal as a successful plain reply, so ``is_error`` alone cannot decide.
+    """
+    texts = [b.text for b in getattr(result, "content", None) or [] if b.type == "text"]
+    data = getattr(result, "structured_content", None)
+    if result.is_error or data is None:
+        return texts
+    if isinstance(data, dict) and set(data) == {"result"} and isinstance(data["result"], str):
+        return [data["result"]]
+    return []
+
+
+def _refused_names(result, secrets: tuple[str, ...] = ()) -> str | None:
     """A message for a hosted refusal of a field or argument name, or None for anything else."""
-    for block in getattr(result, "content", None) or []:
-        if block.type != "text":
-            continue
-        if found := _UNKNOWN_FIELDS.fullmatch(block.text.strip()):
+
+    def shown(group: str, names: dict[str, str]) -> str:
+        # Each name is cleaned by itself, so a long list is never cut short.
+        return ", ".join(clean(names.get(part, part), secrets) for part in group.split(", "))
+
+    for text in _refusal_texts(result):
+        if result.is_error and (found := _UNKNOWN_FIELDS.fullmatch(text.strip())):
             names = {hosted: name for name, hosted in FIELD_NAMES.items()}
-            unknown, allowed = (
-                ", ".join(names.get(part, part) for part in group.split(", "))
-                for group in found.groups()
-            )
+            unknown, allowed = (shown(group, names) for group in found.groups())
             return f"Unknown fields: {unknown}. Allowed fields: {allowed}. Nothing was changed"
-        if found := _NOT_TAKEN.fullmatch(block.text.strip()):
+        if found := _NOT_TAKEN.fullmatch(text.strip()):
             action, refused, taken = found.groups()
             return (
-                f"Plane does not take {refused} for {action}; it takes {taken}. Nothing was changed"
+                f"Plane does not take {shown(refused, {})} for {action}; "
+                f"it takes {shown(taken, {})}. Nothing was changed"
             )
     return None
 
@@ -372,16 +393,20 @@ def decode(result, *, page_write=False, delete=False, read=False, text=False, se
     marks a call that only reads, whose failure leaves no remote outcome to check. ``text``
     marks a tool that answers with a document, such as the PQL reference.
     """
-    if refused := _refused_names(result):
+    if refused := _refused_names(result, secrets):
         raise NameRefused(refused)
     if result.is_error:
-        if page_write and any(
-            block.type == "text" and _DOCUMENT_REFUSED.search(block.text)
-            for block in result.content
+        if (
+            page_write
+            and _tool_status(result) in (None, 403)
+            and any(
+                block.type == "text" and _DOCUMENT_REFUSED.search(block.text)
+                for block in result.content
+            )
         ):
             raise PageWriteError(PAGE_DOCUMENT_REFUSED)
         if any(
-            block.type == "text" and _FORBIDDEN.search(block.text)
+            block.type == "text" and _FORBIDDEN.match(block.text)
             for block in getattr(result, "content", None) or []
         ):
             raise AccessError(ACCESS_REFUSED + plane_said(result, secrets))

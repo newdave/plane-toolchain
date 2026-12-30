@@ -19,12 +19,15 @@ from urllib.parse import urlsplit
 import httpx2
 from plane_toolchain import github_evidence as ge
 from plane_toolchain.connection import (
-    own_words,
+    AccessError,
+    PageWriteError,
     RateLimited,
     StatusError,
+    TRANSPORT_FAILURES,
     ToolError,
     TransportError,
     connection,
+    own_words,
 )
 
 
@@ -306,11 +309,17 @@ def _status(error: BaseException) -> int | None:
     error = _leaf(error)
     if _is_connection_error(error):
         return None  # its text may carry an address or port, never a status
-    if isinstance(error, StatusError):
-        return error.status  # classified from the hosted tool result by connection.decode
+    # Recorded by connection.decode (hosted tool result) or by the endpoint response hook.
+    if isinstance(error, (StatusError, AccessError, PageWriteError)):
+        return error.status
+    answered = getattr(error, "http_status", None)
+    if isinstance(answered, int):
+        return answered
     code = getattr(getattr(error, "response", None), "status_code", None)
     if isinstance(code, int) and 400 <= code <= 599:
         return code
+    if isinstance(error, TRANSPORT_FAILURES):
+        return None  # the server or a library wrote its text, so it decides nothing
     found = re.search(r"(?<!\d)([45]\d\d)(?!\d)", own_words(str(error)))
     return int(found[1]) if found else None
 
@@ -320,7 +329,7 @@ def _retry_after(error: BaseException) -> float | None:
     if isinstance(error, RateLimited) and error.retry_after is not None:
         return float(error.retry_after)
     value = getattr(getattr(error, "response", None), "headers", {}).get("Retry-After")
-    if value is None:
+    if value is None and not isinstance(error, TRANSPORT_FAILURES):
         found = re.search(r"retry-after\W+(\d+(?:\.\d+)?)", own_words(str(error)), re.I)
         value = found[1] if found else None
     try:
