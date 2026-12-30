@@ -165,6 +165,10 @@ class EndpointRefused(AccessError):
     """The endpoint answered a request with HTTP 403, before any Plane tool ran."""
 
 
+class NameRefused(ToolError):
+    """The hosted server refused a field or argument name, so nothing was read or changed."""
+
+
 class StatusError(ToolError):
     """A hosted tool error whose text began with an HTTP status; the message stays fixed.
 
@@ -261,17 +265,52 @@ def _text_retry_after(result) -> int | None:
     return None
 
 
+# The two hosted refusals that name what was wrong. Only bare names are taken from them, so no
+# other remote text reaches a message.
+_NAMES = r"([a-z0-9_]{1,40}(?:, [a-z0-9_]{1,40}){0,59})"
+_UNKNOWN_FIELDS = re.compile(
+    rf"(?:Error calling tool '[\w.-]{{1,64}}': )?Unknown field\(s\) for [\w.]{{1,64}}: {_NAMES}\. "
+    rf"Allowed: {_NAMES}\.?"
+)
+_NOT_TAKEN = re.compile(
+    rf"Error: action '([a-z_]{{1,40}})' does not take: {_NAMES}\. It takes: {_NAMES}\.?"
+)
+
+
+def _refused_names(result) -> str | None:
+    """A message for a hosted refusal of a field or argument name, or None for anything else."""
+    for block in getattr(result, "content", None) or []:
+        if block.type != "text":
+            continue
+        if found := _UNKNOWN_FIELDS.fullmatch(block.text.strip()):
+            names = {hosted: name for name, hosted in FIELD_NAMES.items()}
+            unknown, allowed = (
+                ", ".join(names.get(part, part) for part in group.split(", "))
+                for group in found.groups()
+            )
+            return f"Unknown fields: {unknown}. Allowed fields: {allowed}. Nothing was changed"
+        if found := _NOT_TAKEN.fullmatch(block.text.strip()):
+            action, refused, taken = found.groups()
+            return (
+                f"Plane does not take {refused} for {action}; it takes {taken}. Nothing was changed"
+            )
+    return None
+
+
 # A timeout (408) or too early (425) answer does not prove the request was not processed.
 AMBIGUOUS_CLIENT_STATUSES = frozenset({408, 425})
 
 
-def decode(result, *, page_write=False, delete=False, read=False) -> Any:
+def decode(result, *, page_write=False, delete=False, read=False, text=False) -> Any:
     """Unwrap FastMCP union results without mistaking an API error for data.
 
     ``delete`` marks a delete action: Plane answers a successful delete with an empty body,
     which is then a success carrying no data (None) rather than an unexpected result. ``read``
-    marks a call that only reads, whose failure leaves no remote outcome to check.
+    marks a call that only reads, whose failure leaves no remote outcome to check. ``text``
+    marks a tool that answers with a document, such as the PQL reference.
     """
+    if refused := _refused_names(result):
+        raise NameRefused(refused)
     if result.is_error:
         if page_write and any(
             block.type == "text" and PAGE_DOCUMENT_REFUSED in block.text for block in result.content
@@ -303,7 +342,7 @@ def decode(result, *, page_write=False, delete=False, read=False) -> Any:
             raise ToolError("Unexpected MCP result") from None
     elif isinstance(data, dict) and set(data) == {"result"}:
         data = data["result"]
-    if not isinstance(data, (dict, list)) and data is not None:
+    if not isinstance(data, (dict, list, str) if text else (dict, list)) and data is not None:
         raise ToolError("Unexpected MCP result")
     return data
 
@@ -505,6 +544,7 @@ async def connection(env: Mapping[str, str] | None = None):
                         and arguments.get("action") in {"create", "update"},
                         delete=arguments.get("action") == "delete",
                         read=read,
+                        text=name == "get_pql_reference",
                     ),
                 )
             except RateLimited as limited:
