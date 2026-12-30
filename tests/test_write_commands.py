@@ -55,6 +55,36 @@ def test_create_stores_layout_and_confirms_response(tmp_path):
     assert "sequence_id" in out
 
 
+def test_create_reads_the_task_back_when_the_response_omits_the_body(tmp_path):
+    """Hosted Plane answers a create with a summary that has no description."""
+    summary = {"id": OTHER, "identifier": "PTC-7", "name": "Task", "priority": "high"}
+    fake = Fake([summary, dict(summary, description_html=to_html(BODY))])
+    code, out, err = run(
+        ["task", "create", "--name", "Task", "--priority", "high", "--md", BODY], fake, tmp_path
+    )
+    assert code == 0, err
+    assert [a["action"] for _, a in fake.calls] == ["create", "retrieve"]
+    assert "PTC-7" in out
+
+
+def test_section_update_reads_the_body_back_when_the_response_omits_it(tmp_path):
+    old = to_html(BODY)
+    new = old.replace("<li>Works</li>", "<li>Better</li>")
+    fake = Fake(
+        [
+            {"description_html": old},
+            {"description_html": old},
+            {"id": OTHER},
+            {"description_html": new},
+        ]
+    )
+    code, _, err = run(
+        ["task", "update", OTHER, "--section", "Acceptance", "--md", "* Better"], fake, tmp_path
+    )
+    assert code == 0, err
+    assert [a["action"] for _, a in fake.calls] == ["retrieve", "retrieve", "update", "retrieve"]
+
+
 def test_section_update_preserves_other_structure_and_only_converts_changed_section(tmp_path):
     old = to_html(BODY)
     new = old.replace("<li>Works</li>", "<li>Better</li>")
@@ -133,12 +163,12 @@ def test_create_mismatched_response_reports_created_id(tmp_path, changed):
         "description_html": to_html(BODY),
         **changed,
     }
-    fake = Fake([result])
+    fake = Fake([result, result])
     code, _, err = run(
         ["task", "create", "--name", "Task", "--priority", "high", "--md", BODY], fake, tmp_path
     )
     assert code == 5 and OTHER in err
-    assert len(fake.calls) == 1
+    assert [a["action"] for _, a in fake.calls] == ["create", "retrieve"]
 
 
 def test_create_missing_id_fails_verification(tmp_path):
@@ -280,9 +310,8 @@ def test_update_detects_changed_untouched_structure(tmp_path):
     updated = old.replace("<li>Works</li>", "<li>Better</li>").replace(
         "<p>Why.</p>", "<blockquote>Why.</blockquote>"
     )
-    fake = Fake(
-        [{"description_html": old}, {"description_html": old}, {"description_html": updated}]
-    )
+    changed = {"description_html": updated}
+    fake = Fake([{"description_html": old}, {"description_html": old}, changed, changed])
     assert (
         run(
             ["task", "update", OTHER, "--section", "Acceptance", "--md", "* Better"], fake, tmp_path

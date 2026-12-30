@@ -154,6 +154,19 @@ async def read_back(
     return stored, unconfirmed(stored, sent, target)
 
 
+async def with_identity(call: Call, ids: dict, comment: dict) -> dict:
+    """Return a comment with its external identity, reading it when the object leaves it out.
+
+    Hosted create responses and list rows carry no ``external_source`` or ``external_id``; only
+    a retrieve of one comment does.
+    """
+    if "external_source" in comment:
+        return comment
+    return await call(
+        "workitem_comment", {"action": "retrieve", **ids, "comment_id": comment["id"]}
+    )
+
+
 async def settled_write(
     call: Call, write: dict, ids: dict, old: dict[str, Any], new: dict[str, Any]
 ) -> Any:

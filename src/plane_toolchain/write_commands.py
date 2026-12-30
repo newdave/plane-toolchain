@@ -140,16 +140,10 @@ class WriteSession:
         uuid = created.get("id") if isinstance(created, dict) else None
         if not uuid or not is_uuid(uuid):
             raise ReadbackError
-        if unconfirmed(created, {k: v for k, v in sent.items() if k != "parent"}):
-            raise PartialWriteError(uuid)
         ids = {"project_id": project, "workitem_id": uuid}
+        stored = created
 
         async def check_parent():
-            stored = created
-            if "parent" not in created:
-                stored = await self.call(
-                    "workitem", {"action": "retrieve", **ids, "fields": "id,parent"}
-                )
             if unconfirmed(stored, {"parent": parent_id}):
                 raise ReadbackError
 
@@ -192,13 +186,25 @@ class WriteSession:
             ("start", start, lambda: lifecycle.start(project, uuid)),
         ]
         steps = [(name, run) for name, wanted, run in steps if wanted]
+        # The hosted create answers with a summary, so one read of the sent fields decides. The
+        # parent is judged by its own step, which names it when it was not stored.
+        fields = ",".join(["id", *sent])
+        try:
+            stored, missing = await read_back(
+                self.call, "workitem", {**ids, "fields": fields}, created, sent
+            )
+        except Exception:
+            missing = ["readback"]
+        if set(missing) - {"parent"}:
+            raise PartialWriteError(uuid, pending=[step for step, _ in steps])
         for index, (name, run) in enumerate(steps):
             try:
                 await run()
             except Exception:
                 pending = [later for later, _ in steps[index + 1 :]]
                 raise PartialWriteError(uuid, [name], pending) from None
-        result = {"id": uuid, "sequence_id": created.get("sequence_id")}
+        names = ("identifier", "sequence_id")
+        result = {"id": uuid} | {k: created[k] for k in names if created.get(k) is not None}
         if parent_id:
             result["parent"] = parent_id
         if state_id or label_ids or member_ids or start:
@@ -388,8 +394,15 @@ class WriteSession:
             raise ConflictError(
                 "Task description changed since it was read; read it again and repeat the edit"
             )
-        result = await call("workitem", {"action": "update", **ids, "description_html": updated})
-        if unconfirmed(result, {"description_html": updated}):
+        written = await call("workitem", {"action": "update", **ids, "description_html": updated})
+        result, missing = await read_back(
+            call,
+            "workitem",
+            {**ids, "fields": "description_html"},
+            written,
+            {"description_html": updated},
+        )
+        if missing:
             raise ReadbackError
         return result
 

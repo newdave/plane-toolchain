@@ -68,9 +68,9 @@ class Host:
                 assignees=[],
                 **{k: v for k, v in args.items() if k not in {"action", "project_id"}},
             )
-            return {k: self.task[k] for k in ("id", "sequence_id", "name", "priority")} | {
-                "description_html": args["description_html"]
-            }
+            # Hosted Plane answers a create with a summary: no body, parent or sequence number.
+            summary = {k: self.task[k] for k in ("id", "name", "priority")}
+            return summary | {"identifier": "PTC-7"}
         if action == "retrieve":
             item = {k: deepcopy(self.task[k]) for k in args["fields"].split(",") if k in self.task}
             if "assignees" in item:

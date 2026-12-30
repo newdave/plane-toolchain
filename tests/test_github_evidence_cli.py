@@ -581,13 +581,20 @@ class Server:
             assert action == "list" and arguments.get("per_page") == 1, "no directory scan"
             return {"results": self.rows[:1], "next_page_results": False}
         assert name == "workitem_comment"
+        # As hosted Plane does: only a retrieve carries the external identity of a comment.
         if action == "create":
             self.creates += 1
             self.comments.append(
                 {k: v for k, v in arguments.items() if k.startswith(("ext", "co"))}
             )
-            return {}
-        return {"results": self.comments, "next_page_results": False}
+            number = str(len(self.comments) - 1)
+            return {"id": number, "comment_html": arguments["comment_html"]}
+        if action == "retrieve":
+            return {"id": arguments["comment_id"], **self.comments[int(arguments["comment_id"])]}
+        rows = [
+            {"id": str(i), "comment_html": c["comment_html"]} for i, c in enumerate(self.comments)
+        ]
+        return {"results": rows, "next_page_results": False}
 
 
 def configure(tmp_path, event, mode, **changes):
