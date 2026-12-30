@@ -1,0 +1,30 @@
+src/plane_toolchain/task_writes.py
+  s_7272c4d809574d::t_ded37b7ee0760e 89-92,137-140,144
+src/plane_toolchain/verbs.py
+  s_7272c4d809574d::t_ded37b7ee0760e 10,880-881,1034,1036,1038-1046
+  s_7272c4d809574d::t_4eedda2c1db8a8 405,407
+src/plane_toolchain/argument_names.py
+  s_7272c4d809574d::t_15a278d19f1fdb 1-68
+tests/test_verb_arguments.py
+  s_7272c4d809574d::t_1447d3cb6bec2c 1-121,123,125-126
+  s_7272c4d809574d::t_75d6cd0a3a47f4 122
+  s_7272c4d809574d::t_3a59d3800984f6 124
+docs/decisions/0011-progressive-disclosure-of-facade-arguments.md
+  s_7272c4d809574d::t_428adc48edd3f2 18-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "25d287022f7be76dee87ceb2e28fa752633caf1a",
+  "prompts": {},
+  "sessions": {
+    "s_7272c4d809574d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c7985d4-784b-4ee7-a241-c139f27266ac",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
