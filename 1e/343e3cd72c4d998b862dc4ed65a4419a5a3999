@@ -1,0 +1,23 @@
+src/plane_toolchain/write_commands.py
+  s_7272c4d809574d::t_1ad2bc7d591bd6 199-201
+tests/test_github_evidence_cli.py
+  s_7272c4d809574d::t_a3b6ee75e47761 10,587-589
+tests/test_write_commands.py
+  s_7272c4d809574d::t_a3b6ee75e47761 70-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1e343e3cd72c4d998b862dc4ed65a4419a5a3999",
+  "prompts": {},
+  "sessions": {
+    "s_7272c4d809574d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c7985d4-784b-4ee7-a241-c139f27266ac",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
