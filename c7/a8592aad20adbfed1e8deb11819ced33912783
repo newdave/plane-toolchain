@@ -1,0 +1,27 @@
+docs/decisions/0009-settle-uncertain-writes-by-reading-back.md
+  s_7272c4d809574d::t_7eb82db796fd82 59-61,64-65
+docs/facade.md
+  s_7272c4d809574d::t_93758dfab4b497 291
+src/plane_toolchain/lifecycle.py
+  s_7272c4d809574d::t_eddd6a5fd734fd 144-145,153-160
+src/plane_toolchain/write_commands.py
+  s_7272c4d809574d::t_e7df1a0279e75d 196,406,409
+tests/test_write_commands.py
+  s_7272c4d809574d::t_01c96fa2371895 87,100-106,489,510-514,538,550,587-591,595-597,645,649-650,654,673
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c7a8592aad20adbfed1e8deb11819ced33912783",
+  "prompts": {},
+  "sessions": {
+    "s_7272c4d809574d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c7985d4-784b-4ee7-a241-c139f27266ac",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
