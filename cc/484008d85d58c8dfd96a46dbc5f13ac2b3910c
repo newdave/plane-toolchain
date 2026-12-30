@@ -1,0 +1,34 @@
+scripts/release-files.txt
+  s_7272c4d809574d::t_e99e2e8cec9968 35
+scripts/plane_install/constants.py
+  s_7272c4d809574d::t_e99e2e8cec9968 41-45
+src/plane_toolchain/facade.py
+  s_7272c4d809574d::t_b3a670387ad635 22
+templates/project/AGENTS.md
+  s_7272c4d809574d::t_e99e2e8cec9968 14
+AGENTS.md
+  s_7272c4d809574d::t_49ab13af84bbb7 11
+docs/agent-workflow.md
+  s_7272c4d809574d::t_49ab13af84bbb7 79
+templates/project/AGENTS.md.v11
+  s_7272c4d809574d::t_e99e2e8cec9968 1-17
+tests/test_project_install.py
+  s_7272c4d809574d::t_b3a670387ad635 493
+  s_7272c4d809574d::t_e99e2e8cec9968 628-643
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cc484008d85d58c8dfd96a46dbc5f13ac2b3910c",
+  "prompts": {},
+  "sessions": {
+    "s_7272c4d809574d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c7985d4-784b-4ee7-a241-c139f27266ac",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "David Hill <me@newdave.com>"
+    }
+  }
+}
