@@ -490,7 +490,7 @@ def test_rule_in_fresh_agents_block(tmp_path):
     apply(tmp_path)
     text = (tmp_path / "AGENTS.md").read_text()
     assert "`awaiting-decision`" in text
-    assert "Remove the label when answered and resume." in text
+    assert "call `task block`" in text and "call `task unblock` and resume." in text
 
 
 def test_label_created_once_verified_and_recorded(tmp_path, capsys):
@@ -623,6 +623,22 @@ def test_repeat_apply_on_legacy_install_reports_outdated_without_rewriting(tmp_p
     assert snapshot(tmp_path) == before
     out = capsys.readouterr().out
     assert "already installed" in out and "predates the awaiting-decision rule" in out
+
+
+def test_update_replaces_a_block_that_adds_the_decision_label_by_hand(tmp_path, capsys):
+    """task update refuses awaiting-decision, so the block must name task block."""
+    apply(tmp_path)
+    agents = tmp_path / "AGENTS.md"
+    old = (ROOT / "templates/project/AGENTS.md.v11").read_text()
+    assert "add the `awaiting-decision` label" in old
+    assert "add the `awaiting-decision` label" not in installer["BLOCK"]
+    assert "`task block`" in installer["BLOCK"] and "`task unblock`" in installer["BLOCK"]
+    agents.write_text(agents.read_text().replace(installer["BLOCK"], old, 1))
+    capsys.readouterr()
+    apply(tmp_path)
+    assert "adds the awaiting-decision label by hand" in capsys.readouterr().out
+    installer["update"](tmp_path)
+    assert installer["BLOCK"] in agents.read_text() and old not in agents.read_text()
 
 
 def test_update_replaces_a_block_that_waits_for_the_merge(tmp_path, capsys):

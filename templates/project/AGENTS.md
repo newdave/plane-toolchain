@@ -11,7 +11,7 @@ Plane is the authoritative system for this project's scope, acceptance criteria,
 - Move a work item to In Progress only while it is actively worked on. In Progress never marks related work or process that still has to happen, such as a pull request, a check or a merge.
 - Move it to Done as soon as its acceptance criteria are met and its code change is committed. Do not wait for the merge. Releasing or deploying is separate work: ship it, or link the open release task with `task finish --done --release`. Never keep committed work In Progress to wait for a release.
 - Store specs, plans and other planning narratives as project Pages, not repository files.
-- When blocked on a human decision, post a comment with the exact question and options, add the `awaiting-decision` label, and move the task out of In Progress unless other work on it continues; the verbs verify both writes. Remove the label when answered and resume.
+- When blocked on a human decision, call `task block` with the exact question and at least two options. It posts the comment, adds the `awaiting-decision` label and moves the task out of In Progress; pass `keep_active` when other work on it continues. When answered, call `task unblock` and resume. `task update` refuses that label.
 - Keep Plane endpoints, project IDs and credentials out of committed files. Non-secret values go in ignored `config/local.env`. The API key comes from the environment or SOPS-encrypted `config/plane.enc.env`.
 - Check the local switch with `.plane/plane.sh status`. Change it with `.plane/plane.sh enable` or `disable`.
 <!-- plane-toolchain:end -->

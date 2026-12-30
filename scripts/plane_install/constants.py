@@ -38,6 +38,11 @@ LEGACY_BLOCK = (
 # Update replaces these blocks and revert removes them. To support another one, save its text
 # beside the template and add an entry here.
 EARLIER_BLOCKS = (
+    # v0.30.0.
+    (
+        (TEMPLATES / "AGENTS.md.v11").read_text(),
+        "Plane block adds the awaiting-decision label by hand.",
+    ),
     # Up to v0.29.0 (PTC-459).
     (
         (TEMPLATES / "AGENTS.md.v10").read_text(),
