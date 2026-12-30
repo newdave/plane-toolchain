@@ -196,7 +196,9 @@ class WriteSession:
         except Exception:
             missing = ["readback"]
         if set(missing) - {"parent"}:
-            raise PartialWriteError(uuid, pending=[step for step, _ in steps])
+            # The parent travelled in the create, so it is not among the steps still to run.
+            later = [step for step, _ in steps if step != "parent"]
+            raise PartialWriteError(uuid, pending=later)
         for index, (name, run) in enumerate(steps):
             try:
                 await run()

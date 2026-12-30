@@ -7,6 +7,7 @@ import tempfile
 
 import httpx2
 import pytest
+from plane_toolchain.connection import ClientRefused
 from plane_toolchain import github_evidence as ge
 from plane_toolchain import github_evidence_cli as cli
 from plane_toolchain.connection import TransportError
@@ -583,6 +584,9 @@ class Server:
         assert name == "workitem_comment"
         # As hosted Plane does: only a retrieve carries the external identity of a comment.
         if action == "create":
+            identity = (arguments["external_source"], arguments["external_id"])
+            if any((c["external_source"], c["external_id"]) == identity for c in self.comments):
+                raise ClientRefused(409)
             self.creates += 1
             self.comments.append(
                 {k: v for k, v in arguments.items() if k.startswith(("ext", "co"))}

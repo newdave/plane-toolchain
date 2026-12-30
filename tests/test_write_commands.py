@@ -67,6 +67,15 @@ def test_create_reads_the_task_back_when_the_response_omits_the_body(tmp_path):
     assert "PTC-7" in out
 
 
+def test_a_failed_create_readback_never_calls_the_sent_parent_unattempted(tmp_path):
+    """The parent travels in the create itself, so only later steps were not attempted."""
+    summary = {"id": OTHER, "name": "Other", "priority": "high"}
+    fake = Fake([{"id": W1, "project": PROJECT, "parent": None}, summary, summary])
+    argv = ["task", "create", "--name", "Task", "--priority", "high", "--md", BODY]
+    code, _, err = run([*argv, "--parent", W1], fake, tmp_path)
+    assert code == 5 and OTHER in err and "parent" not in err
+
+
 def test_section_update_reads_the_body_back_when_the_response_omits_it(tmp_path):
     old = to_html(BODY)
     new = old.replace("<li>Works</li>", "<li>Better</li>")
